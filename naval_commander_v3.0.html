@@ -2265,24 +2265,30 @@ var AUTO_SAVE_T=0;
     if(raw){
       var data=JSON.parse(raw);
       var d=new Date(data.ts);
-      // Show a "resume?" prompt
+      var incompatible=(typeof data.version!=='number')||data.version<3;
       var prompt=document.createElement('div');
       prompt.style.cssText='position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(3,8,18,.97);border:2px solid #c8a850;border-radius:10px;padding:24px 32px;z-index:300;text-align:center;pointer-events:auto';
-      prompt.innerHTML='<p style="color:#c8a850;font-size:15px;margin-bottom:8px">&#9875; Resume Voyage?</p>'
-        +'<p style="color:#6a8898;font-size:11px;margin-bottom:16px">Quick save from '+d.toLocaleString()+'</p>'
-        +'<div style="display:flex;gap:10px;justify-content:center">'
-        +'<button id="resume-yes" style="background:#181400;border:1px solid #c8a850;color:#e0c060;font-family:Georgia;font-size:12px;padding:8px 20px;border-radius:5px;cursor:pointer">Resume</button>'
-        +'<button id="resume-no"  style="background:#08111e;border:1px solid #506878;color:#8090a0;font-family:Georgia;font-size:12px;padding:8px 20px;border-radius:5px;cursor:pointer">New Game</button>'
-        +'</div>';
-      document.body.appendChild(prompt);
-      document.getElementById('resume-yes').onclick=function(){
-        document.body.removeChild(prompt);
-        applySaveData(data);
-        log('Voyage resumed!','#28c8a0');
-      };
-      document.getElementById('resume-no').onclick=function(){
-        document.body.removeChild(prompt);
-      };
+      if(incompatible){
+        prompt.innerHTML='<p style="color:#e0a040;font-size:15px;margin-bottom:8px">&#9875; Old Save Found</p>'
+          +'<p style="color:#6a8898;font-size:11px;margin-bottom:16px">Your quick save is from Naval Commander v2 and is not compatible with the v3.0 combat overhaul.<br>Start a fresh voyage, or delete the old save.</p>'
+          +'<div style="display:flex;gap:10px;justify-content:center">'
+          +'<button id="resume-no" style="background:#181400;border:1px solid #c8a850;color:#e0c060;font-family:Georgia;font-size:12px;padding:8px 20px;border-radius:5px;cursor:pointer">New Voyage</button>'
+          +'<button id="resume-del" style="background:#200808;border:1px solid #903030;color:#e07070;font-family:Georgia;font-size:12px;padding:8px 20px;border-radius:5px;cursor:pointer">Delete Old Save</button>'
+          +'</div>';
+        document.body.appendChild(prompt);
+        document.getElementById('resume-no').onclick=function(){document.body.removeChild(prompt);};
+        document.getElementById('resume-del').onclick=function(){try{localStorage.removeItem('navalcmd_save');}catch(e){}document.body.removeChild(prompt);log('Old v2 save deleted. Fair winds, captain.','#28c8a0');};
+      }else{
+        prompt.innerHTML='<p style="color:#c8a850;font-size:15px;margin-bottom:8px">&#9875; Resume Voyage?</p>'
+          +'<p style="color:#6a8898;font-size:11px;margin-bottom:16px">Quick save from '+d.toLocaleString()+'</p>'
+          +'<div style="display:flex;gap:10px;justify-content:center">'
+          +'<button id="resume-yes" style="background:#181400;border:1px solid #c8a850;color:#e0c060;font-family:Georgia;font-size:12px;padding:8px 20px;border-radius:5px;cursor:pointer">Resume</button>'
+          +'<button id="resume-no"  style="background:#08111e;border:1px solid #506878;color:#8090a0;font-family:Georgia;font-size:12px;padding:8px 20px;border-radius:5px;cursor:pointer">New Game</button>'
+          +'</div>';
+        document.body.appendChild(prompt);
+        document.getElementById('resume-yes').onclick=function(){document.body.removeChild(prompt);applySaveData(data);log('Voyage resumed!','#28c8a0');};
+        document.getElementById('resume-no').onclick=function(){document.body.removeChild(prompt);};
+      }
     }
   }catch(e){}
 })();
