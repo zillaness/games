@@ -458,7 +458,7 @@ Ship.prototype.getTarget=function(){
   return{t:best,d:bd};
 };
 Ship.prototype.update=function(dt){
-  if(this.sunk)return;
+  if(this.sunk){this.sinkT=(this.sinkT||0)+dt;return;} // advance the sinking animation
   this.rld=Math.max(0,this.rld-dt);
   if(this.leaks>0){this.hull-=this.leaks*.010*dt;if(this.hull<=0){this.doSink();return;}}
   var mf=.25+this.masts/100*.75;
@@ -607,9 +607,17 @@ Ship.prototype.draw=function(cx,cy){
   var f=FC[this.faction]||FC.pirate;
   var hostile=this.faction==='patrol'&&this.hostileToPlayer;
   if(this.sunk){
+    var st=this.sinkT||0,k=Math.min(1,st/2.5); // 0..1 over 2.5s
     X.save();X.translate(sx,sy);
-    X.font='20px serif';X.textAlign='center';X.fillStyle='#fff';X.fillText('\u{1F480}',0,7);
-    X.strokeStyle='rgba(150,190,220,.22)';X.lineWidth=1;X.beginPath();X.arc(0,0,this.sz*.8,0,PI2);X.stroke();
+    // hull tilts bow-down and slips under, fading; expanding foam ring where she went down
+    X.globalAlpha=Math.max(0,1-k);
+    X.rotate(this.angle+k*0.5);
+    var s=this.sz*(1-k*0.35);
+    X.fillStyle=f.hullDmg;X.beginPath();X.moveTo(s*(1-k),0);X.lineTo(s*.35,-s*.43*(1-k));X.lineTo(-s,-s*.3*(1-k));X.lineTo(-s,s*.3*(1-k));X.lineTo(s*.35,s*.43*(1-k));X.closePath();X.fill();
+    X.rotate(-(this.angle+k*0.5));
+    X.globalAlpha=1;
+    X.strokeStyle='rgba(190,215,235,'+Math.max(0,0.5-k*0.5)+')';X.lineWidth=2;X.beginPath();X.arc(0,0,this.sz*(0.5+k*1.4),0,PI2);X.stroke();
+    if(k>0.6){X.globalAlpha=Math.max(0,1-(k-0.6)/0.4);X.font='16px serif';X.textAlign='center';X.fillStyle='#fff';X.fillText('\u{1F480}',0,5);X.globalAlpha=1;}
     X.restore();return;
   }
   var brd=isBoardable(this);
@@ -2817,6 +2825,7 @@ function loop(ts){
     updateSmoke(dt);updateMuzzle(dt);updateFloatText(dt);
     for(var j=0;j<BALLS.length;j++){BALLS[j].update(dt);BALLS[j].checkHits();}
     for(var k=BALLS.length-1;k>=0;k--)if(!BALLS[k].alive)BALLS.splice(k,1);
+    for(var wk=SHIPS.length-1;wk>=0;wk--)if(SHIPS[wk].sunk&&(SHIPS[wk].sinkT||0)>3)SHIPS.splice(wk,1); // clear wrecks after they sink
     chkNear();
   }
   updCam();
