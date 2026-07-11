@@ -279,7 +279,8 @@ input[type=range]{width:100%;height:5px;cursor:pointer;accent-color:#c8a850}
     <button id="tdigbtn" onclick="tDig()">Dig Here (Space)</button>
     <button onclick="tCancel()">Abandon Search</button>
   </div>
-
+</div>
+<!-- HUD overlays — siblings of the treasure modal, not children of it (which is display:none) -->
   <canvas id="nightoverlay"></canvas>
   <div id="weatherind">
     <canvas id="windcvs" width="28" height="28"></canvas>
@@ -313,7 +314,6 @@ input[type=range]{width:100%;height:5px;cursor:pointer;accent-color:#c8a850}
     <!-- save panel is in body -->
   <div id="autosave-ind"></div>
 
-</div>
 <script>
 var $=function(id){return document.getElementById(id);};
 var C=$('c'),X=C.getContext('2d');
@@ -547,7 +547,7 @@ Ship.prototype.shoot=function(ta,tgtObj){
   var fa=this.angle+side*Math.PI/2;
   var n=(this.type==='frigate'||this.type==='manowar')?3:2;
   var own=this.ballOwn();
-  var td=tgtObj?dst(this,tgtObj):dst(this,P);
+  var td=(tgtObj&&tgtObj!=='player')?dst(this,tgtObj):dst(this,P); // 'player' is a string sentinel, not an object
   var pw=cl(pwdForRange(td),1,5);
   for(var i=0;i<n;i++)BALLS.push(new Ball(this.x,this.y,fa+rn(-.13,.13),pw,'cannonball',own,this.id));
 };
@@ -843,9 +843,9 @@ function freshStart(){
   P.swim=false;P.hull=100;P.mhull=100;P.leaks=0;P.masts=100;P.crew=12;P.maxCrew=12;P.tier='sloop';
   P.maxSpd=155;P.thr=130;P.up.speed=0;P.up={armor:0,speed:0,reload:0,cannon:0,powCap:0,ammoCap:0,bc:3,bowEx:false,sternEx:false,range:0};
   P.guns.bow.ex=false;P.guns.stern.ex=false;
-  P.maxPow=(P.maxAmmo.cannonball+P.maxAmmo.chainshot+P.maxAmmo.grapeshot)*3;P.powder=P.maxPow;
   P.ammo={cannonball:30,chainshot:10,grapeshot:10};
   P.maxAmmo={cannonball:30,chainshot:10,grapeshot:10};
+  P.maxPow=(P.maxAmmo.cannonball+P.maxAmmo.chainshot+P.maxAmmo.grapeshot)*3;P.powder=P.maxPow;
   ensureGunSlots();for(var i=0;i<P.guns.port.length;i++){P.guns.port[i].rld=0;P.guns.sb[i].rld=0;}
   var port=null;for(var j=0;j<ISLES.length;j++){if(ISLES[j].type==='port'){port=ISLES[j];break;}}
   if(port){P.x=port.x+200;P.y=port.y;}
@@ -1600,10 +1600,11 @@ function buildVillage(isle){
   },isle.crewPool<=0||!canRec||crewSpace<=0);
   if(isle.owner!=='player'){
     mSec(mc,'Actions');var ag=mGrid(mc);
-    var adv=P.crew-isle.crew,dmgB=(1-isle.hp/isle.mhp)*.35,ch=cl(Math.round(32+adv*7+dmgB*100),8,95);
-    mInfo(mc,'Wealth: <b style="color:#c8a850">~'+isle.gold+'g</b> | Defenders: <b style="color:#e06040">'+isle.crew+'</b><br>HP: '+isle.hp+'/'+isle.mhp+' | Raid success: <b style="color:'+(ch>50?'#28c060':'#c02020')+'">'+ch+'%</b><br><span style="color:#c06040">Raiding costs reputation.</span>');
+    var def=Math.max(2,(isle.crewPool||0)+2); // villages track defenders via crewPool (no .crew field)
+    var adv=P.crew-def,dmgB=(1-isle.hp/isle.mhp)*.35,ch=cl(Math.round(32+adv*7+dmgB*100),8,95);
+    mInfo(mc,'Wealth: <b style="color:#c8a850">~'+isle.gold+'g</b> | Defenders: <b style="color:#e06040">'+def+'</b><br>HP: '+isle.hp+'/'+isle.mhp+' | Raid success: <b style="color:'+(ch>50?'#28c060':'#c02020')+'">'+ch+'%</b><br><span style="color:#c06040">Raiding costs reputation.</span>');
     mItem(ag,'Raid Village',ch+'% success','Risk crew, -rep',function(){
-      var ok=Math.random()*100<ch,loss=ri(0,isle.crew);P.crew=Math.max(0,P.crew-loss);
+      var ok=Math.random()*100<ch,loss=Math.min(P.crew-1<0?0:P.crew-1,ri(0,def));P.crew=Math.max(1,P.crew-loss);
       addRep(-20);
       if(ok){var g2=Math.round(isle.gold*(.55+Math.random()*.45));P.gold+=g2;isle.raided=true;log('Raid! +'+g2+'g. The village curses your name.','#c8a850');}
       else log('Raid failed! Lost '+loss+' crew.','#c02020');
@@ -1642,6 +1643,7 @@ addEventListener('keydown',function(e){
   if(e.code==='Digit4')selGun('stern');
   // Fire current selection
   if(e.code==='Space'||e.code==='KeyF'){e.preventDefault();fireSel();}
+  if(e.code==='KeyB')cycleAmmo();
   if(e.code==='KeyE')openMenu();
   if(e.code==='Tab'){e.preventDefault();toggleAimMin();}
   if(e.code==='KeyP'){openSavePanel();}
