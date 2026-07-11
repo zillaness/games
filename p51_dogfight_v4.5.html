@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <!--
-  file: p51_dogfight_v4.4.html
-  version: 4.4
+  file: p51_dogfight_v4.5.html
+  version: 4.5
   author: Sam
   created: 2026-05-15
   last_updated: 2026-07-11
-  description: Single-file WWII P-51 dogfight. Mouse/touch flight, 7 stacking weapon tiers, gold ARMAMENTS SHOP, wingmen, an enemy rogues' gallery, gold pickups, and HEAVY BOMBER boss battles. Standalone vanilla HTML with WebAudio sound and game-feel juice. v4.4 adds a persistent top-5 local leaderboard and pilot rank medals (Rookie -> Legend of the Skies).
+  description: Single-file WWII P-51 dogfight. Mouse/touch flight, 7 stacking weapon tiers, gold ARMAMENTS SHOP, wingmen, an enemy rogues' gallery, gold pickups, HEAVY BOMBER boss battles, a top-5 leaderboard, and pilot rank medals. Standalone vanilla HTML with WebAudio sound and game-feel juice. v4.5 adds collectable powerups — SMART BOMB (screen-clear) and OVERDRIVE (temporary double fire rate).
   ai_update: Update last_updated to today and increment version. Rename file to match (p51_dogfight_vX.Y.html). Append a changelog comment entry at the bottom of this file (before </html>).
 -->
 <html lang="en">
@@ -129,6 +129,7 @@
     <div><b>Combos</b> CHAIN KILLS FOR ×SCORE</div>
     <div><b>Elites</b> ACES &amp; GUNSHIPS DROP GOLD</div>
     <div><b>Wave 5+</b> HEAVY BOMBER BOSS BATTLES</div>
+    <div><b>Powerups</b> 💥 SMART BOMB &nbsp; ⚡ OVERDRIVE</div>
   </div>
   <div class="best"><span class="lbl">BEST SCORE&nbsp;&nbsp;</span><span id="title-best">0</span></div>
   <div class="title-board" id="title-board"></div>
@@ -468,6 +469,28 @@ function killScore(base, e){
     for (let i=0;i<6;i++) boom(s.particles, e.x+(Math.random()-.5)*70, e.y+(Math.random()-.5)*70, true);
     sfxSave();
   }
+  // ── POWERUP DROPS (v4.5): bosses always, gunships occasionally ──
+  if (e.boss) dropPower(s, e.x, e.y, Math.random()<0.5 ? "overdrive" : "bomb");
+  else if (e.type==="gunship" && Math.random()<0.12) dropPower(s, e.x, e.y, Math.random()<0.5 ? "overdrive" : "bomb");
+}
+
+// ── POWERUPS (v4.5) ──────────────────────────────────────────────────────────
+function dropPower(s, x, y, kind) {
+  const a=Math.random()*Math.PI*2, sp=0.5+Math.random();
+  s.pickups.push({ x, y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, power:kind, life:900, spin:0 });
+}
+// Smart bomb: wipe enemy fire and vaporise every on-screen non-boss (heavy boss dmg).
+function smartBomb(s) {
+  s.enemyBullets.length = 0;
+  s.bombFlash = 1; addShake(15);
+  s.enemies.forEach(e=>{
+    if (!e.alive) return;
+    const sx=e.x - s.camX + W/2, sy=e.y - s.camY + H/2;
+    if (sx<-40||sx>W+40||sy<-40||sy>H+40) return;   // on-screen only
+    if (e.type==="boss") { e.hp -= 30; e.flash=10; if (e.hp<=0){ e.alive=false; boom(s.particles,e.x,e.y,true); killScore(200,e); } }
+    else { e.alive=false; boom(s.particles,e.x,e.y,true); killScore(100,e); }
+  });
+  sfxBomb();
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -536,6 +559,8 @@ function sfxSave()     { tone(300,0.1,"square",0.22,600); setTimeout(()=>tone(66
 function sfxGameOver() { tone(400,0.5,"sawtooth",0.3,70); }
 function sfxClick()    { tone(600,0.06,"square",0.16); }
 function sfxCoin()     { tone(1050,0.05,"triangle",0.16); setTimeout(()=>tone(1550,0.07,"triangle",0.16),45); }
+function sfxPower()     { tone(440,0.08,"square",0.2); setTimeout(()=>tone(660,0.08,"square",0.2),70); setTimeout(()=>tone(880,0.14,"square",0.2),140); }
+function sfxBomb()      { if(!actx||muted||!noiseBuf)return; const t=actx.currentTime; const src=actx.createBufferSource(); src.buffer=noiseBuf; const f=actx.createBiquadFilter(); f.type="lowpass"; f.frequency.setValueAtTime(1800,t); f.frequency.exponentialRampToValueAtTime(120,t+0.6); const g=actx.createGain(); g.gain.setValueAtTime(0.6,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.65); src.connect(f); f.connect(g); g.connect(masterGain); src.start(t); src.stop(t+0.7); tone(90,0.5,"sawtooth",0.3,40); }
 function updateLaserHum() {
   if (!laserGainNode || !actx) return;
   const target = (laserWant && !muted) ? 0.14 : 0;
@@ -614,6 +639,8 @@ function initState() {
     shake:0, hurtFlash:0, combo:0, comboTimer:0, bestCombo:0, popups:[], rings:[],
     // ── content state (v4.2 / v4.3) ──
     pickups:[], bossDown:0,
+    // ── powerups (v4.5) ──
+    overdrive:0, bombFlash:0,
   };
 }
 
@@ -921,7 +948,7 @@ function loop() {
   // ── MACHINE GUNS (all levels — stacks with laser) ──
   if (p.shootTimer > 0) p.shootTimer--;
   if (firing && p.shootTimer===0) {
-    p.shootTimer = FIRE_CD;
+    p.shootTimer = s.overdrive>0 ? Math.ceil(FIRE_CD/2) : FIRE_CD;
     const guns  = lv >= 1 ? [-10,-3.5,3.5,10] : [-9,9];
     const sprds = lv >= 3 ? [-0.14,0,0.14] : [0];
     guns.forEach(off => {
@@ -1155,14 +1182,24 @@ function loop() {
     pk.vx*=0.92; pk.vy*=0.92; pk.x+=pk.vx; pk.y+=pk.vy; pk.life--;
   });
   s.pickups = s.pickups.filter(pk=>{
-    if (dist(pk,p) < 22) {
-      s.gold += pk.amt;
-      s.popups.push({x:pk.x,y:pk.y,vy:-0.7,life:46,maxLife:46,text:"+"+pk.amt+"g",mult:1,gold:true});
-      sfxCoin();
+    if (dist(pk,p) < 24) {
+      if (pk.power === "bomb") {
+        smartBomb(s);
+        s.popups.push({x:pk.x,y:pk.y,vy:-0.7,life:64,maxLife:64,text:"SMART BOMB!",mult:3});
+      } else if (pk.power === "overdrive") {
+        s.overdrive = 480; sfxPower();
+        s.popups.push({x:pk.x,y:pk.y,vy:-0.7,life:64,maxLife:64,text:"OVERDRIVE!",mult:3});
+      } else {
+        s.gold += pk.amt;
+        s.popups.push({x:pk.x,y:pk.y,vy:-0.7,life:46,maxLife:46,text:"+"+pk.amt+"g",mult:1,gold:true});
+        sfxCoin();
+      }
       return false;
     }
     return pk.life>0;
   });
+  if (s.overdrive > 0) s.overdrive--;
+  s.bombFlash = s.bombFlash>0.02 ? s.bombFlash*0.85 : 0;
 
   // ── WAVE CHECK ──
   const alive=s.enemies.filter(e=>e.alive);
@@ -1258,16 +1295,30 @@ function loop() {
     ctx.globalAlpha=1;
   });
 
-  // ── GOLD PICKUPS (v4.2) ──
+  // ── PICKUPS (v4.2 coins / v4.5 powerups) ──
   s.pickups.forEach(pk=>{
     const px=wx(pk), py=wy(pk), blink=pk.life<90 && Math.floor(pk.life/6)%2===0;
     if (blink) return; // flash out when about to expire
-    const wob=Math.abs(Math.cos(pk.spin)); // spinning-coin squash
-    ctx.save(); ctx.globalAlpha=0.96;
-    ctx.shadowBlur=8; ctx.shadowColor="#FFD700";
-    ctx.fillStyle="#FFCC22"; ctx.beginPath(); ctx.ellipse(px,py,3+wob*3.2,5.2,0,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle="#FFF0A0"; ctx.beginPath(); ctx.ellipse(px-0.6,py-0.8,1.2+wob*1.4,2.4,0,0,Math.PI*2); ctx.fill();
-    ctx.shadowBlur=0; ctx.restore();
+    if (pk.power) {
+      // powerup capsule — pulsing glowing badge with an icon
+      const isBomb = pk.power==="bomb";
+      const col = isBomb ? "#FF5544" : "#33DDFF";
+      const pulse = 12 + 5*Math.sin(pk.spin);
+      ctx.save();
+      ctx.shadowBlur=pulse; ctx.shadowColor=col;
+      ctx.fillStyle="rgba(10,14,26,0.9)"; ctx.strokeStyle=col; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(px,py,11,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.shadowBlur=0; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.font="13px sans-serif";
+      ctx.fillText(isBomb?"💥":"⚡", px, py+1);
+      ctx.textAlign="left"; ctx.textBaseline="alphabetic"; ctx.restore();
+    } else {
+      const wob=Math.abs(Math.cos(pk.spin)); // spinning-coin squash
+      ctx.save(); ctx.globalAlpha=0.96;
+      ctx.shadowBlur=8; ctx.shadowColor="#FFD700";
+      ctx.fillStyle="#FFCC22"; ctx.beginPath(); ctx.ellipse(px,py,3+wob*3.2,5.2,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle="#FFF0A0"; ctx.beginPath(); ctx.ellipse(px-0.6,py-0.8,1.2+wob*1.4,2.4,0,0,Math.PI*2); ctx.fill();
+      ctx.shadowBlur=0; ctx.restore();
+    }
   });
 
   // ── ENEMY BULLETS ──
@@ -1364,6 +1415,13 @@ function loop() {
     ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
   }
 
+  // ── SMART-BOMB FLASH (v4.5) ──
+  if (s.bombFlash > 0.02) {
+    ctx.globalAlpha = Math.min(0.6, s.bombFlash*0.6);
+    ctx.fillStyle = "#fff"; ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha = 1;
+  }
+
   // ── HUD ──
   ctx.shadowBlur=0;
   // HP bar
@@ -1382,6 +1440,16 @@ function loop() {
   ctx.beginPath(); ctx.roundRect(12,8,168,30,5); ctx.fill();
   ctx.fillStyle="#FFD700"; ctx.font="bold 11px 'Courier New'";
   ctx.fillText(WEAPONS[s.weaponLevel].tag, 18, 28);
+
+  // Overdrive timer (v4.5)
+  if (s.overdrive > 0) {
+    const f = s.overdrive/480;
+    ctx.fillStyle="rgba(0,0,0,0.55)"; ctx.beginPath(); ctx.roundRect(12,44,168,20,4); ctx.fill();
+    ctx.fillStyle="#0a2a33"; ctx.fillRect(14,46,164,16);
+    ctx.fillStyle="#33DDFF"; ctx.shadowBlur=8; ctx.shadowColor="#00FFFF"; ctx.fillRect(14,46,164*f,16); ctx.shadowBlur=0;
+    ctx.fillStyle="#04181d"; ctx.font="bold 11px 'Courier New'"; ctx.textAlign="center";
+    ctx.fillText("⚡ OVERDRIVE", 96, 59); ctx.textAlign="left";
+  }
 
   // Kills/Score
   ctx.fillStyle="rgba(0,0,0,0.58)";
@@ -1556,5 +1624,6 @@ showScreen("title");
   v4.2 (2026-07-11): Enemy rogues' gallery — grunts (baseline) now mix with ACES (fast, evasive, tighter aim, dark-red, from wave 4) and GUNSHIPS (slow, 3× HP, oversized, fire a heavy 5-round spread volley, grey, from wave 6). Elite share scales with wave; hit radii scale with enemy size for fairness; tougher types award more score. Collectable GOLD COINS drop from elites, magnetically home toward the player, and add spendable gold mid-wave (shown live in the HUD and banked into the shop) — rewards aggressive hunting. New coin pickup sound; combo multiplier capped at ×5.
   v4.3 (2026-07-11): HEAVY BOMBER boss battles. Every 5th wave (5, 10, 15…) spawns a giant four-engine bomber plus a small escort instead of the usual swarm. The boss hovers at range, tracks the player with aimed 5-round spread volleys, and periodically unleashes a 14-round radial burst (with a screen-shake tell). It has scaled HP (60 + wave×8), a dedicated on-screen health bar, a gold off-screen locator arrow, and a big gold coin payout. Killing it triggers a multi-explosion, heavy screen shake, and a BOMBER DESTROYED! banner. New spawnWave() helper centralises normal-vs-boss wave population; custom drawBoss() renders the bomber (wide wing, four spinning-prop nacelles, twin tail, hostile red markings).
   v4.4 (2026-07-11): Hall of Fame — a persistent top-5 local leaderboard (localStorage) shown on the title screen and, with your run highlighted, on the game-over screen. Each run is graded into a pilot rank with a medal: Rookie (🎗️) -> Wingman (🥉) -> Fighter Pilot (🥈) -> Ace (🥇) -> Legend of the Skies (🏆). Game-over now reports your rank on the machine (or NEW HIGH SCORE) alongside the medal and board.
+  v4.5 (2026-07-11): Collectable powerups. Bosses always drop one and gunships occasionally do; they magnet in like coins. SMART BOMB (💥) wipes all enemy fire and vaporises every on-screen fighter (heavy boss damage) with a white flash + shake. OVERDRIVE (⚡) doubles the player's fire rate for 8 seconds, shown as a draining HUD bar. New power/bomb sounds. Powerups render as pulsing glowing capsules; combo/score, coins, and leaderboard all interoperate with them.
 -->
 </html>
