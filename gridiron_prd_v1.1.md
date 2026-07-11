@@ -1,6 +1,6 @@
 ---
-file: gridiron_prd_v1.0.md
-version: 1.0
+file: gridiron_prd_v1.1.md
+version: 1.1
 author: Sam Cao
 created: 2026-07-11
 last_updated: 2026-07-11
@@ -13,7 +13,7 @@ ai_update: Update last_updated and version. Rename file to match. Append changel
 **Target build (Phase 1):** `gridiron_v0.1.html` → iterating to `gridiron_v0.x.html`
 **Target build (Phase 2):** `gridiron_v1.0.html` and beyond
 **Base build:** none — fresh build. The prior `gridiron.html` single-pass prototype is **reference only** and is not ported.
-**Status:** Design proposed. Awaiting sign-off before first code file.
+**Status:** **Phase 1 built, playable, and verified — current build `gridiron_v0.6.html`.** All six Phase 1 chunks (field → offense → defense/CPU → special teams → game flow → teaching layer) are implemented, headless-verified in Chromium, and pushed. Phase 2 (the RetroBowl-style franchise: draft + player development) is designed at a high level here but not yet started.
 
 ---
 
@@ -244,4 +244,5 @@ The Phase 1 attribute model (§7) exists specifically so this layer is additive,
 ---
 
 ## CHANGELOG
+- v1.1 (2026-07-11): Status update — **Phase 1 built end to end and playable** (`gridiron_v0.1` → `gridiron_v0.6`), each chunk headless-verified in Chromium and pushed to `claude/gridiron-claude-code-build-ifpnh2`. Delivered autonomously overnight against the "playable concept by morning" goal: field/motion (v0.1), offense with the teaching play-cards (v0.2), player defense + CPU offense with real possession changes (v0.3), the field-goal/punt/PAT/2-pt special-teams mini-game (v0.4), the four-quarter game with clock/halftime/difficulty-select/win-loss (v0.5), and the teaching layer — Codex, contextual coaching tips, pre-snap reads + audibles (v0.6). Design content otherwise unchanged from v1.0; Phase 2 (franchise) remains next.
 - v1.0 (2026-07-11): Initial PRD, direction locked with Sam. Fresh top-down arcade football design (prior `gridiron.html` prototype is reference-only, not ported): single-file HTML + Canvas 2D; on-field exhibition game first (Phase 1), RetroBowl-style franchise second (Phase 2); full player control of both offense and defense; flat-vector art. Specifies field/rendering, offense/defense/special-teams gameplay, game flow, a hidden player-attribute model bridging to the franchise layer, controls, phased chunking, and technical constraints. Sign-off refinements folded in the same session: **teaching football (positions, rules, offensive & defensive concepts) established as the core differentiator and spec'd as a Teaching Layer (§6.6)** — play-call cards, coaching tips, a positions/rules/concepts Codex with an advanced authentic-play-call tier, a guided first game, and pre-snap audibles (Phase 1.x); **difficulty chosen at kickoff** (no forced default) and gating the teaching aids; **small pre-snap play-select** confirmed for Phase 1; **custom play designer** added as a future feature (Phase 2+); teaching threaded into the chunk plan (1.2 play cards → 1.6 dedicated teaching surfaces).
