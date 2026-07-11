@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<!--
+  file: p51_dogfight_v4.0.html
+  version: 4.0
+  author: Sam
+  created: 2026-05-15
+  last_updated: 2026-07-11
+  description: Single-file WWII P-51 dogfight. Mouse/touch flight, 7 stacking weapon tiers, gold ARMAMENTS SHOP, wingmen with reserve pool. Ported from React JSX to standalone vanilla HTML; adds high-score persistence, WebAudio sound, and a late-game difficulty rebalance.
+  ai_update: Update last_updated to today and increment version. Rename file to match (p51_dogfight_vX.Y.html). Append a changelog comment entry at the bottom of this file (before </html>).
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>P-51 Mustang Dogfight</title>
+<style>
+  :root{
+    --mono:'Courier New',ui-monospace,monospace;
+    --special:'Courier New',ui-monospace,monospace; /* offline stand-in for 'Special Elite' */
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    background:#080c18;color:#fff;overflow:hidden;user-select:none;-webkit-user-select:none;
+    font-family:var(--mono);
+    display:flex;align-items:center;justify-content:center;min-height:100vh;
+  }
+  .screen{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .hidden{display:none!important}
+
+  canvas#game{
+    border-radius:6px;box-shadow:0 0 60px rgba(0,0,0,.9);max-width:98vw;display:block;
+    cursor:crosshair;touch-action:none;
+  }
+
+  /* ── TITLE ── */
+  #screen-title{max-width:540px;padding:20px}
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:8px;color:#C8A030;margin-bottom:12px}
+  h1.logo{
+    font-family:var(--special);font-weight:bold;font-size:56px;margin:0 0 4px;line-height:1.1;letter-spacing:2px;
+    background:linear-gradient(180deg,#FFE066,#C8860A);-webkit-background-clip:text;background-clip:text;
+    -webkit-text-fill-color:transparent;color:#E8B800;
+  }
+  .sublogo{font-family:var(--special);font-weight:bold;font-size:22px;letter-spacing:5px;color:#CC8020;margin-bottom:24px}
+  .controls{
+    background:rgba(255,200,80,.07);border:1px solid rgba(255,200,80,.2);border-radius:6px;
+    padding:16px 28px;margin-bottom:22px;color:#d4b870;font-size:14px;line-height:2.1;
+    font-family:var(--mono);text-align:left;
+  }
+  .controls b{color:#FFE080;display:inline-block;min-width:96px}
+  .best{font-family:var(--mono);font-size:14px;color:#FFD700;margin-bottom:22px;letter-spacing:1px}
+  .best .lbl{color:#8a7a40}
+  .btn{
+    font-family:var(--special);font-weight:bold;border:none;border-radius:4px;cursor:pointer;
+    letter-spacing:2px;color:#fff;
+  }
+  .btn-scramble{background:linear-gradient(135deg,#7A3A00,#C87820);padding:13px 48px;font-size:18px;box-shadow:0 4px 20px rgba(200,120,20,.5)}
+  .btn-scramble:hover{filter:brightness(1.1)}
+  .audio-hint{margin-top:16px;font-family:var(--mono);font-size:11px;color:#3a4657;letter-spacing:1px}
+
+  /* ── SHOP ── */
+  #screen-shop{max-width:520px;padding:24px}
+  .debrief{font-family:var(--mono);font-size:10px;letter-spacing:8px;color:#C8A030;margin-bottom:8px}
+  h2.shop-title{font-family:var(--special);font-weight:bold;font-size:34px;margin:0 0 4px;color:#FFD060;letter-spacing:1px}
+  .treasury{font-family:var(--mono);font-size:18px;color:#FFD700;margin-bottom:18px}
+  .shop-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;width:100%}
+  .card{
+    background:rgba(10,14,26,.92);border:2px solid #2a3040;border-radius:10px;padding:16px 18px;
+    display:flex;flex-direction:column;gap:10px;text-align:left;
+  }
+  .card .tag{font-family:var(--mono);font-size:9px;letter-spacing:5px;color:#3a4050}
+  .card .title{font-family:var(--special);font-weight:bold;font-size:19px;color:#3a4050;line-height:1.2}
+  .card .body{flex:1}
+  .card .d1{font-family:var(--mono);font-size:11px;line-height:1.5;color:#252e40}
+  .card .d2{font-family:var(--mono);font-size:11px;line-height:1.5;color:#252e40;margin-top:4px}
+  .card button{
+    font-family:var(--mono);border-radius:5px;padding:10px 0;font-size:14px;letter-spacing:1px;
+    background:#161c28;color:#2a3040;border:1px solid #1e2436;cursor:not-allowed;
+  }
+  .card.on button{cursor:pointer}
+  .btn-scramble-lg{background:linear-gradient(135deg,#7A3A00,#C87820);border:1px solid #D88830;border-radius:6px;padding:14px 64px;font-size:20px;letter-spacing:3px;box-shadow:0 4px 24px rgba(200,120,20,.5);font-family:var(--special);font-weight:bold;color:#fff;cursor:pointer}
+  .btn-scramble-lg:hover{filter:brightness(1.1)}
+  .carryover{font-family:var(--mono);font-size:11px;color:#3a4050;margin-top:10px}
+
+  /* ── GAME OVER ── */
+  #screen-gameover{padding:20px}
+  .boom-emoji{font-size:52px;margin-bottom:8px}
+  h2.go-title{font-family:var(--special);font-weight:bold;font-size:46px;margin:0 0 6px;color:#FF6644;letter-spacing:2px}
+  .go-sub{font-family:var(--mono);font-size:15px;color:#a0b8d0;margin-bottom:6px}
+  .go-score{font-family:var(--mono);font-size:26px;color:#FFD700;margin-bottom:6px}
+  .go-best{font-family:var(--mono);font-size:15px;color:#88CC66;margin-bottom:28px;letter-spacing:1px;min-height:19px}
+  .go-best.record{color:#FFD700}
+  .go-btns{display:flex;gap:14px;justify-content:center}
+  .btn-retry{background:linear-gradient(135deg,#6A0000,#CC2020);padding:13px 40px;font-size:18px;box-shadow:0 4px 20px rgba(200,30,30,.5)}
+  .btn-menu{background:linear-gradient(135deg,#1a1a2a,#2a3a5a);border:1px solid rgba(255,255,255,.2);padding:13px 40px;font-size:18px}
+  .btn-retry:hover,.btn-menu:hover{filter:brightness(1.15)}
+</style>
+</head>
+<body>
+
+<!-- ── TITLE ── -->
+<div id="screen-title" class="screen">
+  <div class="eyebrow">U.S. ARMY AIR FORCES</div>
+  <h1 class="logo">P-51 MUSTANG</h1>
+  <div class="sublogo">DOGFIGHT</div>
+  <div class="controls">
+    <div><b>Mouse</b> AIM &amp; AUTO-THROTTLE</div>
+    <div><b>Click</b> FIRE</div>
+    <div><b>W / Up</b> THROTTLE (override)</div>
+    <div><b>S / Down</b> BRAKE</div>
+    <div><b>Space / Z</b> FIRE (keyboard)</div>
+    <div><b>M</b> MUTE / UNMUTE</div>
+  </div>
+  <div class="best"><span class="lbl">BEST SCORE&nbsp;&nbsp;</span><span id="title-best">0</span></div>
+  <button class="btn btn-scramble" id="btn-start">SCRAMBLE</button>
+  <div class="audio-hint">Sound on — press M to mute. Touch devices: joystick left, FIRE right.</div>
+</div>
+
+<!-- ── PLAYING ── -->
+<canvas id="game" width="660" height="520" class="screen hidden"></canvas>
+
+<!-- ── SHOP ── -->
+<div id="screen-shop" class="screen hidden">
+  <div class="debrief">MISSION DEBRIEF — WAVE <span id="shop-wave">1</span></div>
+  <h2 class="shop-title">ARMAMENTS SHOP</h2>
+  <div class="treasury">Treasury: <span id="shop-gold">0</span>g</div>
+  <div class="shop-grid" id="shop-grid"></div>
+  <button class="btn-scramble-lg" id="btn-continue">SCRAMBLE</button>
+  <div class="carryover">Unspent gold carries over to next wave</div>
+</div>
+
+<!-- ── GAME OVER ── -->
+<div id="screen-gameover" class="screen hidden">
+  <div class="boom-emoji">💥</div>
+  <h2 class="go-title">SHOT DOWN</h2>
+  <p class="go-sub">Your P-51 has been lost over enemy territory.</p>
+  <p class="go-score">FINAL SCORE: <span id="final-score">0</span></p>
+  <p class="go-best" id="go-best"></p>
+  <div class="go-btns">
+    <button class="btn btn-retry" id="btn-retry">RETRY</button>
+    <button class="btn btn-menu" id="btn-menu">MENU</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ════════════════════════════════════════════════════════════════════════════
+//  P-51 MUSTANG DOGFIGHT — vanilla single-file engine
+//  Engine (physics, drawing, weapons, wingmen, AI, particles, input) ported
+//  verbatim from p51_dogfight_v3.0.jsx. Only the React shell was rewritten.
+// ════════════════════════════════════════════════════════════════════════════
+
+const W = 660, H = 520;
+const TURN = 0.050, MAX_SPD = 3.6, BULLET_SPD = 9, FIRE_CD = 10;
+
+// ── SHOP PRICES (were undefined in v3.0 source — set here) ──
+const PRICES = { weapon: 120, heal: 60, wingmanWeapons: 150 };
+
+// ── WEAPON TIERS (stacking) ───────────────────────────────────────────────────
+const WEAPONS = [
+  { name:"Twin .50 Cal",    tag:"GUNS×2",     desc:"Standard twin wing-mounted machine guns" },
+  { name:"Quad .50 Cal",    tag:"GUNS×4",     desc:"Four guns — double firepower, wider coverage" },
+  { name:"Tail Gunner",     tag:"+REAR GUN",  desc:"Auto-firing rear turret — covers your six automatically" },
+  { name:"Wing Cannons",    tag:"+SPREAD",    desc:"Each gun fires a three-round spread arc" },
+  { name:"Nose Rockets",    tag:"+ROCKETS",   desc:"Heavy rockets every 2½ seconds with splash damage" },
+  { name:"Homing Missiles", tag:"+MISSILES",  desc:"Guided missiles hunt down bogeys automatically" },
+  { name:"Laser Cannon",    tag:"+LASER",     desc:"Continuous energy beam — melts anything in its path" },
+];
+
+// ── GRADUAL WAVE DIFFICULTY (v4.0 late-game rebalance) ────────────────────────
+// Waves 1–6 are identical to v3.0 (late = 0). From wave 7 onward, bogeys arrive
+// in greater numbers, tankier, faster, evade harder, and fire more often — so a
+// full weapon stack + 3 laser wingmen no longer trivialises the endgame.
+function waveCfg(w) {
+  const late = Math.max(0, w - 6);
+  return {
+    count: Math.min(2 + w + Math.floor(late / 2), 18),
+    hp:    Math.max(1, Math.floor((w + 1) / 3)) + Math.floor(late / 3),
+    spd:   Math.min(0.45 + (w - 1) * 0.13 + late * 0.06, 3.5),
+    turn:  Math.min(0.008 + (w - 1) * 0.0020 + late * 0.0015, 0.055),
+    fdly:  Math.max(24, 100 - w * 5 - late * 2),
+  };
+}
+
+// ── UTILITIES ─────────────────────────────────────────────────────────────────
+const dist    = (a, b)    => Math.hypot(a.x - b.x, a.y - b.y);
+const ang2    = (a, b)    => Math.atan2(b.y - a.y, b.x - a.x);
+const norm    = (a)       => { while (a > Math.PI) a -= Math.PI*2; while (a < -Math.PI) a += Math.PI*2; return a; };
+const clamp   = (v,lo,hi) => Math.max(lo, Math.min(hi, v));
+
+function ptLineDist(px, py, ax, ay, bx, by) {
+  const dx = bx-ax, dy = by-ay, len2 = dx*dx+dy*dy;
+  if (len2 === 0) return Math.hypot(px-ax, py-ay);
+  const t = clamp(((px-ax)*dx+(py-ay)*dy)/len2, 0, 1);
+  return Math.hypot(px-(ax+t*dx), py-(ay+t*dy));
+}
+
+// ── ENEMY SPAWN ───────────────────────────────────────────────────────────────
+let uid = 0;
+function spawnEnemy(wave, px, py) {
+  const cfg = waveCfg(wave);
+  const edge = Math.floor(Math.random() * 4);
+  const r = 340 + Math.random() * 100;
+  const [x, y] = edge===0 ? [px+(Math.random()-.5)*W, py-r]
+    : edge===1 ? [px+r, py+(Math.random()-.5)*H]
+    : edge===2 ? [px+(Math.random()-.5)*W, py+r]
+    : [px-r, py+(Math.random()-.5)*H];
+  return {
+    x, y, angle: Math.random()*Math.PI*2, vx:0, vy:0,
+    hp: cfg.hp, maxHp: cfg.hp,
+    spd: cfg.spd, turn: cfg.turn, fdly: cfg.fdly,
+    shootTimer: cfg.fdly + Math.random()*cfg.fdly,
+    alive: true, flash: 0, id: uid++,
+  };
+}
+
+// ── WINGMEN FORMATION ─────────────────────────────────────────────────────────
+const SLOTS = [
+  { r: -72,  b:  58, tint:"#6A8858" },
+  { r:  72,  b:  58, tint:"#7A9868" },
+  { r:   0,  b: 108, tint:"#5A7848" },
+  { r:-138,  b:  95, tint:"#8A9870" },
+  { r: 138,  b:  95, tint:"#7A8860" },
+  { r: -68,  b: 158, tint:"#6A8050" },
+  { r:  68,  b: 158, tint:"#7A9058" },
+  { r:-148,  b: 155, tint:"#5A7848" },
+  { r: 148,  b: 155, tint:"#6A8858" },
+  { r:   0,  b: 205, tint:"#7A9868" },
+  { r:-115,  b: 215, tint:"#8A9070" },
+  { r: 115,  b: 215, tint:"#6A8050" },
+  { r: -58,  b: 265, tint:"#7A9860" },
+  { r:  58,  b: 265, tint:"#5A7050" },
+  { r:   0,  b: 310, tint:"#8A9870" },
+];
+
+function createWingman(slot, player) {
+  const ca=Math.cos(player.angle), sa=Math.sin(player.angle);
+  const s=SLOTS[slot];
+  return {
+    id: uid++, slot,
+    x: player.x + s.r*(-sa) + s.b*(-ca),
+    y: player.y + s.r*( ca) + s.b*(-sa),
+    angle: player.angle, vx: player.vx, vy: player.vy,
+    hp: 3, maxHp: 3, shootTimer: Math.floor(Math.random()*FIRE_CD),
+    rocketTimer: Math.floor(Math.random()*152),
+    laserFiring: false, laserAngle: 0,
+    alive: true, flash: 0, inv: 0,
+  };
+}
+function wingTarget(player, slot) {
+  const ca=Math.cos(player.angle), sa=Math.sin(player.angle);
+  const s=SLOTS[slot];
+  return { x: player.x+s.r*(-sa)+s.b*(-ca), y: player.y+s.r*(ca)+s.b*(-sa) };
+}
+
+// ── CLOUDS ────────────────────────────────────────────────────────────────────
+function genClouds() {
+  return Array.from({length:32}, ()=>({
+    wx:(Math.random()-.5)*6000, wy:(Math.random()-.5)*6000,
+    w:50+Math.random()*90, h:22+Math.random()*40,
+    par:0.15+Math.random()*0.45, op:0.35+Math.random()*0.4,
+  }));
+}
+function drawCloud(ctx, c, camX, camY) {
+  const sx=c.wx-camX*c.par+W/2, sy=c.wy-camY*c.par+H/2;
+  if (sx<-c.w*2||sx>W+c.w*2||sy<-c.h*2||sy>H+c.h*2) return;
+  ctx.globalAlpha=c.op; ctx.fillStyle="#fff";
+  ctx.beginPath(); ctx.ellipse(sx,sy,c.w,c.h,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(sx-c.w*.42,sy+c.h*.2,c.w*.6,c.h*.72,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(sx+c.w*.38,sy+c.h*.12,c.w*.52,c.h*.65,0,0,Math.PI*2); ctx.fill();
+  ctx.globalAlpha=1;
+}
+
+// ── DRAW PLANE ────────────────────────────────────────────────────────────────
+function drawPlane(ctx, x, y, angle, isPlayer, flash, tint) {
+  ctx.save(); ctx.translate(x,y); ctx.rotate(angle+Math.PI/2);
+  if (flash>0){ctx.shadowBlur=20;ctx.shadowColor="#ff4444";}
+  else if (isPlayer){ctx.shadowBlur=10;ctx.shadowColor="rgba(255,200,60,0.5)";}
+  ctx.scale(isPlayer?1.15:1.0, isPlayer?1.15:1.0);
+  const body=flash>0?"#ff7766":(tint||(isPlayer?"#8B9960":"#6A4A4A"));
+  const wing=flash>0?"#ff5544":(tint?tint+"bb":(isPlayer?"#798A52":"#5A3A3A"));
+  ctx.fillStyle="rgba(0,0,0,0.18)"; ctx.beginPath(); ctx.ellipse(2,3,22,5.5,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=wing;
+  ctx.beginPath(); ctx.ellipse(0,1,22,5.5,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0,18,11,3.5,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=body; ctx.beginPath(); ctx.ellipse(0,0,5,22,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=isPlayer?"#606A40":"#4A2A2A"; ctx.beginPath(); ctx.ellipse(0,-14,5,8,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=isPlayer?"rgba(130,210,240,0.88)":"rgba(90,130,150,0.88)";
+  ctx.beginPath(); ctx.ellipse(0,-2,3.5,5.5,0,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle=isPlayer?"#5AAAC0":"#406070"; ctx.lineWidth=0.8; ctx.stroke();
+  const pa=(Date.now()*.025)%(Math.PI*2);
+  ctx.strokeStyle="rgba(20,20,20,0.75)"; ctx.lineWidth=2.5; ctx.lineCap="round";
+  ctx.beginPath(); ctx.moveTo(Math.cos(pa)*-14,-23+Math.sin(pa)*1.5); ctx.lineTo(Math.cos(pa)*14,-23-Math.sin(pa)*1.5); ctx.stroke();
+  ctx.fillStyle=isPlayer?"#E8B800":"#CC1818"; ctx.shadowBlur=4; ctx.shadowColor=isPlayer?"#FFD700":"#FF0000";
+  ctx.beginPath(); ctx.arc(0,-23,3,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0;
+  if (isPlayer) {
+    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(-14,1,5,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#1B3A8B"; ctx.beginPath(); ctx.arc(-14,1,3.5,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#CC2020"; ctx.beginPath(); ctx.arc(-14,1,1.8,0,Math.PI*2); ctx.fill();
+  } else {
+    ctx.fillStyle="#fff"; ctx.fillRect(-12,-1.5,24,3); ctx.fillRect(-1.5,-9,3,18);
+    ctx.fillStyle="#111"; ctx.fillRect(-10,-1,20,2); ctx.fillRect(-1,-7,2,14);
+  }
+  ctx.restore();
+}
+
+// ── DRAW ROCKET ───────────────────────────────────────────────────────────────
+function drawRocket(ctx, rx, ry, angle, homing) {
+  ctx.save(); ctx.translate(rx,ry); ctx.rotate(angle+Math.PI/2);
+  ctx.shadowBlur=10; ctx.shadowColor=homing?"#FF44FF":"#FF8800";
+  ctx.fillStyle=homing?"#AA44AA":"#AA6600";
+  ctx.beginPath(); ctx.ellipse(0,0,4,12,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=homing?"#FF88FF":"#FFAA00";
+  ctx.beginPath(); ctx.moveTo(-4,-8); ctx.lineTo(0,-18); ctx.lineTo(4,-8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle=homing?"#882288":"#884400";
+  ctx.beginPath(); ctx.moveTo(-4,8); ctx.lineTo(-9,16); ctx.lineTo(-4,13); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(4,8); ctx.lineTo(9,16); ctx.lineTo(4,13); ctx.closePath(); ctx.fill();
+  ctx.fillStyle=homing?"#FF00FF":"#FF5500"; ctx.shadowBlur=14;
+  ctx.beginPath(); ctx.ellipse(0,13,3,5,0,0,Math.PI*2); ctx.fill();
+  ctx.shadowBlur=0; ctx.restore();
+}
+
+// ── EXPLOSIONS ────────────────────────────────────────────────────────────────
+function boom(parts, x, y, big) {
+  const cols=["#FF6600","#FFB800","#FF2200","#FFFF00","#FF8800","#fff","#FF4400"];
+  for (let i=0;i<(big?35:14);i++) {
+    const spd=Math.random()*(big?4.5:2.5)+0.6, a=Math.random()*Math.PI*2;
+    parts.push({x,y,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,r:Math.random()*(big?7:3)+2,life:(big?50:28)+Math.random()*20,maxLife:big?70:45,color:cols[Math.floor(Math.random()*cols.length)],smoke:false});
+  }
+  for (let i=0;i<(big?18:5);i++) {
+    const spd=Math.random()*1.2, a=Math.random()*Math.PI*2, g=50+Math.floor(Math.random()*50);
+    parts.push({x,y,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd-.4,r:Math.random()*(big?10:6)+4,life:(big?70:40)+Math.random()*25,maxLife:big?95:60,color:`rgb(${g},${g},${g})`,smoke:true});
+  }
+  sfxExplosion(big);
+}
+
+const wingmanCostFor = n => 100 + n * 25; // 1st=100g, 2nd=125g, 3rd=150g …
+
+// ════════════════════════════════════════════════════════════════════════════
+//  WEBAUDIO SOUND — all tones synthesized, zero asset files
+// ════════════════════════════════════════════════════════════════════════════
+let actx = null, masterGain = null, muted = false, noiseBuf = null;
+let laserOsc = null, laserGainNode = null, laserSub = null, laserWant = false, laserCur = 0;
+let sfxExpFrame = -99; // throttle stacked explosion sfx
+
+function initAudio() {
+  if (actx) { if (actx.state === "suspended") actx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  actx = new AC();
+  masterGain = actx.createGain();
+  masterGain.gain.value = muted ? 0 : 0.32;
+  masterGain.connect(actx.destination);
+  // pre-render a short white-noise buffer for explosions
+  noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.6, actx.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+  // persistent laser voice (two detuned saws), gated by gain
+  laserGainNode = actx.createGain(); laserGainNode.gain.value = 0; laserGainNode.connect(masterGain);
+  laserOsc = actx.createOscillator(); laserOsc.type="sawtooth"; laserOsc.frequency.value=180;
+  laserSub = actx.createOscillator(); laserSub.type="square";   laserSub.frequency.value=90;
+  const lf = actx.createBiquadFilter(); lf.type="lowpass"; lf.frequency.value=1400;
+  laserOsc.connect(lf); laserSub.connect(lf); lf.connect(laserGainNode);
+  laserOsc.start(); laserSub.start();
+}
+function applyMute() { if (masterGain) masterGain.gain.value = muted ? 0 : 0.32; }
+function tone(freq, dur, type, vol, freq2) {
+  if (!actx || muted) return;
+  const t = actx.currentTime;
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type || "square"; o.frequency.setValueAtTime(freq, t);
+  if (freq2 != null) o.frequency.exponentialRampToValueAtTime(Math.max(1,freq2), t + dur);
+  g.gain.setValueAtTime(vol || 0.2, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(masterGain); o.start(t); o.stop(t + dur + 0.02);
+}
+function sfxGun() {
+  if (!actx || muted) return;
+  const t = actx.currentTime;
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = "square"; o.frequency.setValueAtTime(760, t); o.frequency.exponentialRampToValueAtTime(220, t+0.05);
+  g.gain.setValueAtTime(0.10, t); g.gain.exponentialRampToValueAtTime(0.0001, t+0.06);
+  o.connect(g); g.connect(masterGain); o.start(t); o.stop(t+0.08);
+}
+function sfxExplosion(big) {
+  if (!actx || muted || !noiseBuf) return;
+  if (frame - sfxExpFrame < 3) return;  // avoid a wall of overlapping booms
+  sfxExpFrame = frame;
+  const t = actx.currentTime;
+  const src = actx.createBufferSource(); src.buffer = noiseBuf;
+  const f = actx.createBiquadFilter(); f.type="lowpass";
+  f.frequency.setValueAtTime(big?900:1500, t); f.frequency.exponentialRampToValueAtTime(big?120:300, t+(big?0.45:0.22));
+  const g = actx.createGain();
+  g.gain.setValueAtTime(big?0.5:0.28, t); g.gain.exponentialRampToValueAtTime(0.0001, t+(big?0.5:0.25));
+  src.connect(f); f.connect(g); g.connect(masterGain);
+  src.start(t); src.stop(t+(big?0.55:0.3));
+}
+function sfxRocket()   { tone(420, 0.28, "sawtooth", 0.16, 90); }
+function sfxHit()      { tone(150, 0.18, "square", 0.24, 60); }
+function sfxWaveClear(){ tone(523,0.12,"triangle",0.2); setTimeout(()=>tone(784,0.18,"triangle",0.2),110); }
+function sfxSave()     { tone(300,0.1,"square",0.22,600); setTimeout(()=>tone(660,0.22,"triangle",0.22),90); }
+function sfxGameOver() { tone(400,0.5,"sawtooth",0.3,70); }
+function sfxClick()    { tone(600,0.06,"square",0.16); }
+function updateLaserHum() {
+  if (!laserGainNode || !actx) return;
+  const target = (laserWant && !muted) ? 0.14 : 0;
+  laserCur += (target - laserCur) * 0.25;
+  laserGainNode.gain.setTargetAtTime(laserCur, actx.currentTime, 0.02);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  HIGH SCORE (localStorage — legal in a standalone file)
+// ════════════════════════════════════════════════════════════════════════════
+const HS_KEY = "p51_dogfight_highscore";
+function loadHigh() { try { return parseInt(localStorage.getItem(HS_KEY)) || 0; } catch(e){ return 0; } }
+function saveHigh(v){ try { localStorage.setItem(HS_KEY, String(v)); } catch(e){} }
+let highScore = loadHigh();
+
+// ════════════════════════════════════════════════════════════════════════════
+//  RUNTIME STATE + SCREEN MACHINE  (was React useState/useRef)
+// ════════════════════════════════════════════════════════════════════════════
+let game = null;               // was stateRef.current
+let rafId = null;
+let frame = 0;
+let screen = "title";          // "title" | "playing" | "shop" | "gameover"
+const mouse   = { x: W/2, y: H/2, fire: false };
+const joy     = { active:false, baseX:100, baseY:H-90, knobX:100, knobY:H-90, id:null };
+const fireBtn = { active:false, id:null };
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const el = id => document.getElementById(id);
+
+const SCREENS = { title:"screen-title", playing:"game", shop:"screen-shop", gameover:"screen-gameover" };
+function showScreen(name) {
+  screen = name;
+  for (const k in SCREENS) el(SCREENS[k]).classList.add("hidden");
+  el(SCREENS[name]).classList.remove("hidden");
+}
+
+function initState() {
+  uid = 0;
+  const cfg = waveCfg(1);
+  const enemies = [];
+  for (let i=0; i<cfg.count; i++) enemies.push(spawnEnemy(1, W/2, H/2));
+  game = {
+    player: { x:W/2, y:H/2, angle:-Math.PI/2, vx:0, vy:0, hp:100, maxHp:100, shootTimer:0, inv:0, tailTimer:0, rocketTimer:0 },
+    wingmen: [], enemies,
+    playerBullets: [], enemyBullets: [], rockets: [], particles: [],
+    clouds: genClouds(), keys: {},
+    score:0, kills:0, wave:1, weaponLevel:0, wingmenWeaponLevel:0, gold:0, wingmenReserve:0, wingmenPurchased:0,
+    waveTimer:0, waveCleared:false,
+    camX:W/2, camY:H/2, laserActive:false, saveFlash:0,
+  };
+}
+
+function start() {
+  initAudio(); sfxClick();
+  initState();
+  showScreen("playing");
+  laserWant = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(loop);
+}
+
+function handleUpgrade(choice) {
+  const s = game; if (!s) return;
+  const cost = choice === "wingman" ? wingmanCostFor(s.wingmenPurchased) : PRICES[choice];
+  if (s.gold < cost) return;
+
+  if (choice === "weapon" && s.weaponLevel < 6) {
+    s.weaponLevel++;
+  } else if (choice === "wingman") {
+    s.wingmenPurchased++;
+    const activeNow = s.wingmen.filter(w => w.alive).length;
+    if (activeNow < 3) {
+      s.wingmen.push(createWingman(activeNow, s.player));
+    } else {
+      s.wingmenReserve++;
+    }
+  } else if (choice === "heal") {
+    s.player.hp = Math.min(s.player.hp + 50, s.player.maxHp);
+    s.wingmen.forEach(w => { if (w.alive) w.hp = Math.min(w.hp + 1, w.maxHp); });
+  } else if (choice === "wingmanWeapons") {
+    s.wingmenWeaponLevel = s.weaponLevel;
+  } else { return; }
+
+  s.gold -= cost;
+  sfxClick();
+  renderShop();
+}
+
+function handleContinue() {
+  const s = game; if (!s) return;
+  sfxClick();
+  s.wave++; s.waveCleared = false; s.waveTimer = 0;
+  const cfg = waveCfg(s.wave);
+  for (let i=0; i<cfg.count; i++) s.enemies.push(spawnEnemy(s.wave, s.player.x, s.player.y));
+  showScreen("playing");
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(loop);
+}
+
+// ── SHOP RENDER (reads `game` directly — replaces the upgradeInfo snapshot) ──
+function renderShop() {
+  const s = game; if (!s) return;
+  const g = s.gold;
+  const wlv = s.weaponLevel;
+  const wwlv = s.wingmenWeaponLevel;
+  const wCount = s.wingmen.filter(w=>w.alive).length;
+  const nextWpn = wlv < 6 ? WEAPONS[wlv+1] : null;
+  const canArmWing = wCount > 0 && wwlv < wlv;
+  const playerHp = s.player.hp;
+
+  el("shop-wave").textContent = s.wave;
+  el("shop-gold").textContent = g;
+
+  const cards = [
+    {
+      tag:"WEAPONS", color:"#FFD700",
+      title: nextWpn ? nextWpn.name : "Fully Armed",
+      d1: nextWpn ? {text:`Upgrade from ${WEAPONS[wlv].name}`, color:"#6a7a8a"} : {text:"All 7 weapon tiers unlocked.", color:"#44FF88"},
+      d2: nextWpn ? {text:nextWpn.desc, color:"#8898AA"} : null,
+      cost: PRICES.weapon, buyLabel:"UPGRADE", disabled: !nextWpn, choice:"weapon",
+    },
+    {
+      tag:"WINGMAN", color:"#44AAFF",
+      title:"Recruit Wingman",
+      d1:{text:`Active: ${wCount}/3   Reserve: ${s.wingmenReserve||0}`, color:"#6a7a8a"},
+      d2:{text:"Active wingmen fight in formation and save you on death. Extra purchases go to reserve — auto-deployed when one falls.", color:"#8898AA"},
+      cost: wingmanCostFor(s.wingmenPurchased||0), buyLabel:"RECRUIT", disabled:false, choice:"wingman",
+    },
+    {
+      tag:"HULL REPAIR", color:"#44FF88",
+      title:"Field Repair",
+      d1:{text:`Hull: ${playerHp}% → ${Math.min(100, playerHp+50)}%`, color:(playerHp<40)?"#FF6644":(playerHp<70)?"#FFAA44":"#6a7a8a"},
+      d2:{text:"Restores +50% hull. Wingmen each gain +1 HP.", color:"#8898AA"},
+      cost: PRICES.heal, buyLabel:"REPAIR", disabled: playerHp >= 100, choice:"heal",
+    },
+    {
+      tag:"SQUADRON", color:"#FF88FF",
+      title: canArmWing ? "Arm the Squadron" : wCount===0 ? "No Wingmen" : "Squadron Synced",
+      d1: wCount===0 ? {text:"Recruit a wingman first.", color:"#3a4050"}
+          : canArmWing ? {text:`Sync from ${WEAPONS[wwlv].name} → ${WEAPONS[wlv].name}`, color:"#FFAAFF"}
+          : {text:`Wingmen armed with ${WEAPONS[wwlv].name}.`, color:"#44FF88"},
+      d2:{text:"Give your whole flight your current full weapon loadout.", color:"#8898AA"},
+      cost: PRICES.wingmanWeapons, buyLabel:"ARM THEM", disabled: !canArmWing, choice:"wingmanWeapons",
+    },
+  ];
+
+  const grid = el("shop-grid");
+  grid.innerHTML = "";
+  cards.forEach(c => {
+    const afford = g >= c.cost;
+    const off = c.disabled || !afford;
+    const card = document.createElement("div");
+    card.className = "card" + (off ? "" : " on");
+    card.style.borderColor = off ? "#2a3040" : c.color;
+    if (!off) card.style.boxShadow = `0 0 20px ${c.color}33`;
+
+    const tag = document.createElement("div");
+    tag.className = "tag"; tag.textContent = c.tag;
+    tag.style.color = off ? "#3a4050" : c.color;
+
+    const title = document.createElement("div");
+    title.className = "title"; title.textContent = c.title;
+    title.style.color = off ? "#3a4050" : "#FFE080";
+
+    const bodyDiv = document.createElement("div");
+    bodyDiv.className = "body";
+    const d1 = document.createElement("div");
+    d1.className = "d1"; d1.textContent = c.d1.text;
+    d1.style.color = off ? "#252e40" : (c.d1.color || "#8898AA");
+    bodyDiv.appendChild(d1);
+    if (c.d2) {
+      const d2 = document.createElement("div");
+      d2.className = "d2"; d2.textContent = c.d2.text;
+      d2.style.color = off ? "#252e40" : (c.d2.color || "#6a7a8a");
+      bodyDiv.appendChild(d2);
+    }
+
+    const btn = document.createElement("button");
+    btn.textContent = c.disabled ? c.buyLabel : !afford ? `need ${c.cost-g}g more` : `${c.buyLabel}  ${c.cost}g`;
+    if (!off) {
+      btn.style.background = `linear-gradient(135deg,${c.color}88,${c.color})`;
+      btn.style.color = "#fff";
+      btn.style.borderColor = c.color;
+      btn.style.cursor = "pointer";
+      btn.style.boxShadow = `0 2px 12px ${c.color}55`;
+      btn.addEventListener("click", () => handleUpgrade(c.choice));
+    } else {
+      btn.disabled = true;
+    }
+
+    card.appendChild(tag); card.appendChild(title); card.appendChild(bodyDiv); card.appendChild(btn);
+    grid.appendChild(card);
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  INPUT (attached once; ported verbatim from the JSX effect)
+// ════════════════════════════════════════════════════════════════════════════
+const onKey = e => {
+  if (e.code === "KeyM" && e.type === "keydown") { muted = !muted; applyMute(); return; }
+  if (game) game.keys[e.code] = e.type === "keydown";
+  if (screen === "playing" && e.type==="keydown" && ["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)) e.preventDefault();
+};
+window.addEventListener("keydown", onKey);
+window.addEventListener("keyup", onKey);
+
+const onMouseMove = e => {
+  const r = canvas.getBoundingClientRect(), sx = W/r.width, sy = H/r.height;
+  mouse.x = (e.clientX - r.left) * sx;
+  mouse.y = (e.clientY - r.top)  * sy;
+};
+const onMouseDown = e => { e.preventDefault(); mouse.fire = true; };
+const onMouseUp   = () => { mouse.fire = false; };
+canvas.addEventListener("mousemove",  onMouseMove);
+canvas.addEventListener("mousedown",  onMouseDown);
+canvas.addEventListener("mouseup",    onMouseUp);
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+// ── TOUCH / MOBILE CONTROLS ──
+const toCanvas = t => {
+  const r = canvas.getBoundingClientRect();
+  return { x:(t.clientX-r.left)*(W/r.width), y:(t.clientY-r.top)*(H/r.height) };
+};
+const JOY_R = 60, FB_X = W-82, FB_Y = H-82, FB_R = 54;
+
+const onTouchStart = e => {
+  e.preventDefault();
+  Array.from(e.changedTouches).forEach(t => {
+    const { x, y } = toCanvas(t);
+    const onFireBtn = Math.hypot(x - FB_X, y - FB_Y) < FB_R + 20;
+    if (!onFireBtn && x < W * 0.55) {
+      joy.active=true; joy.baseX=x; joy.baseY=y; joy.knobX=x; joy.knobY=y; joy.id=t.identifier;
+      mouse.x = W/2; mouse.y = H/2;
+    } else {
+      fireBtn.active=true; fireBtn.id=t.identifier;
+      mouse.fire = true;
+    }
+  });
+};
+const onTouchMove = e => {
+  e.preventDefault();
+  Array.from(e.changedTouches).forEach(t => {
+    if (t.identifier !== joy.id) return;
+    const { x, y } = toCanvas(t);
+    const dx = x - joy.baseX, dy = y - joy.baseY;
+    const d  = Math.hypot(dx, dy), cl = Math.min(d, JOY_R);
+    const nx = d > 0 ? dx/d : 0, ny2 = d > 0 ? dy/d : 0;
+    joy.knobX = joy.baseX + nx * cl;
+    joy.knobY = joy.baseY + ny2 * cl;
+    const pct = cl / JOY_R;
+    mouse.x = W/2 + nx  * pct * (W * 0.46);
+    mouse.y = H/2 + ny2 * pct * (H * 0.43);
+  });
+};
+const onTouchEnd = e => {
+  e.preventDefault();
+  Array.from(e.changedTouches).forEach(t => {
+    if (t.identifier === joy.id) {
+      joy.active=false; joy.id=null;
+      mouse.x = W/2; mouse.y = H/2;
+    }
+    if (t.identifier === fireBtn.id) {
+      fireBtn.active=false; fireBtn.id=null;
+      mouse.fire = false;
+    }
+  });
+};
+canvas.addEventListener("touchstart", onTouchStart, { passive:false });
+canvas.addEventListener("touchmove",  onTouchMove,  { passive:false });
+canvas.addEventListener("touchend",   onTouchEnd,   { passive:false });
+
+// ════════════════════════════════════════════════════════════════════════════
+//  MAIN LOOP  (ported verbatim; transitions rewritten to vanilla screen calls)
+// ════════════════════════════════════════════════════════════════════════════
+function loop() {
+  const s = game; if (!s) return;
+  frame++;
+  const p = s.player;
+
+  // ── CONTROLS (mouse primary, keyboard fallback) ──
+  const mx = mouse.x, my = mouse.y;
+  const targetAngle = Math.atan2(my - H/2, mx - W/2);
+  p.angle += clamp(norm(targetAngle - p.angle), -TURN * 2.4, TURN * 2.4);
+  if (s.keys["ArrowLeft"]||s.keys["KeyA"]) p.angle -= TURN * 0.6;
+  if (s.keys["ArrowRight"]||s.keys["KeyD"]) p.angle += TURN * 0.6;
+
+  const md = Math.hypot(mx - W/2, my - H/2);
+  const autoThrust = Math.max(0, (md - 40) / 140);
+  if (autoThrust > 0 || s.keys["ArrowUp"] || s.keys["KeyW"]) {
+    const t = Math.max(autoThrust, (s.keys["ArrowUp"]||s.keys["KeyW"]) ? 1 : 0);
+    p.vx += Math.cos(p.angle) * 0.28 * Math.max(t, 0.25);
+    p.vy += Math.sin(p.angle) * 0.28 * Math.max(t, 0.25);
+  }
+  if (s.keys["ArrowDown"]||s.keys["KeyS"]) { p.vx *= .90; p.vy *= .90; }
+  const spd = Math.hypot(p.vx, p.vy);
+  if (spd > MAX_SPD) { p.vx = p.vx/spd*MAX_SPD; p.vy = p.vy/spd*MAX_SPD; }
+  p.vx *= .974; p.vy *= .974; p.x += p.vx; p.y += p.vy;
+  s.camX += (p.x - s.camX) * .08;
+  s.camY += (p.y - s.camY) * .08;
+
+  const firing = s.keys["Space"] || s.keys["KeyZ"] || mouse.fire;
+  const lv = s.weaponLevel;
+
+  // ── LASER (lv 6) ──
+  if (lv >= 6 && firing) {
+    s.laserActive = true;
+    const lx2 = p.x+Math.cos(p.angle)*540, ly2 = p.y+Math.sin(p.angle)*540;
+    s.enemies.forEach(e => {
+      if (!e.alive) return;
+      if (ptLineDist(e.x, e.y, p.x, p.y, lx2, ly2) < 22) {
+        e.hp -= 0.20; e.flash = Math.max(e.flash, 4);
+        if (e.hp <= 0) { e.alive=false; boom(s.particles,e.x,e.y,true); s.score+=150; s.kills++; }
+      }
+    });
+  } else { s.laserActive = false; }
+
+  // ── MACHINE GUNS (all levels — stacks with laser) ──
+  if (p.shootTimer > 0) p.shootTimer--;
+  if (firing && p.shootTimer===0) {
+    p.shootTimer = FIRE_CD;
+    const guns  = lv >= 1 ? [-10,-3.5,3.5,10] : [-9,9];
+    const sprds = lv >= 3 ? [-0.14,0,0.14] : [0];
+    guns.forEach(off => {
+      const ox=Math.cos(p.angle+Math.PI/2)*off, oy=Math.sin(p.angle+Math.PI/2)*off;
+      sprds.forEach(sp => {
+        const a=p.angle+sp;
+        s.playerBullets.push({x:p.x+ox,y:p.y+oy,sx:p.x+ox,sy:p.y+oy,vx:Math.cos(a)*BULLET_SPD+p.vx,vy:Math.sin(a)*BULLET_SPD+p.vy,life:54});
+      });
+    });
+    sfxGun();
+  }
+
+  // ── TAIL GUNNER (lv 2+) — auto-aims at nearest enemy ──
+  if (lv >= 2) {
+    p.tailTimer++;
+    if (p.tailTimer >= 36) {
+      p.tailTimer = 0;
+      const liveE = s.enemies.filter(e => e.alive);
+      let tailAng = p.angle + Math.PI;
+      if (liveE.length) {
+        const near = liveE.reduce((b, e) => dist(p,e) < dist(p,b) ? e : b, liveE[0]);
+        tailAng = ang2(p, near);
+      }
+      s.playerBullets.push({x:p.x, y:p.y, sx:p.x, sy:p.y, vx:Math.cos(tailAng)*BULLET_SPD+p.vx, vy:Math.sin(tailAng)*BULLET_SPD+p.vy, life:55, tail:true});
+    }
+  }
+
+  // ── ROCKETS (lv 4+) ──
+  if (lv >= 4) {
+    p.rocketTimer++;
+    if (p.rocketTimer >= 152) {
+      p.rocketTimer = 0;
+      const homing = lv >= 5;
+      s.rockets.push({x:p.x+Math.cos(p.angle)*22,y:p.y+Math.sin(p.angle)*22,vx:Math.cos(p.angle)*5.5+p.vx,vy:Math.sin(p.angle)*5.5+p.vy,angle:p.angle,life:160,homing});
+      sfxRocket();
+    }
+  }
+
+  // ── WINGMEN ──
+  s.wingmen.forEach(w => {
+    if (!w.alive) return;
+    if (w.inv>0) w.inv--; if (w.flash>0) w.flash--;
+
+    const tgt = wingTarget(p, w.slot);
+    const dx=tgt.x-w.x, dy=tgt.y-w.y, dd=Math.hypot(dx,dy);
+    const fspd = clamp(dd*.06+.5, 0, MAX_SPD+2);
+    if (dd>4) { w.vx += (dx/dd)*.38; w.vy += (dy/dd)*.38; }
+    const ws=Math.hypot(w.vx,w.vy);
+    if (ws>fspd){w.vx=w.vx/ws*fspd;w.vy=w.vy/ws*fspd;}
+    w.vx*=.96; w.vy*=.96; w.x+=w.vx; w.y+=w.vy;
+    w.angle += norm(p.angle - w.angle) * .09;
+
+    const live = s.enemies.filter(e=>e.alive);
+    const near = live.length ? live.reduce((b,e)=>dist(w,e)<dist(w,b)?e:b,live[0]) : null;
+    const inRange = near && dist(w,near) < 420;
+    const sa = near ? ang2(w,near) : w.angle;
+    const wlv = s.wingmenWeaponLevel;
+    w.laserFiring = false;
+
+    if (w.shootTimer > 0) { w.shootTimer--; }
+    else if (inRange) {
+      w.shootTimer = FIRE_CD;
+      const guns   = wlv >= 1 ? [-10,-3.5,3.5,10] : [-9,9];
+      const spreads = wlv >= 3 ? [-0.14,0,0.14] : [0];
+      guns.forEach(off => {
+        const ox=Math.cos(sa+Math.PI/2)*off, oy=Math.sin(sa+Math.PI/2)*off;
+        spreads.forEach(sp => {
+          const a=sa+sp;
+          s.playerBullets.push({x:w.x+ox,y:w.y+oy,sx:w.x+ox,sy:w.y+oy,vx:Math.cos(a)*BULLET_SPD+w.vx,vy:Math.sin(a)*BULLET_SPD+w.vy,life:52});
+        });
+      });
+    }
+
+    w.rocketTimer = (w.rocketTimer || 0) + 1;
+    if (wlv >= 4 && w.rocketTimer >= 152 && inRange) {
+      w.rocketTimer = 0;
+      s.rockets.push({x:w.x+Math.cos(sa)*18,y:w.y+Math.sin(sa)*18,vx:Math.cos(sa)*5.5+w.vx,vy:Math.sin(sa)*5.5+w.vy,angle:sa,life:160,homing:wlv>=5});
+    }
+
+    if (wlv >= 6 && inRange) {
+      w.laserFiring = true;
+      w.laserAngle  = sa;
+      const lx2=w.x+Math.cos(sa)*540, ly2=w.y+Math.sin(sa)*540;
+      s.enemies.forEach(e => {
+        if (!e.alive) return;
+        if (ptLineDist(e.x,e.y,w.x,w.y,lx2,ly2) < 22) {
+          e.hp -= 0.20; e.flash = Math.max(e.flash, 4);
+          if (e.hp <= 0) { e.alive=false; boom(s.particles,e.x,e.y,true); s.score+=150; s.kills++; }
+        }
+      });
+    }
+  });
+
+  // ── ROCKETS UPDATE ──
+  s.rockets.forEach(r => {
+    if (r.homing) {
+      const live=s.enemies.filter(e=>e.alive);
+      if (live.length) {
+        const tgt=live.reduce((b,e)=>dist(r,e)<dist(r,b)?e:b,live[0]);
+        const ta=ang2(r,tgt), da=norm(ta-r.angle);
+        r.angle += clamp(da,-.08,.08);
+        r.vx+=Math.cos(r.angle)*.45; r.vy+=Math.sin(r.angle)*.45;
+        const rs=Math.hypot(r.vx,r.vy); if(rs>7.5){r.vx=r.vx/rs*7.5;r.vy=r.vy/rs*7.5;}
+      }
+    }
+    r.x+=r.vx; r.y+=r.vy; r.life--;
+    if (Math.random()<.65) s.particles.push({x:r.x,y:r.y,vx:(Math.random()-.5)*.8,vy:(Math.random()-.5)*.8-.3,r:4+Math.random()*3,life:22,maxLife:28,color:"rgba(160,150,140,0.75)",smoke:true});
+  });
+  s.rockets = s.rockets.filter(r => {
+    if (r.life<=0) return false;
+    for (const e of s.enemies) {
+      if (!e.alive) continue;
+      if (dist(r,e)<32) {
+        boom(s.particles,r.x,r.y,true);
+        s.enemies.forEach(o=>{if(!o.alive)return;const dd=dist(r,{x:o.x,y:o.y});if(dd<88){o.hp-=Math.ceil(2.5*(1-dd/88));o.flash=10;if(o.hp<=0){o.alive=false;boom(s.particles,o.x,o.y,true);s.score+=120;s.kills++;}}});
+        return false;
+      }
+    }
+    return true;
+  });
+
+  // ── ENEMY AI ──
+  s.enemies.forEach(e => {
+    if (!e.alive) return;
+    const lx=p.x+p.vx*18, ly=p.y+p.vy*18;
+    const ta=ang2(e,{x:lx,y:ly}), da=norm(ta-e.angle);
+    e.angle += clamp(da,-e.turn,e.turn);
+    const d=dist(e,p), thrust=d>130?1:d<65?.25:.65;
+    e.vx+=Math.cos(e.angle)*.22*thrust; e.vy+=Math.sin(e.angle)*.22*thrust;
+    const es=Math.hypot(e.vx,e.vy);
+    if(es>e.spd){e.vx=e.vx/es*e.spd;e.vy=e.vy/es*e.spd;}
+    e.vx*=.972; e.vy*=.972; e.x+=e.vx; e.y+=e.vy;
+    e.shootTimer--;
+    if (e.shootTimer<=0) {
+      const aa=ang2(e,p), diff=Math.abs(norm(aa-e.angle));
+      if (diff<.22&&d<340) {
+        e.shootTimer=e.fdly+Math.random()*e.fdly;
+        for(let b=0;b<3;b++){setTimeout(()=>{if(game!==s||!e.alive)return;const bvx=Math.cos(e.angle)*7.2+e.vx,bvy=Math.sin(e.angle)*7.2+e.vy;s.enemyBullets.push({x:e.x+Math.cos(e.angle)*22+bvx,y:e.y+Math.sin(e.angle)*22+bvy,sx:e.x+Math.cos(e.angle)*22,sy:e.y+Math.sin(e.angle)*22,vx:bvx,vy:bvy,life:48});},b*85);}
+      } else { e.shootTimer=12; }
+    }
+    if (e.flash>0) e.flash--;
+  });
+
+  // ── BULLETS ──
+  s.playerBullets.forEach(b=>{b.sx=b.x;b.sy=b.y;b.x+=b.vx;b.y+=b.vy;b.life--;});
+  s.enemyBullets.forEach(b=>{b.sx=b.x;b.sy=b.y;b.x+=b.vx;b.y+=b.vy;b.life--;});
+  s.playerBullets=s.playerBullets.filter(b=>b.life>0);
+  s.enemyBullets=s.enemyBullets.filter(b=>b.life>0);
+
+  // Player bullets vs enemies
+  s.playerBullets=s.playerBullets.filter(b=>{
+    for (const e of s.enemies){
+      if(!e.alive)continue;
+      if(dist(b,e)<20){e.hp--;e.flash=10;if(e.hp<=0){e.alive=false;boom(s.particles,e.x,e.y,true);s.score+=100;s.kills++;}else boom(s.particles,b.x,b.y,false);return false;}
+    }return true;
+  });
+
+  // Enemy bullets vs player
+  if (p.inv<=0){
+    s.enemyBullets=s.enemyBullets.filter(b=>{
+      if(dist(b,p)<18){p.hp-=10;p.inv=50;boom(s.particles,b.x,b.y,false);sfxHit();return false;}return true;
+    });
+  } else p.inv--;
+
+  // Wingmen are indestructible — they serve as extra lives only
+
+  // ── PARTICLES ──
+  s.particles.forEach(pt=>{pt.x+=pt.vx;pt.y+=pt.vy;pt.vx*=.955;pt.vy*=.955;pt.life--;});
+  s.particles=s.particles.filter(pt=>pt.life>0);
+
+  // ── WAVE CHECK ──
+  const alive=s.enemies.filter(e=>e.alive);
+  if (alive.length===0 && !s.waveCleared) {
+    s.waveTimer++;
+    if (s.waveTimer>80) {
+      s.waveCleared=true;
+      s.score += s.wave*80;
+      s.gold  += 100 + s.wave*20;
+      sfxWaveClear();
+      laserWant = false; updateLaserHum();
+      renderShop();
+      showScreen("shop");
+      rafId = null;
+      return;
+    }
+  }
+  if (p.hp <= 0) {
+    const liveWings = s.wingmen.filter(w => w.alive);
+    if (liveWings.length > 0 || s.wingmenReserve > 0) {
+      if (liveWings.length > 0) {
+        const hero = liveWings[liveWings.length - 1];
+        hero.alive = false;
+        boom(s.particles, hero.x, hero.y, true);
+        if (s.wingmenReserve > 0) {
+          s.wingmenReserve--;
+          const aliveAfter = s.wingmen.filter(w => w.alive).length;
+          s.wingmen.push(createWingman(Math.min(aliveAfter, 2), s.player));
+        }
+      } else {
+        s.wingmenReserve--;
+      }
+      p.hp = 100; p.inv = 160;
+      s.saveFlash = 200;
+      sfxSave();
+    } else {
+      boom(s.particles, p.x, p.y, true);
+      sfxGameOver();
+      laserWant = false; updateLaserHum();
+      const sc = s.score;
+      el("final-score").textContent = sc;
+      const goBest = el("go-best");
+      if (sc > highScore) {
+        highScore = sc; saveHigh(highScore);
+        goBest.textContent = "★ NEW RECORD! ★";
+        goBest.classList.add("record");
+      } else {
+        goBest.textContent = "BEST  " + highScore;
+        goBest.classList.remove("record");
+      }
+      el("title-best").textContent = highScore;
+      showScreen("gameover");
+      rafId = null;
+      return;
+    }
+  }
+
+  // ── DRAW SKY ──
+  const sky=ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,"#060d1f"); sky.addColorStop(.38,"#0f2255"); sky.addColorStop(.72,"#b05820"); sky.addColorStop(1,"#d07030");
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+  const sg=ctx.createRadialGradient(W*.72,H*.85,0,W*.72,H*.85,140);
+  sg.addColorStop(0,"rgba(255,230,100,0.3)"); sg.addColorStop(1,"transparent");
+  ctx.fillStyle=sg; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="rgba(255,225,70,0.9)"; ctx.shadowBlur=30; ctx.shadowColor="#FFD040";
+  ctx.beginPath(); ctx.arc(W*.72,H*.88,26,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0;
+  const hz=ctx.createLinearGradient(0,H*.6,0,H);
+  hz.addColorStop(0,"transparent"); hz.addColorStop(1,"rgba(200,120,40,0.18)");
+  ctx.fillStyle=hz; ctx.fillRect(0,0,W,H);
+  s.clouds.forEach(c=>drawCloud(ctx,c,s.camX,s.camY));
+
+  const wx=o=>o.x-s.camX+W/2, wy=o=>o.y-s.camY+H/2;
+
+  // ── LASER BEAM ──
+  if (s.laserActive) {
+    const lx2=p.x+Math.cos(p.angle)*540, ly2=p.y+Math.sin(p.angle)*540;
+    ctx.save();
+    ctx.shadowBlur=24; ctx.shadowColor="#00FFFF";
+    ctx.strokeStyle="rgba(0,255,255,0.88)"; ctx.lineWidth=6; ctx.lineCap="round";
+    ctx.beginPath(); ctx.moveTo(wx(p),wy(p)); ctx.lineTo(wx({x:lx2,y:ly2}),wy({x:lx2,y:ly2})); ctx.stroke();
+    ctx.strokeStyle="rgba(200,255,255,0.95)"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(wx(p),wy(p)); ctx.lineTo(wx({x:lx2,y:ly2}),wy({x:lx2,y:ly2})); ctx.stroke();
+    ctx.restore();
+  }
+
+  // ── PARTICLES ──
+  s.particles.forEach(pt=>{
+    const a=pt.life/pt.maxLife; ctx.globalAlpha=a; ctx.fillStyle=pt.color;
+    if(!pt.smoke){ctx.shadowBlur=6;ctx.shadowColor=pt.color;}
+    ctx.beginPath(); ctx.arc(wx(pt),wy(pt),pt.r*(pt.smoke?1:a)+.5,0,Math.PI*2); ctx.fill();
+    ctx.shadowBlur=0; ctx.globalAlpha=1;
+  });
+
+  // ── ENEMY BULLETS ──
+  s.enemyBullets.forEach(b=>{
+    ctx.save(); ctx.strokeStyle="rgba(255,80,60,0.92)"; ctx.lineWidth=2.2; ctx.lineCap="round";
+    ctx.shadowBlur=8; ctx.shadowColor="#FF4422";
+    ctx.beginPath(); ctx.moveTo(wx({x:b.sx,y:b.sy}),wy({x:b.sx,y:b.sy})); ctx.lineTo(wx(b),wy(b)); ctx.stroke();
+    ctx.fillStyle="#FF9977"; ctx.beginPath(); ctx.arc(wx(b),wy(b),2.8,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  });
+
+  // ── PLAYER BULLETS ──
+  s.playerBullets.forEach(b=>{
+    const isTail=b.tail;
+    ctx.save();
+    ctx.strokeStyle=isTail?"rgba(255,140,50,0.9)":"rgba(255,240,80,0.92)";
+    ctx.lineWidth=2.2; ctx.lineCap="round";
+    ctx.shadowBlur=8; ctx.shadowColor=isTail?"#FF8000":"#FFD700";
+    ctx.beginPath(); ctx.moveTo(wx({x:b.sx,y:b.sy}),wy({x:b.sx,y:b.sy})); ctx.lineTo(wx(b),wy(b)); ctx.stroke();
+    ctx.fillStyle=isTail?"#FFCC88":"#FFFFA0";
+    ctx.beginPath(); ctx.arc(wx(b),wy(b),2.8,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  });
+
+  // ── ROCKETS ──
+  s.rockets.forEach(r=>drawRocket(ctx,wx(r),wy(r),r.angle,r.homing));
+
+  // ── ENEMIES ──
+  s.enemies.forEach(e=>{
+    if(!e.alive)return;
+    drawPlane(ctx,wx(e),wy(e),e.angle,false,e.flash,null);
+    if(e.hp<e.maxHp){
+      ctx.fillStyle="rgba(0,0,0,0.55)"; ctx.fillRect(wx(e)-16,wy(e)-30,32,5);
+      ctx.fillStyle="#ff3333"; ctx.fillRect(wx(e)-16,wy(e)-30,32*(e.hp/e.maxHp),5);
+    }
+  });
+
+  // ── WINGMAN LASERS ──
+  s.wingmen.forEach(w=>{
+    if(!w.alive||!w.laserFiring)return;
+    const lx2=w.x+Math.cos(w.laserAngle)*540, ly2=w.y+Math.sin(w.laserAngle)*540;
+    ctx.save();
+    ctx.shadowBlur=22; ctx.shadowColor="#FF44FF";
+    ctx.strokeStyle="rgba(255,80,255,0.88)"; ctx.lineWidth=5; ctx.lineCap="round";
+    ctx.beginPath(); ctx.moveTo(wx(w),wy(w)); ctx.lineTo(wx({x:lx2,y:ly2}),wy({x:lx2,y:ly2})); ctx.stroke();
+    ctx.strokeStyle="rgba(255,210,255,0.95)"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(wx(w),wy(w)); ctx.lineTo(wx({x:lx2,y:ly2}),wy({x:lx2,y:ly2})); ctx.stroke();
+    ctx.restore();
+  });
+
+  // ── WINGMEN ──
+  s.wingmen.forEach(w=>{
+    if(!w.alive)return;
+    const slotInfo=SLOTS[w.slot];
+    if(w.inv<=0||Math.floor(frame/4)%2===0) drawPlane(ctx,wx(w),wy(w),w.angle,false,w.flash,slotInfo.tint);
+  });
+
+  // ── PLAYER ──
+  if(p.inv<=0||Math.floor(frame/4)%2===0) drawPlane(ctx,wx(p),wy(p),p.angle,true,0,null);
+
+  // ── OFF-SCREEN ARROWS ──
+  s.enemies.filter(e=>e.alive).forEach(e=>{
+    const sx2=wx(e), sy2=wy(e);
+    if(sx2>=-10&&sx2<=W+10&&sy2>=-10&&sy2<=H+10)return;
+    const ax=clamp(sx2,18,W-18), ay=clamp(sy2,18,H-18);
+    const dir=ang2({x:W/2,y:H/2},{x:sx2,y:sy2});
+    ctx.save(); ctx.translate(ax,ay); ctx.rotate(dir);
+    ctx.fillStyle="rgba(255,70,70,0.85)"; ctx.shadowBlur=4; ctx.shadowColor="#ff0000";
+    ctx.beginPath(); ctx.moveTo(0,-11); ctx.lineTo(-5,3); ctx.lineTo(5,3); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  });
+
+  // ── HUD ──
+  ctx.shadowBlur=0;
+  // HP bar
+  ctx.fillStyle="rgba(0,0,0,0.6)";
+  ctx.beginPath(); ctx.roundRect(12,H-42,172,30,5); ctx.fill();
+  const hpP=Math.max(0,p.hp/p.maxHp);
+  if(hpP<.25){ctx.shadowBlur=10;ctx.shadowColor="#FF0000";}
+  ctx.fillStyle=hpP>.5?"#44EE44":hpP>.25?"#DDAA00":"#FF3333";
+  ctx.beginPath(); ctx.roundRect(14,H-40,168*hpP,26,4); ctx.fill();
+  ctx.shadowBlur=0;
+  ctx.fillStyle="#fff"; ctx.font="bold 12px 'Courier New'";
+  ctx.fillText(`HULL  ${Math.max(0,Math.round(p.hp))}%`,20,H-22);
+
+  // Weapon badge
+  ctx.fillStyle="rgba(0,0,0,0.58)";
+  ctx.beginPath(); ctx.roundRect(12,8,168,30,5); ctx.fill();
+  ctx.fillStyle="#FFD700"; ctx.font="bold 11px 'Courier New'";
+  ctx.fillText(WEAPONS[s.weaponLevel].tag, 18, 28);
+
+  // Kills/Score
+  ctx.fillStyle="rgba(0,0,0,0.58)";
+  ctx.beginPath(); ctx.roundRect(W-182,8,170,74,6); ctx.fill();
+  ctx.font="bold 13px 'Courier New'";
+  ctx.fillStyle="#FFD700"; ctx.fillText(`SCORE  ${s.score}`,W-174,28);
+  ctx.fillStyle="#aaddff"; ctx.fillText(`WAVE   ${s.wave}`,W-174,46);
+  ctx.fillStyle="#ffaaaa"; ctx.fillText(`BOGEYS ${alive.length}`,W-174,64);
+
+  // Wingmen — active ✈ icons + reserve count
+  const liveW = s.wingmen.filter(w=>w.alive);
+  const totalWing = liveW.length + (s.wingmenReserve||0);
+  if (totalWing > 0) {
+    const resW = s.wingmenReserve > 0 ? 52 : 0;
+    ctx.fillStyle="rgba(0,0,0,0.55)";
+    ctx.beginPath(); ctx.roundRect(190,8,liveW.length*36+68+resW,32,5); ctx.fill();
+    ctx.font="bold 10px 'Courier New'"; ctx.fillStyle="#88CC66";
+    ctx.fillText("LIVES:",196,28);
+    liveW.forEach((_,wi)=>{
+      ctx.font="18px sans-serif"; ctx.fillStyle="#88EE66";
+      ctx.fillText("✈",248+wi*34,28);
+    });
+    if (s.wingmenReserve > 0) {
+      ctx.fillStyle="rgba(136,238,102,0.55)"; ctx.font="bold 12px 'Courier New'";
+      ctx.fillText(`+${s.wingmenReserve}`,252+liveW.length*34,28);
+    }
+  }
+
+  // Mute indicator
+  if (muted) {
+    ctx.fillStyle="rgba(0,0,0,0.55)";
+    ctx.beginPath(); ctx.roundRect(W-182,86,84,24,5); ctx.fill();
+    ctx.fillStyle="#FF8888"; ctx.font="bold 11px 'Courier New'";
+    ctx.fillText("🔇 MUTED",W-174,103);
+  }
+
+  // Wave clear flash
+  if (alive.length===0&&s.waveTimer>5&&s.waveTimer<80) {
+    const al=Math.sin((s.waveTimer/80)*Math.PI);
+    ctx.globalAlpha=al*.85; ctx.fillStyle="#000";
+    ctx.beginPath(); ctx.roundRect(W/2-140,H/2-28,280,52,8); ctx.fill();
+    ctx.globalAlpha=al; ctx.fillStyle="#FFD700"; ctx.font="bold 24px 'Courier New'"; ctx.textAlign="center";
+    ctx.fillText(`WAVE ${s.wave} CLEARED!`,W/2,H/2+8); ctx.textAlign="left"; ctx.globalAlpha=1;
+  }
+
+  // Wingman-saved notification
+  if (s.saveFlash > 0) {
+    s.saveFlash--;
+    const fade = Math.min(s.saveFlash/30, 1) * Math.min((200-s.saveFlash)/20, 1);
+    ctx.globalAlpha = fade * 0.92;
+    ctx.fillStyle = "#000";
+    ctx.beginPath(); ctx.roundRect(W/2-175, H/2-36, 350, 66, 8); ctx.fill();
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = "#FF5544"; ctx.font = "bold 18px 'Courier New'"; ctx.textAlign = "center";
+    ctx.fillText("WINGMAN KIA — COVERING YOUR ESCAPE", W/2, H/2-8);
+    ctx.fillStyle = "#88EE66"; ctx.font = "bold 14px 'Courier New'";
+    ctx.fillText("Hull restored — fly on, pilot!", W/2, H/2+22);
+    ctx.textAlign = "left"; ctx.globalAlpha = 1;
+  }
+
+  // ── LASER HUM (audio) — driven by whether the player's beam is active ──
+  laserWant = s.laserActive;
+  updateLaserHum();
+
+  // ── MOBILE CONTROLS ──
+  const FB_X2 = W-82, FB_Y2 = H-82, JR = 60;
+
+  if (joy.active) {
+    ctx.globalAlpha = 0.22; ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(joy.baseX, joy.baseY, JR, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 0.55; ctx.strokeStyle = "rgba(255,255,255,0.65)"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(joy.baseX, joy.baseY, JR, 0, Math.PI*2); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,215,0,0.45)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(joy.baseX, joy.baseY); ctx.lineTo(joy.knobX, joy.knobY); ctx.stroke();
+    ctx.globalAlpha = 0.88; ctx.fillStyle = "#FFD060";
+    ctx.shadowBlur = 16; ctx.shadowColor = "#FFD700";
+    ctx.beginPath(); ctx.arc(joy.knobX, joy.knobY, 27, 0, Math.PI*2); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(joy.knobX, joy.knobY, 27, 0, Math.PI*2); ctx.stroke();
+  } else {
+    ctx.globalAlpha = 0.14; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.setLineDash([4,6]);
+    ctx.beginPath(); ctx.arc(95, H-88, JR, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(95, H-88, 23, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 0.20; ctx.font = "bold 9px 'Courier New'"; ctx.textAlign = "center";
+    ctx.fillText("JOYSTICK", 95, H-58); ctx.textAlign = "left";
+  }
+
+  // Fire button
+  ctx.globalAlpha = fireBtn.active ? 0.92 : 0.42;
+  ctx.fillStyle = fireBtn.active ? "#FF2020" : "#FF5555";
+  ctx.shadowBlur = fireBtn.active ? 24 : 8; ctx.shadowColor = "#FF1010";
+  ctx.beginPath(); ctx.arc(FB_X2, FB_Y2, 54, 0, Math.PI*2); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(255,170,170,0.7)"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(FB_X2, FB_Y2, 54, 0, Math.PI*2); ctx.stroke();
+  ctx.globalAlpha = fireBtn.active ? 1 : 0.65;
+  ctx.fillStyle = "#fff"; ctx.font = "bold 17px 'Courier New'"; ctx.textAlign = "center";
+  ctx.fillText("FIRE", FB_X2, FB_Y2 + 5);
+  ctx.fillStyle = "rgba(255,200,200,0.8)"; ctx.font = "bold 9px 'Courier New'";
+  ctx.fillText(WEAPONS[s.weaponLevel].tag, FB_X2, FB_Y2 + 22);
+  ctx.textAlign = "left"; ctx.globalAlpha = 1;
+
+  rafId = requestAnimationFrame(loop);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  WIRE UP UI + BOOT
+// ════════════════════════════════════════════════════════════════════════════
+el("btn-start").addEventListener("click", start);
+el("btn-continue").addEventListener("click", handleContinue);
+el("btn-retry").addEventListener("click", start);
+el("btn-menu").addEventListener("click", () => { sfxClick(); showScreen("title"); });
+
+el("title-best").textContent = highScore;
+showScreen("title");
+</script>
+</body>
+<!-- CHANGELOG
+  v1.0 (2026-05-15): Initial release. Rotate+thrust flight model, wave enemies, particle explosions, parallax clouds.
+  v1.1 (2026-05-15): Fixed camera lerp targeting p.x-W/2 instead of p.x (player pinned to bottom-right). Enemies now spawn relative to player world position.
+  v2.0 (2026-05-15): Major: gradual wave difficulty ramp, between-wave upgrade screen, 7 stacking weapon tiers (quad guns -> tail gunner -> spread -> rockets -> homing -> laser), wingmen system.
+  v2.1 (2026-05-15): Added third reward option (Field Repair, +50% hull). Enemy start speed dropped 0.45 with steeper per-wave ramp.
+  v2.2 (2026-05-15): Wingmen made indestructible and consumed as extra lives on player death. Tail gunner auto-aims. Mouse aim + click-to-fire added.
+  v2.3 (2026-05-15): Removed lv<6 gate so machine guns keep firing alongside laser (weapons now fully stack).
+  v2.4 (2026-05-15): Mobile support: floating left-side joystick + right-side FIRE button, drawn on canvas.
+  v2.5 (2026-05-15): Added 'Arm the Squadron' reward: wingmen inherit player's full weapon loadout.
+  v2.6 (2026-05-15): Wingmen fire rate matched to player (FIRE_CD). Fixed broken wingman laser (now uses ptLineDist). Magenta beam to distinguish from player cyan.
+  v3.0 (2026-07-11): Major: replaced one-per-wave rewards with gold-based ARMAMENTS SHOP. Multiple purchases per wave, unspent gold carries over. Wingman cap removed.
+  v3.1 (2026-07-11): Active wingmen capped at 3; extra purchases go to a reserve pool that auto-deploys when a frontline wingman is consumed.
+  v3.2 (2026-07-11): Wingman cost now scales: 100g + 25g per prior purchase.
+  v4.0 (2026-07-11): Ported from React JSX artifact to a single-file standalone HTML game (no build step, no server, no assets — runs by double-clicking). React shell (useState screen machine, upgradeInfo snapshot, finalScore, four JSX screens, refs/callbacks) replaced with a showScreen() div toggler, a top-level `game` object, and a renderShop() that reads game state directly. Fixed a latent crash: PRICES (weapon 120 / heal 60 / wingmanWeapons 150) was referenced but never defined in the source. Dropped the Google Fonts dependency for true offline use (system monospace stack). Added: high-score persistence via localStorage; WebAudio-synthesized sound (guns, laser hum, explosions, rockets, hits, wave-clear, wingman-save, game-over) with an M-key mute toggle; late-game difficulty rebalance (from wave 7 bogeys grow in count, HP, speed, evasion, and fire rate — waves 1–6 unchanged).
+-->
+</html>
