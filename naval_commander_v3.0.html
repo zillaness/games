@@ -1558,6 +1558,10 @@ function resolveBoard(ship,loss,gold,mode){
   else{bankBackup(ship);addRep(-45);col='#e05040';msg='Crew put to the sword, ship scuttled. +'+gold+'g. The sea grows to fear you.';}
   if(loss>0)msg+=' (Lost '+loss+' crew in the fight.)';
   log(msg,col);rumble(.5,300);shakeAdd(2);
+  // boarding flourish: gold + crew-loss numbers rise from the prize, a puff of smoke
+  floatText(ship.x,ship.y-12,'+'+gold+'g','#e6c85a');
+  if(loss>0)floatText(ship.x+14,ship.y+6,'-'+loss+' crew','#e06060');
+  addSmoke(ship.x,ship.y);addSplash(ship.x,ship.y,true);
   SHIPS.splice(SHIPS.indexOf(ship),1);
   closeMenu();updHUD();updRepBar();
 }
@@ -1651,6 +1655,11 @@ addEventListener('keyup',function(e){K[e.code]=false;});
 var camX=P.x-innerWidth/2,camY=P.y-innerHeight/2;
 var SHAKE=0;
 function shakeAdd(m){SHAKE=Math.min(10,SHAKE+m);}
+// floating combat text (gold taken, crew lost, etc.)
+var FLOAT_TXT=[];
+function floatText(x,y,txt,col){FLOAT_TXT.push({x:x,y:y,txt:txt,col:col||'#fff',age:0,life:1.3});}
+function updateFloatText(dt){for(var i=FLOAT_TXT.length-1;i>=0;i--){var f=FLOAT_TXT[i];f.age+=dt;f.y-=20*dt;if(f.age>f.life)FLOAT_TXT.splice(i,1);}}
+function drawFloatText(cx,cy){X.textAlign='center';X.font='bold 13px Georgia';for(var i=0;i<FLOAT_TXT.length;i++){var f=FLOAT_TXT[i];X.globalAlpha=Math.max(0,1-f.age/f.life);X.fillStyle=f.col;X.fillText(f.txt,f.x-cx,f.y-cy);}X.globalAlpha=1;}
 function updCam(){
   camX+=(P.x-C.width/2-camX)*.08;camY+=(P.y-C.height/2-camY)*.08;
   if(SHAKE>0.05){camX+=rn(-SHAKE,SHAKE)*2;camY+=rn(-SHAKE,SHAKE)*2;SHAKE*=0.85;}else SHAKE=0;
@@ -1695,6 +1704,15 @@ function drawOcean(){
   var gs=90,ox=((-camX%gs)+gs)%gs,oy=((-camY%gs)+gs)%gs;
   for(var x=ox;x<C.width;x+=gs){X.beginPath();X.moveTo(x,0);X.lineTo(x,C.height);X.stroke();}
   for(var y=oy;y<C.height;y+=gs){X.beginPath();X.moveTo(0,y);X.lineTo(C.width,y);X.stroke();}
+  // gentle animated swell — a few translucent sine bands scrolling with time + camera
+  var tt=Date.now()*.001;
+  X.strokeStyle='rgba(70,130,190,.06)';X.lineWidth=2;
+  for(var bi=0;bi<4;bi++){
+    var by=((bi*160 - camY*.5 + tt*14)% (C.height+160))-80;
+    X.beginPath();
+    for(var bx=0;bx<=C.width;bx+=40){X.lineTo(bx,by+Math.sin((bx+camX)*.006+tt*.9+bi)*7);}
+    X.stroke();
+  }
   X.strokeStyle='rgba(180,120,40,.25)';X.lineWidth=6;X.strokeRect(-camX+30,-camY+30,WW-60,WH-60);
 }
 
@@ -2794,7 +2812,7 @@ function loop(ts){
     updateWeather(dt);
     updateDayNight(dt);
     updateLegendary(dt);
-    updateSmoke(dt);updateMuzzle(dt);
+    updateSmoke(dt);updateMuzzle(dt);updateFloatText(dt);
     for(var j=0;j<BALLS.length;j++){BALLS[j].update(dt);BALLS[j].checkHits();}
     for(var k=BALLS.length-1;k>=0;k--)if(!BALLS[k].alive)BALLS.splice(k,1);
     chkNear();
@@ -2803,7 +2821,7 @@ function loop(ts){
   drawOcean();drawIsles();
   for(var si=0;si<SHIPS.length;si++)SHIPS[si].draw(camX,camY);
   for(var bi=0;bi<BALLS.length;bi++)BALLS[bi].draw(camX,camY);
-  drawSmoke(camX,camY);drawMuzzle(camX,camY);drawSplashes(dt);drawPlayer();drawStorm(camX,camY);drawMinimap();
+  drawSmoke(camX,camY);drawMuzzle(camX,camY);drawSplashes(dt);drawPlayer();drawStorm(camX,camY);drawFloatText(camX,camY);drawMinimap();
   hudT+=dt;if(hudT>.12){hudT=0;updHUD();if($('mapoverlay').style.display==='flex'){var bm2=$('bigmap');drawBigMap(bm2.width);}}
   AUTO_SAVE_T+=dt;if(AUTO_SAVE_T>=120){AUTO_SAVE_T=0;try{localStorage.setItem('navalcmd_save',JSON.stringify(getSaveData()));var _n=new Date();$('autosave-ind').textContent='Auto-saved '+_n.toLocaleTimeString();}catch(e){}}
   // Check if player owns all capturable islands
