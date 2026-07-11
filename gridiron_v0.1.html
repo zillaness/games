@@ -1,0 +1,502 @@
+<!doctype html>
+<!--
+==================================================================
+ file:         gridiron_v0.1.html
+ game:         GRIDIRON — top-down arcade football (teaches football)
+ version:      0.1
+ phase:        Phase 1, chunk 1.1 — Field & motion
+ author:       Sam Cao
+ created:      2026-07-11
+ last_updated: 2026-07-11
+ description:  Foundation slice. Renders the flat-vector top-down field
+               (yard lines, numbers, hash marks, end zones, LOS +
+               first-down lines), a player you drive with WASD/arrows,
+               a horizontal scrolling camera that follows the player,
+               and the HUD shell. No gameplay yet — this is the "does
+               it feel good to move" milestone the rest is built on.
+ see:          gridiron_prd_v1.0.md  (§4 chunk 1.1, §5 field/rendering)
+ ai_update:    Bump version + last_updated, rename file to match,
+               append a CHANGELOG entry before </html>.
+==================================================================
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>GRIDIRON — v0.1</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #070b07; }
+  body {
+    font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+    color: #fff; cursor: default; user-select: none;
+  }
+  #field { display: block; position: fixed; inset: 0; }
+
+  /* ---------- HUD shell ---------- */
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0; height: 56px; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; gap: 16px;
+    background: linear-gradient(180deg, rgba(4,8,4,.96), rgba(4,8,4,.72));
+    border-bottom: 2px solid #16a34a;
+    box-shadow: 0 2px 14px rgba(0,0,0,.5);
+  }
+  .hud-score { display: flex; align-items: center; gap: 12px; min-width: 150px; }
+  .team { text-align: center; line-height: 1.05; }
+  .team .lbl { font-size: 10px; letter-spacing: 1.5px; color: #7c8a99; }
+  .team .pts { font-size: 26px; font-weight: 800; }
+  .team.home .pts { color: #60a5fa; }
+  .team.away .pts { color: #f87171; }
+  .hud-score .vs { color: #2a3340; font-weight: 700; }
+
+  .hud-center { text-align: center; line-height: 1.15; flex: 1; }
+  #downDist { font-size: 17px; font-weight: 800; letter-spacing: 1px; color: #fbbf24; }
+  #fieldPos { font-size: 11px; letter-spacing: 1px; color: #9fb0c0; margin-top: 1px; }
+
+  .hud-right { text-align: right; line-height: 1.15; min-width: 150px; }
+  #clock { font-size: 18px; font-weight: 800; color: #e6edf3; }
+  .hud-right .meta { font-size: 11px; letter-spacing: 1px; color: #9fb0c0; margin-top: 1px; }
+  #poss { color: #4ade80; font-weight: 700; }
+
+  /* ---------- bottom hint + version ---------- */
+  #hint {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    z-index: 20; font-size: 12px; letter-spacing: .5px;
+    color: rgba(255,255,255,.5); text-align: center; pointer-events: none;
+  }
+  #ver {
+    position: fixed; bottom: 10px; right: 12px; z-index: 20;
+    font-size: 10px; letter-spacing: 1px; color: rgba(255,255,255,.28);
+  }
+
+  /* ---------- start overlay ---------- */
+  #overlay {
+    position: fixed; inset: 0; z-index: 40; display: flex;
+    align-items: center; justify-content: center;
+    background: radial-gradient(120% 120% at 50% 40%, rgba(3,10,4,.62), rgba(2,5,2,.9));
+    transition: opacity .35s ease;
+  }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+  .panel {
+    text-align: center; padding: 34px 44px; border-radius: 14px;
+    background: rgba(4,10,6,.92); border: 2px solid #16a34a;
+    box-shadow: 0 0 60px rgba(22,163,74,.30), inset 0 0 40px rgba(22,163,74,.05);
+    max-width: 480px;
+  }
+  .panel h1 { font-size: 44px; font-weight: 900; letter-spacing: 8px; color: #4ade80;
+    text-shadow: 0 2px 0 rgba(0,0,0,.4); }
+  .panel .tag { font-size: 12px; letter-spacing: 3px; color: #9fb0c0; margin: 6px 0 18px; }
+  .panel p { font-size: 13px; line-height: 1.7; color: #c8d3dd; margin-bottom: 6px; }
+  .panel .keys { margin: 14px 0 4px; font-size: 12px; color: #9fb0c0; }
+  .panel kbd {
+    display: inline-block; min-width: 22px; padding: 3px 7px; margin: 0 2px;
+    background: #0f1a10; border: 1px solid #1f3a24; border-bottom-width: 2px;
+    border-radius: 5px; font-family: inherit; font-weight: 700; color: #cfe9d6; font-size: 12px;
+  }
+  .btn {
+    margin-top: 20px; padding: 12px 30px; border: none; border-radius: 7px;
+    background: #15803d; color: #fff; font-family: inherit; font-weight: 800;
+    font-size: 15px; letter-spacing: 2px; cursor: pointer; transition: all .15s;
+    text-transform: uppercase;
+  }
+  .btn:hover { background: #16a34a; transform: translateY(-1px); }
+  .footnote { margin-top: 14px; font-size: 10px; letter-spacing: 1px; color: #5b6b78; }
+</style>
+</head>
+<body>
+<canvas id="field"></canvas>
+
+<!-- HUD shell: values are placeholders for chunk 1.1 except field position, which is live -->
+<div id="hud">
+  <div class="hud-score">
+    <div class="team home"><div class="lbl">HOME</div><div class="pts" id="scoreHome">0</div></div>
+    <div class="vs">–</div>
+    <div class="team away"><div class="lbl">AWAY</div><div class="pts" id="scoreAway">0</div></div>
+  </div>
+  <div class="hud-center">
+    <div id="downDist">1ST &amp; 10</div>
+    <div id="fieldPos">OWN 25</div>
+  </div>
+  <div class="hud-right">
+    <div id="clock">15:00</div>
+    <div class="meta">Q1 · <span id="poss">▶ HOME</span></div>
+  </div>
+</div>
+
+<div id="hint">WASD / Arrow keys — move · v0.1 is the motion foundation (no gameplay yet)</div>
+<div id="ver">GRIDIRON v0.1 · chunk 1.1</div>
+
+<div id="overlay">
+  <div class="panel">
+    <h1>GRIDIRON</h1>
+    <div class="tag">TOP-DOWN FOOTBALL · v0.1</div>
+    <p>Foundation build: the field, a player you can drive, a camera that follows,
+       and the scoreboard shell.</p>
+    <p style="color:#8fa0b0">Gameplay, teaching, and franchise come in later chunks.</p>
+    <div class="keys">
+      Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys
+    </div>
+    <button class="btn" id="startBtn">Enter Field</button>
+    <div class="footnote">Run to the end zones to test the scrolling camera.</div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// =================================================================
+// GRIDIRON — v0.1  (Phase 1, chunk 1.1: field & motion)
+// Single-file, vanilla ES6+, Canvas 2D. No dependencies.
+// =================================================================
+
+// ---- Constants -------------------------------------------------
+const FIELD_LEN_YD = 120;      // 100 playing yards + two 10-yd end zones
+const FIELD_WID_YD = 53.333;   // regulation width
+const EZ_YD        = 10;       // end-zone depth
+const HUD_H        = 56;       // px, matches the CSS HUD height
+
+const COL = {
+  backdrop:  '#070b07',
+  turfA:     '#2a7d43',
+  turfB:     '#26743d',
+  line:      'rgba(255,255,255,0.68)',
+  lineBold:  'rgba(255,255,255,0.95)',
+  hash:      'rgba(255,255,255,0.42)',
+  number:    'rgba(255,255,255,0.62)',
+  ezHome:    '#1b4fa0',
+  ezAway:    '#9b2020',
+  ezText:    'rgba(255,255,255,0.22)',
+  los:       'rgba(96,165,250,0.95)',   // blue: line of scrimmage
+  firstDown: 'rgba(250,204,21,0.95)',   // yellow: line to gain
+  homeTeam:  '#2563eb',
+  ring:      '#fbbf24',
+};
+
+// ---- Canvas / geometry -----------------------------------------
+const cv  = document.getElementById('field');
+const ctx = cv.getContext('2d');
+
+let viewW = 0, viewH = 0, dpr = 1;
+let YD = 10;                    // px per yard (responsive)
+let worldW = 0, worldH = 0;    // field pixel dimensions
+let fieldTop = HUD_H;          // canvas y of the field's top sideline
+let camX = 0;                  // camera left edge in world px
+
+function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+function yardToWorldX(yl)  { return (EZ_YD + yl) * YD; }        // yl 0..100
+function worldXToYard(wx)  { return wx / YD - EZ_YD; }
+
+function computeGeometry() {
+  viewW = window.innerWidth;
+  viewH = window.innerHeight;
+  dpr   = window.devicePixelRatio || 1;
+
+  const availH = viewH - HUD_H;
+  const margin = Math.max(14, availH * 0.05);
+  const oldYD  = YD;
+
+  // Size a yard so the full field WIDTH fits the vertical space;
+  // the field LENGTH scrolls horizontally.
+  YD = clamp((availH - margin * 2) / FIELD_WID_YD, 5.5, 16);
+  worldW = FIELD_LEN_YD * YD;
+  worldH = FIELD_WID_YD * YD;
+  fieldTop = HUD_H + (availH - worldH) / 2;
+
+  // Keep the player at the same spot on the field across resizes.
+  if (oldYD && player) { const r = YD / oldYD; player.x *= r; player.y *= r; }
+
+  cv.width  = Math.round(viewW * dpr);
+  cv.height = Math.round(viewH * dpr);
+  cv.style.width  = viewW + 'px';
+  cv.style.height = viewH + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  PR = YD * 1.25;              // player radius
+}
+
+// Screen-space transforms
+const sx = wx => wx - camX;              // world X -> screen X
+const sy = wy => fieldTop + wy;          // world Y (from field top) -> screen Y
+
+// ---- Player ----------------------------------------------------
+// Position is stored in world px: x along the field length [0..worldW],
+// y down from the top sideline [0..worldH].
+let PR = 12;
+const player = {
+  x: 0, y: 0,
+  vx: 0, vy: 0,
+  facing: 0,                  // radians
+  moving: false,
+  num: '12',
+  color: COL.homeTeam,
+  spd: 82,                    // 0..99 attribute (see PRD §7)
+  controlled: true,
+};
+
+function playerMaxSpeed() {    // yards/sec -> px/sec
+  const ydPerSec = 6 + (player.spd / 99) * 7;   // ~6..13 yd/s
+  return ydPerSec * YD;
+}
+
+// ---- Placeholder drive state (for the HUD shell & field lines) --
+// Real down/distance arrives in chunk 1.2; here we just show the lines.
+const drive = { los: 25, firstDown: 35 };   // yard lines (home driving right)
+
+// ---- Input -----------------------------------------------------
+const keys = Object.create(null);
+const MOVE_KEYS = new Set([
+  'w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '
+]);
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (MOVE_KEYS.has(k)) e.preventDefault();
+  keys[k] = true;
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+function inputVector() {
+  let dx = 0, dy = 0;
+  if (keys['w'] || keys['arrowup'])    dy -= 1;
+  if (keys['s'] || keys['arrowdown'])  dy += 1;
+  if (keys['a'] || keys['arrowleft'])  dx -= 1;
+  if (keys['d'] || keys['arrowright']) dx += 1;
+  if (dx && dy) { const inv = Math.SQRT1_2; dx *= inv; dy *= inv; }
+  return { dx, dy };
+}
+
+// ---- Update ----------------------------------------------------
+let started = false;
+
+function updatePlayer(dt) {
+  const { dx, dy } = inputVector();
+  const max = playerMaxSpeed();
+  const targetVx = dx * max, targetVy = dy * max;
+
+  // Snappy but not instant: exponential ease toward target velocity.
+  const k = 1 - Math.exp(-dt * 16);
+  player.vx += (targetVx - player.vx) * k;
+  player.vy += (targetVy - player.vy) * k;
+
+  player.x += player.vx * dt;
+  player.y += player.vy * dt;
+
+  player.x = clamp(player.x, PR, worldW - PR);
+  player.y = clamp(player.y, PR, worldH - PR);
+
+  const sp = Math.hypot(player.vx, player.vy);
+  player.moving = sp > max * 0.08;
+  if (player.moving) player.facing = Math.atan2(player.vy, player.vx);
+}
+
+function updateCamera(dt) {
+  const maxCam = worldW - viewW;
+  if (maxCam <= 0) { camX = maxCam / 2; return; }   // field fits: center it
+  const target = clamp(player.x - viewW * 0.42, 0, maxCam);
+  camX += (target - camX) * (1 - Math.exp(-dt * 8));
+  camX = clamp(camX, 0, maxCam);
+}
+
+// ---- Rendering: field ------------------------------------------
+function drawField() {
+  // 5-yard turf banding across the full length (incl. end zones)
+  for (let i = 0; i < FIELD_LEN_YD; i += 5) {
+    ctx.fillStyle = ((i / 5) % 2 === 0) ? COL.turfA : COL.turfB;
+    ctx.fillRect(sx(i * YD), sy(0), 5 * YD + 1, worldH);
+  }
+
+  // End zones
+  ctx.fillStyle = COL.ezHome;
+  ctx.fillRect(sx(0), sy(0), EZ_YD * YD, worldH);
+  ctx.fillStyle = COL.ezAway;
+  ctx.fillRect(sx((EZ_YD + 100) * YD), sy(0), EZ_YD * YD, worldH);
+
+  // End-zone wordmarks
+  ctx.save();
+  ctx.fillStyle = COL.ezText;
+  ctx.font = `900 ${Math.round(YD * 3)}px 'Trebuchet MS', sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.translate(sx(EZ_YD * YD * 0.5), sy(worldH / 2)); ctx.rotate(-Math.PI / 2);
+  ctx.fillText('HOME', 0, 0); ctx.restore();
+  ctx.save();
+  ctx.fillStyle = COL.ezText;
+  ctx.font = `900 ${Math.round(YD * 3)}px 'Trebuchet MS', sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.translate(sx((EZ_YD + 100) * YD + EZ_YD * YD * 0.5), sy(worldH / 2)); ctx.rotate(Math.PI / 2);
+  ctx.fillText('AWAY', 0, 0); ctx.restore();
+
+  // Hash-mark rows (NFL-ish, ~1/3 and ~2/3 across the width)
+  const h1 = worldH * 0.35, h2 = worldH * 0.65;
+  ctx.strokeStyle = COL.hash; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let y = 1; y < 100; y++) {
+    if (y % 5 === 0) continue;
+    const x = sx(yardToWorldX(y));
+    ctx.moveTo(x, sy(h1) - 4); ctx.lineTo(x, sy(h1) + 4);
+    ctx.moveTo(x, sy(h2) - 4); ctx.lineTo(x, sy(h2) + 4);
+  }
+  ctx.stroke();
+
+  // Yard lines every 5 yards
+  for (let y = 0; y <= 100; y += 5) {
+    const x = sx(yardToWorldX(y));
+    const goal = (y === 0 || y === 100);
+    ctx.strokeStyle = goal ? COL.lineBold : COL.line;
+    ctx.lineWidth = goal ? 3 : (y % 10 === 0 ? 1.6 : 1);
+    ctx.beginPath(); ctx.moveTo(x, sy(0)); ctx.lineTo(x, sy(worldH)); ctx.stroke();
+  }
+
+  // Yard numbers every 10 yards (upright for top-down readability)
+  ctx.fillStyle = COL.number;
+  ctx.font = `800 ${Math.round(YD * 1.7)}px 'Trebuchet MS', sans-serif`;
+  ctx.textAlign = 'center';
+  for (let y = 10; y <= 90; y += 10) {
+    const x = sx(yardToWorldX(y));
+    const n = y <= 50 ? y : 100 - y;
+    ctx.textBaseline = 'top';    ctx.fillText(n, x, sy(worldH * 0.06));
+    ctx.textBaseline = 'bottom'; ctx.fillText(n, x, sy(worldH * 0.94));
+  }
+
+  // Field boundary (sidelines + goal-line box)
+  ctx.strokeStyle = COL.lineBold; ctx.lineWidth = 2;
+  ctx.strokeRect(sx(0), sy(0), worldW, worldH);
+
+  drawYardLineMarker(drive.los, COL.los);            // line of scrimmage
+  drawYardLineMarker(drive.firstDown, COL.firstDown); // line to gain
+}
+
+function drawYardLineMarker(yl, color) {
+  const x = sx(yardToWorldX(yl));
+  if (x < -6 || x > viewW + 6) return;
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.setLineDash([9, 6]);
+  ctx.beginPath(); ctx.moveTo(x, sy(0)); ctx.lineTo(x, sy(worldH)); ctx.stroke();
+  ctx.restore();
+}
+
+// ---- Rendering: player -----------------------------------------
+let clock = 0;   // seconds since load (for pulses)
+
+function drawPlayer(p) {
+  const x = sx(p.x), y = sy(p.y);
+
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath(); ctx.ellipse(x + PR * 0.16, y + PR * 0.34, PR * 0.96, PR * 0.56, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Selection ring (controlled player)
+  if (p.controlled) {
+    const pulse = 2 + Math.sin(clock * 6) * 1.4;
+    ctx.strokeStyle = COL.ring; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(x, y, PR + 4, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(251,191,36,0.35)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(x, y, PR + 7 + pulse, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  // Body
+  ctx.fillStyle = p.color;
+  ctx.beginPath(); ctx.arc(x, y, PR, 0, Math.PI * 2); ctx.fill();
+  // Top shine
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.beginPath(); ctx.ellipse(x - PR * 0.28, y - PR * 0.32, PR * 0.55, PR * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+  // Rim
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.arc(x, y, PR, 0, Math.PI * 2); ctx.stroke();
+
+  // Facing chevron
+  if (p.moving) {
+    const a = p.facing, r = PR + 3;
+    const hx = x + Math.cos(a) * r, hy = y + Math.sin(a) * r;
+    const left  = a + 2.4, right = a - 2.4, il = PR * 0.7;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.lineTo(x + Math.cos(left) * il,  y + Math.sin(left) * il);
+    ctx.lineTo(x + Math.cos(right) * il, y + Math.sin(right) * il);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // Jersey number
+  ctx.fillStyle = '#fff';
+  ctx.font = `800 ${Math.round(PR * 1.05)}px 'Trebuchet MS', sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(p.num, x, y + 0.5);
+}
+
+// ---- Rendering: frame ------------------------------------------
+function render() {
+  ctx.fillStyle = COL.backdrop;
+  ctx.fillRect(0, 0, viewW, viewH);
+  drawField();
+  drawPlayer(player);
+}
+
+// ---- HUD -------------------------------------------------------
+const el = id => document.getElementById(id);
+function fieldPosLabel(yl) {
+  if (yl <= 0)   return 'HOME END ZONE';
+  if (yl >= 100) return 'AWAY END ZONE';
+  const r = Math.round(yl);
+  if (r === 50) return 'MIDFIELD';
+  return r < 50 ? `OWN ${r}` : `OPP ${100 - r}`;
+}
+function updateHUD() {
+  el('fieldPos').textContent = fieldPosLabel(worldXToYard(player.x));
+}
+
+// ---- Main loop -------------------------------------------------
+let lastTs = 0;
+function tick(ts) {
+  const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0;
+  lastTs = ts; clock += dt;
+
+  if (started) { updatePlayer(dt); updateCamera(dt); }
+  render();
+  updateHUD();
+  requestAnimationFrame(tick);
+}
+
+// ---- Init ------------------------------------------------------
+function init() {
+  computeGeometry();
+  // Start the player at the line of scrimmage, mid-width.
+  player.x = yardToWorldX(drive.los);
+  player.y = worldH / 2;
+  camX = clamp(player.x - viewW * 0.42, 0, Math.max(0, worldW - viewW));
+
+  addEventListener('resize', computeGeometry);
+  el('startBtn').addEventListener('click', () => {
+    started = true;
+    el('overlay').classList.add('hidden');
+  });
+
+  requestAnimationFrame(tick);   // render the field behind the overlay immediately
+}
+init();
+</script>
+
+<!--
+==================================================================
+ CHANGELOG
+------------------------------------------------------------------
+ v0.1 (2026-07-11) — Phase 1, chunk 1.1: Field & motion.
+   First code file for the fresh Gridiron build (per gridiron_prd_v1.0.md).
+   • Responsive flat-vector field: 5-yard turf banding, yard lines,
+     upright yard numbers, two hash rows, colored HOME/AWAY end zones
+     with wordmarks, bold goal lines + boundary.
+   • Dashed line-of-scrimmage (blue) and line-to-gain (yellow) markers
+     drawn from placeholder drive state.
+   • Player driven with WASD/arrows: eased acceleration, facing chevron,
+     selection ring, shadow, jersey number. Speed derives from a 0–99
+     SPD attribute (the PRD §7 model the franchise layer will feed).
+   • Horizontal scrolling camera eases to follow the player and clamps
+     at the field ends; centers the field when it fits the viewport.
+   • HUD shell (score / down & distance / clock / quarter / possession)
+     with a LIVE field-position readout; other values are placeholders
+     until chunk 1.2 (offense) wires real game state.
+   • Start overlay; DPR-aware crisp rendering; resize keeps the player
+     fixed on the field.
+   No gameplay, no CPU, no teaching surfaces yet — those are chunks 1.2+.
+==================================================================
+-->
+</html>
