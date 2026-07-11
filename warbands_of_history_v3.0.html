@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <!--
-  file: warbands_of_history_v2.0.html
-  version: 2.0
+  file: warbands_of_history_v3.0.html
+  version: 3.0
   author: Sam
   created: 2026-05-15
   last_updated: 2026-07-11
-  description: Real-time tactical battler — 4 historical factions, 4 unit classes, rock-paper-scissors counter system, gold deploy phase, live auto-battle. Ported from React JSX to a single-file standalone HTML game (no build step, no server, no assets — runs by double-clicking). Strict feature parity with the v1.2 JSX.
+  description: Real-time tactical battler — 4 historical factions, 4 unit classes, rock-paper-scissors counter system, gold deploy phase, live auto-battle. Single-file standalone HTML (no build/server/assets). v3.0 is a visual identity pass in homage to Preloaded's "1066": black paper-cutout soldier silhouettes on a flat screen-print battlefield, banners, and vivid red blood spray + lingering pools. Gameplay unchanged from v2.0.
   ai_update: Update last_updated to today and increment version. Rename file to match (warbands_of_history_vX.Y.html). Append a changelog comment entry at the bottom of this file (before </html>).
 -->
 <html lang="en">
@@ -154,87 +154,158 @@ function hexToRGBStr(hex) {
   return ((n>>16)&255)+","+((n>>8)&255)+","+(n&255);
 }
 
-// ─── CANVAS DRAW HELPERS (verbatim) ─────────────────────────────────────────
+// ─── CANVAS DRAW HELPERS — 1066 SILHOUETTE STYLE (v3.0) ─────────────────────
+// Homage to Preloaded's "1066": black paper-cutout soldiers on a flat,
+// screen-print battlefield, distinguished by banners and vivid red blood.
+function drawBanner(ctx, x, groundY, fac, team) {
+  if (!fac) return;
+  var fl = Math.sin(Date.now()*0.003 + x*0.3) * 3;
+  ctx.fillStyle = "rgba(0,0,0,0.30)"; ctx.beginPath(); ctx.ellipse(x, groundY+2, 9, 3, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = "#0c0a06"; ctx.lineWidth = 3; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(x, groundY); ctx.lineTo(x, groundY-70); ctx.stroke();
+  var dir = team === "player" ? 1 : -1;
+  ctx.fillStyle = fac.color;
+  ctx.beginPath();
+  ctx.moveTo(x, groundY-70);
+  ctx.lineTo(x + dir*36, groundY-66 + fl);
+  ctx.lineTo(x + dir*30, groundY-53);
+  ctx.lineTo(x + dir*36, groundY-40 + fl);
+  ctx.lineTo(x, groundY-44);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = fac.hi; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.fillStyle = fac.hi; ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
+  ctx.fillText(fac.em, x + dir*17, groundY-52); ctx.textAlign = "left";
+  ctx.fillStyle = "#C8A850"; ctx.beginPath(); ctx.arc(x, groundY-70, 3, 0, Math.PI*2); ctx.fill();
+}
 function drawBg(ctx) {
-  var sky = ctx.createLinearGradient(0,0,0,CH);
-  sky.addColorStop(0,"#0e0b05"); sky.addColorStop(0.5,"#181208"); sky.addColorStop(1,"#0e0b05");
-  ctx.fillStyle = sky; ctx.fillRect(0,0,CW,CH);
-  ctx.strokeStyle = "rgba(80,58,18,0.07)"; ctx.lineWidth = 1;
-  for (var gx = 0; gx < CW; gx += 38) { ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,CH); ctx.stroke(); }
-  for (var gy = 0; gy < CH; gy += 38) { ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(CW,gy); ctx.stroke(); }
+  // flat overcast sky band (the horizon, side-on 1066 feel)
+  var sky = ctx.createLinearGradient(0,0,0,116);
+  sky.addColorStop(0,"#3b3f4a"); sky.addColorStop(1,"#4a4640"); ctx.fillStyle = sky; ctx.fillRect(0,0,CW,116);
+  // distant hills silhouette
+  ctx.fillStyle = "#262029";
+  ctx.beginPath(); ctx.moveTo(0,100);
+  ctx.bezierCurveTo(120,74, 250,98, 380,78);
+  ctx.bezierCurveTo(520,60, 640,96, CW,76);
+  ctx.lineTo(CW,116); ctx.lineTo(0,116); ctx.closePath(); ctx.fill();
+  // muted earth ground (hazy at horizon -> dark foreground)
+  var gnd = ctx.createLinearGradient(0,104,0,CH);
+  gnd.addColorStop(0,"#4c4636"); gnd.addColorStop(0.28,"#3b3527"); gnd.addColorStop(1,"#221d14");
+  ctx.fillStyle = gnd; ctx.fillRect(0,104,CW,CH-104);
+  // flat furrow bands (screen-print texture)
+  ctx.fillStyle = "rgba(0,0,0,0.055)";
+  for (var by=150; by<CH; by+=46) ctx.fillRect(0,by,CW,20);
+  // faction territory tints
   var pz = ctx.createLinearGradient(0,0,DZ.x2+30,0);
-  pz.addColorStop(0,"rgba(40,100,220,0.10)"); pz.addColorStop(1,"transparent");
-  ctx.fillStyle = pz; ctx.fillRect(0,0,CW,CH);
+  pz.addColorStop(0,"rgba(70,120,210,0.10)"); pz.addColorStop(1,"transparent");
+  ctx.fillStyle = pz; ctx.fillRect(0,104,CW,CH-104);
   var ez2 = ctx.createLinearGradient(EZ.x1-30,0,CW,0);
-  ez2.addColorStop(0,"transparent"); ez2.addColorStop(1,"rgba(220,40,40,0.10)");
-  ctx.fillStyle = ez2; ctx.fillRect(0,0,CW,CH);
-  ctx.fillStyle = "rgba(200,160,60,0.03)"; ctx.fillRect(DZ.x2,0,EZ.x1-DZ.x2,CH);
-  ctx.strokeStyle = "rgba(200,160,60,0.20)"; ctx.lineWidth = 1; ctx.setLineDash([5,5]);
-  ctx.beginPath(); ctx.moveTo(CW/2,14); ctx.lineTo(CW/2,CH-14); ctx.stroke();
-  ctx.setLineDash([]);
-  var rocks = [[115,175],[125,335],[630,158],[638,328],[375,75],[375,415]];
+  ez2.addColorStop(0,"transparent"); ez2.addColorStop(1,"rgba(200,45,45,0.12)");
+  ctx.fillStyle = ez2; ctx.fillRect(0,104,CW,CH-104);
+  // scattered dark debris
+  var rocks = [[120,188],[128,338],[628,172],[636,340],[372,150],[372,412]];
   for (var ri = 0; ri < rocks.length; ri++) {
-    var rx = rocks[ri][0], ry = rocks[ri][1];
-    ctx.fillStyle = "rgba(68,50,22,0.5)"; ctx.beginPath(); ctx.ellipse(rx,ry,14,7,0.3,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle = "rgba(90,68,30,0.35)"; ctx.beginPath(); ctx.ellipse(rx-4,ry+3,9,5,-0.2,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,0.34)"; ctx.beginPath(); ctx.ellipse(rocks[ri][0],rocks[ri][1],15,5,0,0,Math.PI*2); ctx.fill();
   }
+  // center furrow
+  ctx.strokeStyle = "rgba(0,0,0,0.20)"; ctx.lineWidth = 2; ctx.setLineDash([4,8]);
+  ctx.beginPath(); ctx.moveTo(CW/2,120); ctx.lineTo(CW/2,CH-10); ctx.stroke(); ctx.setLineDash([]);
+  // planted banners for each side
+  if (pFac) drawBanner(ctx, 46, 150, FACTIONS[pFac], "player");
+  if (eFac) drawBanner(ctx, CW-46, 150, FACTIONS[eFac], "enemy");
   ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
-  ctx.fillStyle = "rgba(70,130,220,0.32)"; ctx.fillText("YOUR FORCES",(DZ.x1+DZ.x2)/2,CH-7);
-  ctx.fillStyle = "rgba(220,70,70,0.32)"; ctx.fillText("ENEMY FORCES",(EZ.x1+EZ.x2)/2,CH-7);
+  ctx.fillStyle = "rgba(120,150,220,0.32)"; ctx.fillText("YOUR FORCES",(DZ.x1+DZ.x2)/2,CH-7);
+  ctx.fillStyle = "rgba(220,80,80,0.34)"; ctx.fillText("ENEMY FORCES",(EZ.x1+EZ.x2)/2,CH-7);
   ctx.textAlign = "left";
 }
-function drawWeapon(ctx, type, r) {
-  ctx.strokeStyle = "rgba(255,255,255,0.88)"; ctx.lineWidth = 1.6; ctx.lineCap = "round";
-  ctx.fillStyle = "rgba(255,255,255,0.82)";
-  var s = r * 0.5;
-  if (type === "warrior") {
-    ctx.beginPath(); ctx.moveTo(-s,-s); ctx.lineTo(s,s); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(s,-s); ctx.lineTo(-s,s); ctx.stroke();
-  } else if (type === "spearman") {
-    ctx.beginPath(); ctx.moveTo(0,-s-2); ctx.lineTo(0,s+1); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-3,-s+1); ctx.lineTo(0,-s-5); ctx.lineTo(3,-s+1); ctx.closePath(); ctx.fill();
-  } else if (type === "archer") {
-    ctx.beginPath(); ctx.arc(3,0,s,-Math.PI*0.55,Math.PI*0.55); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-s*0.45,-s*0.55); ctx.lineTo(-s*0.45,s*0.55); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-s*0.45-2,-s*0.55); ctx.lineTo(-s*0.45,-s*0.55-4); ctx.lineTo(-s*0.45+2,-s*0.55); ctx.closePath(); ctx.fill();
-  } else {
-    ctx.beginPath(); ctx.ellipse(0,1,s*0.6,s*0.88,0.12,0,Math.PI*2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-3,-s+2); ctx.lineTo(-6,-s-4); ctx.lineTo(-1,-s+1); ctx.stroke();
+// Blood pool decals on the ground (drawn under the soldiers)
+function drawDecals(ctx, decals) {
+  for (var i=0;i<decals.length;i++) { var d = decals[i];
+    ctx.globalAlpha = d.a; ctx.fillStyle = "#5c0a0a";
+    ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r, d.r*0.5, 0, 0, Math.PI*2); ctx.fill();
   }
+  ctx.globalAlpha = 1;
+}
+// A black paper-cutout soldier, feet at origin, facing +x. Weapon per type.
+function drawSoldierSil(ctx, type, s, body, fac) {
+  ctx.save(); ctx.scale(s, s);
+  var steel = "#2b2b34", edge = "#c9c9d4", haft = "#241c14";
+  if (type === "cavalry") {
+    ctx.fillStyle = body;
+    ctx.beginPath(); ctx.ellipse(0,-11,13,7,0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(9,-15); ctx.lineTo(19,-27); ctx.lineTo(23,-25); ctx.lineTo(21,-20); ctx.lineTo(12,-8); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = body; ctx.lineWidth = 2.6; ctx.lineCap = "round";
+    [[-8,-6,-9],[-4,-6,-3],[6,-6,7],[10,-6,11]].forEach(function(l){ ctx.beginPath(); ctx.moveTo(l[0],l[1]); ctx.lineTo(l[2],0); ctx.stroke(); });
+    ctx.beginPath(); ctx.moveTo(-12,-13); ctx.lineTo(-19,-3); ctx.stroke();
+    ctx.fillStyle = body; ctx.beginPath(); ctx.moveTo(-3,-17); ctx.lineTo(3,-17); ctx.lineTo(2,-29); ctx.lineTo(-2,-29); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(0,-32,3.6,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = haft; ctx.lineWidth = 1.9; ctx.beginPath(); ctx.moveTo(-7,-21); ctx.lineTo(25,-31); ctx.stroke();
+    ctx.fillStyle = edge; ctx.beginPath(); ctx.moveTo(25,-31); ctx.lineTo(22,-34); ctx.lineTo(28,-32); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = fac.color; ctx.beginPath(); ctx.moveTo(13,-27); ctx.lineTo(19,-29); ctx.lineTo(15,-24); ctx.closePath(); ctx.fill();
+    ctx.restore(); return;
+  }
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.moveTo(-5,0); ctx.lineTo(-3,-15); ctx.lineTo(0,-13); ctx.lineTo(3,-15); ctx.lineTo(6,0);
+  ctx.lineTo(3.2,0); ctx.lineTo(1.4,-11); ctx.lineTo(-1.4,-11); ctx.lineTo(-2.6,0); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-5,-13); ctx.lineTo(5,-13); ctx.lineTo(4.2,-27); ctx.lineTo(-4.2,-27); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0,-26,5.4,4,0,0,Math.PI*2); ctx.fill();
+  ctx.fillRect(-1.4,-31,2.8,4);
+  ctx.beginPath(); ctx.arc(0.6,-33.5,4,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0.6,-34.5,4.4,Math.PI*1.02,Math.PI*1.98); ctx.fill();
+  ctx.fillStyle = fac.color; ctx.beginPath(); ctx.ellipse(-5,-18,4,6.4,0,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,0.5)"; ctx.lineWidth = 0.8; ctx.stroke();
+  if (type === "warrior") {
+    ctx.strokeStyle = body; ctx.lineWidth = 2.6; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(3,-24); ctx.lineTo(9,-31); ctx.stroke();
+    ctx.strokeStyle = steel; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(9,-31); ctx.lineTo(13,-45); ctx.stroke();
+    ctx.strokeStyle = edge; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(9,-31); ctx.lineTo(13,-45); ctx.stroke();
+    ctx.strokeStyle = steel; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(7,-31); ctx.lineTo(11,-31); ctx.stroke();
+  } else if (type === "spearman") {
+    ctx.strokeStyle = haft; ctx.lineWidth = 1.9; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-6,-7); ctx.lineTo(15,-42); ctx.stroke();
+    ctx.fillStyle = edge; ctx.beginPath(); ctx.moveTo(15,-42); ctx.lineTo(12,-48); ctx.lineTo(18,-45); ctx.closePath(); ctx.fill();
+  } else if (type === "archer") {
+    ctx.strokeStyle = haft; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(9,-22,10,-Math.PI*0.5,Math.PI*0.5); ctx.stroke();
+    ctx.strokeStyle = "rgba(230,230,230,0.55)"; ctx.lineWidth = 0.7;
+    ctx.beginPath(); ctx.moveTo(9,-32); ctx.lineTo(2,-22); ctx.lineTo(9,-12); ctx.stroke();
+    ctx.strokeStyle = edge; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(2,-22); ctx.lineTo(17,-22); ctx.stroke();
+  }
+  ctx.restore();
 }
 function drawUnit(ctx, u, sel) {
   if (u.hp <= 0) return;
   var fac = FACTIONS[u.faction];
-  ctx.fillStyle = "rgba(0,0,0,0.28)";
-  ctx.beginPath(); ctx.ellipse(u.x+2,u.y+5,u.r*1.12,u.r*0.48,0,0,Math.PI*2); ctx.fill();
+  var teamCol = u.team === "player" ? "#E6C24A" : "#C33636";
+  var face = u.faceDir || (u.team === "player" ? 1 : -1);
+  var bh = u.r * 2.5;
+  // soft ground shadow + a thin team-colour footing (gold = yours, crimson = enemy)
+  ctx.fillStyle = "rgba(0,0,0,0.30)";
+  ctx.beginPath(); ctx.ellipse(u.x, u.y+u.r*0.7, u.r*1.05, u.r*0.4, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = teamCol; ctx.lineWidth = 1.6; ctx.globalAlpha = 0.55;
+  ctx.beginPath(); ctx.ellipse(u.x, u.y+u.r*0.7, u.r*0.9, u.r*0.32, 0, Math.PI*0.16, Math.PI*0.84); ctx.stroke();
+  ctx.globalAlpha = 1;
   if (sel) {
-    ctx.strokeStyle = "#FFD700"; ctx.lineWidth = 3;
-    ctx.shadowBlur = 16; ctx.shadowColor = "#FFD700";
-    ctx.beginPath(); ctx.arc(u.x,u.y,u.r+5,0,Math.PI*2); ctx.stroke();
-    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#FFD700"; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.ellipse(u.x, u.y+u.r*0.7, u.r*1.25, u.r*0.48, 0, 0, Math.PI*2); ctx.stroke();
   }
-  var grad = ctx.createRadialGradient(u.x-u.r*0.32,u.y-u.r*0.32,0,u.x,u.y,u.r);
-  grad.addColorStop(0, u.flash > 0 ? "#ffffff" : hexLighten(fac.color, 50));
-  grad.addColorStop(1, u.flash > 0 ? "#ff8888" : fac.color);
-  ctx.fillStyle = grad;
-  ctx.shadowBlur = u.state === "attacking" ? 14 : 3;
-  ctx.shadowColor = u.flash > 0 ? "#FF4444" : fac.hi;
-  ctx.beginPath(); ctx.arc(u.x,u.y,u.r,0,Math.PI*2); ctx.fill();
-  ctx.strokeStyle = u.team === "player" ? "#FFD700" : "#FF3030";
-  ctx.lineWidth = 2.2; ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.save(); ctx.translate(u.x,u.y); drawWeapon(ctx,u.type,u.r); ctx.restore();
-  var bw = u.r*2.3, bby = u.y-u.r-10;
-  ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(u.x-bw/2,bby,bw,4);
+  // crisp black paper-cutout silhouette (no glow — flat screen-print)
+  ctx.save();
+  ctx.translate(u.x, u.y + u.r*0.7);
+  ctx.scale(face, 1);
+  var body = u.flash > 0 ? "#f4e0e0" : "#0b0a0f";
+  drawSoldierSil(ctx, u.type, u.r/14, body, fac);
+  ctx.restore();
+  var bw = u.r*1.9, bby = u.y - bh - 3;
+  ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(u.x-bw/2, bby, bw, 3.4);
   var hpPct = u.hp/u.maxHp;
-  ctx.fillStyle = hpPct > 0.5 ? "#3EE83E" : hpPct > 0.25 ? "#FFAA00" : "#FF1E1E";
-  ctx.fillRect(u.x-bw/2,bby,bw*hpPct,4);
+  ctx.fillStyle = hpPct > 0.5 ? "#5CCB4A" : hpPct > 0.25 ? "#E6A020" : "#D8241E";
+  ctx.fillRect(u.x-bw/2, bby, bw*hpPct, 3.4);
   if (u.dmgTimer > 0) {
     ctx.globalAlpha = u.dmgTimer/34;
-    ctx.fillStyle = u.isCrit ? "#FFD700" : "#FF4444";
-    ctx.font = "bold " + (u.isCrit?13:11) + "px monospace";
-    ctx.textAlign = "center";
-    ctx.fillText((u.isCrit?"!":"-")+u.lastDmg, u.x, u.y-u.r-13-(34-u.dmgTimer)*0.55);
+    ctx.fillStyle = u.isCrit ? "#FFD24A" : "#E64040";
+    ctx.font = "bold " + (u.isCrit?13:11) + "px monospace"; ctx.textAlign = "center";
+    ctx.fillText((u.isCrit?"!":"-")+u.lastDmg, u.x, u.y-bh-6-(34-u.dmgTimer)*0.5);
     ctx.globalAlpha = 1; ctx.textAlign = "left";
   }
 }
@@ -426,7 +497,7 @@ function startBattle() {
   FACTIONS[eFac].deploy.forEach(spec => {
     for (let i=0;i<spec.n;i++) eu.push(mkUnit(spec.t, eFac, "enemy", EZ.x1+Math.random()*(EZ.x2-EZ.x1), EZ.y1+Math.random()*(EZ.y2-EZ.y1)));
   });
-  game = { units: dep.units.concat(eu), parts:[], shots:[], pFac:pFac, eFac:eFac };
+  game = { units: dep.units.concat(eu), parts:[], shots:[], decals:[], pFac:pFac, eFac:eFac };
   selId = null; selInfo = null;
   showScreen("battle");
 }
@@ -479,6 +550,7 @@ function battleLoop() {
     let tgt = foes[0];
     for (let fi = 1; fi < foes.length; fi++) if (vdist(u,foes[fi]) < vdist(u,tgt)) tgt = foes[fi];
     const dd = vdist(u, tgt);
+    u.faceDir = tgt.x >= u.x ? 1 : -1;
     if (u.type === "archer" && dd < 72) {
       const aa = Math.atan2(u.y-tgt.y, u.x-tgt.x);
       u.x = vclamp(u.x+Math.cos(aa)*u.spd, 8, CW-8);
@@ -499,7 +571,15 @@ function battleLoop() {
         const np = isCrit ? 6 : 3;
         for (let pi = 0; pi < np; pi++) {
           const pa = Math.random()*Math.PI*2, ps = Math.random()*(isCrit?4:2.5)+0.5;
-          s.parts.push({x:tgt.x,y:tgt.y,vx:Math.cos(pa)*ps,vy:Math.sin(pa)*ps-0.5,life:22,ml:22,crit:isCrit,r:isCrit?5:2.5});
+          s.parts.push({x:tgt.x,y:tgt.y,vx:Math.cos(pa)*ps,vy:Math.sin(pa)*ps-0.5,life:22,ml:22,crit:isCrit,blood:true,r:isCrit?5:2.5});
+        }
+        if (tgt.hp <= 0 && !tgt._dead) {   // 1066 gore: blood spray + a lingering pool
+          tgt._dead = true;
+          for (let di=0; di<5; di++){ const da=Math.random()*Math.PI*2, dr=Math.random()*13+3;
+            s.decals.push({x:tgt.x+Math.cos(da)*dr, y:tgt.y+Math.sin(da)*dr*0.5, r:Math.random()*6+3, a:0.5}); }
+          if (s.decals.length>150) s.decals.splice(0, s.decals.length-150);
+          for (let bs=0; bs<10; bs++){ const ba=Math.random()*Math.PI*2, bsp=Math.random()*4+1;
+            s.parts.push({x:tgt.x,y:tgt.y,vx:Math.cos(ba)*bsp,vy:Math.sin(ba)*bsp-1,life:26,ml:26,crit:false,blood:true,r:Math.random()*4+2}); }
         }
         if (u.type === "archer") s.shots.push({x1:u.x,y1:u.y,x2:tgt.x,y2:tgt.y,life:8,player:u.team==="player"});
       }
@@ -520,6 +600,7 @@ function battleLoop() {
 
   // Draw
   drawBg(ctx);
+  drawDecals(ctx, s.decals);
   ctx.lineWidth=1.5; ctx.lineCap="round";
   s.shots.forEach(sh => {
     ctx.strokeStyle = sh.player?"rgba(255,215,0,0.72)":"rgba(255,110,30,0.72)";
@@ -531,8 +612,8 @@ function battleLoop() {
   sorted.forEach(u => { if (u.hp>0) drawUnit(ctx,u,selId===u.id); });
   s.parts.forEach(p2 => {
     ctx.globalAlpha = p2.life/p2.ml;
-    ctx.fillStyle = p2.crit ? "#FFE040" : "#FF5520";
-    ctx.shadowBlur=4; ctx.shadowColor=p2.crit?"#FFD700":"#FF4400";
+    if (p2.blood) { ctx.fillStyle = p2.crit ? "#E42424" : "#8E1414"; ctx.shadowBlur = 0; }
+    else { ctx.fillStyle = p2.crit ? "#FFE040" : "#FF5520"; ctx.shadowBlur = 4; ctx.shadowColor = p2.crit?"#FFD700":"#FF4400"; }
     ctx.beginPath(); ctx.arc(p2.x,p2.y,p2.r,0,Math.PI*2); ctx.fill();
     ctx.shadowBlur=0; ctx.globalAlpha=1;
   });
@@ -603,5 +684,6 @@ render();
   v1.1 (2026-05-15): Added React default import and replaced <> fragment with <div> to fix artifact JSX transform error.
   v1.2 (2026-05-15): Full syntax-compat rewrite for artifact sandbox: removed optional chaining (?.), nullish coalescing (??), fragments, and non-ASCII glyphs in JSX. No feature changes.
   v2.0 (2026-07-11): Ported from React JSX artifact to a single-file standalone HTML game (no build step, no server, no assets — runs by double-clicking). Strict feature parity with v1.2. The 6-screen React useState machine (title / faction-select / enemy-select / deploy / battle / result) and all JSX UI were rebuilt as DOM render functions; pFac/eFac/dep/selInfo/result/gs state became plain module vars; a single shared canvas is reparented between the deploy and battle screens. Faction data, unit stats, counter table, battle simulation, and every canvas draw helper were ported verbatim. System serif/monospace fonts (no external assets).
+  v3.0 (2026-07-11): "1066" VISUAL IDENTITY (homage to Preloaded's 1066). Units are now black paper-cutout soldier SILHOUETTES facing their target — distinct side-view poses per class (warrior with raised sword, spearman with couched spear, archer drawing a bow, cavalry as a mounted lancer) with a faction-colour shield and a team-colour ground crescent (gold = yours, crimson = enemy). The battlefield was re-drawn as a flat screen-print scene: overcast horizon band, distant hills silhouette, muted furrowed earth, planted faction BANNERS. Combat now sprays vivid RED BLOOD and each fallen soldier leaves a lingering blood POOL on the ground. Gameplay, stats, counter system, and AI are byte-for-byte unchanged from v2.0 — this is purely a re-skin of the draw layer (new drawBanner/drawSoldierSil/drawDecals; blood particles + decals + per-unit faceDir added to state).
 -->
 </html>
