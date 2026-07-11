@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<!--
+  file: warbands_of_history_v2.0.html
+  version: 2.0
+  author: Sam
+  created: 2026-05-15
+  last_updated: 2026-07-11
+  description: Real-time tactical battler — 4 historical factions, 4 unit classes, rock-paper-scissors counter system, gold deploy phase, live auto-battle. Ported from React JSX to a single-file standalone HTML game (no build step, no server, no assets — runs by double-clicking). Strict feature parity with the v1.2 JSX.
+  ai_update: Update last_updated to today and increment version. Rename file to match (warbands_of_history_vX.Y.html). Append a changelog comment entry at the bottom of this file (before </html>).
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Warbands of History</title>
+<style>
+  :root{ --serif:Georgia,'Times New Roman',serif; --mono:'Courier New',ui-monospace,monospace; }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    background:#090704; color:#D4B870; overflow-x:hidden; user-select:none; -webkit-user-select:none;
+    font-family:var(--serif);
+    display:flex; align-items:center; justify-content:center; min-height:100vh;
+  }
+  .screen{display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%}
+  .hidden{display:none!important}
+  canvas#game{ border-radius:6px; box-shadow:0 0 48px rgba(0,0,0,0.85); cursor:crosshair; max-width:calc(99vw - 205px); height:auto; display:block; }
+  .wb-row{display:flex; gap:10px; align-items:flex-start; max-width:99vw}
+  .wb-panel{background:rgba(10,8,4,0.93); border:1px solid rgba(200,160,60,0.22); border-radius:6px; color:#D4B870; padding:14px; width:188px; flex-shrink:0}
+  .panel{background:rgba(10,8,4,0.93); border:1px solid rgba(200,160,60,0.22); border-radius:6px; color:#D4B870}
+  .eyebrow{font-size:9px; letter-spacing:7px; color:#4A3014; font-family:var(--mono)}
+  h1.logo{font-size:60px; margin:0 0 6px; line-height:1.05;
+    background:linear-gradient(180deg,#FFE066,#906008); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:#E0B040}
+  .btn{cursor:pointer; border-radius:4px; padding:11px 30px; font-size:13px; letter-spacing:0.1em; font-family:var(--serif)}
+  .btn.big{padding:14px 60px; font-size:18px}
+  .btn.gold{background:linear-gradient(135deg,#4A3008,#A87018); color:#FFF0C0; border:1px solid #A87018}
+  .btn.red{background:linear-gradient(135deg,#480010,#980018); color:#FFF0F0; border:1px solid #980018}
+  .btn.ghost{background:transparent; color:#6A4A18; border:1px solid #3A2008}
+  .btn[disabled]{cursor:not-allowed; opacity:.45}
+  .btn:not([disabled]):hover{filter:brightness(1.1)}
+  .row{display:flex; gap:10px; justify-content:center}
+  .grid{display:grid; gap:12px}
+</style>
+</head>
+<body>
+
+<div id="root"></div>
+<canvas id="game" width="760" height="500" style="display:none"></canvas>
+
+<script>
+"use strict";
+// ════════════════════════════════════════════════════════════════════════════
+//  WARBANDS OF HISTORY — vanilla single-file engine
+//  Data, battle sim, and all canvas drawing ported verbatim from
+//  warbands_of_history_v1.2.jsx. The React shell (6-screen useState machine +
+//  JSX UI for faction/enemy select, deploy, battle intel, result) is rebuilt as
+//  DOM render functions; a single shared canvas is reparented between screens.
+// ════════════════════════════════════════════════════════════════════════════
+const CW = 760, CH = 500;
+const DZ = { x1:16, x2:272, y1:52, y2:452 };
+const EZ = { x1:488, x2:744, y1:52, y2:452 };
+const BUDGET = 180;
+
+const FACTIONS = {
+  spartans: {
+    name:"Spartans", era:"Ancient Greece, 480 BC",
+    color:"#8B0808", hi:"#FF4040", em:"[S]",
+    quote:"Come back with your shield — or on it.",
+    special:"Phalanx Wall: +28% DEF for all units",
+    mults:{ warrior:{a:1.30,d:1.35,s:1.00}, spearman:{a:1.55,d:1.65,s:0.90}, archer:{a:0.82,d:0.75,s:1.00}, cavalry:{a:0.70,d:0.80,s:0.85} },
+    descs:{ warrior:"Spartiate — elite soldier, lifetime of training", spearman:"Hoplite — finest heavy infantry in history", archer:"Helot peltast — light skirmisher support", cavalry:"Hippeis — rarely used, not their strength" },
+    getBonus: function(u) { return { bonusDef: u.def * 0.28 }; },
+    deploy:[{t:"spearman",n:4},{t:"warrior",n:3},{t:"archer",n:2},{t:"cavalry",n:1}],
+  },
+  vikings: {
+    name:"Norse Vikings", era:"Scandinavia, 872 AD",
+    color:"#163A6A", hi:"#4A8AE0", em:"[V]",
+    quote:"He who does not run today will run tomorrow.",
+    special:"Berserk Rage: +35% ATK when below 50% HP",
+    mults:{ warrior:{a:1.58,d:0.82,s:1.22}, spearman:{a:1.10,d:0.95,s:1.05}, archer:{a:0.78,d:0.68,s:1.12}, cavalry:{a:1.08,d:0.82,s:1.32} },
+    descs:{ warrior:"Berserker — frenzied, terrifying, unstoppable", spearman:"Huscarl — shield-and-spear line fighter", archer:"Skirmisher — prefers throwing axes", cavalry:"Raider — fast, reckless mounted charge" },
+    getBonus: function() { return {}; },
+    deploy:[{t:"warrior",n:5},{t:"cavalry",n:2},{t:"spearman",n:2},{t:"archer",n:1}],
+  },
+  english: {
+    name:"English Knights", era:"Medieval England, 1346 AD",
+    color:"#5A3E08", hi:"#D4941A", em:"[E]",
+    quote:"The English stepped forward and let fly.",
+    special:"Longbow Supremacy: Archers +65% range & +45% ATK",
+    mults:{ warrior:{a:1.05,d:1.22,s:0.95}, spearman:{a:0.90,d:1.05,s:0.88}, archer:{a:1.55,d:0.78,s:0.90}, cavalry:{a:1.58,d:1.48,s:1.12} },
+    descs:{ warrior:"Men-at-arms — professional, well-equipped", spearman:"Pikemen — anti-cavalry formation", archer:"Longbowman — legendary at Crecy and Agincourt", cavalry:"Heavy Knight — armored, devastating charge" },
+    getBonus: function(u) { return u.type === "archer" ? { bonusRange:122, bonusAtk:u.atk*0.45 } : {}; },
+    deploy:[{t:"archer",n:4},{t:"cavalry",n:3},{t:"warrior",n:2},{t:"spearman",n:1}],
+  },
+  samurai: {
+    name:"Samurai Clan", era:"Feudal Japan, 1560 AD",
+    color:"#700818", hi:"#E03030", em:"[K]",
+    quote:"The way of the samurai is found in death.",
+    special:"Bushido Code: 22% crit chance, faster attacks",
+    mults:{ warrior:{a:1.48,d:1.25,s:1.16}, spearman:{a:1.15,d:1.12,s:1.05}, archer:{a:1.32,d:1.02,s:1.22}, cavalry:{a:1.32,d:1.12,s:1.26} },
+    descs:{ warrior:"Samurai — master of kenjutsu, bound by bushido", spearman:"Yari ashigaru — disciplined spear formation", archer:"Ninja / Kyudo — swift, precise, deadly", cavalry:"Mounted samurai — agile and skilled horseman" },
+    getBonus: function(u) { return { bonusAtk: u.atk * 0.15 }; },
+    deploy:[{t:"warrior",n:3},{t:"archer",n:3},{t:"cavalry",n:2},{t:"spearman",n:2}],
+  },
+};
+const FKEYS = Object.keys(FACTIONS);
+
+const BASE = {
+  warrior:  { hp:100, atk:22, def:10, spd:1.8, rng:23,  cost:30, cd:56, r:14 },
+  spearman: { hp:90,  atk:16, def:20, spd:1.4, rng:25,  cost:25, cd:62, r:14 },
+  archer:   { hp:62,  atk:20, def:6,  spd:1.2, rng:188, cost:20, cd:72, r:13 },
+  cavalry:  { hp:132, atk:28, def:14, spd:3.2, rng:23,  cost:45, cd:50, r:17 },
+};
+
+const COUNTER_TABLE = {
+  "spearman-cavalry":1.70, "cavalry-archer":1.42, "cavalry-warrior":1.22,
+  "cavalry-spearman":0.48, "archer-spearman":1.28, "warrior-archer":1.18, "warrior-spearman":0.88,
+};
+function getCounter(at, dt) {
+  var k = at + "-" + dt;
+  return COUNTER_TABLE[k] !== undefined ? COUNTER_TABLE[k] : 1.0;
+}
+
+var nextId = 0;
+function mkUnit(type, fac, team, x, y) {
+  var b = BASE[type], m = FACTIONS[fac].mults[type];
+  var proto = { hp:b.hp, atk:b.atk*m.a, def:b.def*m.d, spd:b.spd*m.s, rng:b.rng, type:type, faction:fac, team:team };
+  var bns = FACTIONS[fac].getBonus(proto);
+  return {
+    id: nextId++, type:type, faction:fac, team:team, x:x, y:y,
+    hp: b.hp, maxHp: b.hp,
+    atk: b.atk * m.a + (bns.bonusAtk || 0),
+    def: b.def * m.d + (bns.bonusDef || 0),
+    spd: b.spd * m.s,
+    rng: b.rng + (bns.bonusRange || 0),
+    cd:  Math.floor(b.cd * (fac === "samurai" ? 0.80 : 1.0)),
+    timer: Math.floor(Math.random() * 35),
+    state: "idle", flash: 0, r: b.r, lastDmg: 0, dmgTimer: 0, isCrit: false,
+  };
+}
+
+function vdist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+function vclamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function hexLighten(hex, amt) {
+  var n = parseInt(hex.replace("#",""), 16);
+  var r = Math.min(255, ((n>>16)&255)+amt);
+  var g = Math.min(255, ((n>>8)&255)+amt);
+  var b2 = Math.min(255, (n&255)+amt);
+  return "rgb("+r+","+g+","+b2+")";
+}
+function hexToRGBStr(hex) {
+  var n = parseInt(hex.replace("#",""), 16);
+  return ((n>>16)&255)+","+((n>>8)&255)+","+(n&255);
+}
+
+// ─── CANVAS DRAW HELPERS (verbatim) ─────────────────────────────────────────
+function drawBg(ctx) {
+  var sky = ctx.createLinearGradient(0,0,0,CH);
+  sky.addColorStop(0,"#0e0b05"); sky.addColorStop(0.5,"#181208"); sky.addColorStop(1,"#0e0b05");
+  ctx.fillStyle = sky; ctx.fillRect(0,0,CW,CH);
+  ctx.strokeStyle = "rgba(80,58,18,0.07)"; ctx.lineWidth = 1;
+  for (var gx = 0; gx < CW; gx += 38) { ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,CH); ctx.stroke(); }
+  for (var gy = 0; gy < CH; gy += 38) { ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(CW,gy); ctx.stroke(); }
+  var pz = ctx.createLinearGradient(0,0,DZ.x2+30,0);
+  pz.addColorStop(0,"rgba(40,100,220,0.10)"); pz.addColorStop(1,"transparent");
+  ctx.fillStyle = pz; ctx.fillRect(0,0,CW,CH);
+  var ez2 = ctx.createLinearGradient(EZ.x1-30,0,CW,0);
+  ez2.addColorStop(0,"transparent"); ez2.addColorStop(1,"rgba(220,40,40,0.10)");
+  ctx.fillStyle = ez2; ctx.fillRect(0,0,CW,CH);
+  ctx.fillStyle = "rgba(200,160,60,0.03)"; ctx.fillRect(DZ.x2,0,EZ.x1-DZ.x2,CH);
+  ctx.strokeStyle = "rgba(200,160,60,0.20)"; ctx.lineWidth = 1; ctx.setLineDash([5,5]);
+  ctx.beginPath(); ctx.moveTo(CW/2,14); ctx.lineTo(CW/2,CH-14); ctx.stroke();
+  ctx.setLineDash([]);
+  var rocks = [[115,175],[125,335],[630,158],[638,328],[375,75],[375,415]];
+  for (var ri = 0; ri < rocks.length; ri++) {
+    var rx = rocks[ri][0], ry = rocks[ri][1];
+    ctx.fillStyle = "rgba(68,50,22,0.5)"; ctx.beginPath(); ctx.ellipse(rx,ry,14,7,0.3,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = "rgba(90,68,30,0.35)"; ctx.beginPath(); ctx.ellipse(rx-4,ry+3,9,5,-0.2,0,Math.PI*2); ctx.fill();
+  }
+  ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(70,130,220,0.32)"; ctx.fillText("YOUR FORCES",(DZ.x1+DZ.x2)/2,CH-7);
+  ctx.fillStyle = "rgba(220,70,70,0.32)"; ctx.fillText("ENEMY FORCES",(EZ.x1+EZ.x2)/2,CH-7);
+  ctx.textAlign = "left";
+}
+function drawWeapon(ctx, type, r) {
+  ctx.strokeStyle = "rgba(255,255,255,0.88)"; ctx.lineWidth = 1.6; ctx.lineCap = "round";
+  ctx.fillStyle = "rgba(255,255,255,0.82)";
+  var s = r * 0.5;
+  if (type === "warrior") {
+    ctx.beginPath(); ctx.moveTo(-s,-s); ctx.lineTo(s,s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(s,-s); ctx.lineTo(-s,s); ctx.stroke();
+  } else if (type === "spearman") {
+    ctx.beginPath(); ctx.moveTo(0,-s-2); ctx.lineTo(0,s+1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-3,-s+1); ctx.lineTo(0,-s-5); ctx.lineTo(3,-s+1); ctx.closePath(); ctx.fill();
+  } else if (type === "archer") {
+    ctx.beginPath(); ctx.arc(3,0,s,-Math.PI*0.55,Math.PI*0.55); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-s*0.45,-s*0.55); ctx.lineTo(-s*0.45,s*0.55); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-s*0.45-2,-s*0.55); ctx.lineTo(-s*0.45,-s*0.55-4); ctx.lineTo(-s*0.45+2,-s*0.55); ctx.closePath(); ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.ellipse(0,1,s*0.6,s*0.88,0.12,0,Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-3,-s+2); ctx.lineTo(-6,-s-4); ctx.lineTo(-1,-s+1); ctx.stroke();
+  }
+}
+function drawUnit(ctx, u, sel) {
+  if (u.hp <= 0) return;
+  var fac = FACTIONS[u.faction];
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.beginPath(); ctx.ellipse(u.x+2,u.y+5,u.r*1.12,u.r*0.48,0,0,Math.PI*2); ctx.fill();
+  if (sel) {
+    ctx.strokeStyle = "#FFD700"; ctx.lineWidth = 3;
+    ctx.shadowBlur = 16; ctx.shadowColor = "#FFD700";
+    ctx.beginPath(); ctx.arc(u.x,u.y,u.r+5,0,Math.PI*2); ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+  var grad = ctx.createRadialGradient(u.x-u.r*0.32,u.y-u.r*0.32,0,u.x,u.y,u.r);
+  grad.addColorStop(0, u.flash > 0 ? "#ffffff" : hexLighten(fac.color, 50));
+  grad.addColorStop(1, u.flash > 0 ? "#ff8888" : fac.color);
+  ctx.fillStyle = grad;
+  ctx.shadowBlur = u.state === "attacking" ? 14 : 3;
+  ctx.shadowColor = u.flash > 0 ? "#FF4444" : fac.hi;
+  ctx.beginPath(); ctx.arc(u.x,u.y,u.r,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle = u.team === "player" ? "#FFD700" : "#FF3030";
+  ctx.lineWidth = 2.2; ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.save(); ctx.translate(u.x,u.y); drawWeapon(ctx,u.type,u.r); ctx.restore();
+  var bw = u.r*2.3, bby = u.y-u.r-10;
+  ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(u.x-bw/2,bby,bw,4);
+  var hpPct = u.hp/u.maxHp;
+  ctx.fillStyle = hpPct > 0.5 ? "#3EE83E" : hpPct > 0.25 ? "#FFAA00" : "#FF1E1E";
+  ctx.fillRect(u.x-bw/2,bby,bw*hpPct,4);
+  if (u.dmgTimer > 0) {
+    ctx.globalAlpha = u.dmgTimer/34;
+    ctx.fillStyle = u.isCrit ? "#FFD700" : "#FF4444";
+    ctx.font = "bold " + (u.isCrit?13:11) + "px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText((u.isCrit?"!":"-")+u.lastDmg, u.x, u.y-u.r-13-(34-u.dmgTimer)*0.55);
+    ctx.globalAlpha = 1; ctx.textAlign = "left";
+  }
+}
+function starStr(a, d) {
+  var p = ((a+d)/2*100)|0;
+  return { s:p>130?"*****":p>115?"****":p>100?"***":p>85?"**":"*", c:p>130?"#44FF44":p>115?"#AAFF88":p>100?"#FFFF66":p>85?"#FFAA44":"#FF6644" };
+}
+function enemyStarStr(a, d) {
+  var p = ((a+d)/2*100)|0;
+  return { s:p>130?"*****":p>115?"****":p>100?"***":p>85?"**":"*", c:p>130?"#FF3333":p>115?"#FF7744":p>100?"#FFFF44":p>85?"#AAFFAA":"#44FF44" };
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  STATE + SCREEN MACHINE  (was React useState/useRef)
+// ════════════════════════════════════════════════════════════════════════════
+let screen = "title";
+let pFac = null, eFac = null;
+let dep = { gold:BUDGET, type:"warrior", units:[] };
+let selInfo = null, selId = null, result = null;
+let game = null, rafId = null;
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const root = document.getElementById("root");
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+function showScreen(name) {
+  screen = name;
+  if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  render();
+}
+
+// ─── SCREEN RENDERERS ───
+function render() {
+  if (screen === "title")           renderTitle();
+  else if (screen === "faction-select") renderFaction();
+  else if (screen === "enemy-select")    renderEnemy();
+  else if (screen === "deploy")     renderDeploy();
+  else if (screen === "battle")     renderBattle();
+  else if (screen === "result")     renderResult();
+}
+
+function facCardStyle(fk, sel) {
+  const f = FACTIONS[fk];
+  return `background:${sel?`rgba(${hexToRGBStr(f.color)},0.35)`:"rgba(18,14,6,0.90)"};border:2px solid ${sel?f.hi:"rgba(180,140,50,0.20)"};border-radius:8px;padding:14px 16px;cursor:pointer;${sel?`box-shadow:0 0 24px ${f.hi}55`:""};transition:all 0.18s`;
+}
+
+function renderTitle() {
+  const cards = FKEYS.map(fk => { const f=FACTIONS[fk];
+    return `<div class="panel" style="padding:14px 10px;text-align:center">
+      <div style="font-size:12px;color:${f.hi};font-weight:bold;margin-bottom:4px;font-family:var(--mono)">${f.em}</div>
+      <div style="font-size:12px;color:${f.hi};font-weight:700;margin-bottom:3px">${f.name}</div>
+      <div style="font-size:9px;color:#4A3018;font-family:var(--mono);line-height:1.5">${f.era}</div></div>`; }).join("");
+  const rules = [
+    ["Spear beats Cavalry","Pike formations stop any mounted charge","#88AAFF"],
+    ["Cavalry beats Archers","Fast charge reaches ranged before they flee","#FFAA44"],
+    ["Archers beat Spearmen","Slow infantry picked off at range","#88FF88"],
+    ["Warriors — balanced","No hard counters, reliable in any fight","#FFFF88"],
+  ].map(r => `<div class="panel" style="padding:10px 12px;text-align:left">
+      <div style="font-size:11px;color:${r[2]};font-weight:700;margin-bottom:3px">${r[0]}</div>
+      <div style="font-size:11px;color:#5A4020">${r[1]}</div></div>`).join("");
+  root.innerHTML = `<div class="screen"><div style="text-align:center;color:#D4B870;max-width:660px;padding:24px">
+    <div class="eyebrow" style="letter-spacing:8px;color:#5A3A14;margin-bottom:10px">TACTICAL STRATEGY</div>
+    <h1 class="logo">WARBANDS</h1>
+    <div class="eyebrow" style="letter-spacing:8px;color:#5A3A14;margin-bottom:22px">OF HISTORY</div>
+    <p style="color:#7A6030;font-size:15px;margin-bottom:22px;line-height:1.8">Command legendary warriors through the ages. Deploy Spartans, Vikings, English Knights, or Samurai. Each unit class counters another — use the triangle wisely.</p>
+    <div class="grid" style="grid-template-columns:1fr 1fr 1fr 1fr;margin-bottom:20px">${cards}</div>
+    <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px;margin-bottom:24px">${rules}</div>
+    <button class="btn gold big" id="b-deploy">DEPLOY TO BATTLE</button>
+  </div></div>`;
+  root.querySelector("#b-deploy").onclick = () => showScreen("faction-select");
+}
+
+function unitStars(f, forEnemy) {
+  return Object.keys(f.mults).map(type => { const m=f.mults[type]; const sr=(forEnemy?enemyStarStr:starStr)(m.a,m.d);
+    return `<div style="font-size:10px"><span style="color:#5A4018;text-transform:capitalize">${type}: </span><span style="color:${sr.c}">${sr.s}</span></div>`; }).join("");
+}
+
+function renderFaction() {
+  const cards = FKEYS.map(fk => { const f=FACTIONS[fk], sel=pFac===fk;
+    return `<div class="faccard" data-fk="${fk}" style="${facCardStyle(fk,sel)}">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <span style="font-size:16px;color:${f.hi};font-weight:bold;font-family:var(--mono)">${f.em}</span>
+        <div><div style="color:${f.hi};font-size:15px;font-weight:700">${f.name}</div><div style="color:#5A4018;font-size:11px;font-family:var(--mono)">${f.era}</div></div>
+      </div>
+      <div style="font-size:12px;color:#9A7840;font-style:italic;margin-bottom:8px;line-height:1.5">${f.quote}</div>
+      <div style="background:rgba(255,200,60,0.07);border:1px solid rgba(200,160,40,0.15);border-radius:4px;padding:6px 8px;margin-bottom:9px;font-size:11px;color:#FFCC50">${f.special}</div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;gap:4px">${unitStars(f,false)}</div></div>`; }).join("");
+  root.innerHTML = `<div class="screen"><div style="color:#D4B870;max-width:740px;width:100%;padding:20px">
+    <div style="text-align:center;margin-bottom:16px"><div class="eyebrow">STEP 1 OF 2</div>
+      <h2 style="font-size:28px;margin:4px 0;color:#FFD060">Choose Your Faction</h2></div>
+    <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:18px">${cards}</div>
+    <div class="row"><button class="btn ghost" id="b-back">Back</button>
+      <button class="btn ${pFac?"gold":""}" id="b-next" ${pFac?"":"disabled"} ${pFac?"":'style="background:#141008;color:#3A2808;border:1px solid #241408"'}>Choose Enemy</button></div>
+  </div></div>`;
+  root.querySelectorAll(".faccard").forEach(c => c.onclick = () => { pFac = c.dataset.fk; renderFaction(); });
+  root.querySelector("#b-back").onclick = () => showScreen("title");
+  root.querySelector("#b-next").onclick = () => { if (pFac) showScreen("enemy-select"); };
+}
+
+function renderEnemy() {
+  const cards = FKEYS.filter(fk=>fk!==pFac).map(fk => { const f=FACTIONS[fk], sel=eFac===fk;
+    return `<div class="faccard" data-fk="${fk}" style="${facCardStyle(fk,sel)}">
+      <div style="display:flex;align-items:center;gap:9px;margin-bottom:8px">
+        <span style="font-size:14px;color:${f.hi};font-weight:bold;font-family:var(--mono)">${f.em}</span>
+        <div><div style="color:${f.hi};font-size:13px;font-weight:700">${f.name}</div><div style="color:#5A4018;font-size:9px;font-family:var(--mono)">${f.era}</div></div>
+      </div>
+      <div style="font-size:11px;color:#9A7840;font-style:italic;margin-bottom:8px;line-height:1.4">${f.quote}</div>
+      <div style="background:rgba(255,80,40,0.07);border:1px solid rgba(200,60,40,0.18);border-radius:4px;padding:5px 7px;font-size:10px;color:#FF9966;margin-bottom:8px">${f.special}</div>
+      <div style="font-size:10px;color:#FF8855;margin-bottom:6px;font-family:var(--mono)">${f.deploy.map(d=>d.n+"x "+d.t).join("  ")}</div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;gap:3px">${unitStars(f,true)}</div></div>`; }).join("");
+  root.innerHTML = `<div class="screen"><div style="color:#D4B870;max-width:780px;width:100%;padding:20px">
+    <div style="text-align:center;margin-bottom:16px"><div class="eyebrow">STEP 2 OF 2</div>
+      <h2 style="font-size:28px;margin:4px 0;color:#FF6644">Choose Your Enemy</h2>
+      <p style="color:#5A4018;font-size:14px;margin:0">Your faction: ${FACTIONS[pFac].name}</p></div>
+    <div class="grid" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:18px">${cards}</div>
+    <div class="row"><button class="btn ghost" id="b-back">Back</button>
+      <button class="btn ${eFac?"red":""}" id="b-next" ${eFac?"":"disabled"} ${eFac?"":'style="background:#140608;color:#401018;border:1px solid #200408"'}>Prepare Forces</button></div>
+  </div></div>`;
+  root.querySelectorAll(".faccard").forEach(c => c.onclick = () => { eFac = c.dataset.fk; renderEnemy(); });
+  root.querySelector("#b-back").onclick = () => showScreen("faction-select");
+  root.querySelector("#b-next").onclick = () => { if (eFac) { dep = { gold:BUDGET, type:"warrior", units:[] }; showScreen("deploy"); } };
+}
+
+// ─── DEPLOY ───
+function deployPanelHTML() {
+  const f = FACTIONS[pFac];
+  const unitBtns = Object.keys(BASE).map(type => { const b=BASE[type], m=f.mults[type], sel=dep.type===type, canAff=dep.gold>=b.cost, sr=starStr(m.a,m.d);
+    return `<div class="utype" data-type="${type}" style="background:${sel?`rgba(${hexToRGBStr(f.color)},0.38)`:"rgba(255,255,255,0.025)"};border:1px solid ${sel?f.hi:"rgba(180,140,40,0.14)"};border-radius:4px;padding:8px 9px;margin-bottom:7px;cursor:pointer;opacity:${(!canAff&&!sel)?0.45:1};${sel?`box-shadow:0 0 10px ${f.hi}44`:""}">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
+        <div style="display:flex;align-items:center;gap:6px">
+          <div style="width:20px;height:20px;border-radius:50%;background:${f.color};border:1.5px solid ${sel?f.hi:"rgba(200,160,40,0.3)"};display:flex;align-items:center;justify-content:center;font-size:9px;color:#fff;font-weight:bold">${type[0].toUpperCase()}</div>
+          <span style="font-size:12px;color:${sel?f.hi:"#8A7038"};text-transform:capitalize">${type}</span>
+        </div>
+        <div style="text-align:right"><div style="font-size:11px;color:${canAff?"#FFD060":"#AA5820"}">${b.cost}g</div><div style="font-size:9px;color:${sr.c}">${sr.s}</div></div>
+      </div>
+      <div style="font-size:9px;color:#4A3820;margin-bottom:3px;line-height:1.4">${f.descs[type]}</div>
+      <div style="display:flex;gap:6px;font-size:9px;color:#6A5828"><span>ATK ${Math.round(b.atk*m.a)}</span><span>DEF ${Math.round(b.def*m.d)}</span><span>SPD ${(b.spd*m.s).toFixed(1)}</span></div>
+    </div>`; }).join("");
+  const hasUnits = dep.units.length > 0;
+  return `<div class="eyebrow" style="letter-spacing:4px;margin-bottom:8px">DEPLOY FORCES</div>
+    <div style="color:#FFD060;font-size:20px;font-weight:700;margin-bottom:4px">${dep.gold}g</div>
+    <div style="height:4px;background:rgba(0,0,0,0.4);border-radius:2px;margin-bottom:10px"><div style="height:4px;background:linear-gradient(90deg,#806010,#FFD060);border-radius:2px;width:${Math.round(dep.gold/BUDGET*100)}%"></div></div>
+    <div style="font-size:10px;color:#4A3418;margin-bottom:12px;line-height:1.65">Click the blue zone to place units. Budget: ${BUDGET}g.</div>
+    ${unitBtns}
+    <div style="font-size:10px;color:#3A2A0E;margin-top:6px;margin-bottom:8px">Placed: ${dep.units.length} units</div>
+    <button class="btn ${hasUnits?"red":""}" id="b-engage" ${hasUnits?"":"disabled"} style="width:100%;padding:10px 0;text-align:center;display:block;${hasUnits?"":"background:#140608;color:#401018;border:1px solid #980018"}">ENGAGE!</button>
+    <button class="btn ghost" id="b-clear" style="width:100%;padding:7px 0;text-align:center;margin-top:6px;font-size:11px;display:block;color:#3A2A0E;border-color:#201408">Clear All</button>
+    <button class="btn ghost" id="b-back" style="width:100%;padding:6px 0;text-align:center;margin-top:4px;font-size:10px;display:block;color:#3A2A0E;border-color:#201408">Back</button>`;
+}
+function renderDeploy() {
+  root.innerHTML = `<div class="screen"><div class="wb-row">
+    <div class="wb-panel" id="deploy-panel">${deployPanelHTML()}</div>
+    <div id="canvas-slot"></div></div></div>`;
+  root.querySelector("#canvas-slot").appendChild(canvas);
+  canvas.style.display = "block"; canvas.style.cursor = "crosshair";
+  wireDeployPanel();
+  drawDeploy();
+}
+function wireDeployPanel() {
+  const panel = root.querySelector("#deploy-panel");
+  panel.querySelectorAll(".utype").forEach(b => b.onclick = () => { dep.type = b.dataset.type; refreshDeployPanel(); });
+  panel.querySelector("#b-engage").onclick = () => { if (dep.units.length) startBattle(); };
+  panel.querySelector("#b-clear").onclick = () => { dep = { gold:BUDGET, type:dep.type, units:[] }; refreshDeployPanel(); drawDeploy(); };
+  panel.querySelector("#b-back").onclick = () => showScreen("enemy-select");
+}
+function refreshDeployPanel() {
+  root.querySelector("#deploy-panel").innerHTML = deployPanelHTML();
+  wireDeployPanel();
+}
+function drawDeploy() {
+  drawBg(ctx);
+  ctx.strokeStyle="rgba(80,155,255,0.55)"; ctx.lineWidth=2; ctx.setLineDash([8,4]);
+  ctx.strokeRect(DZ.x1,DZ.y1,DZ.x2-DZ.x1,DZ.y2-DZ.y1); ctx.setLineDash([]);
+  ctx.fillStyle="rgba(80,155,255,0.05)"; ctx.fillRect(DZ.x1,DZ.y1,DZ.x2-DZ.x1,DZ.y2-DZ.y1);
+  ctx.fillStyle="rgba(80,155,255,0.5)"; ctx.font="bold 10px monospace"; ctx.textAlign="center";
+  ctx.fillText("CLICK TO DEPLOY",(DZ.x1+DZ.x2)/2,DZ.y1-7);
+  ctx.fillStyle="rgba(255,55,55,0.18)"; ctx.fillRect(EZ.x1,EZ.y1,EZ.x2-EZ.x1,EZ.y2-EZ.y1);
+  ctx.strokeStyle="rgba(255,55,55,0.3)"; ctx.lineWidth=1.5; ctx.setLineDash([6,4]);
+  ctx.strokeRect(EZ.x1,EZ.y1,EZ.x2-EZ.x1,EZ.y2-EZ.y1); ctx.setLineDash([]);
+  ctx.fillStyle="rgba(255,80,80,0.45)"; ctx.fillText("ENEMY TERRITORY",(EZ.x1+EZ.x2)/2,(EZ.y1+EZ.y2)/2);
+  ctx.textAlign="left";
+  dep.units.forEach(u => drawUnit(ctx,u,false));
+}
+
+// ─── BATTLE ───
+function startBattle() {
+  const eu = [];
+  FACTIONS[eFac].deploy.forEach(spec => {
+    for (let i=0;i<spec.n;i++) eu.push(mkUnit(spec.t, eFac, "enemy", EZ.x1+Math.random()*(EZ.x2-EZ.x1), EZ.y1+Math.random()*(EZ.y2-EZ.y1)));
+  });
+  game = { units: dep.units.concat(eu), parts:[], shots:[], pFac:pFac, eFac:eFac };
+  selId = null; selInfo = null;
+  showScreen("battle");
+}
+function battlePanelHTML() {
+  let intel;
+  if (selInfo && selInfo.hp > 0) {
+    const rows = [["HP",Math.max(0,selInfo.hp)+"/"+selInfo.maxHp],["ATK",Math.round(selInfo.atk)],["DEF",Math.round(selInfo.def)],["SPD",selInfo.spd.toFixed(1)],["RNG",selInfo.type==="archer"?Math.round(selInfo.rng):"Melee"]]
+      .map(r=>`<div style="display:flex;justify-content:space-between;font-size:11px;font-family:var(--mono);color:#9A7840;margin-bottom:2px"><span style="color:#5A4018">${r[0]}</span><span>${r[1]}</span></div>`).join("");
+    intel = `<div><div style="color:${FACTIONS[selInfo.faction].hi};font-size:13px;font-weight:700;margin-bottom:4px;text-transform:capitalize">${selInfo.faction} ${selInfo.type}</div>
+      <div style="font-size:11px;color:#6A5020;margin-bottom:8px;line-height:1.5">${FACTIONS[selInfo.faction].descs[selInfo.type]}</div>
+      <div style="background:rgba(0,0,0,0.3);border-radius:4px;padding:8px;margin-bottom:8px">${rows}</div>
+      <div style="font-size:10px;color:${selInfo.team==="player"?"#88BBFF":"#FF8866"};font-style:italic">${selInfo.team==="player"?"Allied unit":"Enemy unit"}</div></div>`;
+  } else {
+    intel = `<div style="font-size:11px;color:#2A1E08;line-height:1.75">Click a unit to inspect its stats.</div>`;
+  }
+  const f = FACTIONS[pFac];
+  const passive = pFac==="spartans"?"Phalanx: +28% def":pFac==="vikings"?"Berserk: +35% atk <50%":pFac==="english"?"Longbow: +65% range":"Crit 22%, 80% cooldown";
+  return `<div class="eyebrow" style="letter-spacing:4px;margin-bottom:10px">INTELLIGENCE</div>${intel}
+    <div style="margin-top:14px;font-size:10px;color:#3A2808;border-top:1px solid rgba(200,160,60,0.1);padding-top:10px;line-height:1.9">
+      <div style="color:#5A4018;font-size:11px;margin-bottom:4px;font-weight:700">Counter System</div>
+      <span style="color:#88AAFF">Spear</span> crushes Cavalry x1.7<br>
+      <span style="color:#FFAA44">Cavalry</span> charges Archers x1.4<br>
+      <span style="color:#88FF88">Archers</span> pick Spearmen x1.3<br>
+      <span style="color:#FFFF66">Warriors</span> — no hard counters</div>
+    <div style="margin-top:12px;font-size:10px;color:#3A2808;border-top:1px solid rgba(200,160,60,0.1);padding-top:10px;line-height:1.8">
+      <div style="color:#5A4018;font-size:11px;margin-bottom:4px;font-weight:700">Your Passive</div>
+      <span style="color:${f.hi}">${f.em} </span>${passive}</div>`;
+}
+function renderBattle() {
+  root.innerHTML = `<div class="screen"><div class="wb-row">
+    <div class="wb-panel" id="battle-panel">${battlePanelHTML()}</div>
+    <div id="canvas-slot"></div></div></div>`;
+  root.querySelector("#canvas-slot").appendChild(canvas);
+  canvas.style.display = "block"; canvas.style.cursor = "pointer";
+  rafId = requestAnimationFrame(battleLoop);
+}
+function refreshBattlePanel() {
+  const panel = root.querySelector("#battle-panel");
+  if (panel) panel.innerHTML = battlePanelHTML();
+}
+
+function battleLoop() {
+  const s = game; if (!s) return;
+  s.units.forEach(u => {
+    if (u.hp <= 0) return;
+    if (u.flash > 0) u.flash--;
+    if (u.dmgTimer > 0) u.dmgTimer--;
+    const foes = s.units.filter(e => e.team !== u.team && e.hp > 0);
+    if (!foes.length) return;
+    let tgt = foes[0];
+    for (let fi = 1; fi < foes.length; fi++) if (vdist(u,foes[fi]) < vdist(u,tgt)) tgt = foes[fi];
+    const dd = vdist(u, tgt);
+    if (u.type === "archer" && dd < 72) {
+      const aa = Math.atan2(u.y-tgt.y, u.x-tgt.x);
+      u.x = vclamp(u.x+Math.cos(aa)*u.spd, 8, CW-8);
+      u.y = vclamp(u.y+Math.sin(aa)*u.spd, 52, CH-52);
+      u.state = "moving";
+    } else if (dd <= u.rng) {
+      u.state = "attacking";
+      if (u.timer > 0) { u.timer--; }
+      else {
+        u.timer = u.cd;
+        let atk = u.atk;
+        if (u.faction === "vikings" && u.hp < u.maxHp*0.5) atk *= 1.35;
+        const isCrit = u.faction === "samurai" && Math.random() < 0.22;
+        const cm = getCounter(u.type, tgt.type);
+        const variance = 0.82 + Math.random() * 0.36;
+        const dmg = Math.max(1, Math.round((atk - tgt.def*0.38)*cm*(isCrit?1.65:1)*variance));
+        tgt.hp -= dmg; tgt.flash = 14; tgt.lastDmg = dmg; tgt.dmgTimer = 36; tgt.isCrit = isCrit;
+        const np = isCrit ? 6 : 3;
+        for (let pi = 0; pi < np; pi++) {
+          const pa = Math.random()*Math.PI*2, ps = Math.random()*(isCrit?4:2.5)+0.5;
+          s.parts.push({x:tgt.x,y:tgt.y,vx:Math.cos(pa)*ps,vy:Math.sin(pa)*ps-0.5,life:22,ml:22,crit:isCrit,r:isCrit?5:2.5});
+        }
+        if (u.type === "archer") s.shots.push({x1:u.x,y1:u.y,x2:tgt.x,y2:tgt.y,life:8,player:u.team==="player"});
+      }
+    } else {
+      u.state = "moving";
+      const ma = Math.atan2(tgt.y-u.y, tgt.x-u.x);
+      u.x += Math.cos(ma)*u.spd;
+      u.y = vclamp(u.y+Math.sin(ma)*u.spd, 52, CH-52);
+    }
+  });
+  for (let pi2 = 0; pi2 < s.parts.length; pi2++) { const p = s.parts[pi2]; p.x+=p.vx; p.y+=p.vy; p.vy+=0.07; p.vx*=0.96; p.life--; }
+  s.parts = s.parts.filter(p => p.life > 0);
+  for (let si = 0; si < s.shots.length; si++) s.shots[si].life--;
+  s.shots = s.shots.filter(sh => sh.life > 0);
+
+  const pa = s.units.filter(u => u.team==="player"&&u.hp>0).length;
+  const ea = s.units.filter(u => u.team==="enemy"&&u.hp>0).length;
+
+  // Draw
+  drawBg(ctx);
+  ctx.lineWidth=1.5; ctx.lineCap="round";
+  s.shots.forEach(sh => {
+    ctx.strokeStyle = sh.player?"rgba(255,215,0,0.72)":"rgba(255,110,30,0.72)";
+    ctx.shadowBlur=5; ctx.shadowColor=sh.player?"#FFD700":"#FF6020";
+    ctx.beginPath(); ctx.moveTo(sh.x1,sh.y1); ctx.lineTo(sh.x2,sh.y2); ctx.stroke();
+  });
+  ctx.shadowBlur = 0;
+  const sorted = s.units.slice().sort((a,b)=>a.y-b.y);
+  sorted.forEach(u => { if (u.hp>0) drawUnit(ctx,u,selId===u.id); });
+  s.parts.forEach(p2 => {
+    ctx.globalAlpha = p2.life/p2.ml;
+    ctx.fillStyle = p2.crit ? "#FFE040" : "#FF5520";
+    ctx.shadowBlur=4; ctx.shadowColor=p2.crit?"#FFD700":"#FF4400";
+    ctx.beginPath(); ctx.arc(p2.x,p2.y,p2.r,0,Math.PI*2); ctx.fill();
+    ctx.shadowBlur=0; ctx.globalAlpha=1;
+  });
+  // HUD
+  ctx.fillStyle="rgba(0,0,0,0.76)"; ctx.fillRect(0,0,CW,44);
+  const pf = FACTIONS[s.pFac], ef = FACTIONS[s.eFac];
+  ctx.font="bold 14px serif"; ctx.fillStyle="#FFD700"; ctx.textAlign="left"; ctx.fillText(pf.name,12,26);
+  ctx.fillStyle="#888"; ctx.font="10px monospace"; ctx.fillText(pa+" units remaining",12,40);
+  ctx.fillStyle="#FF6644"; ctx.textAlign="right"; ctx.font="bold 14px serif"; ctx.fillText(ef.name,CW-12,26);
+  ctx.fillStyle="#888"; ctx.font="10px monospace"; ctx.fillText(ea+" units remaining",CW-12,40);
+  ctx.fillStyle="#E8D090"; ctx.textAlign="center"; ctx.font="bold 14px serif"; ctx.fillText("BATTLE",CW/2,26);
+  ctx.font="9px monospace"; ctx.fillStyle="rgba(160,130,60,0.55)";
+  ctx.fillText("Spear>Cavalry   Cavalry>Archer   Archer>Spear",CW/2,40);
+  ctx.textAlign="left";
+
+  if (pa===0||ea===0) { result = (ea===0?"victory":"defeat"); showScreen("result"); return; }
+  rafId = requestAnimationFrame(battleLoop);
+}
+
+// ─── RESULT ───
+function renderResult() {
+  const pf = pFac?FACTIONS[pFac]:null, ef = eFac?FACTIONS[eFac]:null;
+  const win = result==="victory";
+  root.innerHTML = `<div class="screen"><div style="text-align:center;color:#D4B870;max-width:520px;padding:28px">
+    <div style="font-size:68px;margin-bottom:10px">${win?"🏆":"💀"}</div>
+    <h2 style="font-size:52px;margin:0 0 8px;color:${win?"#FFD060":"#FF4444"};letter-spacing:0.1em">${win?"VICTORY":"DEFEAT"}</h2>
+    <p style="color:#7A6030;font-size:17px;margin-bottom:10px;font-style:italic">${win?`The ${pf?pf.name:""} stand victorious over the ${ef?ef.name:""}.`:`Your forces have been overwhelmed by the ${ef?ef.name:""}.`}</p>
+    <p style="color:#4A3818;font-size:15px;margin-bottom:32px;font-style:italic">${win&&pf?pf.quote:"A soldier will fight long and hard for a piece of colored ribbon."}</p>
+    <div class="row" style="flex-wrap:wrap">
+      <button class="btn gold" id="b-redeploy">Redeploy</button>
+      <button class="btn ghost" id="b-newenemy">New Enemy</button>
+      <button class="btn ghost" id="b-menu" style="color:#4A3418;border-color:#241808">Main Menu</button>
+    </div></div></div>`;
+  root.querySelector("#b-redeploy").onclick = () => { dep = { gold:BUDGET, type:"warrior", units:[] }; showScreen("deploy"); };
+  root.querySelector("#b-newenemy").onclick = () => { eFac = null; showScreen("enemy-select"); };
+  root.querySelector("#b-menu").onclick = () => { pFac = null; eFac = null; showScreen("title"); };
+}
+
+// ─── SHARED CANVAS CLICK (deploy place / battle select) ───
+canvas.addEventListener("click", e => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = CW/rect.width, sy = CH/rect.height;
+  const cx = (e.clientX-rect.left)*sx, cy = (e.clientY-rect.top)*sy;
+  if (screen === "deploy") {
+    if (cx>=DZ.x1&&cx<=DZ.x2&&cy>=DZ.y1&&cy<=DZ.y2) {
+      const cost = BASE[dep.type].cost;
+      if (dep.gold < cost) return;
+      const nu = mkUnit(dep.type, pFac, "player", cx, cy);
+      dep = { gold:dep.gold-cost, type:dep.type, units:dep.units.concat([nu]) };
+      refreshDeployPanel(); drawDeploy();
+    }
+  } else if (screen === "battle") {
+    const s = game; if (!s) return;
+    let hit = null;
+    s.units.forEach(u => { if (u.hp>0 && vdist({x:cx,y:cy},u)<u.r+6) hit=u; });
+    if (hit) { selId = (selId===hit.id ? null : hit.id); selInfo = Object.assign({},hit); }
+    else { selId = null; selInfo = null; }
+    refreshBattlePanel();
+  }
+});
+
+// ─── BOOT ───
+render();
+</script>
+</body>
+<!-- CHANGELOG
+  v1.0 (2026-05-15): Initial release. Spartans/Vikings/English/Samurai factions, warrior/spearman/archer/cavalry classes, counter triangle, 180g deploy budget, live auto-battle.
+  v1.1 (2026-05-15): Added React default import and replaced <> fragment with <div> to fix artifact JSX transform error.
+  v1.2 (2026-05-15): Full syntax-compat rewrite for artifact sandbox: removed optional chaining (?.), nullish coalescing (??), fragments, and non-ASCII glyphs in JSX. No feature changes.
+  v2.0 (2026-07-11): Ported from React JSX artifact to a single-file standalone HTML game (no build step, no server, no assets — runs by double-clicking). Strict feature parity with v1.2. The 6-screen React useState machine (title / faction-select / enemy-select / deploy / battle / result) and all JSX UI were rebuilt as DOM render functions; pFac/eFac/dep/selInfo/result/gs state became plain module vars; a single shared canvas is reparented between the deploy and battle screens. Faction data, unit stats, counter table, battle simulation, and every canvas draw helper were ported verbatim. System serif/monospace fonts (no external assets).
+-->
+</html>
