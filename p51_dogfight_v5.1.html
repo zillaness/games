@@ -384,16 +384,31 @@ const IMG = {
   clouds:ASSET_SRC.clouds.map(_img), expl:ASSET_SRC.expl.map(_img),
 };
 const SPR = { player:52, enemy:46, bossBomber:196, bossAce:150, boomFrames:7, boomHold:5, boomW:130 };
+// Punchier team colours for the sprite recolour than the dull path-renderer tints.
+const SPR_TINT = { "#7A2A2A":"#E23A2E", "#5A6570":"#93A2B2" }; // ace -> red, gunship -> steel
+// Off-screen scratch canvas so tint/flash overlays clip to the SPRITE's own alpha
+// (source-atop on the MAIN canvas keys off the opaque sky and fills a rectangle).
+// Tint uses MULTIPLY (natural recolour that keeps panel detail) re-masked to the
+// sprite alpha; the hit-flash is a brighter source-atop pop on top.
+const _tc=document.createElement("canvas"), _tx=_tc.getContext("2d");
 function drawSprite(ctx,img,x,y,angle,w,flash,tint){
   const h=w*img.naturalHeight/img.naturalWidth;
   ctx.save(); ctx.translate(x,y); ctx.rotate(angle+Math.PI/2);
-  if(flash>0){ctx.shadowBlur=16;ctx.shadowColor="#ff5544";}
-  ctx.drawImage(img,-w/2,-h/2,w,h); ctx.shadowBlur=0;
   if(tint||flash>0){
-    ctx.globalCompositeOperation="source-atop";
-    if(tint){ctx.globalAlpha=0.42;ctx.fillStyle=tint;ctx.fillRect(-w/2,-h/2,w,h);}
-    if(flash>0){ctx.globalAlpha=0.5;ctx.fillStyle="#ff6655";ctx.fillRect(-w/2,-h/2,w,h);}
-    ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+    const iw=Math.max(2,Math.ceil(w)), ih=Math.max(2,Math.ceil(h));
+    _tc.width=iw; _tc.height=ih;                 // resizing also clears the buffer
+    _tx.globalCompositeOperation="source-over"; _tx.globalAlpha=1;
+    _tx.drawImage(img,0,0,iw,ih);
+    if(tint){
+      _tx.globalCompositeOperation="multiply"; _tx.globalAlpha=0.85; _tx.fillStyle=tint; _tx.fillRect(0,0,iw,ih);
+      _tx.globalCompositeOperation="destination-in"; _tx.globalAlpha=1; _tx.drawImage(img,0,0,iw,ih); // re-clip to silhouette
+    }
+    if(flash>0){ _tx.globalCompositeOperation="source-atop"; _tx.globalAlpha=0.6; _tx.fillStyle="#ff6a55"; _tx.fillRect(0,0,iw,ih); }
+    _tx.globalCompositeOperation="source-over"; _tx.globalAlpha=1;
+    if(flash>0){ctx.shadowBlur=16;ctx.shadowColor="#ff5544";}
+    ctx.drawImage(_tc,-w/2,-h/2,w,h); ctx.shadowBlur=0;
+  } else {
+    ctx.drawImage(img,-w/2,-h/2,w,h);
   }
   ctx.restore();
 }
@@ -401,7 +416,7 @@ function drawSprite(ctx,img,x,y,angle,w,flash,tint){
 // ── DRAW PLANE ────────────────────────────────────────────────────────────────
 function drawPlane(ctx, x, y, angle, isPlayer, flash, tint, scale, kind) {
   { const _k=kind||(isPlayer?"player":"enemy"), _img=_k==="enemy"?IMG.enemy:IMG.player;
-    if(_img.ok){ drawSprite(ctx,_img,x,y,angle,(_k==="enemy"?SPR.enemy:SPR.player)*(scale||1),flash,tint); return; } }
+    if(_img.ok){ drawSprite(ctx,_img,x,y,angle,(_k==="enemy"?SPR.enemy:SPR.player)*(scale||1),flash,(tint?(SPR_TINT[tint]||tint):null)); return; } }
   ctx.save(); ctx.translate(x,y); ctx.rotate(angle+Math.PI/2);
   if (flash>0){ctx.shadowBlur=20;ctx.shadowColor="#ff4444";}
   else if (isPlayer){ctx.shadowBlur=10;ctx.shadowColor="rgba(255,200,60,0.5)";}
@@ -1804,6 +1819,7 @@ showScreen("title");
   v4.6 (2026-07-11): Selectable difficulty modes chosen on the title screen (remembered via localStorage). ROOKIE — fewer, slower, weaker bogeys, 60% incoming damage, +30% gold, and a 120g head start. VETERAN — the standard v4.5 balance. ACE — 15% more bogeys, faster and more accurate fire, 140% incoming damage, 90% gold. Multipliers apply to enemy speed/count/fire-rate and player damage taken plus the shop economy; the active mode shows in the HUD and each leaderboard entry is tagged with the difficulty it was earned on. (Bot-verified: ACE roughly doubles damage-taken vs Veteran.)
   v4.7 (2026-07-11): Combat variety. Second boss — the ACE INTERCEPTOR (a large crimson fighter) now alternates with the bomber: bombers anchor waves 5/15/25…, interceptors 10/20/30…. The interceptor is fast and aggressive, chasing the player and strafing with rapid aimed twin bursts (contrasting the bomber's stationary bullet-hell); its own draw, health-bar label, and DOWN banner. New SHIELD powerup (🛡) — a ~7s invulnerability bubble that pops incoming fire harmlessly; joins Smart Bomb and Overdrive in the drop pool. Stacked powerup HUD timers.
   v5.0 (2026-07-11): Art pass — optional generated sprite assets, base64-embedded so the file stays single-file and double-clickable. The player is now a detailed silver/orange P-51; normal bogeys are a camo fighter (recoloured per type — crimson aces, steel gunships — via a tint overlay); the HEAVY BOMBER and ACE INTERCEPTOR bosses use their own cut-out sprites; kills play a 7-frame explosion flipbook layered over the existing particle burst; parallax clouds are soft-alpha puffs; and the title screen sits over a painted sunset Mustang scene (Gemini sparkle + signature watermarks inpainted out). All art was cut from painted-checkerboard "fake transparency" into real alpha (border flood-fill for hard sprites, luminance/deviation keying for the soft VFX). Every sprite draw falls back to the v4.7 canvas paths if an image fails to decode, so the game still runs asset-free.
+  v5.1 (2026-07-11): Fixes caught by in-game screenshot testing. (1) The sprite tint/flash overlay used a source-atop fill on the main canvas, which keys off the (opaque) sky and painted a solid coloured RECTANGLE around any tinted or hit sprite (glaring pink box around bosses under fire, and around every flashing bogey). Overlays now render on an off-screen scratch canvas that holds only the sprite, so they clip to the plane's own silhouette. (2) The flat 42%-alpha tint muddied the camo bogeys into a washed grey. Recolour now uses a MULTIPLY blend (re-masked to the silhouette) with punchier team colours — aces read as clear crimson, gunships as clean steel — and the red hit-flash is a separate brighter pop on top.
 
 -->
 </html>

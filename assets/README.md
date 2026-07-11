@@ -39,7 +39,7 @@ Every source came from an image model as painted-checkerboard **"fake transparen
 `game/` → embedded HTML is fully reproducible:
 
 ```
-node tools/build_v5.mjs   # reads p51_dogfight_v4.7.html + assets/game/, writes v5.0
+node tools/build_v5.mjs   # reads p51_dogfight_v4.7.html + assets/game/, writes v5.1
 ```
 
 Every sprite draw in v5.0 falls back to the original v4.7 canvas-path renderer if an
