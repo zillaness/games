@@ -846,7 +846,7 @@ function freshStart(){
   P.maxPow=(P.maxAmmo.cannonball+P.maxAmmo.chainshot+P.maxAmmo.grapeshot)*3;P.powder=P.maxPow;
   P.ammo={cannonball:30,chainshot:10,grapeshot:10};
   P.maxAmmo={cannonball:30,chainshot:10,grapeshot:10};
-  for(var i=0;i<5;i++){P.guns.port[i].rld=0;P.guns.sb[i].rld=0;}
+  ensureGunSlots();for(var i=0;i<P.guns.port.length;i++){P.guns.port[i].rld=0;P.guns.sb[i].rld=0;}
   var port=null;for(var j=0;j<ISLES.length;j++){if(ISLES[j].type==='port'){port=ISLES[j];break;}}
   if(port){P.x=port.x+200;P.y=port.y;}
   $('go-raise').disabled=false;
@@ -1129,12 +1129,14 @@ function updateWorldAI(dt){
 function fireBroadside(side){
   var a=P.aim;
   if(P.ammo[a.ammo]<=0){log('No '+a.ammo+'!','#c07830');return;}
+  ensureGunSlots();
   var arr=side==='port'?P.guns.port:P.guns.sb;
   var fa=side==='port'?P.angle-Math.PI/2:P.angle+Math.PI/2;
   var rlM=1-P.up.reload*.14;
   var fired=0,skipped=0;
   var spread=P.up.bc>1?0.12:0;
   for(var i=0;i<P.up.bc;i++){
+    if(!arr[i]){skipped++;continue;}
     if(arr[i].rld>0){skipped++;continue;}
     if(P.powder<a.pwd){log('Powder too low!','#c07830');break;}
     if(P.ammo[a.ammo]<=0){log('Ammo depleted!','#c07830');break;}
@@ -1252,8 +1254,8 @@ function updHUD(){
   function rlt(r){return r<=0?'Ready':r.toFixed(1)+'s';}
   $('rl-bow').textContent=p.guns.bow.ex?rlt(p.guns.bow.rld):'LOCKED';
   $('rl-stern').textContent=p.guns.stern.ex?rlt(p.guns.stern.rld):'LOCKED';
-  var pRdy=false,sRdy=false,pMin=99,sMin=99;
-  for(var i=0;i<p.up.bc;i++){
+  var pRdy=false,sRdy=false,pMin=99,sMin=99,gc=Math.min(p.up.bc,p.guns.port.length);
+  for(var i=0;i<gc;i++){
     if(p.guns.port[i].rld<=0)pRdy=true;if(p.guns.sb[i].rld<=0)sRdy=true;
     pMin=Math.min(pMin,p.guns.port[i].rld);sMin=Math.min(sMin,p.guns.sb[i].rld);
   }
@@ -1475,7 +1477,7 @@ function buildPort(isle,isFort){
   mSec(mc,'Special Cannons');var xg=mGrid(mc);
   mItem(xg,'Install Bow Cannon','Forward pursuit gun','400g',function(){if(!spend(400))return;p.guns.bow.ex=true;$('gb-bow').classList.remove('lck');log('Bow cannon!','#28a050');buildPort(isle,isFort);},p.guns.bow.ex);
   mItem(xg,'Install Stern Chaser','Rear escape gun','400g',function(){if(!spend(400))return;p.guns.stern.ex=true;$('gb-stern').classList.remove('lck');log('Stern!','#28a050');buildPort(isle,isFort);},p.guns.stern.ex);
-  mItem(xg,'Broadside ['+p.up.bc+'/5]','Add one cannon per side',(p.up.bc*300)+'g',function(){if(!spend(p.up.bc*300))return;p.up.bc++;log('Now '+p.up.bc+' guns broadside!','#28a050');buildPort(isle,isFort);},p.up.bc>=5);
+  mItem(xg,'Broadside ['+p.up.bc+'/5]','Add one cannon per side',(p.up.bc*300)+'g',function(){if(!spend(p.up.bc*300))return;p.up.bc++;ensureGunSlots();log('Now '+p.up.bc+' guns broadside!','#28a050');buildPort(isle,isFort);},p.up.bc>=5);
   mItem(xg,'Range ['+p.up.range+'/5]','Simple mode: +150m range | Adv: unlocks higher powder',(180+p.up.range*80)+'g',function(){var rc=180+p.up.range*80;if(!spend(rc))return;p.up.range++;log('Range upgraded! ('+p.up.range+'/5)','#28a050');buildPort(isle,isFort);},p.up.range>=5);
   if(isFort){
     mSec(mc,'Fort Command');var fg=mGrid(mc);
@@ -2006,7 +2008,7 @@ function updPlayer(dt){
   }
   // Reload guns
   ['bow','stern'].forEach(function(g){P.guns[g].rld=Math.max(0,P.guns[g].rld-dt);});
-  for(var gi=0;gi<5;gi++){P.guns.port[gi].rld=Math.max(0,P.guns.port[gi].rld-dt);P.guns.sb[gi].rld=Math.max(0,P.guns.sb[gi].rld-dt);}
+  for(var gi=0;gi<P.guns.port.length;gi++){P.guns.port[gi].rld=Math.max(0,P.guns.port[gi].rld-dt);if(P.guns.sb[gi])P.guns.sb[gi].rld=Math.max(0,P.guns.sb[gi].rld-dt);}
   // Leak damage — a SLOW status effect (v3.0): a fresh leak takes minutes to become fatal,
   // giving time to reach a village (free patch), port, or friendly fort.
   if(P.leaks>0){
@@ -2120,6 +2122,7 @@ function applySaveData(data){
   P.maxAmmo.cannonball=pp.maxAmmo.cannonball;P.maxAmmo.chainshot=pp.maxAmmo.chainshot;P.maxAmmo.grapeshot=pp.maxAmmo.grapeshot;
   P.up.armor=pp.up.armor;P.up.speed=pp.up.speed;P.up.reload=pp.up.reload;P.up.cannon=pp.up.cannon;
   P.up.powCap=pp.up.powCap;P.up.ammoCap=pp.up.ammoCap;P.up.bc=pp.up.bc;P.up.bowEx=pp.up.bowEx;P.up.sternEx=pp.up.sternEx;P.up.range=pp.up.range||0;
+  ensureGunSlots();
   P.maxSpd=pp.maxSpd;P.thr=pp.thr;
   P.guns.bow.ex=pp.bowEx;P.guns.stern.ex=pp.sternEx;
   P.swim=pp.swim;
@@ -2346,6 +2349,13 @@ var SHIP_TIERS={
 };
 var TIER_ORDER=['sloop','brigantine','frigate','manowar'];
 P.tier='sloop';
+// Ensure the broadside gun arrays have at least one slot per gun (tiers push bc up to 12,
+// but the arrays start with 5 — index past the end would crash reload/HUD loops).
+function ensureGunSlots(){
+  var need=Math.max(5,P.up.bc||0);
+  while(P.guns.port.length<need)P.guns.port.push({rld:0,rlt:4});
+  while(P.guns.sb.length<need)P.guns.sb.push({rld:0,rlt:4});
+}
 function applyTier(tierKey){
   var t=SHIP_TIERS[tierKey];if(!t)return;
   P.tier=tierKey;
@@ -2355,6 +2365,7 @@ function applyTier(tierKey){
   P.up.bc=t.bc;
   // Crew capacity scales with tier; raise the cap, clamp current crew if the new hull is smaller.
   if(t.crew){P.maxCrew=t.crew;if(P.crew>P.maxCrew)P.crew=P.maxCrew;}
+  ensureGunSlots();
   var baseSpd=t.mspd;
   for(var si=0;si<P.up.speed;si++)baseSpd*=1.1;
   P.maxSpd=baseSpd;P.thr=t.thr;
