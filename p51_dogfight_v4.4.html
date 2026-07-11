@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <!--
-  file: p51_dogfight_v4.3.html
-  version: 4.3
+  file: p51_dogfight_v4.4.html
+  version: 4.4
   author: Sam
   created: 2026-05-15
   last_updated: 2026-07-11
-  description: Single-file WWII P-51 dogfight. Mouse/touch flight, 7 stacking weapon tiers, gold ARMAMENTS SHOP, wingmen with reserve pool. Standalone vanilla HTML with high-score persistence, WebAudio sound, game-feel juice, an enemy rogues' gallery, and collectable gold. v4.3 adds HEAVY BOMBER boss battles every 5th wave — a health-barred four-engine bomber with aimed spread volleys and periodic radial bursts.
+  description: Single-file WWII P-51 dogfight. Mouse/touch flight, 7 stacking weapon tiers, gold ARMAMENTS SHOP, wingmen, an enemy rogues' gallery, gold pickups, and HEAVY BOMBER boss battles. Standalone vanilla HTML with WebAudio sound and game-feel juice. v4.4 adds a persistent top-5 local leaderboard and pilot rank medals (Rookie -> Legend of the Skies).
   ai_update: Update last_updated to today and increment version. Rename file to match (p51_dogfight_vX.Y.html). Append a changelog comment entry at the bottom of this file (before </html>).
 -->
 <html lang="en">
@@ -89,8 +89,23 @@
   h2.go-title{font-family:var(--special);font-weight:bold;font-size:46px;margin:0 0 6px;color:#FF6644;letter-spacing:2px}
   .go-sub{font-family:var(--mono);font-size:15px;color:#a0b8d0;margin-bottom:6px}
   .go-score{font-family:var(--mono);font-size:26px;color:#FFD700;margin-bottom:6px}
-  .go-best{font-family:var(--mono);font-size:15px;color:#88CC66;margin-bottom:28px;letter-spacing:1px;min-height:19px}
+  .go-best{font-family:var(--mono);font-size:15px;color:#88CC66;margin-bottom:18px;letter-spacing:1px;min-height:19px}
   .go-best.record{color:#FFD700}
+  .go-rankwrap{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0 10px}
+  #go-medal{font-size:30px}
+  .go-rank{font-family:var(--special);font-weight:bold;font-size:22px;letter-spacing:2px;color:#8898AA}
+  .go-board-title,.tb-title{font-family:var(--mono);font-size:10px;letter-spacing:5px;color:#C8A030;margin-bottom:6px}
+  .go-board{width:260px;margin:0 auto 24px;display:flex;flex-direction:column;gap:3px}
+  .lb-row{display:flex;justify-content:space-between;font-family:var(--mono);font-size:13px;color:#8fa4b6;padding:4px 10px;border-radius:4px;background:rgba(255,255,255,0.03)}
+  .lb-row.you{background:rgba(255,200,80,0.14);color:#FFD700;box-shadow:0 0 10px rgba(255,200,80,0.2)}
+  .lb-rank{color:#5a6a7a;width:28px;text-align:left}
+  .lb-row.you .lb-rank{color:#FFC040}
+  .lb-score{flex:1;text-align:left;padding-left:14px;font-weight:bold}
+  .lb-wave{color:#5a6a7a;font-size:11px}
+  .title-board{margin:0 auto 22px;display:flex;flex-direction:column;gap:2px;min-width:220px}
+  .tb-row{display:flex;justify-content:space-between;gap:16px;font-family:var(--mono);font-size:12px;color:#6a7a8a}
+  .tb-row span:nth-child(1){color:#4a5a6a;width:24px;text-align:left}
+  .tb-row span:nth-child(2){flex:1;text-align:left;color:#a0b0c0}
   .go-btns{display:flex;gap:14px;justify-content:center}
   .btn-retry{background:linear-gradient(135deg,#6A0000,#CC2020);padding:13px 40px;font-size:18px;box-shadow:0 4px 20px rgba(200,30,30,.5)}
   .btn-menu{background:linear-gradient(135deg,#1a1a2a,#2a3a5a);border:1px solid rgba(255,255,255,.2);padding:13px 40px;font-size:18px}
@@ -116,6 +131,7 @@
     <div><b>Wave 5+</b> HEAVY BOMBER BOSS BATTLES</div>
   </div>
   <div class="best"><span class="lbl">BEST SCORE&nbsp;&nbsp;</span><span id="title-best">0</span></div>
+  <div class="title-board" id="title-board"></div>
   <button class="btn btn-scramble" id="btn-start">SCRAMBLE</button>
   <div class="audio-hint">Sound on — press M to mute. Touch devices: joystick left, FIRE right.</div>
 </div>
@@ -138,8 +154,11 @@
   <div class="boom-emoji">💥</div>
   <h2 class="go-title">SHOT DOWN</h2>
   <p class="go-sub">Your P-51 has been lost over enemy territory.</p>
+  <div class="go-rankwrap"><span id="go-medal">🎗️</span><span id="go-rank" class="go-rank">ROOKIE</span></div>
   <p class="go-score">FINAL SCORE: <span id="final-score">0</span></p>
   <p class="go-best" id="go-best"></p>
+  <div class="go-board-title">TOP PILOTS</div>
+  <div id="go-board" class="go-board"></div>
   <div class="go-btns">
     <button class="btn btn-retry" id="btn-retry">RETRY</button>
     <button class="btn btn-menu" id="btn-menu">MENU</button>
@@ -525,11 +544,36 @@ function updateLaserHum() {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-//  HIGH SCORE (localStorage — legal in a standalone file)
+//  HIGH SCORE + LEADERBOARD (localStorage — legal in a standalone file)
 // ════════════════════════════════════════════════════════════════════════════
 const HS_KEY = "p51_dogfight_highscore";
+const LB_KEY = "p51_dogfight_scores";
 function loadHigh() { try { return parseInt(localStorage.getItem(HS_KEY)) || 0; } catch(e){ return 0; } }
 function saveHigh(v){ try { localStorage.setItem(HS_KEY, String(v)); } catch(e){} }
+function loadScores() {
+  try { const a = JSON.parse(localStorage.getItem(LB_KEY)); return Array.isArray(a) ? a : []; }
+  catch(e){ return []; }
+}
+function saveScores(a){ try { localStorage.setItem(LB_KEY, JSON.stringify(a)); } catch(e){} }
+// Insert a run into the top-5 board; returns {rank:1-based or 0, board}.
+function recordScore(score, wave) {
+  const board = loadScores();
+  board.push({ score, wave });
+  board.sort((a,b)=>b.score-a.score);
+  const rank = board.findIndex(e=>e.score===score && e.wave===wave) + 1;
+  const top = board.slice(0, 5);
+  saveScores(top);
+  return { rank: rank<=5 ? rank : 0, board: top };
+}
+// Pilot rank / medal by score.
+const RANKS = [
+  { min:150000, name:"LEGEND OF THE SKIES", medal:"🏆", color:"#FFD700" },
+  { min: 70000, name:"ACE",                 medal:"🥇", color:"#FFCC33" },
+  { min: 30000, name:"FIGHTER PILOT",       medal:"🥈", color:"#CFE0EA" },
+  { min: 10000, name:"WINGMAN",             medal:"🥉", color:"#D8A060" },
+  { min:     0, name:"ROOKIE",              medal:"🎗️", color:"#8898AA" },
+];
+function rankFor(score){ return RANKS.find(r=>score>=r.min); }
 let highScore = loadHigh();
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -580,6 +624,44 @@ function start() {
   laserWant = false;
   if (rafId) cancelAnimationFrame(rafId);
   rafId = requestAnimationFrame(loop);
+}
+
+// ── GAME OVER: record run, assign rank/medal, render the leaderboard (v4.4) ──
+function showGameOver(score, wave) {
+  el("final-score").textContent = score;
+  const rk = rankFor(score);
+  el("go-medal").textContent = rk.medal;
+  const rankEl = el("go-rank"); rankEl.textContent = rk.name; rankEl.style.color = rk.color;
+
+  const isRecord = score > highScore;
+  if (isRecord) { highScore = score; saveHigh(highScore); }
+  const { rank, board } = recordScore(score, wave);
+
+  const goBest = el("go-best");
+  if (isRecord) { goBest.textContent = "★ NEW HIGH SCORE! ★"; goBest.classList.add("record"); }
+  else if (rank) { goBest.textContent = `#${rank} on this machine`; goBest.classList.remove("record"); }
+  else { goBest.textContent = "BEST  " + highScore; goBest.classList.remove("record"); }
+
+  const lb = el("go-board"); lb.innerHTML = "";
+  board.forEach((e,i)=>{
+    const row = document.createElement("div");
+    row.className = "lb-row" + ((rank && i===rank-1) ? " you" : "");
+    row.innerHTML = `<span class="lb-rank">#${i+1}</span><span class="lb-score">${e.score}</span><span class="lb-wave">WAVE ${e.wave}</span>`;
+    lb.appendChild(row);
+  });
+
+  el("title-best").textContent = highScore;
+  renderTitleBoard();
+  showScreen("gameover");
+}
+
+// ── Title screen: show the top-5 hall of fame ──
+function renderTitleBoard() {
+  const board = loadScores();
+  const wrap = el("title-board");
+  if (!board.length) { wrap.innerHTML = ""; return; }
+  wrap.innerHTML = `<div class="tb-title">TOP PILOTS</div>` + board.map((e,i)=>
+    `<div class="tb-row"><span>#${i+1}</span><span>${e.score}</span><span>W${e.wave}</span></div>`).join("");
 }
 
 function handleUpgrade(choice) {
@@ -1120,19 +1202,7 @@ function loop() {
       boom(s.particles, p.x, p.y, true);
       sfxGameOver();
       laserWant = false; updateLaserHum();
-      const sc = s.score;
-      el("final-score").textContent = sc;
-      const goBest = el("go-best");
-      if (sc > highScore) {
-        highScore = sc; saveHigh(highScore);
-        goBest.textContent = "★ NEW RECORD! ★";
-        goBest.classList.add("record");
-      } else {
-        goBest.textContent = "BEST  " + highScore;
-        goBest.classList.remove("record");
-      }
-      el("title-best").textContent = highScore;
-      showScreen("gameover");
+      showGameOver(s.score, s.wave);
       rafId = null;
       return;
     }
@@ -1461,9 +1531,10 @@ function loop() {
 el("btn-start").addEventListener("click", start);
 el("btn-continue").addEventListener("click", handleContinue);
 el("btn-retry").addEventListener("click", start);
-el("btn-menu").addEventListener("click", () => { sfxClick(); showScreen("title"); });
+el("btn-menu").addEventListener("click", () => { sfxClick(); renderTitleBoard(); showScreen("title"); });
 
 el("title-best").textContent = highScore;
+renderTitleBoard();
 showScreen("title");
 </script>
 </body>
@@ -1484,5 +1555,6 @@ showScreen("title");
   v4.1 (2026-07-11): Built an autonomous bot-pilot playtest harness (p51_playtest.mjs) — 3 runs reached wave ~17 with ZERO deaths and a banked reserve of 10+ wingmen, confirming the late game was trivially easy. Response: deadlier late waves (more bogeys, wider/longer firing envelope via per-enemy aim+range, faster fire) and a steeper wingman cost curve (100+35n, was +25n) so the reserve life-bank stays scarce and hull management matters; waves 1–6 remain identical to v3.0. Game-feel juice: screen shake on explosions/hits (world layer only, HUD steady), muzzle flash, red hurt vignette on damage, shockwave rings on big kills, and a combo system — a kill streak drives a score multiplier (×1..×5 MAX) shown in the HUD with rising +score popups. Kill scoring centralised through killScore().
   v4.2 (2026-07-11): Enemy rogues' gallery — grunts (baseline) now mix with ACES (fast, evasive, tighter aim, dark-red, from wave 4) and GUNSHIPS (slow, 3× HP, oversized, fire a heavy 5-round spread volley, grey, from wave 6). Elite share scales with wave; hit radii scale with enemy size for fairness; tougher types award more score. Collectable GOLD COINS drop from elites, magnetically home toward the player, and add spendable gold mid-wave (shown live in the HUD and banked into the shop) — rewards aggressive hunting. New coin pickup sound; combo multiplier capped at ×5.
   v4.3 (2026-07-11): HEAVY BOMBER boss battles. Every 5th wave (5, 10, 15…) spawns a giant four-engine bomber plus a small escort instead of the usual swarm. The boss hovers at range, tracks the player with aimed 5-round spread volleys, and periodically unleashes a 14-round radial burst (with a screen-shake tell). It has scaled HP (60 + wave×8), a dedicated on-screen health bar, a gold off-screen locator arrow, and a big gold coin payout. Killing it triggers a multi-explosion, heavy screen shake, and a BOMBER DESTROYED! banner. New spawnWave() helper centralises normal-vs-boss wave population; custom drawBoss() renders the bomber (wide wing, four spinning-prop nacelles, twin tail, hostile red markings).
+  v4.4 (2026-07-11): Hall of Fame — a persistent top-5 local leaderboard (localStorage) shown on the title screen and, with your run highlighted, on the game-over screen. Each run is graded into a pilot rank with a medal: Rookie (🎗️) -> Wingman (🥉) -> Fighter Pilot (🥈) -> Ace (🥇) -> Legend of the Skies (🏆). Game-over now reports your rank on the machine (or NEW HIGH SCORE) alongside the medal and board.
 -->
 </html>
