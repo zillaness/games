@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <!--
-  file: p51_dogfight_v4.0.html
-  version: 4.0
+  file: p51_dogfight_v4.1.html
+  version: 4.1
   author: Sam
   created: 2026-05-15
   last_updated: 2026-07-11
-  description: Single-file WWII P-51 dogfight. Mouse/touch flight, 7 stacking weapon tiers, gold ARMAMENTS SHOP, wingmen with reserve pool. Ported from React JSX to standalone vanilla HTML; adds high-score persistence, WebAudio sound, and a late-game difficulty rebalance.
+  description: Single-file WWII P-51 dogfight. Mouse/touch flight, 7 stacking weapon tiers, gold ARMAMENTS SHOP, wingmen with reserve pool. Standalone vanilla HTML with high-score persistence and WebAudio sound. v4.1 adds game-feel juice (screen shake, muzzle flash, hurt vignette, combo multiplier, shockwave rings) and a data-driven difficulty tune from bot playtesting.
   ai_update: Update last_updated to today and increment version. Rename file to match (p51_dogfight_vX.Y.html). Append a changelog comment entry at the bottom of this file (before </html>).
 -->
 <html lang="en">
@@ -111,6 +111,7 @@
     <div><b>S / Down</b> BRAKE</div>
     <div><b>Space / Z</b> FIRE (keyboard)</div>
     <div><b>M</b> MUTE / UNMUTE</div>
+    <div><b>Combos</b> CHAIN KILLS FOR ×SCORE</div>
   </div>
   <div class="best"><span class="lbl">BEST SCORE&nbsp;&nbsp;</span><span id="title-best">0</span></div>
   <button class="btn btn-scramble" id="btn-start">SCRAMBLE</button>
@@ -175,11 +176,13 @@ const WEAPONS = [
 function waveCfg(w) {
   const late = Math.max(0, w - 6);
   return {
-    count: Math.min(2 + w + Math.floor(late / 2), 18),
+    count: Math.min(2 + w + Math.floor(late * 0.7), 22),
     hp:    Math.max(1, Math.floor((w + 1) / 3)) + Math.floor(late / 3),
-    spd:   Math.min(0.45 + (w - 1) * 0.13 + late * 0.06, 3.5),
-    turn:  Math.min(0.008 + (w - 1) * 0.0020 + late * 0.0015, 0.055),
-    fdly:  Math.max(24, 100 - w * 5 - late * 2),
+    spd:   Math.min(0.45 + (w - 1) * 0.13 + late * 0.07, 3.5),
+    turn:  Math.min(0.008 + (w - 1) * 0.0020 + late * 0.0016, 0.058),
+    fdly:  Math.max(18, 100 - w * 5 - late * 3),
+    aim:   Math.min(0.22 + late * 0.015, 0.42),  // wider firing cone late
+    range: Math.min(340 + late * 12, 470),       // opens fire from farther late
   };
 }
 
@@ -209,7 +212,7 @@ function spawnEnemy(wave, px, py) {
   return {
     x, y, angle: Math.random()*Math.PI*2, vx:0, vy:0,
     hp: cfg.hp, maxHp: cfg.hp,
-    spd: cfg.spd, turn: cfg.turn, fdly: cfg.fdly,
+    spd: cfg.spd, turn: cfg.turn, fdly: cfg.fdly, aim: cfg.aim, range: cfg.range,
     shootTimer: cfg.fdly + Math.random()*cfg.fdly,
     alive: true, flash: 0, id: uid++,
   };
@@ -333,9 +336,24 @@ function boom(parts, x, y, big) {
     parts.push({x,y,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd-.4,r:Math.random()*(big?10:6)+4,life:(big?70:40)+Math.random()*25,maxLife:big?95:60,color:`rgb(${g},${g},${g})`,smoke:true});
   }
   sfxExplosion(big);
+  if (big) { addShake(6); addRing(x, y, true); }
 }
 
-const wingmanCostFor = n => 100 + n * 25; // 1st=100g, 2nd=125g, 3rd=150g …
+const wingmanCostFor = n => 100 + n * 35; // steeper curve (v4.1) so the reserve life-bank stays scarce
+
+// ── GAME-FEEL HELPERS (v4.1) ──
+function addShake(mag){ if (game) game.shake = Math.min(game.shake + mag, 18); }
+function addRing(x, y, big){ if (game) game.rings.push({ x, y, r: big?9:5, life: big?24:15, maxLife: big?24:15, big }); }
+// Centralised kill scoring: combo streak drives a score multiplier + a rising popup.
+function killScore(base, x, y){
+  const s = game; if (!s) return;
+  s.combo++; s.comboTimer = 150;
+  if (s.combo > s.bestCombo) s.bestCombo = s.combo;
+  const mult = Math.min(1 + Math.floor((s.combo - 1) / 4), 5);   // ×1 at 1-4, ×2 at 5-8 … capped ×5
+  const pts = base * mult;
+  s.score += pts; s.kills++;
+  s.popups.push({ x, y, vy:-0.65, life:54, maxLife:54, text:"+"+pts, mult });
+}
 
 // ════════════════════════════════════════════════════════════════════════════
 //  WEBAUDIO SOUND — all tones synthesized, zero asset files
@@ -452,6 +470,8 @@ function initState() {
     score:0, kills:0, wave:1, weaponLevel:0, wingmenWeaponLevel:0, gold:0, wingmenReserve:0, wingmenPurchased:0,
     waveTimer:0, waveCleared:false,
     camX:W/2, camY:H/2, laserActive:false, saveFlash:0,
+    // ── game-feel state (v4.1) ──
+    shake:0, hurtFlash:0, combo:0, comboTimer:0, bestCombo:0, popups:[], rings:[],
   };
 }
 
@@ -714,7 +734,7 @@ function loop() {
       if (!e.alive) return;
       if (ptLineDist(e.x, e.y, p.x, p.y, lx2, ly2) < 22) {
         e.hp -= 0.20; e.flash = Math.max(e.flash, 4);
-        if (e.hp <= 0) { e.alive=false; boom(s.particles,e.x,e.y,true); s.score+=150; s.kills++; }
+        if (e.hp <= 0) { e.alive=false; boom(s.particles,e.x,e.y,true); killScore(150,e.x,e.y); }
       }
     });
   } else { s.laserActive = false; }
@@ -733,6 +753,11 @@ function loop() {
       });
     });
     sfxGun();
+    // muzzle flash (v4.1)
+    for (const mo of [-8,8]) {
+      const ox=Math.cos(p.angle+Math.PI/2)*mo, oy=Math.sin(p.angle+Math.PI/2)*mo;
+      s.particles.push({x:p.x+Math.cos(p.angle)*20+ox,y:p.y+Math.sin(p.angle)*20+oy,vx:Math.cos(p.angle)*1.6+p.vx,vy:Math.sin(p.angle)*1.6+p.vy,r:3.6,life:6,maxLife:6,color:"#FFF3A0",smoke:false});
+    }
   }
 
   // ── TAIL GUNNER (lv 2+) — auto-aims at nearest enemy ──
@@ -810,7 +835,7 @@ function loop() {
         if (!e.alive) return;
         if (ptLineDist(e.x,e.y,w.x,w.y,lx2,ly2) < 22) {
           e.hp -= 0.20; e.flash = Math.max(e.flash, 4);
-          if (e.hp <= 0) { e.alive=false; boom(s.particles,e.x,e.y,true); s.score+=150; s.kills++; }
+          if (e.hp <= 0) { e.alive=false; boom(s.particles,e.x,e.y,true); killScore(150,e.x,e.y); }
         }
       });
     }
@@ -837,7 +862,7 @@ function loop() {
       if (!e.alive) continue;
       if (dist(r,e)<32) {
         boom(s.particles,r.x,r.y,true);
-        s.enemies.forEach(o=>{if(!o.alive)return;const dd=dist(r,{x:o.x,y:o.y});if(dd<88){o.hp-=Math.ceil(2.5*(1-dd/88));o.flash=10;if(o.hp<=0){o.alive=false;boom(s.particles,o.x,o.y,true);s.score+=120;s.kills++;}}});
+        s.enemies.forEach(o=>{if(!o.alive)return;const dd=dist(r,{x:o.x,y:o.y});if(dd<88){o.hp-=Math.ceil(2.5*(1-dd/88));o.flash=10;if(o.hp<=0){o.alive=false;boom(s.particles,o.x,o.y,true);killScore(120,o.x,o.y);}}});
         return false;
       }
     }
@@ -858,7 +883,7 @@ function loop() {
     e.shootTimer--;
     if (e.shootTimer<=0) {
       const aa=ang2(e,p), diff=Math.abs(norm(aa-e.angle));
-      if (diff<.22&&d<340) {
+      if (diff<(e.aim||.22)&&d<(e.range||340)) {
         e.shootTimer=e.fdly+Math.random()*e.fdly;
         for(let b=0;b<3;b++){setTimeout(()=>{if(game!==s||!e.alive)return;const bvx=Math.cos(e.angle)*7.2+e.vx,bvy=Math.sin(e.angle)*7.2+e.vy;s.enemyBullets.push({x:e.x+Math.cos(e.angle)*22+bvx,y:e.y+Math.sin(e.angle)*22+bvy,sx:e.x+Math.cos(e.angle)*22,sy:e.y+Math.sin(e.angle)*22,vx:bvx,vy:bvy,life:48});},b*85);}
       } else { e.shootTimer=12; }
@@ -876,14 +901,14 @@ function loop() {
   s.playerBullets=s.playerBullets.filter(b=>{
     for (const e of s.enemies){
       if(!e.alive)continue;
-      if(dist(b,e)<20){e.hp--;e.flash=10;if(e.hp<=0){e.alive=false;boom(s.particles,e.x,e.y,true);s.score+=100;s.kills++;}else boom(s.particles,b.x,b.y,false);return false;}
+      if(dist(b,e)<20){e.hp--;e.flash=10;if(e.hp<=0){e.alive=false;boom(s.particles,e.x,e.y,true);killScore(100,e.x,e.y);}else boom(s.particles,b.x,b.y,false);return false;}
     }return true;
   });
 
   // Enemy bullets vs player
   if (p.inv<=0){
     s.enemyBullets=s.enemyBullets.filter(b=>{
-      if(dist(b,p)<18){p.hp-=10;p.inv=50;boom(s.particles,b.x,b.y,false);sfxHit();return false;}return true;
+      if(dist(b,p)<18){p.hp-=10;p.inv=50;boom(s.particles,b.x,b.y,false);sfxHit();s.hurtFlash=1;addShake(4);return false;}return true;
     });
   } else p.inv--;
 
@@ -892,6 +917,15 @@ function loop() {
   // ── PARTICLES ──
   s.particles.forEach(pt=>{pt.x+=pt.vx;pt.y+=pt.vy;pt.vx*=.955;pt.vy*=.955;pt.life--;});
   s.particles=s.particles.filter(pt=>pt.life>0);
+
+  // ── JUICE UPDATES (v4.1) ──
+  s.popups.forEach(pp=>{pp.y+=pp.vy;pp.life--;});
+  s.popups=s.popups.filter(pp=>pp.life>0);
+  s.rings.forEach(rg=>{rg.r+=(rg.big?2.4:1.8);rg.life--;});
+  s.rings=s.rings.filter(rg=>rg.life>0);
+  if(s.comboTimer>0){s.comboTimer--; if(s.comboTimer===0) s.combo=0;}
+  s.shake = s.shake>0.1 ? s.shake*0.86 : 0;
+  s.hurtFlash = s.hurtFlash>0.01 ? s.hurtFlash*0.90 : 0;
 
   // ── WAVE CHECK ──
   const alive=s.enemies.filter(e=>e.alive);
@@ -961,6 +995,12 @@ function loop() {
   const hz=ctx.createLinearGradient(0,H*.6,0,H);
   hz.addColorStop(0,"transparent"); hz.addColorStop(1,"rgba(200,120,40,0.18)");
   ctx.fillStyle=hz; ctx.fillRect(0,0,W,H);
+
+  // ── SCREEN SHAKE (v4.1): shake the world layer only; HUD stays steady ──
+  ctx.save();
+  const _sh = s.shake||0, _shx = _sh?(Math.random()-.5)*_sh:0, _shy = _sh?(Math.random()-.5)*_sh:0;
+  ctx.translate(_shx, _shy);
+
   s.clouds.forEach(c=>drawCloud(ctx,c,s.camX,s.camY));
 
   const wx=o=>o.x-s.camX+W/2, wy=o=>o.y-s.camY+H/2;
@@ -983,6 +1023,14 @@ function loop() {
     if(!pt.smoke){ctx.shadowBlur=6;ctx.shadowColor=pt.color;}
     ctx.beginPath(); ctx.arc(wx(pt),wy(pt),pt.r*(pt.smoke?1:a)+.5,0,Math.PI*2); ctx.fill();
     ctx.shadowBlur=0; ctx.globalAlpha=1;
+  });
+
+  // ── SHOCKWAVE RINGS (v4.1) ──
+  s.rings.forEach(rg=>{
+    const a=rg.life/rg.maxLife;
+    ctx.globalAlpha=a*0.6; ctx.strokeStyle=rg.big?"#FFDD88":"#FFAA66"; ctx.lineWidth=rg.big?3:2;
+    ctx.beginPath(); ctx.arc(wx(rg),wy(rg),rg.r,0,Math.PI*2); ctx.stroke();
+    ctx.globalAlpha=1;
   });
 
   // ── ENEMY BULLETS ──
@@ -1043,6 +1091,17 @@ function loop() {
   // ── PLAYER ──
   if(p.inv<=0||Math.floor(frame/4)%2===0) drawPlane(ctx,wx(p),wy(p),p.angle,true,0,null);
 
+  // ── SCORE POPUPS (v4.1) ──
+  s.popups.forEach(pp=>{
+    const a=Math.min(1,pp.life/22);
+    ctx.globalAlpha=a; ctx.textAlign="center";
+    ctx.font=`bold ${pp.mult>1?15:12}px 'Courier New'`;
+    ctx.fillStyle=pp.mult>=3?"#FF66FF":pp.mult>=2?"#FFD700":"#FFF0A0";
+    ctx.shadowBlur=4; ctx.shadowColor="#000";
+    ctx.fillText(pp.text,wx(pp),wy(pp));
+    ctx.shadowBlur=0; ctx.textAlign="left"; ctx.globalAlpha=1;
+  });
+
   // ── OFF-SCREEN ARROWS ──
   s.enemies.filter(e=>e.alive).forEach(e=>{
     const sx2=wx(e), sy2=wy(e);
@@ -1054,6 +1113,16 @@ function loop() {
     ctx.beginPath(); ctx.moveTo(0,-11); ctx.lineTo(-5,3); ctx.lineTo(5,3); ctx.closePath(); ctx.fill();
     ctx.restore();
   });
+
+  ctx.restore(); // ── end screen-shake transform ──
+
+  // ── HURT VIGNETTE (v4.1) ──
+  if (s.hurtFlash > 0.02) {
+    const vg=ctx.createRadialGradient(W/2,H/2,H*0.30,W/2,H/2,H*0.72);
+    vg.addColorStop(0,"rgba(255,0,0,0)");
+    vg.addColorStop(1,`rgba(255,0,0,${Math.min(0.55,s.hurtFlash*0.55)})`);
+    ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+  }
 
   // ── HUD ──
   ctx.shadowBlur=0;
@@ -1081,6 +1150,20 @@ function loop() {
   ctx.fillStyle="#FFD700"; ctx.fillText(`SCORE  ${s.score}`,W-174,28);
   ctx.fillStyle="#aaddff"; ctx.fillText(`WAVE   ${s.wave}`,W-174,46);
   ctx.fillStyle="#ffaaaa"; ctx.fillText(`BOGEYS ${alive.length}`,W-174,64);
+
+  // Combo streak (v4.1)
+  if (s.combo >= 3) {
+    const mult = Math.min(1 + Math.floor((s.combo-1)/4), 5);
+    const pulse = 0.72 + 0.28*Math.sin(frame*0.3);
+    ctx.globalAlpha = pulse; ctx.textAlign = "center";
+    const col = mult>=3?"#FF66FF":mult>=2?"#FFD700":"#FFCC66";
+    ctx.font = "bold 22px 'Courier New'"; ctx.fillStyle = col;
+    ctx.shadowBlur = 8; ctx.shadowColor = col;
+    ctx.fillText(`COMBO ×${mult}${mult>=5?" MAX":""}`, W/2, 54);
+    ctx.shadowBlur = 0; ctx.font = "bold 11px 'Courier New'"; ctx.fillStyle = "#ffddaa";
+    ctx.fillText(`${s.combo} KILL STREAK`, W/2, 70);
+    ctx.textAlign = "left"; ctx.globalAlpha = 1;
+  }
 
   // Wingmen — active ✈ icons + reserve count
   const liveW = s.wingmen.filter(w=>w.alive);
@@ -1203,5 +1286,6 @@ showScreen("title");
   v3.1 (2026-07-11): Active wingmen capped at 3; extra purchases go to a reserve pool that auto-deploys when a frontline wingman is consumed.
   v3.2 (2026-07-11): Wingman cost now scales: 100g + 25g per prior purchase.
   v4.0 (2026-07-11): Ported from React JSX artifact to a single-file standalone HTML game (no build step, no server, no assets — runs by double-clicking). React shell (useState screen machine, upgradeInfo snapshot, finalScore, four JSX screens, refs/callbacks) replaced with a showScreen() div toggler, a top-level `game` object, and a renderShop() that reads game state directly. Fixed a latent crash: PRICES (weapon 120 / heal 60 / wingmanWeapons 150) was referenced but never defined in the source. Dropped the Google Fonts dependency for true offline use (system monospace stack). Added: high-score persistence via localStorage; WebAudio-synthesized sound (guns, laser hum, explosions, rockets, hits, wave-clear, wingman-save, game-over) with an M-key mute toggle; late-game difficulty rebalance (from wave 7 bogeys grow in count, HP, speed, evasion, and fire rate — waves 1–6 unchanged).
+  v4.1 (2026-07-11): Built an autonomous bot-pilot playtest harness (p51_playtest.mjs) — 3 runs reached wave ~17 with ZERO deaths and a banked reserve of 10+ wingmen, confirming the late game was trivially easy. Response: deadlier late waves (more bogeys, wider/longer firing envelope via per-enemy aim+range, faster fire) and a steeper wingman cost curve (100+35n, was +25n) so the reserve life-bank stays scarce and hull management matters; waves 1–6 remain identical to v3.0. Game-feel juice: screen shake on explosions/hits (world layer only, HUD steady), muzzle flash, red hurt vignette on damage, shockwave rings on big kills, and a combo system — a kill streak drives a score multiplier (×1/×2/×3…) shown in the HUD with rising +score popups. Kill scoring centralised through killScore().
 -->
 </html>
