@@ -4,6 +4,22 @@ All items obey the hard constraint: **procedural canvas art, offscreen-canvas ca
 inline data-URI SVG/PNG**. ES5, single-file, no external assets. Line refs are to
 `naval_commander_v2.0.html`.
 
+> **Status (v3.0 shipped):** the mechanic-critical UI and several quick wins are **done** — 3-bar
+> HUD, leak droplet, ammo icons + role label, powder/range gauge with landing reticle, bidirectional
+> reputation bar, backup-ship HUD indicator, boarding outcome menu, per-tier player silhouette,
+> chain-tattered sails, waterline leak spray, muzzle flash, screen shake, in-world storm rendering,
+> faction ship colors/flags + minimap colors, and distinct in-flight ammo shapes. The remaining
+> items below (offscreen sprite caching, animated ocean swell, bespoke legendary hull, sinking
+> animation, boarding-combat flourish, moon/night-in-canvas) are the next polish pass.
+
+## 💡 Future ideas (parked — not built)
+
+- **Sniper Elite–style X-ray impact cam** — on a well-ranged killing/critical cannonball hit, briefly
+  cut to a slow-motion close-up of the ball punching through the hull (splintering timbers / snapping
+  a mast / scattering the crew), à la Sniper Elite's X-ray kill-cam. Single-file-doable as a
+  procedural canvas overlay (freeze the sim, draw a stylized cross-section + the ball's path, ease
+  back). High "wow" payoff; sizable effort (L). Parked as a stretch goal, not part of v3.0.
+
 ---
 
 ## ★ HIGH-IMPACT QUICK WINS (do these first)

@@ -2,7 +2,12 @@
 
 **Base:** `naval_commander_v2.0.html` (~2,651 lines, single-file ES5) → **Target:** `naval_commander_v3.0.html`
 **Scope:** 6 pillars + controller rumble + save migration.
-**Status:** Plan for approval. No implementation code written yet.
+**Status:** ✅ IMPLEMENTED in `naval_commander_v3.0.html` (2026-07-11). All six pillars, rumble,
+save migration, and the high-impact graphics quick wins are built and verified in a headless
+browser (0 runtime errors; save round-trip, disable-and-board, sinking-yields-nothing, grape
+skeleton-crew floor, ammo role separation, backup respawn, and merchant-attack reputation all
+behave correctly). Open-question defaults from §3.2 were adopted as written. The sections below
+are the plan of record that the build followed.
 
 Line numbers below cite the actual v2.0 source, established by a per-subsystem read
 of the base build (combat/ammo, health, aiming, boarding/economy,
