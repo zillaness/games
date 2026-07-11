@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <!--
-  file: p51_dogfight_v4.2.html
-  version: 4.2
+  file: p51_dogfight_v4.3.html
+  version: 4.3
   author: Sam
   created: 2026-05-15
   last_updated: 2026-07-11
-  description: Single-file WWII P-51 dogfight. Mouse/touch flight, 7 stacking weapon tiers, gold ARMAMENTS SHOP, wingmen with reserve pool. Standalone vanilla HTML with high-score persistence, WebAudio sound, and game-feel juice. v4.2 adds an enemy rogues' gallery (fast evasive aces, tanky spread-firing gunships) and collectable gold coins dropped by elites.
+  description: Single-file WWII P-51 dogfight. Mouse/touch flight, 7 stacking weapon tiers, gold ARMAMENTS SHOP, wingmen with reserve pool. Standalone vanilla HTML with high-score persistence, WebAudio sound, game-feel juice, an enemy rogues' gallery, and collectable gold. v4.3 adds HEAVY BOMBER boss battles every 5th wave — a health-barred four-engine bomber with aimed spread volleys and periodic radial bursts.
   ai_update: Update last_updated to today and increment version. Rename file to match (p51_dogfight_vX.Y.html). Append a changelog comment entry at the bottom of this file (before </html>).
 -->
 <html lang="en">
@@ -113,6 +113,7 @@
     <div><b>M</b> MUTE / UNMUTE</div>
     <div><b>Combos</b> CHAIN KILLS FOR ×SCORE</div>
     <div><b>Elites</b> ACES &amp; GUNSHIPS DROP GOLD</div>
+    <div><b>Wave 5+</b> HEAVY BOMBER BOSS BATTLES</div>
   </div>
   <div class="best"><span class="lbl">BEST SCORE&nbsp;&nbsp;</span><span id="title-best">0</span></div>
   <button class="btn btn-scramble" id="btn-start">SCRAMBLE</button>
@@ -238,6 +239,33 @@ function spawnEnemy(wave, px, py, forceType) {
   };
 }
 
+// ── BOSS (v4.3): a heavy bomber that anchors every 5th wave ──────────────────
+function makeBoss(wave, px, py) {
+  const ang = Math.random()*Math.PI*2, r = 430;
+  const hp = 60 + wave*8;
+  return {
+    x: px+Math.cos(ang)*r, y: py+Math.sin(ang)*r,
+    angle: Math.random()*Math.PI*2, vx:0, vy:0,
+    hp, maxHp: hp,
+    spd: 0.95, turn: 0.011, fdly: 68, aim: 0.6, range: 540,
+    type:"boss", boss:true, scale:2.6, tint:"#3E4A42", points:6, drop:110, shots:1, spread:0,
+    shootTimer: 60, burstTimer: 150 + Math.floor(Math.random()*90),
+    alive:true, flash:0, id: uid++,
+  };
+}
+
+// Populate a wave: boss + escorts every 5th wave, otherwise a normal swarm.
+function spawnWave(list, wave, px, py) {
+  if (wave % 5 === 0) {
+    list.push(makeBoss(wave, px, py));
+    const escort = Math.min(2 + Math.floor(wave/5), 6);
+    for (let i=0;i<escort;i++) list.push(spawnEnemy(wave, px, py));
+  } else {
+    const cfg = waveCfg(wave);
+    for (let i=0;i<cfg.count;i++) list.push(spawnEnemy(wave, px, py));
+  }
+}
+
 // ── WINGMEN FORMATION ─────────────────────────────────────────────────────────
 const SLOTS = [
   { r: -72,  b:  58, tint:"#6A8858" },
@@ -329,6 +357,39 @@ function drawPlane(ctx, x, y, angle, isPlayer, flash, tint, scale) {
   ctx.restore();
 }
 
+// ── DRAW BOSS (v4.3): a heavy four-engine bomber ──────────────────────────────
+function drawBoss(ctx, x, y, angle, e) {
+  ctx.save(); ctx.translate(x,y); ctx.rotate(angle+Math.PI/2);
+  const flash = e.flash>0;
+  ctx.shadowBlur = flash?26:14; ctx.shadowColor = flash?"#ff5555":"rgba(0,0,0,0.5)";
+  const body = flash?"#8a4a4a":"#3E4A42", wing = flash?"#7a3a3a":"#33403A", dark = "#232C27";
+  // ground shadow
+  ctx.shadowBlur=0; ctx.fillStyle="rgba(0,0,0,0.22)";
+  ctx.beginPath(); ctx.ellipse(5,7,56,17,0,0,Math.PI*2); ctx.fill();
+  // main wing
+  ctx.fillStyle=wing; ctx.beginPath(); ctx.ellipse(0,4,54,13,0,0,Math.PI*2); ctx.fill();
+  // engine nacelles
+  ctx.fillStyle=dark;
+  for (const ex of [-40,-19,19,40]) { ctx.beginPath(); ctx.ellipse(ex,1,6.5,13,0,0,Math.PI*2); ctx.fill(); }
+  // spinning props
+  const pa=(Date.now()*.03)%(Math.PI*2);
+  ctx.strokeStyle="rgba(20,20,20,0.7)"; ctx.lineWidth=2; ctx.lineCap="round";
+  for (const ex of [-40,-19,19,40]) { ctx.beginPath(); ctx.moveTo(ex+Math.cos(pa)*-8,-11); ctx.lineTo(ex+Math.cos(pa)*8,-11); ctx.stroke(); }
+  // fuselage
+  ctx.fillStyle=body; ctx.beginPath(); ctx.ellipse(0,4,10.5,46,0,0,Math.PI*2); ctx.fill();
+  // cockpit glass
+  ctx.fillStyle="rgba(120,180,200,0.85)"; ctx.beginPath(); ctx.ellipse(0,-22,5,10,0,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle="#2A6070"; ctx.lineWidth=1; ctx.stroke();
+  // twin tailplane
+  ctx.fillStyle=wing; ctx.beginPath(); ctx.ellipse(0,40,20,5,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=dark; ctx.beginPath(); ctx.ellipse(-15,42,4,7,0,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.ellipse(15,42,4,7,0,0,Math.PI*2); ctx.fill();
+  // nose spinner + hostile markings
+  ctx.fillStyle="#CC2020"; ctx.shadowBlur=6; ctx.shadowColor="#FF0000";
+  ctx.beginPath(); ctx.arc(0,-44,4.5,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0;
+  ctx.fillStyle="#111"; ctx.fillRect(-11,0,22,3); ctx.fillRect(-1.5,-10,3,26);
+  ctx.restore();
+}
+
 // ── DRAW ROCKET ───────────────────────────────────────────────────────────────
 function drawRocket(ctx, rx, ry, angle, homing) {
   ctx.save(); ctx.translate(rx,ry); ctx.rotate(angle+Math.PI/2);
@@ -381,6 +442,12 @@ function killScore(base, e){
       const a=Math.random()*Math.PI*2, sp=0.6+Math.random()*1.6;
       s.pickups.push({ x:e.x, y:e.y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, amt:Math.round(e.drop/n), life:520, spin:Math.random()*Math.PI });
     }
+  }
+  if (e.boss) {  // boss-death spectacle
+    s.bossDown = 150; addShake(16);
+    for (let i=0;i<6;i++) addRing(e.x+(Math.random()-.5)*80, e.y+(Math.random()-.5)*80, true);
+    for (let i=0;i<6;i++) boom(s.particles, e.x+(Math.random()-.5)*70, e.y+(Math.random()-.5)*70, true);
+    sfxSave();
   }
 }
 
@@ -489,9 +556,8 @@ function showScreen(name) {
 
 function initState() {
   uid = 0;
-  const cfg = waveCfg(1);
   const enemies = [];
-  for (let i=0; i<cfg.count; i++) enemies.push(spawnEnemy(1, W/2, H/2));
+  spawnWave(enemies, 1, W/2, H/2);
   game = {
     player: { x:W/2, y:H/2, angle:-Math.PI/2, vx:0, vy:0, hp:100, maxHp:100, shootTimer:0, inv:0, tailTimer:0, rocketTimer:0 },
     wingmen: [], enemies,
@@ -502,8 +568,8 @@ function initState() {
     camX:W/2, camY:H/2, laserActive:false, saveFlash:0,
     // ── game-feel state (v4.1) ──
     shake:0, hurtFlash:0, combo:0, comboTimer:0, bestCombo:0, popups:[], rings:[],
-    // ── content state (v4.2) ──
-    pickups:[],
+    // ── content state (v4.2 / v4.3) ──
+    pickups:[], bossDown:0,
   };
 }
 
@@ -547,8 +613,7 @@ function handleContinue() {
   const s = game; if (!s) return;
   sfxClick();
   s.wave++; s.waveCleared = false; s.waveTimer = 0;
-  const cfg = waveCfg(s.wave);
-  for (let i=0; i<cfg.count; i++) s.enemies.push(spawnEnemy(s.wave, s.player.x, s.player.y));
+  spawnWave(s.enemies, s.wave, s.player.x, s.player.y);
   showScreen("playing");
   if (rafId) cancelAnimationFrame(rafId);
   rafId = requestAnimationFrame(loop);
@@ -904,6 +969,38 @@ function loop() {
   // ── ENEMY AI ──
   s.enemies.forEach(e => {
     if (!e.alive) return;
+
+    // ── BOSS AI (v4.3): hover at range, aimed spread volleys + periodic radial bursts ──
+    if (e.type === "boss") {
+      const d = dist(e,p);
+      const ta = ang2(e,p), da = norm(ta - e.angle);
+      e.angle += clamp(da, -e.turn, e.turn);
+      const thr = d > 300 ? 0.9 : d < 220 ? -0.35 : 0.15;
+      e.vx += Math.cos(e.angle)*0.10*thr; e.vy += Math.sin(e.angle)*0.10*thr;
+      const bes=Math.hypot(e.vx,e.vy); if(bes>e.spd){e.vx=e.vx/bes*e.spd;e.vy=e.vy/bes*e.spd;}
+      e.vx*=.98; e.vy*=.98; e.x+=e.vx; e.y+=e.vy;
+      e.shootTimer--;
+      if (e.shootTimer<=0) {
+        e.shootTimer = e.fdly;
+        const bA = ang2(e,p);
+        for (let k=-2;k<=2;k++){
+          const a=bA+k*0.12, bvx=Math.cos(a)*6.4+e.vx, bvy=Math.sin(a)*6.4+e.vy;
+          s.enemyBullets.push({x:e.x+Math.cos(a)*44,y:e.y+Math.sin(a)*44,sx:e.x+Math.cos(a)*44,sy:e.y+Math.sin(a)*44,vx:bvx,vy:bvy,life:66});
+        }
+      }
+      e.burstTimer--;
+      if (e.burstTimer<=0) {
+        e.burstTimer = 240 + Math.floor(Math.random()*90);
+        for (let k=0;k<14;k++){
+          const a=(k/14)*Math.PI*2, bvx=Math.cos(a)*4.6, bvy=Math.sin(a)*4.6;
+          s.enemyBullets.push({x:e.x+Math.cos(a)*44,y:e.y+Math.sin(a)*44,sx:e.x+Math.cos(a)*44,sy:e.y+Math.sin(a)*44,vx:bvx,vy:bvy,life:82});
+        }
+        addShake(4);
+      }
+      if (e.flash>0) e.flash--;
+      return;
+    }
+
     const lx=p.x+p.vx*18, ly=p.y+p.vy*18;
     const ta=ang2(e,{x:lx,y:ly}), da=norm(ta-e.angle);
     e.angle += clamp(da,-e.turn,e.turn);
@@ -1131,6 +1228,7 @@ function loop() {
   // ── ENEMIES ──
   s.enemies.forEach(e=>{
     if(!e.alive)return;
+    if(e.type==="boss"){ drawBoss(ctx,wx(e),wy(e),e.angle,e); return; }
     drawPlane(ctx,wx(e),wy(e),e.angle,false,e.flash,e.tint,e.scale);
     if(e.hp<e.maxHp){
       const bw=32*(e.scale||1), by=wy(e)-30*(e.scale||1);
@@ -1179,9 +1277,10 @@ function loop() {
     if(sx2>=-10&&sx2<=W+10&&sy2>=-10&&sy2<=H+10)return;
     const ax=clamp(sx2,18,W-18), ay=clamp(sy2,18,H-18);
     const dir=ang2({x:W/2,y:H/2},{x:sx2,y:sy2});
+    const isB=e.type==="boss", sc=isB?1.7:1;
     ctx.save(); ctx.translate(ax,ay); ctx.rotate(dir);
-    ctx.fillStyle="rgba(255,70,70,0.85)"; ctx.shadowBlur=4; ctx.shadowColor="#ff0000";
-    ctx.beginPath(); ctx.moveTo(0,-11); ctx.lineTo(-5,3); ctx.lineTo(5,3); ctx.closePath(); ctx.fill();
+    ctx.fillStyle=isB?"rgba(255,200,40,0.95)":"rgba(255,70,70,0.85)"; ctx.shadowBlur=isB?8:4; ctx.shadowColor=isB?"#FFAA00":"#ff0000";
+    ctx.beginPath(); ctx.moveTo(0,-11*sc); ctx.lineTo(-5*sc,3*sc); ctx.lineTo(5*sc,3*sc); ctx.closePath(); ctx.fill();
     ctx.restore();
   });
 
@@ -1262,6 +1361,30 @@ function loop() {
     ctx.beginPath(); ctx.roundRect(W-182,106,84,24,5); ctx.fill();
     ctx.fillStyle="#FF8888"; ctx.font="bold 11px 'Courier New'";
     ctx.fillText("🔇 MUTED",W-174,123);
+  }
+
+  // ── BOSS HEALTH BAR (v4.3) ──
+  const boss = s.enemies.find(e=>e.alive && e.type==="boss");
+  if (boss) {
+    const bw=284, bx=W/2-bw/2, by=H-64;
+    ctx.fillStyle="rgba(0,0,0,0.62)"; ctx.beginPath(); ctx.roundRect(bx-8,by-18,bw+16,34,6); ctx.fill();
+    ctx.fillStyle="#FF5544"; ctx.font="bold 10px 'Courier New'"; ctx.textAlign="center";
+    ctx.fillText("⚠  HEAVY BOMBER  ⚠", W/2, by-5);
+    ctx.fillStyle="#3a0a0a"; ctx.fillRect(bx,by,bw,10);
+    const bf=Math.max(0,boss.hp/boss.maxHp);
+    ctx.fillStyle="#FF2A2A"; ctx.shadowBlur=8; ctx.shadowColor="#FF0000"; ctx.fillRect(bx,by,bw*bf,10); ctx.shadowBlur=0;
+    ctx.textAlign="left";
+  }
+
+  // ── BOSS DOWN banner (v4.3) ──
+  if (s.bossDown > 0) {
+    s.bossDown--;
+    const fade = Math.min(s.bossDown/28, 1) * Math.min((150-s.bossDown)/16, 1);
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = "#FFD700"; ctx.font = "bold 30px 'Courier New'"; ctx.textAlign = "center";
+    ctx.shadowBlur = 12; ctx.shadowColor = "#FF8800";
+    ctx.fillText("BOMBER DESTROYED!", W/2, H/2-40);
+    ctx.shadowBlur = 0; ctx.textAlign = "left"; ctx.globalAlpha = 1;
   }
 
   // Wave clear flash
@@ -1360,5 +1483,6 @@ showScreen("title");
   v4.0 (2026-07-11): Ported from React JSX artifact to a single-file standalone HTML game (no build step, no server, no assets — runs by double-clicking). React shell (useState screen machine, upgradeInfo snapshot, finalScore, four JSX screens, refs/callbacks) replaced with a showScreen() div toggler, a top-level `game` object, and a renderShop() that reads game state directly. Fixed a latent crash: PRICES (weapon 120 / heal 60 / wingmanWeapons 150) was referenced but never defined in the source. Dropped the Google Fonts dependency for true offline use (system monospace stack). Added: high-score persistence via localStorage; WebAudio-synthesized sound (guns, laser hum, explosions, rockets, hits, wave-clear, wingman-save, game-over) with an M-key mute toggle; late-game difficulty rebalance (from wave 7 bogeys grow in count, HP, speed, evasion, and fire rate — waves 1–6 unchanged).
   v4.1 (2026-07-11): Built an autonomous bot-pilot playtest harness (p51_playtest.mjs) — 3 runs reached wave ~17 with ZERO deaths and a banked reserve of 10+ wingmen, confirming the late game was trivially easy. Response: deadlier late waves (more bogeys, wider/longer firing envelope via per-enemy aim+range, faster fire) and a steeper wingman cost curve (100+35n, was +25n) so the reserve life-bank stays scarce and hull management matters; waves 1–6 remain identical to v3.0. Game-feel juice: screen shake on explosions/hits (world layer only, HUD steady), muzzle flash, red hurt vignette on damage, shockwave rings on big kills, and a combo system — a kill streak drives a score multiplier (×1..×5 MAX) shown in the HUD with rising +score popups. Kill scoring centralised through killScore().
   v4.2 (2026-07-11): Enemy rogues' gallery — grunts (baseline) now mix with ACES (fast, evasive, tighter aim, dark-red, from wave 4) and GUNSHIPS (slow, 3× HP, oversized, fire a heavy 5-round spread volley, grey, from wave 6). Elite share scales with wave; hit radii scale with enemy size for fairness; tougher types award more score. Collectable GOLD COINS drop from elites, magnetically home toward the player, and add spendable gold mid-wave (shown live in the HUD and banked into the shop) — rewards aggressive hunting. New coin pickup sound; combo multiplier capped at ×5.
+  v4.3 (2026-07-11): HEAVY BOMBER boss battles. Every 5th wave (5, 10, 15…) spawns a giant four-engine bomber plus a small escort instead of the usual swarm. The boss hovers at range, tracks the player with aimed 5-round spread volleys, and periodically unleashes a 14-round radial burst (with a screen-shake tell). It has scaled HP (60 + wave×8), a dedicated on-screen health bar, a gold off-screen locator arrow, and a big gold coin payout. Killing it triggers a multi-explosion, heavy screen shake, and a BOMBER DESTROYED! banner. New spawnWave() helper centralises normal-vs-boss wave population; custom drawBoss() renders the bomber (wide wing, four spinning-prop nacelles, twin tail, hostile red markings).
 -->
 </html>
