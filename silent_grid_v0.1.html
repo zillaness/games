@@ -1,0 +1,1223 @@
+<!--
+  file: silent_grid_v0.1.html
+  version: 0.1
+  author: Sam Cao (design) / built to silent_grid_prd_v1.1.md
+  status: First playtest build. Implements the exposure spine: simultaneous plotted
+          orders, movement w/ turning radius, systems damage, contacts w/ quality+decay,
+          passive/active/radar/visual detection, guns + torpedoes w/ leading, honest CPU.
+  changelog: see bottom of file.
+-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Silent Grid — v0.1</title>
+<style>
+  :root{
+    --bg:#071018; --panel:#0c1a26; --panel2:#102434; --ink:#cfe6f2; --dim:#7fa0b3;
+    --line:#1d3346; --grid:#12303f; --blue:#4ea3ff; --bluefaint:#1b4a72;
+    --red:#ff5d5d; --amber:#ffbf47; --good:#5ce08a; --bad:#ff6b6b; --edge:#20455e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:'Segoe UI',system-ui,Arial,sans-serif;-webkit-text-size-adjust:100%}
+  #app{display:flex;height:100vh;width:100vw;overflow:hidden}
+  #stage{position:relative;flex:1 1 auto;min-width:0;background:radial-gradient(120% 90% at 50% 0%,#0a1a28,#050d14)}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #side{flex:0 0 320px;max-width:44vw;background:var(--panel);border-left:1px solid var(--edge);
+    display:flex;flex-direction:column;overflow:hidden}
+  .hd{padding:9px 12px;border-bottom:1px solid var(--edge);display:flex;align-items:center;gap:8px}
+  .hd b{font-size:14px;letter-spacing:.5px}
+  .hd .turn{margin-left:auto;font-size:12px;color:var(--dim)}
+  #shipList{overflow-y:auto;flex:0 0 auto;max-height:34%}
+  .scroll{overflow-y:auto}
+  .card{margin:8px;border:1px solid var(--edge);border-radius:8px;background:var(--panel2);padding:8px 9px;cursor:pointer}
+  .card.sel{outline:2px solid var(--blue);outline-offset:-1px}
+  .card.dead{opacity:.4;filter:grayscale(1);cursor:default}
+  .card .top{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600}
+  .card .cls{font-size:11px;color:var(--dim);font-weight:400}
+  .bars{margin-top:6px;display:grid;grid-template-columns:auto 1fr;gap:3px 7px;font-size:10.5px;align-items:center}
+  .bar{height:7px;border-radius:4px;background:#08151e;overflow:hidden;border:1px solid #123}
+  .bar > i{display:block;height:100%}
+  .lbl{color:var(--dim)}
+  #orders{border-top:1px solid var(--edge);padding:8px 10px;flex:1 1 auto;overflow-y:auto}
+  #orders h3{margin:2px 0 8px;font-size:12px;color:var(--blue);letter-spacing:.4px;text-transform:uppercase}
+  .row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}
+  .row .k{width:66px;font-size:11px;color:var(--dim)}
+  button{font:inherit;font-size:12px;color:var(--ink);background:#123143;border:1px solid var(--edge);
+    padding:5px 9px;border-radius:6px;cursor:pointer}
+  button:hover{background:#18415a}
+  button.on{background:var(--blue);border-color:var(--blue);color:#05121c;font-weight:700}
+  button.warn.on{background:var(--amber);border-color:var(--amber)}
+  button.danger.on{background:var(--red);border-color:var(--red);color:#160505}
+  button:disabled{opacity:.35;cursor:not-allowed}
+  button.big{padding:10px 12px;font-size:14px;font-weight:700;width:100%}
+  .go{background:var(--good);border-color:var(--good);color:#04160b}
+  .go:hover{background:#7ff0a5}
+  select{font:inherit;font-size:12px;background:#123143;color:var(--ink);border:1px solid var(--edge);border-radius:6px;padding:4px 6px}
+  #log{border-top:1px solid var(--edge);height:118px;overflow-y:auto;padding:6px 10px;font-size:11.5px;line-height:1.45;color:var(--dim)}
+  #log .me{color:var(--blue)} #log .en{color:var(--red)} #log .warn{color:var(--amber)} #log .sys{color:#8aa}
+  #foot{padding:8px 10px;border-top:1px solid var(--edge)}
+  .hint{position:absolute;left:12px;top:10px;background:rgba(6,16,24,.82);border:1px solid var(--edge);
+    border-radius:8px;padding:8px 11px;font-size:12px;color:var(--dim);max-width:60%;pointer-events:none;line-height:1.5}
+  .hint b{color:var(--ink)}
+  #banner{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(4,10,16,.86);z-index:20;flex-direction:column;gap:14px;text-align:center;padding:24px}
+  #banner h1{margin:0;font-size:34px;letter-spacing:1px}
+  #banner p{margin:0;color:var(--dim);max-width:520px;line-height:1.6}
+  #banner.show{display:flex}
+  .tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:10px;border:1px solid var(--edge);color:var(--dim);margin-left:4px}
+  .warnrow{color:var(--amber);font-size:11px;margin-top:2px}
+  #topbar{position:absolute;right:12px;top:10px;display:flex;gap:6px;z-index:5}
+  #phaseTag{position:absolute;left:50%;transform:translateX(-50%);top:10px;font-size:12px;
+    color:var(--dim);background:rgba(6,16,24,.7);padding:4px 12px;border-radius:12px;border:1px solid var(--edge)}
+  @media (max-width:760px){
+    #app{flex-direction:column} #side{flex:1 1 auto;max-width:none;border-left:none;border-top:1px solid var(--edge)}
+    #stage{flex:0 0 52vh} #shipList{max-height:120px;display:flex;overflow-x:auto}
+    .card{min-width:150px}
+  }
+</style>
+
+<div id="app">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="phaseTag">PLOT ORDERS</div>
+    <div id="topbar">
+      <button id="btnHelp" title="How to play">?</button>
+      <button id="btnNew" title="New game">New</button>
+    </div>
+    <div class="hint" id="hint"></div>
+    <div id="banner"><h1 id="bannerT"></h1><p id="bannerP"></p><button class="big go" id="bannerB" style="max-width:260px">Play again</button></div>
+  </div>
+  <div id="side">
+    <div class="hd"><b>SILENT GRID</b><select id="scnSel" title="Choose scenario (starts a new game)"></select><span class="turn" id="turnLbl">Turn 1 / 24</span></div>
+    <div id="shipList"></div>
+    <div id="orders"></div>
+    <div id="foot"><button class="big go" id="btnResolve">RESOLVE TURN ▶</button></div>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================================
+   Silent Grid v0.1 — single-file naval tactics. Exposure is the spine.
+   ========================================================================== */
+
+/* ---------- seeded RNG (deterministic sims) ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var RNG=mulberry32(12345);
+function rnd(){return RNG();}
+function rr(a,b){return a+(b-a)*RNG();}
+function rint(a,b){return Math.floor(rr(a,b+1));}
+function chance(p){return RNG()<p;}
+
+/* ---------- vector helpers ---------- */
+var TAU=Math.PI*2, D2R=Math.PI/180, R2D=180/Math.PI;
+function dist(a,b){var dx=a.x-b.x,dy=a.y-b.y;return Math.sqrt(dx*dx+dy*dy);}
+function dist2(a,b){var dx=a.x-b.x,dy=a.y-b.y;return dx*dx+dy*dy;}
+function ang(from,to){return Math.atan2(to.y-from.y,to.x-from.x);}
+function norm(a){while(a<=-Math.PI)a+=TAU;while(a>Math.PI)a-=TAU;return a;}
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+function lerp(a,b,t){return a+(b-a)*t;}
+function segPointDist(p,a,b){ // distance from point p to segment ab
+  var dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy;
+  if(l2===0)return dist(p,a);
+  var t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/l2,0,1);
+  return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy));
+}
+
+/* ---------- world & tuning constants (the balance knobs) ---------- */
+var W=1280, H=920;                 // world units
+var SUBSTEPS=26;                   // integration steps per turn (motion + torpedo collisions)
+var MAX_TURNS=24;
+var K_PASSIVE=1.6;                 // passive-sonar range = K_PASSIVE * noise(target). Loud (fast) ships heard far; silent ones nearly mute.
+var PING_SOLUTION_MULT=2.2;        // you get a firing solution on subs within pingRange*this
+var PING_HEARD=760;                // ANY enemy within this range of your ping gets a solid contact on YOU
+var RADAR_REVEAL_MULT=2.0;         // your radar is detectable at radarRange * this
+var CONTACT_MAXAGE=4;              // turns before a stale contact drops
+var DECAY_BASE=14;                 // uncertainty growth floor per stale turn (world units)
+var TONNAGE={battleship:4,cruiser:2.4,destroyer:1.3,submarine:1.4,carrier:2.2};
+
+/* speed (world units advanced per TURN) by class + setting. submerged handled separately for subs. */
+var SPD={
+  battleship:{silent:5,cruise:13,flank:21},
+  cruiser:{silent:7,cruise:18,flank:31},
+  destroyer:{silent:9,cruise:23,flank:41},
+  submarine:{silent:5,cruise:15,flank:24, sub_silent:4,sub_cruise:9},
+  carrier:{silent:6,cruise:14,flank:20}
+};
+
+/* noise emitted (feeds passive detection). higher = heard from farther. */
+var NOISE={
+  battleship:{silent:60,cruise:150,flank:300},
+  cruiser:{silent:45,cruise:120,flank:250},
+  destroyer:{silent:40,cruise:130,flank:270},
+  submarine:{silent:30,cruise:95,flank:210, sub_silent:16,sub_cruise:60},
+  carrier:{silent:55,cruise:140,flank:260}
+};
+
+/* per-class hull, sensors, weapons */
+var CLASS={
+  battleship:{name:'Battleship',code:'BB',len:34,beam:12,hull:100,turnRate:9,
+    visual:210, radar:300, sonar:0, ping:0, passiveMult:0.9,
+    guns:{n:4,range:430,dmg:[16,26],reload:2}, torp:null, dc:1, plane:true, smoke:false, sub:false,
+    tip:'Longest guns on the map, but blind past its own horizon — needs its spotting plane to reach. Cannot see subs at all.'},
+  cruiser:{name:'Cruiser',code:'CA',len:24,beam:8,hull:66,turnRate:15,
+    visual:200, radar:360, sonar:0, ping:0, passiveMult:1.0,
+    guns:{n:3,range:300,dmg:[10,17],reload:1}, torp:{n:2,range:300,speed:44,dmg:[40,60],reload:3}, dc:1, plane:false, smoke:false, sub:false,
+    tip:'Best radar in the fleet — but radar emits, and emitting is how the cruiser dies. The finder that gets found.'},
+  destroyer:{name:'Destroyer',code:'DD',len:16,beam:5,hull:40,turnRate:26,
+    visual:200, radar:210, sonar:1, ping:130, passiveMult:1.15,
+    guns:{n:2,range:180,dmg:[7,12],reload:1}, torp:{n:4,range:230,speed:46,dmg:[42,62],reload:2}, dc:1, plane:false, smoke:true, sub:false,
+    tip:'Only reliable sub-killer (short-range active sonar + depth charges) and a lethal torpedo fan — but must get close, into torpedo range, to do either.'},
+  submarine:{name:'Submarine',code:'SS',len:15,beam:5,hull:34,turnRate:14,
+    visual:120, radar:0, sonar:1, ping:0, air:9, passiveMult:1.55,
+    guns:null, torp:{n:6,range:340,speed:40,dmg:[46,66],reload:2}, dc:1, plane:false, smoke:false, sub:true,
+    tip:'Submerged: invisible to radar, sight, guns and torpedoes — only a destroyer’s active sonar finds it. Runs on PASSIVE sonar only: it hears fast ships and builds a firing solution by tracking them over several turns. Limited air — must surface to breathe.'}
+};
+
+/* ---------- game state ---------- */
+var G=null; // current game
+function newShip(id,side,cls,x,y,heading){
+  var C=CLASS[cls];
+  return {id:id,side:side,cls:cls,C:C,x:x,y:y,heading:heading,
+    speedSet:'cruise', desiredHdg:heading, depth:'surface',
+    hull:C.hull, maxHull:C.hull,
+    sys:{prop:0,steer:0,sensRadar:C.radar>0?1:0,sensSonar:C.sonar>0?1:0}, // prop/steer 0..3 damage; sensors 1=ok 0=dead
+    gunsIntact:C.guns?C.guns.n:0, torpIntact:C.torp?C.torp.n:0,
+    flooding:0, fire:0, air:C.air||0, maxAir:C.air||0,
+    gunCd:0, torpCd:0, planeCd:0,
+    orders:null, alive:true,
+    // transient render
+    px:x,py:y };
+}
+function shipMaxHull(s){return s.C.hull;}
+function shipSpeed(s){
+  var set=s.speedSet;
+  if(s.cls==='submarine'&&s.depth==='submerged'){
+    set = (set==='silent')?'sub_silent':'sub_cruise'; // subs can't flank submerged
+  }
+  var base=SPD[s.cls][set]!==undefined?SPD[s.cls][set]:SPD[s.cls].cruise;
+  var propMul=[1,0.75,0.5,0.22][s.sys.prop];
+  var floodMul=1-Math.min(0.5,s.flooding/200);
+  return base*propMul*floodMul;
+}
+function shipNoise(s){
+  var set=s.speedSet;
+  if(s.cls==='submarine'&&s.depth==='submerged') set=(set==='silent')?'sub_silent':'sub_cruise';
+  var n=NOISE[s.cls][set]!==undefined?NOISE[s.cls][set]:NOISE[s.cls].cruise;
+  if(s.fire>0)n*=1.15;
+  if(s.flooding>30)n*=1.1;
+  return n;
+}
+function shipTurnRate(s){
+  var base=s.C.turnRate*D2R;
+  var steerMul=[1,0.6,0.32,0.12][s.sys.steer];
+  var spdMul = s.speedSet==='flank'?0.55 : s.speedSet==='silent'?1.25 : 1;
+  return base*steerMul*spdMul;
+}
+function submerged(s){return s.cls==='submarine'&&s.depth==='submerged';}
+function radarRange(s){return (s.sys.sensRadar&&s.C.radar>0)?s.C.radar:0;}
+function sonarOK(s){return s.sys.sensSonar&&s.C.sonar>0;}
+
+/* ---------- scenarios ---------- */
+var SCENARIOS={
+  screening:{name:'Screening Action', fleet:['cruiser','destroyer','submarine'], blurb:'The core triangle: a cruiser that finds, a destroyer that hunts, a submarine that waits.'},
+  duel:{name:'Surface Duel', fleet:['cruiser','destroyer'], blurb:'No submarines. A pure surface fight — radar reaches far, but radar is heard farther.'},
+  gunline:{name:'Gun Line', fleet:['battleship','destroyer','submarine'], blurb:'Big guns outrange everything — if the battleship can see. Its spotting plane gives it away.'}
+};
+function setupGame(scnKey,seed,aiProfileB,aiProfileA){
+  RNG=mulberry32(seed>>>0);
+  var scn=SCENARIOS[scnKey]||SCENARIOS.screening;
+  var g={turn:1, ships:[], torps:[], planes:[], smoke:[], contacts:{A:{},B:{}},
+    scn:scnKey, over:false, winner:null, log:[],
+    aiA:aiProfileA||null, aiB:aiProfileB||'balanced', events:[]};
+  var idc=0;
+  // side A bottom, side B top; mirrored
+  scn.fleet.forEach(function(cls,i){
+    var n=scn.fleet.length;
+    var spread=(i-(n-1)/2);
+    var ax=W/2+spread*180, ay=H-120;
+    g.ships.push(newShip('A'+(idc), 'A', cls, ax, ay, -Math.PI/2));
+    var bx=W/2+spread*180, by=120; // true mirror: each class faces its counterpart across the midline
+    g.ships.push(newShip('B'+(idc), 'B', cls, bx, by, Math.PI/2));
+    idc++;
+  });
+  return g;
+}
+
+/* ============================================================================
+   DETECTION — produce/refresh contacts for one side, honestly.
+   ========================================================================== */
+function losBlocked(a,b,smoke){
+  for(var i=0;i<smoke.length;i++){
+    var p=smoke[i];
+    if(p.r>4 && segPointDist(p,a,b)<p.r) return true;
+  }
+  return false;
+}
+function ensureContact(bag,tid){
+  if(!bag[tid])bag[tid]={tid:tid,x:0,y:0,hdg:0,spd:0,unc:9999,quality:0,age:99,cls:null,bearingFrom:null,bearing:0,seen:false};
+  return bag[tid];
+}
+// quality: 0 none,1 bearing,2 bearing+range,3 classified,4 firing solution
+// A contact's quality reflects the BEST sensor that touched it THIS turn (first touch resets),
+// so a firing solution is not permanent — it must be re-earned each turn (contacts decay).
+function observe(c,q,truth,uncBase,from){
+  if(!c.seen){ c.seen=true; c.age=0; c.quality=0; } // first sighting this turn: start fresh
+  if(q<c.quality) return;                            // keep the better fix already gathered this turn
+  c.quality=q;
+  if(from){ c.bearingFrom={x:from.x,y:from.y}; c.bearing=ang(from,truth); }
+  if(q===1 && from){
+    var gr=260; // bearing only: true range is unknown — place a vague mark down the bearing line
+    c.x=from.x+Math.cos(c.bearing)*gr; c.y=from.y+Math.sin(c.bearing)*gr;
+    c.unc=300;
+  } else if(q>=2){
+    var nz=q>=4?4:q>=3?16:uncBase;
+    c.x=truth.x+rr(-nz,nz); c.y=truth.y+rr(-nz,nz);
+    c.unc=q>=4?6:q>=3?20:uncBase;
+  }
+  if(q>=3) c.cls=truth.cls;
+  if(q>=4){ c.hdg=truth.heading; c.spd=shipSpeed(truth); c.x=truth.x; c.y=truth.y; }
+}
+function computeDetection(g, side){
+  var own=g.ships.filter(function(s){return s.side===side&&s.alive;});
+  var foe=g.ships.filter(function(s){return s.side!==side&&s.alive;});
+  var bag=g.contacts[side];
+  var res={pingedBy:[],radarBy:[]};
+  // age existing contacts first
+  for(var k in bag){bag[k].seen=false;}
+  own.forEach(function(o){
+    // sensor emissions this turn
+    var didPing = o.orders&&o.orders.ping&&sonarOK(o)&&o.C.ping>0;
+    var radarOn = o.orders&&o.orders.radar&&radarRange(o)>0;
+    foe.forEach(function(e){
+      var d=dist(o,e);
+      var c=ensureContact(bag,e.id);
+      // PASSIVE SONAR — hears noise, surface or submerged. bearing (range only if very loud/close). no self-reveal.
+      if(sonarOK(o)){
+        var pr=K_PASSIVE*shipNoise(e)*(o.C.passiveMult||1);
+        if(d<pr){ observe(c, d<pr*0.6?2:1, e, 50, {x:o.x,y:o.y}); } // close/loud → bearing+range; far → bearing only
+      }
+      // VISUAL — surface only, short, blockable by smoke
+      if(!submerged(e) && d<o.C.visual && !losBlocked(o,e,g.smoke)){
+        observe(c,3,e,24,{x:o.x,y:o.y});
+      }
+      // RADAR — surface/air only, blind to submerged. reveals self at 2x.
+      if(radarOn && !submerged(e) && d<radarRange(o)){
+        observe(c, d<radarRange(o)*0.7?3:2, e, 34, {x:o.x,y:o.y});
+      }
+      // ACTIVE PING — active sonar's job is finding SUBMARINES. Precise underwater; near-useless vs
+      // surface ships (radar/visual do that). So "ping every turn" against a surface fleet is pure
+      // self-exposure with no payoff.
+      if(didPing){
+        var pr2=o.C.ping*PING_SOLUTION_MULT;
+        if(submerged(e)){ if(d<pr2) observe(c,4,e,6,{x:o.x,y:o.y}); }
+        else if(e.cls==='submarine'){ if(d<pr2) observe(c,4,e,6,{x:o.x,y:o.y}); } // surfaced sub still echoes
+        else if(d<o.C.ping*0.85){ observe(c,2,e,46,{x:o.x,y:o.y}); }            // weak short-range surface return
+      }
+    });
+    if(didPing) res.pingedBy.push(o);
+    if(radarOn) res.radarBy.push(o);
+  });
+  // PLANES belonging to this side act as wide sensors
+  g.planes.filter(function(p){return p.side===side&&p.alive;}).forEach(function(p){
+    foe.forEach(function(e){
+      if(submerged(e))return;
+      var d=dist(p,e);
+      if(d<p.sight){ var c=ensureContact(bag,e.id); observe(c, d<p.sight*0.6?3:2, e, 30, {x:p.x,y:p.y}); }
+    });
+  });
+  return res;
+}
+// apply the self-reveal from ENEMY emissions to THIS side's contacts on the emitter
+function applyEmissionReveal(g){
+  ['A','B'].forEach(function(side){
+    var det=g._det[side]; // detection result for that side (their own emissions)
+    var otherSide=side==='A'?'B':'A';
+    var bag=g.contacts[otherSide]; // the enemy's picture of us
+    // ping: heard by everyone
+    det.pingedBy.forEach(function(o){
+      g.ships.filter(function(s){return s.side===otherSide&&s.alive;}).forEach(function(listener){
+        if(dist(listener,o)<PING_HEARD){
+          var c=ensureContact(bag,o.id);
+          var q = dist(listener,o)<o.C.ping*PING_SOLUTION_MULT?4:3; // pinging near someone hands them a solution
+          observe(c,q,o,24,{x:listener.x,y:listener.y});
+        }
+      });
+    });
+    // radar: detectable at 2x its range
+    det.radarBy.forEach(function(o){
+      var reveal=radarRange(o)*RADAR_REVEAL_MULT;
+      g.ships.filter(function(s){return s.side===otherSide&&s.alive;}).forEach(function(listener){
+        if(dist(listener,o)<reveal){
+          var c=ensureContact(bag,o.id);
+          // a radiating ship is a beacon: a firing solution inside its own range, a solid fix out to 2x
+          observe(c, dist(listener,o)<radarRange(o)?4:3, o, 40, {x:listener.x,y:listener.y});
+        }
+      });
+    });
+  });
+}
+// Target Motion Analysis: keeping a ranged track on a MOVING contact for a few turns yields a firing
+// solution, even from passive bearings-plus-range alone. Counter is on-spine: slow down / go quiet.
+function updateTracking(g){
+  ['A','B'].forEach(function(side){
+    var bag=g.contacts[side];
+    for(var k in bag){
+      var c=bag[k];
+      if(!c.seen){ c.hold=0; c.tpx=undefined; c.tspd=undefined; c.track=0; continue; }
+      c.hold=(c.hold||0)+1;
+      if(c.quality>=2){
+        if(c.tpx!==undefined){
+          var vx=c.x-c.tpx, vy=c.y-c.tpy, sp=Math.hypot(vx,vy);
+          if(sp>0.6 && sp<80){ c.thdg=Math.atan2(vy,vx); c.tspd=sp; c.track=(c.track||0)+1; }
+          else c.track=0;
+        }
+        c.tpx=c.x; c.tpy=c.y;
+        if((c.track||0)>=2 && c.quality<4){ c.quality=4; c.hdg=c.thdg; c.spd=c.tspd; }
+      } else { c.tpx=undefined; c.track=0; }
+    }
+  });
+}
+function decayContacts(g){
+  ['A','B'].forEach(function(side){
+    var bag=g.contacts[side];
+    for(var k in bag){
+      var c=bag[k];
+      if(!c.seen){
+        c.age++;
+        // drift the estimate by last known velocity, grow uncertainty
+        if(c.quality>=4){c.x+=Math.cos(c.hdg)*c.spd; c.y+=Math.sin(c.hdg)*c.spd;}
+        c.unc += DECAY_BASE + (c.spd||8);
+        if(c.age>=1 && c.quality>3)c.quality=3;
+        if(c.age>=2 && c.quality>2)c.quality=2;
+        if(c.age>=3 && c.quality>1)c.quality=1;
+        if(c.age>CONTACT_MAXAGE || c.unc>560){ delete bag[k]; }
+      }
+    }
+  });
+}
+
+/* ============================================================================
+   RESOLVE — the fixed sub-order, integrated across substeps for animation.
+   Returns a timeline the renderer plays back.
+   ========================================================================== */
+function planePreMove(g){
+  g.planes.forEach(function(p){
+    if(!p.alive)return;
+    p.turnsLeft--;
+    var a=ang(p,p.target); p.heading=a;
+    p.x+=Math.cos(a)*p.speed; p.y+=Math.sin(a)*p.speed;
+    if(p.turnsLeft<=0)p.alive=false;
+  });
+  g.planes=g.planes.filter(function(p){return p.alive;});
+}
+function resolveTurn(g){
+  var tl={frames:[], effects:[]}; // frames: array of {ships:[{id,x,y,heading,submerged}], torps:[{x,y,side,alive}]}
+  var ships=g.ships.filter(function(s){return s.alive;});
+  // snapshot start
+  ships.forEach(function(s){s.px=s.x;s.py=s.y;});
+  // submarine endurance: a boat out of air is forced to the surface this turn (exposed)
+  ships.forEach(function(s){
+    if(s.cls==='submarine' && s.depth==='submerged' && s.air<=0){ s.depth='surface'; s._forcedUp=true; }
+  });
+  // pre-compute per-ship motion params
+  ships.forEach(function(s){
+    s._spd=shipSpeed(s)/SUBSTEPS;
+    s._tr=shipTurnRate(s)/SUBSTEPS;
+  });
+  // planes move (step 2) — do before frames but reflect in frames
+  planePreMove(g);
+  // integrate movement + existing torpedoes across substeps
+  for(var st=0; st<SUBSTEPS; st++){
+    ships.forEach(function(s){
+      var da=norm(s.desiredHdg - s.heading);
+      var turn=clamp(da,-s._tr,s._tr);
+      s.heading=norm(s.heading+turn);
+      s.x+=Math.cos(s.heading)*s._spd;
+      s.y+=Math.sin(s.heading)*s._spd;
+      s.x=clamp(s.x,8,W-8); s.y=clamp(s.y,8,H-8);
+    });
+    // torpedoes
+    g.torps.forEach(function(t){
+      if(!t.alive)return;
+      if(t.armDelay>0){ // launched this turn: sits until next turn (leaves the tube)
+        return;
+      }
+      t.x+=Math.cos(t.heading)*t.speed/SUBSTEPS;
+      t.y+=Math.sin(t.heading)*t.speed/SUBSTEPS;
+      t.run+=t.speed/SUBSTEPS;
+      if(t.run>t.range||t.x<0||t.x>W||t.y<0||t.y>H){t.alive=false;return;}
+      // collision vs valid targets (surface ships + surfaced subs; not submerged subs)
+      for(var i=0;i<ships.length;i++){
+        var s=ships[i];
+        if(s.side===t.side||!s.alive)continue;
+        if(submerged(s))continue;
+        if(dist(t,s)< (s.C.beam*0.6+7)){
+          t.alive=false;
+          applyHit(g,s,'torpedo',t.dmg, tl, t);
+          break;
+        }
+      }
+    });
+    // record a frame every few substeps to keep timeline light
+    if(st%2===0||st===SUBSTEPS-1){
+      tl.frames.push(snapshot(g));
+    }
+  }
+  // clear arm delay now (torps launched last turn are live from now)
+  g.torps.forEach(function(t){if(t.armDelay>0)t.armDelay=0;});
+
+  // step 3: sensors
+  g._det={A:computeDetection(g,'A'), B:computeDetection(g,'B')};
+  applyEmissionReveal(g);
+  updateTracking(g); // TMA — sustained tracking builds a firing solution
+
+  // step 4: weapons plotted THIS turn (guns, new torps, depth charges, smoke, planes)
+  ships.forEach(function(s){
+    var o=s.orders; if(!o)return;
+    // smoke
+    if(o.smoke && s.C.smoke){ g.smoke.push({x:s.x,y:s.y,r:70,life:2}); tl.effects.push({t:'smoke',x:s.x,y:s.y}); }
+    // launch plane
+    if(o.plane && s.C.plane && s.planeCd<=0){
+      var tgt=o.fire&&o.fire.aim?o.fire.aim:{x:s.x,y:s.y-260};
+      g.planes.push({side:s.side,x:s.x,y:s.y,heading:ang(s,tgt),speed:120,sight:150,turnsLeft:5,target:tgt,alive:true});
+      s.planeCd=4; tl.effects.push({t:'plane',x:s.x,y:s.y});
+    }
+    // ping ring effect
+    if(o.ping&&sonarOK(s)&&s.C.ping>0){ tl.effects.push({t:'ping',x:s.x,y:s.y,r:s.C.ping*PING_SOLUTION_MULT}); }
+    if(o.radar&&radarRange(s)>0){ tl.effects.push({t:'radar',x:s.x,y:s.y,r:radarRange(s)}); }
+    // fire actions
+    if(o.fire){
+      if(o.fire.weapon==='guns' && s.C.guns && s.gunsIntact>0 && s.gunCd<=0){
+        fireGuns(g,s,o.fire.aim,tl);
+        s.gunCd=s.C.guns.reload;
+      } else if(o.fire.weapon==='torpedo' && s.C.torp && s.torpIntact>0 && s.torpCd<=0){
+        fireTorpedoes(g,s,o.fire.aim,tl);
+        s.torpCd=s.C.torp.reload;
+      } else if(o.fire.weapon==='depthcharge' && s.C.sonar>0){
+        dropDepthCharges(g,s,tl);
+      }
+    }
+  });
+
+  // step 5: damage-over-time + damage control + cooldowns
+  ships.forEach(function(s){
+    // flooding
+    if(s.flooding>0){ s.hull-=s.flooding*0.11; }
+    // fire: spreads, may damage a system, adds noise/visibility
+    if(s.fire>0){
+      s.hull-=s.fire*0.5;
+      if(chance(0.18)) damageRandomSystem(s);
+      if(chance(0.25)) s.fire++;
+      if(s.fire>5)s.fire=5;
+    }
+    // damage control (one system per turn)
+    if(s.orders&&s.orders.dc){ applyDamageControl(s,s.orders.dc); }
+    // submarine air: drains submerged, recovers on the surface
+    if(s.cls==='submarine'){ s.air = submerged(s) ? Math.max(0,s.air-1) : Math.min(s.maxAir,s.air+2); }
+    // cooldowns
+    s.gunCd=Math.max(0,s.gunCd-1); s.torpCd=Math.max(0,s.torpCd-1); s.planeCd=Math.max(0,s.planeCd-1);
+    if(s.hull<=0 && s.alive){ s.alive=false; s.hull=0; tl.effects.push({t:'sink',x:s.x,y:s.y,side:s.side}); logSink(g,s); }
+  });
+
+  // smoke decay
+  g.smoke.forEach(function(p){p.life--;p.r*=0.9;});
+  g.smoke=g.smoke.filter(function(p){return p.life>0;});
+  g.torps=g.torps.filter(function(t){return t.alive;});
+
+  // step 6: reports / contact decay
+  decayContacts(g);
+
+  // win check
+  var aAlive=g.ships.some(function(s){return s.side==='A'&&s.alive;});
+  var bAlive=g.ships.some(function(s){return s.side==='B'&&s.alive;});
+  if(!aAlive||!bAlive){ g.over=true; g.winner=aAlive?'A':bAlive?'B':'draw'; }
+  else if(g.turn>=MAX_TURNS){ g.over=true; g.winner=tonnage(g,'A')>tonnage(g,'B')?'A':tonnage(g,'B')>tonnage(g,'A')?'B':'draw'; }
+  g.turn++;
+  return tl;
+}
+function tonnage(g,side){var t=0;g.ships.forEach(function(s){if(s.side===side&&s.alive)t+=TONNAGE[s.cls]*(s.hull/s.maxHull);});return t;}
+function snapshot(g){
+  return {
+    ships:g.ships.filter(function(s){return s.alive;}).map(function(s){return {id:s.id,x:s.x,y:s.y,heading:s.heading,sub:submerged(s),side:s.side,cls:s.cls,hull:s.hull/s.maxHull,fire:s.fire};}),
+    torps:g.torps.filter(function(t){return t.alive&&t.armDelay<=0;}).map(function(t){return {x:t.x,y:t.y,side:t.side};})
+  };
+}
+
+/* ---------- weapons ---------- */
+function fireGuns(g,s,aim,tl){
+  if(!aim)return;
+  s.gunsIntact=s.gunsIntact; // no self-change
+  var salvo=s.gunsIntact;
+  // muzzle flash reveals firer to enemy (bearing+range)
+  revealFirer(g,s,'guns');
+  // accuracy: need aim near a real target. spread widens with distance and (implicit) contact quality is player's problem.
+  var rng=dist(s,aim);
+  if(rng>s.C.guns.range*1.02){ tl.effects.push({t:'splash',x:aim.x,y:aim.y,miss:true}); log(g,s.side,'ranged','Guns fell short — out of range.'); return; }
+  var spread=18+rng*0.05;
+  var foe=g.ships.filter(function(e){return e.side!==s.side&&e.alive&&!submerged(e);});
+  var hitAny=false;
+  foe.forEach(function(e){
+    var dd=dist(e,aim);
+    if(dd<spread){
+      var pHit=clamp(1-dd/spread,0.15,0.95)*(salvo/s.C.guns.n);
+      if(chance(pHit)){
+        var dmg=rr(s.C.guns.dmg[0],s.C.guns.dmg[1])*(0.6+0.4*salvo/s.C.guns.n);
+        applyHit(g,e,'gun',dmg,tl,null);
+        hitAny=true;
+      }
+    }
+  });
+  tl.effects.push({t:'gun',x:s.x,y:s.y,ax:aim.x,ay:aim.y,hit:hitAny});
+  if(!hitAny)tl.effects.push({t:'splash',x:aim.x,y:aim.y});
+}
+function fireTorpedoes(g,s,aim,tl){
+  if(!aim)return;
+  var base=ang(s,aim);
+  var n=Math.min(s.torpIntact, s.cls==='destroyer'?4:(s.cls==='submarine'?3:2));
+  var fan=(s.cls==='destroyer')?10*D2R:6*D2R;
+  for(var i=0;i<n;i++){
+    var off=(n===1)?0:(i-(n-1)/2)/((n-1)/2||1)*fan;
+    g.torps.push({side:s.side,x:s.x+Math.cos(base)*10,y:s.y+Math.sin(base)*10,
+      heading:base+off, speed:s.C.torp.speed, range:s.C.torp.range, run:0,
+      dmg:rr(s.C.torp.dmg[0],s.C.torp.dmg[1]), alive:true, armDelay:1});
+  }
+  s.torpIntact-=n;
+  tl.effects.push({t:'launch',x:s.x,y:s.y});
+  // torpedo launch is quiet-ish but the wake can be spotted if close & surfaced
+  log(g,s.side,'me', s.C.code+' launches '+n+' torpedoes.');
+}
+function dropDepthCharges(g,s,tl){
+  revealFirer(g,s,'dc');
+  var hit=false;
+  g.ships.filter(function(e){return e.side!==s.side&&e.alive&&submerged(e);}).forEach(function(e){
+    if(dist(s,e)<88){
+      if(chance(0.62)){ applyHit(g,e,'depthcharge',rr(20,34),tl,null); hit=true; }
+    }
+  });
+  tl.effects.push({t:'dc',x:s.x,y:s.y,hit:hit});
+  log(g,s.side,'me', s.C.code+' drops depth charges'+(hit?' — impact felt.':'.'));
+}
+function revealFirer(g,s,how){
+  var otherSide=s.side==='A'?'B':'A';
+  var bag=g.contacts[otherSide];
+  g.ships.filter(function(e){return e.side===otherSide&&e.alive;}).forEach(function(e){
+    if(dist(e,s)< (how==='guns'? s.C.guns.range*1.3 : 300)){
+      var c=ensureContact(bag,s.id); observe(c,3,s,40,{x:e.x,y:e.y});
+    }
+  });
+}
+function applyHit(g,s,kind,dmg,tl,src){
+  if(!s.alive)return;
+  s.hull-=dmg;
+  tl&&tl.effects.push({t:'hit',x:s.x,y:s.y,kind:kind,big:dmg>30});
+  // system effects
+  if(kind==='torpedo'){ s.flooding+=rr(14,26); damageRandomSystem(s); if(chance(0.4))damageRandomSystem(s); }
+  else if(kind==='gun'){ if(chance(0.45))damageRandomSystem(s); if(chance(0.22))s.fire=Math.max(s.fire,1); if(chance(0.35))s.flooding+=rr(3,8); }
+  else if(kind==='depthcharge'){ s.flooding+=rr(8,16); if(chance(0.5))damageRandomSystem(s); }
+  var atkSide = s.side==='A'?'B':'A';
+  log(g, atkSide, atkSide==='A'?'me':'en', s.C.code+' takes a '+kind+' hit'+(s.hull<=0?' and is going down!':'.'));
+}
+function damageRandomSystem(s){
+  var opts=[];
+  if(s.sys.prop<3)opts.push('prop');
+  if(s.sys.steer<3)opts.push('steer');
+  if(s.C.guns&&s.gunsIntact>0)opts.push('guns');
+  if(s.C.radar>0&&s.sys.sensRadar)opts.push('radar');
+  if(s.C.sonar>0&&s.sys.sensSonar)opts.push('sonar');
+  if(!opts.length)return;
+  var pick=opts[rint(0,opts.length-1)];
+  if(pick==='prop')s.sys.prop=Math.min(3,s.sys.prop+1);
+  else if(pick==='steer')s.sys.steer=Math.min(3,s.sys.steer+1);
+  else if(pick==='guns')s.gunsIntact=Math.max(0,s.gunsIntact-1);
+  else if(pick==='radar')s.sys.sensRadar=0;
+  else if(pick==='sonar')s.sys.sensSonar=0;
+}
+function applyDamageControl(s,sysName){
+  if(sysName==='fire'&&s.fire>0)s.fire=Math.max(0,s.fire-2);
+  else if(sysName==='flood'&&s.flooding>0)s.flooding=Math.max(0,s.flooding-rr(9,15));
+  else if(sysName==='prop'&&s.sys.prop>0)s.sys.prop--;
+  else if(sysName==='steer'&&s.sys.steer>0)s.sys.steer--;
+  else if(sysName==='hull')s.hull=Math.min(s.maxHull,s.hull+rr(2,5));
+}
+function logSink(g,s){ log(g,'A', s.side==='A'?'warn':'en', s.C.name+' ('+s.side+') has sunk.'); }
+function log(g,side,cls,msg){ g.log.push({cls:cls,msg:msg}); if(g.log.length>200)g.log.shift(); }
+
+/* ============================================================================
+   AI — honest. Plots orders for a side using ONLY that side's contacts.
+   profile: 'balanced' | 'aggressive' (naive pinger) | 'passive'
+   ========================================================================== */
+function aiPlot(g, side, profile){
+  var own=g.ships.filter(function(s){return s.side===side&&s.alive;});
+  var bag=g.contacts[side];
+  var contacts=[]; for(var k in bag){ if(bag[k].quality>=1) contacts.push(bag[k]); }
+  // profile flags. 'aggressive' = spams both + trigger-happy (the naive bot). 'pinger'/'radarspam'
+  // isolate a single bad habit so the PRD failure mode can be tested precisely.
+  var P=profile;
+  var emitPingAlways  = (P==='aggressive'||P==='pinger');
+  var emitRadarAlways = (P==='aggressive'||P==='radarspam');
+  var silent          = (P==='passive');
+  var fireQ           = (P==='aggressive')?2:3;
+  var blindPing       = (P==='balanced')?0.22:0;  // odds a hunting DD sweeps sonar with no contact (ASW)
+  var blindRadar      = (P==='balanced')?0.06:0;  // rare speculative radar sweep — mostly stay dark
+  var subStayUp       = (P==='aggressive');        // only the naive bot leaves its sub exposed
+  own.forEach(function(s){
+    var o={headingDeg:s.heading*R2D, speed:'cruise', radar:false, ping:false, plane:false, smoke:false, fire:null, dc:null, submerge:submerged(s)};
+    // pick nearest useful contact
+    var best=null,bd=1e9;
+    contacts.forEach(function(c){ var d=dist(s,c); if(d<bd){bd=d;best=c;} });
+    // damage control priorities
+    if(s.flooding>25)o.dc='flood'; else if(s.fire>0)o.dc='fire'; else if(s.sys.prop>0)o.dc='prop'; else if(s.sys.steer>0)o.dc='steer';
+    // submarine depth logic
+    if(s.cls==='submarine'){
+      o.submerge = subStayUp ? false : true;
+    }
+    var exposureTol = profile==='aggressive'?1 : profile==='passive'?0 : 0.5;
+
+    if(best){
+      var lead={x:best.x,y:best.y};      // rough contact position, for steering
+      var toC=ang(s,lead);
+      var role=s.cls;
+      // desired range by role
+      var wantRange = role==='battleship'?s.C.guns.range*0.72
+                    : role==='cruiser'? s.C.guns.range*0.6
+                    : role==='destroyer'? ((best.cls==='submarine')?52:120)   // charge a sub contact to depth-charge range
+                    : role==='submarine'? 200 : 180;
+      if(bd>wantRange*1.15){ o.headingDeg=toC*R2D; o.speed=(bd>wantRange*1.8)?'flank':'cruise'; }
+      else if(bd<wantRange*0.55){ o.headingDeg=(toC+Math.PI)*R2D; o.speed='cruise'; }
+      else { // hold at firing range, slight offset so gun ships open their broadside
+        o.headingDeg=toC*R2D; o.speed=silent?'silent':'cruise';
+      }
+      // sensor decisions — the exposure gamble
+      var needRefine = best.quality<3 || best.age>0;
+      var subContactNear=false;
+      contacts.forEach(function(c){
+        if(dist(s,c) < s.C.ping*PING_SOLUTION_MULT*1.1 && (c.cls==='submarine' || (c.cls===null && c.quality<=2))) subContactNear=true;
+      });
+      // active sonar: spammers ping always; everyone else only to pin a submarine within reach
+      if(s.C.ping>0 && sonarOK(s)){
+        if(emitPingAlways) o.ping=true;
+        else if(!silent && subContactNear) o.ping=true;
+      }
+      // radar: spammers always; everyone else to convert a rough surface contact into a shot at range
+      // (the exposure is the price of the tempo — a solution now instead of tracking for it)
+      if(radarRange(s)>0 && !submerged(s) && !o.ping){
+        if(emitRadarAlways) o.radar=true;
+        else if(!silent && best.cls!=='submarine' && best.quality<3
+                && bd<radarRange(s) && bd<weaponReach(s)*1.1) o.radar=true;
+      }
+      // battleship spotting plane to reach
+      if(s.C.plane && s.planeCd<=0 && bd>s.C.visual && chance(0.6)){ o.plane=true; o.fire={weapon:'__plane',aim:{x:best.x,y:best.y}}; }
+      // weapons: fire if we have a solution and target in reach
+      var canSeeQuality = best.quality>= fireQ;
+      var reach=weaponReach(s);
+      if(bd<reach && canSeeQuality){
+        if(s.C.torp && s.torpIntact>0 && s.torpCd<=0 && bd<s.C.torp.range*0.9 && (role==='submarine'||role==='destroyer'||(role==='cruiser'&&bd<s.C.torp.range*0.6))){
+          o.fire={weapon:'torpedo',aim:predict(best,s,'torpedo')};
+        } else if(s.C.guns && s.gunsIntact>0 && s.gunCd<=0 && bd<s.C.guns.range){
+          o.fire={weapon:'guns',aim:predict(best,s,'guns')};
+        }
+        // destroyer depth charge if sub contact very close
+        if(role==='destroyer' && best.cls==='submarine' && bd<88){ o.fire={weapon:'depthcharge',aim:{x:s.x,y:s.y}}; }
+      }
+      // destroyer lays smoke if hurt & being shot at
+      if(role==='destroyer' && s.hull<s.maxHull*0.5 && chance(0.3)) o.smoke=true;
+      // flee if badly hurt
+      if(s.hull<s.maxHull*0.3){ o.headingDeg=(ang(s,{x:W/2,y:s.side==='A'?H:0})*R2D); o.speed='flank'; o.fire=o.fire&&o.fire.weapon==='torpedo'?o.fire:null; if(role==='destroyer')o.smoke=true; }
+    } else {
+      // SEARCH: advance to the center line and sweep across it (symmetric for both sides).
+      var tgt={x: (s.x<W/2? W*0.66 : W*0.34), y:H/2};
+      o.headingDeg=ang(s,tgt)*R2D;
+      o.speed = (silent || submerged(s))?'silent':'cruise'; // a submerged boat creeps quietly, listening
+      if(dist(s,tgt)<90){ o.headingDeg=(s.heading + (chance(0.5)?1:-1)*1.1)*R2D; }
+      if(emitPingAlways && s.C.ping>0 && sonarOK(s)) o.ping=true;
+      if(emitRadarAlways && radarRange(s)>0) o.radar=true;
+      if(!silent && !emitPingAlways && !emitRadarAlways){
+        if(s.C.ping>0 && sonarOK(s) && chance(blindPing)) o.ping=true;      // DD flushes for subs
+        else if(radarRange(s)>0 && chance(blindRadar)) o.radar=true;        // sweep for surface
+      }
+    }
+    // clean fake plane marker
+    if(o.fire&&o.fire.weapon==='__plane')o.fire=null;
+    s.orders=normalizeOrders(s,o);
+  });
+}
+function submergedSafe(s){return true;}
+function weaponReach(s){
+  var r=0; if(s.C.guns)r=Math.max(r,s.C.guns.range); if(s.C.torp)r=Math.max(r,s.C.torp.range); return r||150;
+}
+function predict(c,shooter,weapon){
+  // lead where the target will be when the shot arrives. Only a firing solution (q4) gives velocity,
+  // so without one you can only aim at the estimate — and moving targets will slip the shot.
+  var hasVel=c.quality>=4;
+  var spd=hasVel?(c.spd||10):0, hdg=hasVel?c.hdg:0;
+  var t;
+  if(weapon==='torpedo'){ var ts=shooter.C.torp?shooter.C.torp.speed:40; t=1+dist(shooter,c)/ts; } // launch + run time
+  else { t=1; } // guns: one turn of target motion elapses between plotting and resolution
+  return {x:c.x+Math.cos(hdg)*spd*t, y:c.y+Math.sin(hdg)*spd*t};
+}
+function normalizeOrders(s,o){
+  o.speed=o.speed||'cruise';
+  if(s.cls==='submarine'){ s.depth=o.submerge?'submerged':'surface'; if(s.depth==='submerged'&&o.speed==='flank')o.speed='cruise'; }
+  s.desiredHdg=norm(o.headingDeg*D2R);
+  s.speedSet=o.speed;
+  return o;
+}
+
+/* ============================================================================
+   HEADLESS SIMULATION — for balance testing. Runs AI vs AI, no rendering.
+   SG.simulate(n, profA, profB, scn, seed0) -> stats.
+   ========================================================================== */
+function simGame(scn,seed,profA,profB){
+  var g=setupGame(scn,seed,profB,profA);
+  var stats={pingsA:0,pingsB:0,radarA:0,radarB:0,turns:0};
+  while(!g.over && g.turn<=MAX_TURNS){
+    aiPlot(g,'A',profA); aiPlot(g,'B',profB);
+    g.ships.forEach(function(s){ if(s.orders){ if(s.orders.ping)stats['pings'+s.side]++; if(s.orders.radar)stats['radar'+s.side]++; } });
+    resolveTurn(g);
+    stats.turns++;
+    if(stats.turns>MAX_TURNS+2)break;
+  }
+  return {winner:g.winner, tA:tonnage(g,'A'), tB:tonnage(g,'B'), stats:stats};
+}
+var SG={
+  simulate:function(n,profA,profB,scn,seed0){
+    scn=scn||'screening'; seed0=seed0||1;
+    var wA=0,wB=0,dr=0,pingsA=0,pingsB=0,turns=0;
+    for(var i=0;i<n;i++){
+      var r=simGame(scn,seed0+i*97+7, profA,profB);
+      if(r.winner==='A')wA++; else if(r.winner==='B')wB++; else dr++;
+      pingsA+=r.stats.pingsA; pingsB+=r.stats.pingsB; turns+=r.stats.turns;
+    }
+    return {n:n,profA:profA,profB:profB,scn:scn,winA:wA,winB:wB,draws:dr,
+      winRateA:+(wA/n).toFixed(3), avgTurns:+(turns/n).toFixed(1),
+      avgPingsA:+(pingsA/n).toFixed(1), avgPingsB:+(pingsB/n).toFixed(1)};
+  },
+  setup:setupGame, resolve:resolveTurn, aiPlot:aiPlot, tonnage:tonnage, state:function(){return G;}
+};
+window.SG=SG;
+
+/* ============================================================================
+   RENDER + INTERACTION (skipped entirely in headless sim)
+   ========================================================================== */
+var cv,ctx,DPR=1, view={sx:1,sy:1};
+var UI={sel:null, plotting:null, phase:'plot', anim:null};
+function initCanvas(){
+  cv=document.getElementById('cv'); ctx=cv.getContext('2d');
+  resize(); window.addEventListener('resize',resize);
+  cv.addEventListener('pointerdown',onDown);
+  cv.addEventListener('pointermove',onMove);
+  cv.addEventListener('pointerup',onUp);
+}
+function resize(){
+  if(!cv)return;
+  DPR=Math.min(2,window.devicePixelRatio||1);
+  var r=cv.getBoundingClientRect();
+  cv.width=r.width*DPR; cv.height=r.height*DPR;
+  view.sx=cv.width/W; view.sy=cv.height/H; view.s=Math.min(view.sx,view.sy);
+  view.ox=(cv.width-W*view.s)/2; view.oy=(cv.height-H*view.s)/2;
+  draw();
+}
+function w2s(x,y){return {x:view.ox+x*view.s, y:view.oy+y*view.s};}
+function s2w(px,py){return {x:(px-view.ox)/view.s, y:(py-view.oy)/view.s};}
+function evPos(e){var r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)*DPR,y:(e.clientY-r.top)*DPR};}
+
+/* ---- pointer: select ship / set heading / plot fire aim ---- */
+function onDown(e){
+  if(UI.phase!=='plot'||!G||G.over)return;
+  var p=evPos(e), wpt=s2w(p.x,p.y);
+  if(UI.plotting){ // placing a fire aim
+    var s=UI.sel;
+    s.orders=s.orders||defaultOrders(s);
+    s.orders.fire={weapon:UI.plotting, aim:{x:clamp(wpt.x,0,W),y:clamp(wpt.y,0,H)}};
+    UI.plotting=null; renderOrders(); draw(); return;
+  }
+  // select own ship if clicked near
+  var picked=null,pd=1e9;
+  G.ships.forEach(function(s){ if(s.side==='A'&&s.alive){ var d=dist(wpt,s); if(d<pd&&d<40){pd=d;picked=s;} } });
+  if(picked){ UI.sel=picked; UI.dragHdg=true; renderShipList(); renderOrders(); draw(); return; }
+  // else if a ship is selected, set its heading toward click
+  if(UI.sel&&UI.sel.alive){ UI.sel.orders=UI.sel.orders||defaultOrders(UI.sel); UI.sel.desiredHdg=ang(UI.sel,wpt); UI.sel.orders.headingDeg=UI.sel.desiredHdg*R2D; UI.dragHdg=true; draw(); }
+}
+function onMove(e){
+  if(UI.phase!=='plot'||!G)return;
+  var p=evPos(e), wpt=s2w(p.x,p.y);
+  if(UI.dragHdg&&UI.sel&&UI.sel.alive){ UI.sel.desiredHdg=ang(UI.sel,wpt); UI.sel.orders=UI.sel.orders||defaultOrders(UI.sel); UI.sel.orders.headingDeg=UI.sel.desiredHdg*R2D; draw(); }
+  else if(UI.plotting){ UI.aimGhost=wpt; draw(); }
+}
+function onUp(){ UI.dragHdg=false; }
+
+function defaultOrders(s){ return {headingDeg:s.heading*R2D, speed:s.speedSet||'cruise', radar:false, ping:false, plane:false, smoke:false, fire:null, dc:null, submerge:submerged(s)}; }
+
+/* ---------- drawing ---------- */
+function draw(){
+  if(!ctx)return;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.save(); ctx.translate(view.ox,view.oy); ctx.scale(view.s,view.s);
+  // sea
+  ctx.fillStyle='#06131e'; ctx.fillRect(0,0,W,H);
+  // grid
+  ctx.strokeStyle='rgba(40,90,120,.16)'; ctx.lineWidth=1;
+  for(var gx=0;gx<=W;gx+=80){ctx.beginPath();ctx.moveTo(gx,0);ctx.lineTo(gx,H);ctx.stroke();}
+  for(var gy=0;gy<=H;gy+=80){ctx.beginPath();ctx.moveTo(0,gy);ctx.lineTo(W,gy);ctx.stroke();}
+  ctx.strokeStyle='rgba(60,120,150,.30)'; ctx.strokeRect(2,2,W-4,H-4);
+  // midline
+  ctx.strokeStyle='rgba(120,150,170,.10)'; ctx.setLineDash([6,10]); ctx.beginPath();ctx.moveTo(0,H/2);ctx.lineTo(W,H/2);ctx.stroke(); ctx.setLineDash([]);
+
+  var anim=UI.anim;
+  var frame=anim?anim.frame:null;
+
+  // smoke
+  g_each(G&&G.smoke,function(p){ ctx.fillStyle='rgba(180,190,200,'+clamp(p.life*0.14,0.05,0.3)+')'; ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,TAU);ctx.fill(); });
+
+  if(!G){ctx.restore();return;}
+
+  if(UI.phase==='plot'){
+    // enemy contacts (side A's picture)
+    drawContacts(G.contacts.A);
+    // own ships full detail + order ghosts
+    G.ships.forEach(function(s){ if(s.side==='A'&&s.alive) drawOwnShip(s,true); });
+    // side B ships are hidden (fog) — not drawn
+    // plotting ghost
+    if(UI.plotting&&UI.sel&&UI.aimGhost){ drawAimGhost(UI.sel,UI.aimGhost,UI.plotting); }
+  } else {
+    // animation playback: draw frame ships (both sides but only those the player would 'see'? For the shared resolve we show all motion, per PRD 'shared resolve animation'. We show own fully; enemy shown only where a contact exists.)
+    if(frame){
+      // torps (show all — you see wakes during resolve)
+      frame.torps.forEach(function(t){ drawTorp(t); });
+      frame.ships.forEach(function(sh){
+        if(sh.side==='A') drawFrameShip(sh,true);
+        else { if(enemyVisibleAtResolve(sh)) drawFrameShip(sh,false); else drawContactBlipForHidden(sh); }
+      });
+      drawEffects(anim);
+    }
+  }
+  ctx.restore();
+}
+function g_each(arr,fn){ if(arr)for(var i=0;i<arr.length;i++)fn(arr[i]); }
+
+function enemyVisibleAtResolve(sh){
+  // during shared resolve, reveal an enemy ship only if side A currently has a decent contact on it
+  var c=G.contacts.A[sh.id]; return c && c.quality>=2 && c.age===0;
+}
+function drawContactBlipForHidden(sh){ /* nothing — truly hidden */ }
+
+function drawContacts(bag){
+  for(var k in bag){
+    var c=bag[k]; if(c.quality<1)continue;
+    var col = c.age>0? 'rgba(150,150,160,':'rgba(255,110,110,';
+    if(c.quality===1 && c.bearingFrom){
+      // bearing line
+      ctx.strokeStyle=col+'0.5)'; ctx.lineWidth=1.4; ctx.setLineDash([7,7]);
+      ctx.beginPath();ctx.moveTo(c.bearingFrom.x,c.bearingFrom.y);
+      ctx.lineTo(c.bearingFrom.x+Math.cos(c.bearing)*900, c.bearingFrom.y+Math.sin(c.bearing)*900);
+      ctx.stroke(); ctx.setLineDash([]);
+      continue;
+    }
+    // uncertainty circle
+    ctx.strokeStyle=col+'0.55)'; ctx.fillStyle=col+'0.07)'; ctx.lineWidth=1.4;
+    ctx.setLineDash(c.age>0?[4,6]:[]);
+    ctx.beginPath();ctx.arc(c.x,c.y,Math.max(10,c.unc),0,TAU);ctx.fill();ctx.stroke();
+    ctx.setLineDash([]);
+    // center mark
+    ctx.fillStyle=col+'0.95)';
+    ctx.beginPath();ctx.arc(c.x,c.y,3.5,0,TAU);ctx.fill();
+    // label
+    ctx.font='11px Segoe UI'; ctx.fillStyle=col+'0.95)'; ctx.textAlign='center';
+    var lab = c.quality>=3 ? (CLASS[c.cls]?CLASS[c.cls].code:'?') : '?';
+    ctx.fillText(lab + (c.age>0?(' •'+c.age):''), c.x, c.y-Math.max(10,c.unc)-4);
+    // heading vector if firing solution
+    if(c.quality>=4){ ctx.strokeStyle=col+'0.9)'; ctx.beginPath();ctx.moveTo(c.x,c.y);ctx.lineTo(c.x+Math.cos(c.hdg)*c.spd*2.2,c.y+Math.sin(c.hdg)*c.spd*2.2);ctx.stroke();
+      // predicted future ghost (leading aid)
+      ctx.setLineDash([3,5]); ctx.strokeStyle='rgba(255,180,90,.7)';
+      var fx=c.x+Math.cos(c.hdg)*c.spd*2, fy=c.y+Math.sin(c.hdg)*c.spd*2;
+      ctx.beginPath();ctx.arc(fx,fy,7,0,TAU);ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+}
+function shipShape(cls){ // half-length polygon points (nose +x)
+  var C=CLASS[cls], L=C.len, B=C.beam;
+  return [[L*0.5,0],[L*0.18,B*0.5],[-L*0.5,B*0.42],[-L*0.5,-B*0.42],[L*0.18,-B*0.5]];
+}
+function drawHull(x,y,heading,cls,fill,stroke,alpha){
+  ctx.save(); ctx.translate(x,y); ctx.rotate(heading);
+  var pts=shipShape(cls);
+  ctx.globalAlpha=alpha==null?1:alpha;
+  ctx.beginPath(); pts.forEach(function(p,i){i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);}); ctx.closePath();
+  ctx.fillStyle=fill; ctx.fill(); ctx.lineWidth=1.2; ctx.strokeStyle=stroke; ctx.stroke();
+  ctx.restore(); ctx.globalAlpha=1;
+}
+function drawOwnShip(s,plotting){
+  var sub=submerged(s);
+  var fill=sub?'#0d2f45':'#12466b', stroke='#5fb0ff';
+  // order path ghost (desired heading + speed reach)
+  if(plotting){
+    var reach=shipSpeed(s);
+    var gx=s.x+Math.cos(s.desiredHdg)*reach, gy=s.y+Math.sin(s.desiredHdg)*reach;
+    ctx.strokeStyle='rgba(95,176,255,.5)'; ctx.setLineDash([5,6]); ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(gx,gy);ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='rgba(95,176,255,.5)'; ctx.beginPath();ctx.arc(gx,gy,4,0,TAU);ctx.fill();
+    // sensor rings if ordered
+    if(s.orders){
+      if(s.orders.ping&&s.C.ping>0){ ring(s.x,s.y,s.C.ping*PING_SOLUTION_MULT,'rgba(120,255,200,.35)'); }
+      if(s.orders.radar&&radarRange(s)>0){ ring(s.x,s.y,radarRange(s),'rgba(120,200,255,.3)'); ring(s.x,s.y,radarRange(s)*RADAR_REVEAL_MULT,'rgba(255,140,140,.18)'); }
+      if(s.orders.fire){ drawFireOrder(s,s.orders.fire); }
+    }
+  }
+  drawHull(s.x,s.y,s.heading,s.cls,fill,stroke, sub?0.6:1);
+  // selected ring
+  if(UI.sel===s){ ctx.strokeStyle='#8fd0ff'; ctx.lineWidth=1.5; ctx.beginPath();ctx.arc(s.x,s.y,s.C.len*0.6+6,0,TAU);ctx.stroke(); }
+  // hull pip
+  var hp=s.hull/s.maxHull;
+  ctx.fillStyle=hp>0.5?'#5ce08a':hp>0.25?'#ffbf47':'#ff6b6b';
+  ctx.fillRect(s.x-10,s.y-s.C.beam-9,20*hp,3);
+  ctx.strokeStyle='rgba(255,255,255,.25)';ctx.strokeRect(s.x-10,s.y-s.C.beam-9,20,3);
+  // code
+  ctx.font='10px Segoe UI';ctx.fillStyle='#bfe0ff';ctx.textAlign='center';
+  ctx.fillText(s.C.code+(sub?'▾':''),s.x,s.y+s.C.beam+12);
+  if(s.fire>0){ ctx.fillStyle='#ff9a3c';ctx.beginPath();ctx.arc(s.x+8,s.y-8,3,0,TAU);ctx.fill(); }
+}
+function drawFrameShip(sh,own){
+  var fill=own?(sh.sub?'#0d2f45':'#12466b'):'#5a1620', stroke=own?'#5fb0ff':'#ff6b6b';
+  drawHull(sh.x,sh.y,sh.heading,sh.cls,fill,stroke, sh.sub?0.55:1);
+  ctx.font='10px Segoe UI';ctx.fillStyle=own?'#bfe0ff':'#ffb0b0';ctx.textAlign='center';
+  ctx.fillText(CLASS[sh.cls].code,sh.x,sh.y+CLASS[sh.cls].beam+12);
+}
+function drawFireOrder(s,f){
+  if(!f.aim)return;
+  var col = f.weapon==='torpedo'?'rgba(255,210,90,.85)':f.weapon==='depthcharge'?'rgba(150,220,255,.8)':'rgba(255,120,120,.85)';
+  ctx.strokeStyle=col; ctx.lineWidth=1.6; ctx.setLineDash([6,5]);
+  ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(f.aim.x,f.aim.y);ctx.stroke(); ctx.setLineDash([]);
+  // crosshair
+  ctx.beginPath();ctx.arc(f.aim.x,f.aim.y,8,0,TAU);ctx.moveTo(f.aim.x-12,f.aim.y);ctx.lineTo(f.aim.x+12,f.aim.y);ctx.moveTo(f.aim.x,f.aim.y-12);ctx.lineTo(f.aim.x,f.aim.y+12);ctx.stroke();
+  if(f.weapon==='torpedo'&&s.C.torp){ // show run range
+    ctx.strokeStyle='rgba(255,210,90,.25)';ctx.setLineDash([3,7]);
+    var a=ang(s,f.aim);
+    ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x+Math.cos(a)*s.C.torp.range,s.y+Math.sin(a)*s.C.torp.range);ctx.stroke();ctx.setLineDash([]);
+  }
+}
+function drawAimGhost(s,pt,weapon){ drawFireOrder(s,{weapon:weapon,aim:{x:clamp(pt.x,0,W),y:clamp(pt.y,0,H)}}); }
+function drawTorp(t){
+  ctx.fillStyle=t.side==='A'?'#ffe08a':'#ff9a9a';
+  ctx.beginPath();ctx.arc(t.x,t.y,2.6,0,TAU);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.25)';ctx.beginPath();ctx.arc(t.x,t.y,5,0,TAU);ctx.stroke();
+}
+function ring(x,y,r,col){ ctx.strokeStyle=col;ctx.lineWidth=1;ctx.setLineDash([3,7]);ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.stroke();ctx.setLineDash([]); }
+function drawEffects(anim){
+  if(!anim||!anim.fx)return;
+  anim.fx.forEach(function(e){
+    var age=anim.t-(e.t0||0); if(age<0||age>e.dur)return;
+    var k=age/e.dur;
+    if(e.t==='ping'){ ring(e.x,e.y,e.r*k,'rgba(120,255,200,'+(1-k)*0.6+')'); }
+    else if(e.t==='radar'){ ring(e.x,e.y,e.r*k,'rgba(120,200,255,'+(1-k)*0.5+')'); }
+    else if(e.t==='hit'){ ctx.fillStyle='rgba(255,'+(e.big?120:200)+',80,'+(1-k)+')';ctx.beginPath();ctx.arc(e.x,e.y,(e.big?18:10)*(0.5+k),0,TAU);ctx.fill(); }
+    else if(e.t==='gun'){ if(k<0.4){ctx.strokeStyle='rgba(255,220,120,'+(1-k*2)+')';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(e.x,e.y);ctx.lineTo(e.ax,e.ay);ctx.stroke();} }
+    else if(e.t==='splash'){ ctx.strokeStyle='rgba(180,220,255,'+(1-k)+')';ctx.beginPath();ctx.arc(e.x,e.y,10*k+3,0,TAU);ctx.stroke(); }
+    else if(e.t==='sink'){ ctx.fillStyle='rgba(120,150,170,'+(1-k)*0.7+')';ctx.beginPath();ctx.arc(e.x,e.y,20*(1-k)+4,0,TAU);ctx.fill(); }
+    else if(e.t==='launch'){ ctx.fillStyle='rgba(255,220,120,'+(1-k)+')';ctx.beginPath();ctx.arc(e.x,e.y,6*(1-k)+2,0,TAU);ctx.fill(); }
+    else if(e.t==='dc'){ ring(e.x,e.y,70*k,'rgba(150,220,255,'+(1-k)*0.5+')'); }
+    else if(e.t==='smoke'){ ctx.fillStyle='rgba(200,210,220,'+(1-k)*0.3+')';ctx.beginPath();ctx.arc(e.x,e.y,40*k+10,0,TAU);ctx.fill(); }
+    else if(e.t==='plane'){ ctx.fillStyle='rgba(200,230,255,'+(1-k)+')';ctx.fillText('✈',e.x,e.y); }
+  });
+  // live planes
+  g_each(G.planes,function(p){ ctx.fillStyle=p.side==='A'?'#bfe0ff':'#ffb0b0';ctx.font='14px Segoe UI';ctx.textAlign='center';ctx.fillText('✈',p.x,p.y); });
+}
+
+/* ============================================================================
+   UI PANELS
+   ========================================================================== */
+function renderShipList(){
+  var el=document.getElementById('shipList'); el.innerHTML='';
+  G.ships.filter(function(s){return s.side==='A';}).forEach(function(s){
+    var d=document.createElement('div'); d.className='card'+(UI.sel===s?' sel':'')+(s.alive?'':' dead');
+    var hp=Math.round(100*s.hull/s.maxHull);
+    var sysbits=[];
+    if(s.sys.prop>0)sysbits.push('PROP−'+s.sys.prop);
+    if(s.sys.steer>0)sysbits.push('STEER−'+s.sys.steer);
+    if(s.C.guns&&s.gunsIntact<s.C.guns.n)sysbits.push('GUNS '+s.gunsIntact+'/'+s.C.guns.n);
+    if(s.C.radar>0&&!s.sys.sensRadar)sysbits.push('RADAR✗');
+    if(s.C.sonar>0&&!s.sys.sensSonar)sysbits.push('SONAR✗');
+    if(s.flooding>0)sysbits.push('FLOOD '+Math.round(s.flooding)+'%');
+    if(s.fire>0)sysbits.push('FIRE');
+    if(s.cls==='submarine')sysbits.push('AIR '+s.air+'/'+s.maxAir);
+    d.innerHTML='<div class="top"><span>'+s.C.code+'</span><span class="cls">'+s.C.name+(submerged(s)?' · submerged':'')+'</span></div>'+
+      '<div class="bars"><span class="lbl">Hull</span><div class="bar"><i style="width:'+hp+'%;background:'+(hp>50?'#5ce08a':hp>25?'#ffbf47':'#ff6b6b')+'"></i></div></div>'+
+      (sysbits.length?'<div class="warnrow">'+sysbits.join(' · ')+'</div>':'');
+    if(s.alive)d.onclick=function(){ UI.sel=s; UI.plotting=null; renderShipList(); renderOrders(); draw(); };
+    el.appendChild(d);
+  });
+}
+function renderOrders(){
+  var el=document.getElementById('orders');
+  var s=UI.sel;
+  if(!s||!s.alive){ el.innerHTML='<h3>Orders</h3><div class="lbl" style="font-size:12px">Select a ship (list above or tap it on the chart) to plot its orders. Drag on the chart to set heading.</div>'; return; }
+  s.orders=s.orders||defaultOrders(s);
+  var o=s.orders;
+  var html='<h3>'+s.C.code+' · Orders <span class="tag">'+s.C.name+'</span></h3>';
+  // speed
+  html+='<div class="row"><span class="k">Speed</span>'+
+    spdBtn(s,'silent','Silent')+spdBtn(s,'cruise','Cruise')+spdBtn(s,'flank','Flank')+'</div>';
+  // sub depth
+  if(s.cls==='submarine'){
+    html+='<div class="row"><span class="k">Depth</span>'+
+      '<button id="oSurf" class="'+(!o.submerge?'on':'')+'">Surface</button>'+
+      '<button id="oSub" class="'+(o.submerge?'on':'')+'" '+(s.air>0?'':'disabled')+'>Submerge</button>'+
+      '<span class="warnrow" style="width:100%">Air '+s.air+'/'+s.maxAir+'. Submerged: unseen except by a destroyer’s sonar, but slow, near-blind &amp; burning air.</span></div>';
+  }
+  // sensors
+  var sensRow='<div class="row"><span class="k">Sensors</span>';
+  if(radarRange(s)>0) sensRow+='<button id="oRadar" class="warn '+(o.radar?'on':'')+'" '+(s.sys.sensRadar?'':'disabled')+'>Radar</button>';
+  if(s.C.ping>0) sensRow+='<button id="oPing" class="danger '+(o.ping?'on':'')+'" '+(sonarOK(s)?'':'disabled')+'>Active Ping</button>';
+  if(s.C.plane) sensRow+='<button id="oPlane" class="'+(o.plane?'on':'')+'" '+(s.planeCd<=0?'':'disabled')+'>Spotting Plane</button>';
+  if(s.C.smoke) sensRow+='<button id="oSmoke" class="'+(o.smoke?'on':'')+'">Make Smoke</button>';
+  sensRow+='</div>';
+  html+=sensRow;
+  html+='<div class="warnrow">Radar &amp; ping reveal you: radar heard at ~2× its reach, a ping hands nearby enemies a firing solution on you.</div>';
+  // weapons
+  var wRow='<div class="row"><span class="k">Weapon</span>';
+  if(s.C.guns) wRow+='<button id="wGuns" '+(s.gunsIntact>0&&s.gunCd<=0?'':'disabled')+'>'+(o.fire&&o.fire.weapon==='guns'?'✓ ':'')+'Guns ('+s.gunsIntact+')</button>';
+  if(s.C.torp) wRow+='<button id="wTorp" '+(s.torpIntact>0&&s.torpCd<=0?'':'disabled')+'>'+(o.fire&&o.fire.weapon==='torpedo'?'✓ ':'')+'Torpedoes ('+s.torpIntact+')</button>';
+  if(s.C.sonar>0) wRow+='<button id="wDC">'+(o.fire&&o.fire.weapon==='depthcharge'?'✓ ':'')+'Depth Charges</button>';
+  if(o.fire) wRow+='<button id="wClear">Clear</button>';
+  wRow+='</div>';
+  html+=wRow;
+  if(o.fire&&o.fire.weapon!=='depthcharge') html+='<div class="warnrow">Aim set. Tap the chart to move the aim point — lead the contact toward where it WILL be.</div>';
+  else if(UI.plotting) html+='<div class="warnrow">Tap the chart to set the aim point.</div>';
+  // damage control
+  var dmg=[];
+  if(s.flooding>0)dmg.push(['flood','Stop flooding']);
+  if(s.fire>0)dmg.push(['fire','Fight fire']);
+  if(s.sys.prop>0)dmg.push(['prop','Repair propulsion']);
+  if(s.sys.steer>0)dmg.push(['steer','Repair steering']);
+  if(s.hull<s.maxHull)dmg.push(['hull','Shore up hull']);
+  if(dmg.length){
+    html+='<div class="row"><span class="k">Dmg Ctrl</span><select id="oDC"><option value="">— none —</option>';
+    dmg.forEach(function(d){ html+='<option value="'+d[0]+'" '+(o.dc===d[0]?'selected':'')+'>'+d[1]+'</option>'; });
+    html+='</select><span class="warnrow" style="width:100%">One repair per ship per turn.</span></div>';
+  }
+  el.innerHTML=html;
+  // wire
+  ['silent','cruise','flank'].forEach(function(sp){var b=document.getElementById('spd_'+sp);if(b)b.onclick=function(){o.speed=sp;s.speedSet=sp;renderOrders();draw();};});
+  bind('oSurf',function(){o.submerge=false;normalizeOrders(s,o);renderShipList();renderOrders();draw();});
+  bind('oSub',function(){o.submerge=true;normalizeOrders(s,o);renderShipList();renderOrders();draw();});
+  bind('oRadar',function(){o.radar=!o.radar;renderOrders();draw();});
+  bind('oPing',function(){o.ping=!o.ping;renderOrders();draw();});
+  bind('oPlane',function(){o.plane=!o.plane;renderOrders();draw();});
+  bind('oSmoke',function(){o.smoke=!o.smoke;renderOrders();draw();});
+  bind('wGuns',function(){o.fire={weapon:'guns',aim:o.fire&&o.fire.aim};UI.plotting='guns';renderOrders();draw();});
+  bind('wTorp',function(){o.fire={weapon:'torpedo',aim:o.fire&&o.fire.aim};UI.plotting='torpedo';renderOrders();draw();});
+  bind('wDC',function(){o.fire={weapon:'depthcharge',aim:{x:s.x,y:s.y}};UI.plotting=null;renderOrders();draw();});
+  bind('wClear',function(){o.fire=null;UI.plotting=null;renderOrders();draw();});
+  var dc=document.getElementById('oDC'); if(dc)dc.onchange=function(){o.dc=dc.value||null;};
+}
+function spdBtn(s,sp,lbl){ return '<button id="spd_'+sp+'" class="'+(s.speedSet===sp?'on':'')+'">'+lbl+'</button>'; }
+function bind(id,fn){var b=document.getElementById(id);if(b)b.onclick=fn;}
+
+/* ---------- turn flow ---------- */
+function doResolve(){
+  if(!G||G.over||UI.phase!=='plot')return;
+  // ensure all own ships have orders (default hold)
+  G.ships.forEach(function(s){ if(s.side==='A'&&s.alive){ s.orders=s.orders||defaultOrders(s); normalizeOrders(s,s.orders); } });
+  // AI plots (honest)
+  aiPlot(G,'B', G.aiB||'balanced');
+  // resolve
+  var tl=resolveTurn(G);
+  startAnim(tl);
+}
+function startAnim(tl){
+  UI.phase='anim'; document.getElementById('phaseTag').textContent='RESOLVING…';
+  document.getElementById('btnResolve').disabled=true;
+  var fx=tl.effects.map(function(e){ e.t0= (e.t==='hit'||e.t==='gun'||e.t==='launch'||e.t==='splash')?0.55:0; e.dur=(e.t==='sink')?0.9:0.6; return e; });
+  var A={frames:tl.frames, fx:fx, i:0, t:0, dur:1.15, start:performance.now()};
+  UI.anim=A;
+  function step(now){
+    var el=(now-A.start)/1000;
+    A.t=el;
+    var fi=Math.min(A.frames.length-1, Math.floor(el/ (A.dur) * A.frames.length));
+    A.frame=A.frames[fi];
+    draw();
+    if(el<A.dur+0.3){ requestAnimationFrame(step); }
+    else { endAnim(); }
+  }
+  requestAnimationFrame(step);
+}
+function endAnim(){
+  UI.anim=null; UI.phase='plot';
+  // clear per-turn fire orders (they've resolved); keep heading/speed/sensor as new defaults
+  G.ships.forEach(function(s){ if(s.alive){ if(s.orders){ s.orders.fire=null; s.orders.ping=false; s.orders.plane=false; s.orders.smoke=false; } } });
+  document.getElementById('btnResolve').disabled=false;
+  syncTurn();
+  renderShipList(); renderOrders(); renderLog(); draw();
+  if(G.over) showBanner();
+}
+function syncTurn(){
+  document.getElementById('turnLbl').textContent='Turn '+Math.min(G.turn,MAX_TURNS)+' / '+MAX_TURNS;
+  document.getElementById('phaseTag').textContent='PLOT ORDERS';
+  updateHint();
+}
+function renderLog(){
+  var el=document.getElementById('log'); el.innerHTML='';
+  G.log.slice(-40).forEach(function(l){ var d=document.createElement('div'); d.className=l.cls; d.textContent='› '+l.msg; el.appendChild(d); });
+  el.scrollTop=el.scrollHeight;
+}
+function updateHint(){
+  var h=document.getElementById('hint');
+  var contacts=0; for(var k in G.contacts.A){if(G.contacts.A[k].quality>=1)contacts++;}
+  if(G.turn<=2){
+    var sc=SCENARIOS[G.scn];
+    h.innerHTML='<b>'+sc.name+'.</b> '+sc.blurb+'<br><b>Plot every ship, then Resolve.</b> Both fleets move at once — you only see <b>contacts</b>, not ships, and every ping or radar sweep reveals <i>you</i>. '+contacts+' contact(s) held.';
+  } else {
+    h.innerHTML=contacts? contacts+' contact(s) held. Red = fresh, grey/dashed = decaying (age shown). Lead your shots.' :
+      'No contacts. Someone is out there. Listen (passive is free) or gamble a sweep.';
+  }
+}
+function showBanner(){
+  var b=document.getElementById('banner');
+  var win=G.winner;
+  var t=document.getElementById('bannerT'), p=document.getElementById('bannerP');
+  if(win==='A'){t.textContent='Victory';t.style.color='#5ce08a';p.textContent='The enemy fleet is on the bottom. You pierced the fog and made your shots count.';}
+  else if(win==='B'){t.textContent='Defeat';t.style.color='#ff6b6b';p.textContent='Your fleet is lost. Somewhere out there, a contact you never refined put a torpedo where you were going to be.';}
+  else {t.textContent='Stalemate';t.style.color='#ffbf47';p.textContent='Time ran out with both fleets still afloat. Tonnage decides — and it was too close to call.';}
+  b.classList.add('show');
+}
+
+/* ---------- boot ---------- */
+function startNew(scnKey){
+  scnKey=scnKey||'screening';
+  var seed=(Date.now()>>>0)^(Math.floor(Math.random()*1e9));
+  G=setupGame(scnKey,seed,'balanced',null);
+  G.aiB='balanced';
+  UI.sel=G.ships.find(function(s){return s.side==='A';}); UI.plotting=null; UI.phase='plot'; UI.anim=null;
+  var sel=document.getElementById('scnSel'); if(sel)sel.value=scnKey;
+  document.getElementById('banner').classList.remove('show');
+  syncTurn(); renderShipList(); renderOrders(); renderLog(); draw();
+}
+window.addEventListener('DOMContentLoaded',function(){
+  initCanvas();
+  var sel=document.getElementById('scnSel');
+  Object.keys(SCENARIOS).forEach(function(key){ var op=document.createElement('option'); op.value=key; op.textContent=SCENARIOS[key].name; sel.appendChild(op); });
+  sel.onchange=function(){ startNew(sel.value); };
+  document.getElementById('btnResolve').onclick=doResolve;
+  document.getElementById('btnNew').onclick=function(){ startNew(G?G.scn:'screening'); };
+  window.addEventListener('keydown',function(e){
+    if((e.key==='Enter'||e.key===' ') && G && !G.over && UI.phase==='plot'){ e.preventDefault(); doResolve(); }
+  });
+  document.getElementById('bannerB').onclick=function(){ startNew(G?G.scn:'screening'); };
+  document.getElementById('btnHelp').onclick=function(){
+    alert('SILENT GRID — how to play\n\n• Simultaneous orders: plot ALL your ships, then RESOLVE. Both fleets act at once, so you are guessing what the enemy will do.\n\n• You see CONTACTS, not ships. Red = fresh; grey/dashed = decaying (the age number is turns since seen — the circle is your uncertainty).\n\n• DETECTION IS EXPOSURE:\n   – Passive sonar: free, always on, but only hears fast (loud) ships and gives bearing only.\n   – Active ping (DD/SS): finds subs precisely — but hands nearby enemies a firing solution on YOU.\n   – Radar (CA/BB): sees surface far — but is heard at ~2× its range.\n   – Visual: short, blocked by smoke.\n\n• Speed is noise. Silent = nearly unheard but crawling. Flank = fast but loud and wide-turning.\n\n• Damage breaks SYSTEMS (engines, steering, guns, sensors, flooding, fire) — not a health bar. A slowed ship cannot escape.\n\n• Torpedoes have a long run time — aim where the target WILL be, not where it is.\n\n• Win by sinking the enemy fleet, or holding more tonnage at turn 24.');
+  };
+  startNew('screening');
+});
+</script>
+
+<!--
+CHANGELOG
+- v0.1 (2026-07-11): First playtest build from silent_grid_prd_v1.1.md. Exposure spine implemented:
+  simultaneous plotted orders; continuous movement with turning radius; speed-as-noise; systems
+  damage (propulsion/steering/guns/sensors/flooding/fire) with damage control; contacts with quality
+  (bearing → bearing+range → classified → firing solution) and decay; passive/active-sonar/radar/
+  visual/aircraft detection with self-reveal on emission; guns + torpedo fans + depth charges with
+  leading; honest fog-bound CPU; built-in headless AI-vs-AI sim harness (window.SG.simulate) for
+  balance tuning. Units: Cruiser, Destroyer, Submarine, Battleship (Carrier air-wing deferred).
+-->
