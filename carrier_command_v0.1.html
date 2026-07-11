@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Carrier Command — Playtest v0.1</title>
+<style>
+  :root{
+    --bg:#0a0e14; --panel:#111823; --panel2:#0d1420; --line:#1e2b3d;
+    --ink:#cfe3ff; --dim:#7e93ad; --accent:#39d0ff; --good:#4fd08a;
+    --warn:#ffcf5c; --bad:#ff6b6b; --friend:#4fd08a; --hostile:#ff6b6b;
+    --neutral:#9aa7b8; --gold:#ffd479;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:hidden;
+    font-size:13px;line-height:1.35}
+  button{font-family:inherit;color:inherit;cursor:pointer}
+  #app{display:flex;flex-direction:column;height:100%;width:100%}
+  /* Status rail */
+  #status{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;
+    padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);
+    font-size:12px}
+  .stat{display:flex;flex-direction:column;line-height:1.15;min-width:44px}
+  .stat b{color:#fff;font-size:13px}
+  .stat span{color:var(--dim);font-size:10px;text-transform:uppercase;letter-spacing:.5px}
+  .pill{padding:2px 7px;border-radius:10px;border:1px solid var(--line);font-size:11px}
+  .go{color:var(--good);border-color:#1f5c3f}
+  .nogo{color:var(--bad);border-color:#5c1f1f}
+  #obj{display:flex;gap:10px;flex-wrap:wrap}
+  .objitem{font-size:11px;color:var(--dim)}
+  .objitem b{color:var(--ink)}
+  .objdone{color:var(--good)}
+  .objfail{color:var(--bad)}
+  .spacer{flex:1}
+  .spd{display:flex;gap:4px;align-items:center}
+  .spd button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;
+    padding:4px 9px;font-size:12px;color:var(--ink)}
+  .spd button.on{background:var(--accent);color:#04121a;border-color:var(--accent);font-weight:700}
+  /* Main split */
+  #main{flex:1;display:flex;min-height:0}
+  #mapwrap{flex:1;position:relative;min-width:0;background:#060a10}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #deck{width:290px;flex:none;background:var(--panel2);border-left:1px solid var(--line);
+    display:flex;flex-direction:column;min-height:0}
+  #decktop{padding:7px 9px;border-bottom:1px solid var(--line)}
+  #decktop h3{margin:0 0 4px;font-size:12px;letter-spacing:1px;color:var(--dim);text-transform:uppercase}
+  .catrow{display:flex;gap:6px;margin-bottom:6px}
+  .cat{flex:1;border:1px dashed #2a3c54;border-radius:7px;padding:5px;min-height:44px;
+    display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:11px;color:var(--dim);position:relative}
+  .cat.busy{border-style:solid;border-color:var(--accent)}
+  #spots{flex:1;overflow-y:auto;padding:7px 9px;display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
+  .ac{border:1px solid var(--line);border-radius:7px;padding:6px;background:var(--panel);
+    font-size:11px;cursor:pointer;position:relative;overflow:hidden}
+  .ac:active{transform:scale(.98)}
+  .ac.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .ac .t{font-weight:700;color:#fff;font-size:12px;display:flex;justify-content:space-between}
+  .ac .role{color:var(--dim);font-size:10px}
+  .ac .bar{height:4px;background:#0a1220;border-radius:3px;margin-top:4px;overflow:hidden}
+  .ac .bar i{display:block;height:100%;background:var(--good)}
+  .ac .st{font-size:10px;margin-top:3px}
+  .badge{position:absolute;top:5px;right:6px;font-size:9px;padding:1px 5px;border-radius:8px;background:#0a1220;border:1px solid var(--line);color:var(--dim)}
+  #hangar{padding:6px 9px;border-top:1px solid var(--line);font-size:11px;color:var(--dim)}
+  /* Orders panel (contextual, floats over map bottom) */
+  #orders{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(13,20,32,.96);
+    border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:none;backdrop-filter:blur(4px)}
+  #orders.show{display:block}
+  #orders .oh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  #orders .oh b{color:#fff}
+  #orders .oh .x{background:none;border:none;color:var(--dim);font-size:16px;padding:0 4px}
+  #obtns{display:flex;flex-wrap:wrap;gap:6px}
+  #obtns button{background:var(--panel);border:1px solid var(--line);border-radius:7px;
+    padding:7px 10px;font-size:12px;color:var(--ink)}
+  #obtns button:disabled{opacity:.35}
+  #obtns button.load{border-color:#2a4c66}
+  #obtns button.go{border-color:#1f5c3f;color:var(--good)}
+  #obtns button.warn{border-color:#5c4a1f;color:var(--warn)}
+  .hint{position:absolute;left:8px;top:8px;background:rgba(13,20,32,.9);border:1px solid var(--accent);
+    border-radius:8px;padding:6px 10px;font-size:12px;color:var(--accent);display:none}
+  .hint.show{display:block}
+  /* Alerts */
+  #alerts{position:absolute;right:8px;top:8px;width:220px;max-height:40%;overflow:hidden;
+    display:flex;flex-direction:column;gap:4px;pointer-events:none}
+  .alert{background:rgba(13,20,32,.92);border-left:3px solid var(--accent);border-radius:5px;
+    padding:5px 8px;font-size:11px;animation:fade 8s forwards}
+  .alert.bad{border-color:var(--bad)} .alert.good{border-color:var(--good)} .alert.warn{border-color:var(--warn)}
+  @keyframes fade{0%{opacity:0;transform:translateX(10px)}6%{opacity:1;transform:none}88%{opacity:1}100%{opacity:0}}
+  /* Modal */
+  #modal{position:fixed;inset:0;background:rgba(4,8,14,.86);display:flex;align-items:center;
+    justify-content:center;padding:16px;z-index:50}
+  #modal.hide{display:none}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:560px;
+    width:100%;max-height:90%;overflow-y:auto;padding:20px}
+  .card h1{margin:0 0 4px;font-size:20px;color:#fff;letter-spacing:1px}
+  .card h2{font-size:13px;color:var(--accent);letter-spacing:1px;text-transform:uppercase;margin:16px 0 6px}
+  .card p,.card li{color:var(--ink);font-size:13px}
+  .card .muted{color:var(--dim)}
+  .card ul{margin:6px 0;padding-left:18px}
+  .card .btn{display:inline-block;margin-top:16px;background:var(--accent);color:#04121a;border:none;
+    border-radius:8px;padding:11px 20px;font-weight:700;font-size:14px}
+  .card .btn.sec{background:var(--panel2);color:var(--ink);border:1px solid var(--line);margin-left:8px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:12px}
+  .kv span{color:var(--dim)} .kv b{color:var(--ink)}
+  .tag{display:inline-block;padding:1px 7px;border-radius:8px;font-size:11px;border:1px solid var(--line);margin-right:4px}
+  /* Phone */
+  @media (max-width:720px){
+    #main{flex-direction:column}
+    #deck{width:auto;border-left:none;border-top:1px solid var(--line);height:44%;flex:none}
+    #mapwrap{flex:1}
+    #spots{grid-template-columns:1fr 1fr 1fr}
+    #alerts{width:150px}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="status">
+    <div class="stat"><b id="clock">00:00</b><span>MSN CLOCK</span></div>
+    <div class="stat"><b id="hull" style="color:var(--good)">100</b><span>Carrier Hull</span></div>
+    <div class="stat"><b id="wind">—</b><span>Wind</span></div>
+    <span class="pill" id="flightops">FLIGHT OPS</span>
+    <div class="stat"><b id="sam">—</b><span>Escort SAM</span></div>
+    <span class="pill" id="emcon" title="Toggle radar emissions">EMCON</span>
+    <div id="obj"></div>
+    <div class="spacer"></div>
+    <div class="spd">
+      <button id="sp0" title="Pause (Space)">⏸</button>
+      <button id="sp1" class="on">1×</button>
+      <button id="sp2">2×</button>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="mapwrap">
+      <canvas id="map"></canvas>
+      <div id="alerts"></div>
+      <div class="hint" id="hint"></div>
+      <div id="orders">
+        <div class="oh"><b id="ordtitle">—</b><button class="x" id="ordclose">✕</button></div>
+        <div id="obtns"></div>
+      </div>
+    </div>
+    <div id="deck">
+      <div id="decktop">
+        <h3>Flight Deck — Catapults</h3>
+        <div class="catrow">
+          <div class="cat" id="cat0" data-cat="0">CAT 1<br>empty</div>
+          <div class="cat" id="cat1" data-cat="1">CAT 2<br>empty</div>
+        </div>
+        <h3>Spots / Hangar</h3>
+      </div>
+      <div id="spots"></div>
+      <div id="hangar">Tap an aircraft to arm, spot, launch &amp; task it.</div>
+    </div>
+  </div>
+</div>
+
+<div id="modal" class="hide"><div class="card" id="modalcard"></div></div>
+
+<script>
+"use strict";
+/* ============================================================================
+   CARRIER COMMAND — Playtest build v0.1
+   A single-file vertical slice of the strike-group concept. You command the
+   carrier + escorts at tasking level. You never fly. The deck is the bottleneck.
+   Mission "Littoral Dawn": destroy the coastal target (SEAD then strike) while
+   defending the group from air raids and a submarine.
+   ---------------------------------------------------------------------------
+   All balance knobs live in CFG. Times are in SIM MINUTES unless noted.
+============================================================================ */
+const CFG = {
+  simPerReal: 3.0,        // sim-seconds per real-second at 1x
+  world: 170,             // nm across the square operating area
+  missionMinutes: 24,     // sim minutes; survive + kill target to win
+  carrier:{ x:85, y:132, hp:100, maxSpeed:0.55, radar:46 }, // radar range nm
+  escortSAM:{ range:34, magazine:16, cadence:2.4, pHitRaid:0.66, pHitAsm:0.52 },
+  wind:{ from:190, shiftPerMin:1.4, opsTolerance:22, minKts:20 },
+  speeds:{ jet:9.2, helo:3.6, raid:8.0, asm:15.5, torp:4.2, sub:2.6 }, // nm/simmin
+  fuelMin:{ FIGHTER:26, STRIKER:30, SEAD:26, AEW:64, ASW:74, TANKER:54 },
+  bingoFrac:0.22,
+  cat:{ cycle:0.42 },     // simmin to fire one cat
+  spotMove:0.30,          // simmin to taxi a ready a/c onto a cat
+  recover:0.42,           // simmin per recovery
+  arm:{ FIGHTER:1.0, STRIKER:1.7, SEAD:1.5, AEW:1.3, ASW:1.5, TANKER:1.1 },
+  fromHangar:0.5,         // extra simmin if brought up from hangar
+  fighter:{ aam:4, killPerMin:2.1, gunKillPerMin:0.6, lossPerMin:0.10, engage:7 },
+  coastal:{ x:85, y:72, samRange:27, suppressSec:95,
+            strikerKillInRing:0.62, strikerKillSuppressed:0.05,
+            hitsToKill:2, dropRange:3.5, harmPerSead:2 },
+  raidWaves:[ {t:3.0,n:2,dir:'S'}, {t:9.0,n:3,dir:'SW'}, {t:15.5,n:3,dir:'SE'}, {t:20.0,n:2,dir:'S'} ],
+  raid:{ asmRange:24, asmPerRaider:1, engageAsmCarrier:0 },
+  asm:{ hull:12 },
+  sub:{ t:11.0, hull:15, prosecuteRange:6.0, pKill:0.6, fireRange:7, refire:2.5 },
+  detect:{ decayGraceMin:0.6, aewRange:92, aewSurf:70, esmRange:120, sonarEscort:16 },
+};
+
+/* ------------------------------- Aircraft spec ---------------------------- */
+const TYPES = {
+  FIGHTER:{ name:'F/A Fighter', short:'FTR', roles:['A2A'] },
+  STRIKER:{ name:'Strike (A/G)', short:'STK', roles:['A2G'] },
+  SEAD:{ name:'SEAD / EA', short:'SEAD', roles:['SEAD'] },
+  AEW:{ name:'AEW (eyes)', short:'AEW', roles:['AEW'] },
+  ASW:{ name:'ASW Helo', short:'ASW', roles:['ASW'] },
+  TANKER:{ name:'Tanker', short:'TKR', roles:['TANK'] },
+};
+// starting complement: what sits in the hangar/deck at mission start
+const COMPLEMENT = [
+  'FIGHTER','FIGHTER','FIGHTER','FIGHTER',
+  'STRIKER','STRIKER','STRIKER',
+  'SEAD','SEAD',
+  'AEW',
+  'ASW',
+  'TANKER'
+];
+const PILOT_NAMES = ['Vasquez','Kane','Okafor','Reyes','Sokolov','Hill','Tran','Mercer','Boyd','Nadeau','Cho','Ellis','Park','Vance'];
+
+/* ------------------------------- State ------------------------------------ */
+let S = null;
+function newState(){
+  const st = {
+    t:0, running:true, speed:1, over:false, win:false, emcon:true,
+    wind:{ from:CFG.wind.from },
+    carrier:{ x:CFG.carrier.x, y:CFG.carrier.y, hp:CFG.carrier.hp, heading:CFG.wind.from, ordHeading:CFG.wind.from, speed:0.45 },
+    escort:{ x:CFG.carrier.x-10, y:CFG.carrier.y+6, samMag:CFG.escortSAM.magazine, samCd:0, posture:'FREE' },
+    escort2:{ x:CFG.carrier.x+12, y:CFG.carrier.y+4 },
+    aircraft:[], enemies:[], asms:[], contacts:[], alerts:[],
+    coastal:{ x:CFG.coastal.x, y:CFG.coastal.y, hits:0, alive:true, samAlive:true, suppressedUntil:-1, detected:false },
+    subDone:false, wavesFired:0,
+    selAc:null, selContact:null, pending:null,
+    objectives:{ strikeTarget:false, survive:false, carrierLost:false },
+    stats:{ launched:0, lost:0, raidersKilled:0, asmsStopped:0, asmsHit:0 },
+    log:[],
+  };
+  let pilotIdx=0;
+  COMPLEMENT.forEach((ty,i)=>{
+    st.aircraft.push({
+      id:i, type:ty, state:'STORED', loadout:null, spot:i<8?i:-1, cat:-1,
+      x:st.carrier.x, y:st.carrier.y, heading:0, fuel:1, ord:0,
+      task:null, taskPt:null, taskTgt:null, timer:0,
+      pilot:PILOT_NAMES[pilotIdx++%PILOT_NAMES.length], fatigue:0, xp:(Math.random()<0.3?1:0),
+      harm:0, alive:true, engaging:null,
+    });
+  });
+  return st;
+}
+
+/* ------------------------------- Utils ------------------------------------ */
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const angTo=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
+function angDiffDeg(a,b){let d=((a-b)%360+540)%360-180;return Math.abs(d);}
+function fmtTime(sec){const m=Math.floor(sec/60),s=Math.floor(sec%60);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
+function windToHeading(){ return S.wind.from; } // fly/steam INTO the wind => heading toward source
+function flightOpsGo(){
+  const c=S.carrier;
+  const aligned = angDiffDeg(c.heading, windToHeading())<=CFG.wind.opsTolerance;
+  const fast = c.speed*60 /*nm/simmin->? */ >= 0; // speed already knots-ish; treat >0 ok
+  return aligned && c.speed>0.30;
+}
+function seadOnStation(){ return S.aircraft.some(a=>a.alive&&a.state==='AIRBORNE'&&a.type==='SEAD'&&dist(a,S.coastal)<=CFG.coastal.samRange+6); }
+function samSuppressed(){ return !S.coastal.samAlive || seadOnStation(); }
+function alert(msg,kind){ S.alerts.push({msg,kind:kind||'',born:S.t}); if(S.alerts.length>6)S.alerts.shift();
+  S.log.push('['+fmtTime(S.t)+'] '+msg); renderAlerts(); }
+
+/* moves p toward target point by dist d (nm); returns true if arrived */
+function moveToward(p, tx, ty, d){
+  const dx=tx-p.x, dy=ty-p.y, m=Math.hypot(dx,dy);
+  if(m<=d){ p.x=tx; p.y=ty; return true; }
+  p.x+=dx/m*d; p.y+=dy/m*d; p.heading=(Math.atan2(dy,dx)*180/Math.PI+360)%360; return false;
+}
+
+/* ------------------------------- Aircraft ops ----------------------------- */
+function freeSpot(){ const used=new Set(S.aircraft.filter(a=>a.spot>=0).map(a=>a.spot));
+  for(let i=0;i<8;i++) if(!used.has(i)) return i; return -1; }
+function catFree(ci){ return !S.aircraft.some(a=>a.cat===ci); }
+function landingClear(){ // no aircraft recovering already, and deck not fully committed to launch
+  return !S.aircraft.some(a=>a.state==='RECOVERING');
+}
+
+function orderArm(a, loadout){
+  if(a.state!=='STORED' && a.state!=='READY') return;
+  let spot=a.spot; let extra=0;
+  if(spot<0){ spot=freeSpot(); if(spot<0){ alert('Deck full — no spot to bring '+a.pilot+' up.','warn'); return; } a.spot=spot; extra=CFG.fromHangar; }
+  a.loadout=loadout; a.state='ARMING'; a.timer=CFG.arm[a.type]+extra;
+  alert(a.pilot+' arming '+labelLoad(a),'');
+}
+function labelLoad(a){
+  if(a.type==='FIGHTER') return 'A/A';
+  if(a.type==='STRIKER') return 'A/G bombs';
+  if(a.type==='SEAD') return 'HARM';
+  if(a.type==='AEW') return 'radar';
+  if(a.type==='ASW') return 'torpedo';
+  if(a.type==='TANKER') return 'fuel';
+  return a.loadout||'';
+}
+function orderSpot(a, ci){
+  if(a.state!=='READY'){ alert(a.pilot+' not armed yet.','warn'); return; }
+  if(!catFree(ci)){ alert('CAT '+(ci+1)+' occupied.','warn'); return; }
+  a.state='SPOTTING'; a.cat=ci; a.timer=CFG.spotMove;
+}
+function orderLaunch(a){
+  if(a.state!=='ONCAT'){ alert(a.pilot+' not on the cat.','warn'); return; }
+  if(!flightOpsGo()){ alert('Cannot launch — not into the wind (turn the carrier).','warn'); return; }
+  a.state='LAUNCHING'; a.timer=CFG.cat.cycle;
+}
+function afterLaunch(a){
+  a.state='AIRBORNE'; a.spot=-1; a.cat=-1;
+  a.fuel=1; a.x=S.carrier.x; a.y=S.carrier.y-2;
+  a.ord = a.type==='FIGHTER'?CFG.fighter.aam : a.type==='STRIKER'?1 : 0;
+  a.harm = a.type==='SEAD'?CFG.coastal.harmPerSead:0;
+  S.stats.launched++;
+  alert(a.pilot+' airborne ('+TYPES[a.type].short+') — awaiting tasking','good');
+  // default task: fighters CAP over carrier, others orbit
+  if(a.type==='FIGHTER'){ a.task='CAP'; a.taskPt={x:S.carrier.x,y:S.carrier.y-14}; }
+  else if(a.type==='AEW'){ a.task='STATION'; a.taskPt={x:S.carrier.x,y:S.carrier.y-22}; }
+  else { a.task='ORBIT'; a.taskPt={x:S.carrier.x,y:S.carrier.y-8}; }
+}
+function orderRecall(a){ if(a.state==='AIRBORNE'){ a.task='RTB'; alert(a.pilot+' recalled — returning','' ); } }
+
+function fuelMinutes(a){ return CFG.fuelMin[a.type]; }
+
+/* ------------------------------- Detection -------------------------------- */
+function sensorsCover(e){
+  // returns best quality this frame: 0 none,1 classified,2 tracked
+  let q=0;
+  // ESM: passive — always detects RADIATING emitters (the coastal SAM if alive) at long range, and raids' radars
+  // carrier radar (if emitting): air well within range
+  if(S.emcon===false){
+    if(e.kind==='raid' && dist(e,S.carrier)<=CFG.carrier.radar) q=Math.max(q,2);
+    if(e.kind==='sub') {} // radar can't see subs
+  }
+  // AEW: air+surf where it orbits
+  S.aircraft.forEach(a=>{
+    if(a.state==='AIRBORNE' && a.alive && a.type==='AEW'){
+      const r = e.kind==='raid'?CFG.detect.aewRange:CFG.detect.aewSurf;
+      if((e.kind==='raid'||e.kind==='surface') && dist(e,a)<=r) q=Math.max(q,2);
+    }
+    // ASW helo sees subs when near
+    if(a.state==='AIRBORNE'&&a.alive&&a.type==='ASW'&&e.kind==='sub'&&dist(e,a)<=CFG.sub.prosecuteRange+3) q=Math.max(q,2);
+  });
+  // escort sonar: subs close in
+  if(e.kind==='sub' && (dist(e,S.escort)<=CFG.detect.sonarEscort||dist(e,S.carrier)<=CFG.detect.sonarEscort)) q=Math.max(q,2);
+  // ESM passive detects raids emitting radar at long range as 'classified' bearing
+  if(e.kind==='raid' && dist(e,S.carrier)<=CFG.detect.esmRange) q=Math.max(q,1);
+  return q;
+}
+function updateContacts(dt){
+  const dm=dt/60;
+  S.enemies.forEach(e=>{
+    if(!e.alive) return;
+    const q=sensorsCover(e);
+    if(q>=1){
+      if(q===2){ e.estX=e.x; e.estY=e.y; e.quality=2; e.lastSeen=S.t; e.classified=true; }
+      else { if(e.quality<1){e.estX=e.x;e.estY=e.y;} e.quality=Math.max(e.quality||0,1); e.classified=true; e.lastSeen=Math.max(e.lastSeen||0,S.t-1);}
+    } else {
+      const since=(S.t-(e.lastSeen||-999))/60;
+      if(since>CFG.detect.decayGraceMin){
+        if(e.quality===2){ e.quality=1; }
+        // stale estimate drifts along last heading
+        e.estX=(e.estX||e.x)+Math.cos((e.heading||0)*Math.PI/180)*CFG.speeds[e.kind==='raid'?'raid':'sub']*dm*0.6;
+        e.estY=(e.estY||e.y)+Math.sin((e.heading||0)*Math.PI/180)*CFG.speeds[e.kind==='raid'?'raid':'sub']*dm*0.6;
+      }
+    }
+    e.uncert = e.quality===2?1.5 : clamp(2+(S.t-(e.lastSeen||0))/60*2.2,2,16);
+  });
+  // coastal SAM is detected by ESM if alive & emitting
+  S.coastal.detected = S.coastal.samAlive || S.coastal.detected;
+}
+
+/* ------------------------------- Enemies ---------------------------------- */
+function spawnRaid(wave){
+  const n=wave.n; const edge=CFG.world;
+  let sx,sy;
+  if(wave.dir==='S'){ sx=CFG.carrier.x+rand(-15,15); sy=edge-6; }
+  else if(wave.dir==='SW'){ sx=12; sy=edge-14; }
+  else { sx=edge-12; sy=edge-14; }
+  const e={ kind:'raid', x:sx, y:sy, heading:0, n:n, strength:n, alive:true,
+    quality:0, lastSeen:-999, estX:sx, estY:sy, uncert:14, launchedAsm:false, id:'R'+S.wavesFired,
+    speed:CFG.speeds.raid };
+  S.enemies.push(e);
+  alert('⚠ Inbound raid detected — '+(n<=2?'small':'multiple')+' contacts, bearing '+bearing(e,S.carrier),'bad');
+}
+function bearing(from,to){ let b=(Math.atan2(to.x-from.x,-(to.y-from.y))*180/Math.PI+360)%360; return String(Math.round(b)).padStart(3,'0'); }
+function rand(a,b){ return a+Math.random()*(b-a); }
+
+function spawnSub(){
+  const sx=clamp(S.carrier.x+rand(-22,22),6,CFG.world-6), sy=clamp(S.carrier.y+rand(16,26),6,CFG.world-6);
+  const e={ kind:'sub', x:sx, y:sy,
+    heading:0, alive:true, quality:0, lastSeen:-999, estX:0,estY:0, uncert:16, id:'SUB', fireCd:0 };
+  e.estX=e.x; e.estY=e.y;
+  S.enemies.push(e);
+  alert('⚠ Sonobuoy / intel: possible submarine in the operating area.','warn');
+}
+
+function updateEnemies(dt){
+  const dm=dt/60;
+  // waves
+  CFG.raidWaves.forEach((w,i)=>{ if(!w._fired && S.t/60>=w.t){ w._fired=true; S.wavesFired++; spawnRaid(w);} });
+  if(!S.subSpawned && S.t/60>=CFG.sub.t){ S.subSpawned=true; spawnSub(); }
+
+  S.enemies.forEach(e=>{
+    if(!e.alive) return;
+    if(e.kind==='raid'){
+      // engaged by fighters?
+      const fighters=S.aircraft.filter(a=>a.alive&&a.state==='AIRBORNE'&&a.type==='FIGHTER'&&a.engaging===e.id);
+      if(fighters.length){
+        fighters.forEach(f=>{
+          const eff=(f.ord>0?CFG.fighter.killPerMin:CFG.fighter.gunKillPerMin)*(1+0.25*f.xp);
+          const kills=eff*dm;
+          e.strength-=kills;
+          if(f.ord>0 && Math.random()<dm*1.4) f.ord=Math.max(0,f.ord-1);
+          // fighter attrition
+          if(Math.random()<CFG.fighter.lossPerMin*dm*(e.strength>0?1:0)*(1-0.3*f.xp)){
+            killAircraft(f,'lost in the intercept'); }
+        });
+        if(e.strength<=0){ e.alive=false; S.stats.raidersKilled+=e.n;
+          alert('✔ Raid destroyed by '+fighters[0].pilot+'\'s section','good');
+          fighters.forEach(f=>{ f.engaging=null; f.task='CAP'; }); return; }
+      }
+      // move toward carrier
+      moveToward(e, S.carrier.x, S.carrier.y, e.speed*dm);
+      const dc=dist(e,S.carrier);
+      // launch ASMs at range
+      if(!e.launchedAsm && dc<=CFG.raid.asmRange){
+        e.launchedAsm=true;
+        const count=Math.max(1,Math.round(e.strength));
+        for(let k=0;k<count;k++){
+          S.asms.push({ x:e.x+rand(-2,2), y:e.y+rand(-2,2), tx:S.carrier.x,ty:S.carrier.y, alive:true });
+        }
+        alert('🚀 Raid launched '+count+' anti-ship missile'+(count>1?'s':'')+'!','bad');
+      }
+      // if it flies over the carrier without ASM (shouldn't), damage
+      if(dc<2){ e.alive=false; }
+    } else if(e.kind==='sub'){
+      // prosecuted?
+      const helos=S.aircraft.filter(a=>a.alive&&a.state==='AIRBORNE'&&a.type==='ASW'&&a.taskTgt===e.id);
+      let prosecuted=false;
+      helos.forEach(h=>{ if(dist(h,e)<=CFG.sub.prosecuteRange){ prosecuted=true;
+        if(Math.random()<CFG.sub.pKill*dm*1.6){ e.alive=false; S.subDone=true;
+          alert('✔ Submarine killed by '+h.pilot,'good'); h.task='RTB'; } } });
+      if(!e.alive) return;
+      // escort ASW backstop: if the sub closes inside the screen, the escort can prosecute it too
+      if(dist(e,S.escort)<=CFG.detect.sonarEscort || dist(e,S.carrier)<=14){
+        if(Math.random()<0.22*dm){ e.alive=false; S.subDone=true; alert('✔ Escort ASW killed the submarine','good'); return; }
+      }
+      // close on carrier if not being actively pinned
+      const spd=CFG.speeds.sub*(prosecuted?0.4:1);
+      moveToward(e,S.carrier.x,S.carrier.y,spd*dm);
+      e.fireCd-=dm;
+      if(dist(e,S.carrier)<=CFG.sub.fireRange && e.fireCd<=0){
+        e.fireCd=CFG.sub.refire; damageCarrier(CFG.sub.hull,'torpedo hit');
+        S.asms.push({x:e.x,y:e.y,tx:S.carrier.x,ty:S.carrier.y,alive:false,_torp:true,_life:0.2});
+      }
+    }
+  });
+  S.enemies=S.enemies.filter(e=>e.alive || (S.t-(e._deadAt||0))<3);
+
+  // ASMs
+  S.asms.forEach(m=>{
+    if(m._torp) return;
+    if(!m.alive) return;
+    moveToward(m,S.carrier.x,S.carrier.y,CFG.speeds.asm*dm);
+    if(dist(m,S.carrier)<1.4){ m.alive=false; damageCarrier(CFG.asm.hull,'anti-ship missile'); S.stats.asmsHit++; }
+  });
+  // escort SAM engagement
+  updateEscortSAM(dt);
+  S.asms=S.asms.filter(m=>m.alive || (m._torp&&(m._life-=dm)>0));
+}
+
+function updateEscortSAM(dt){
+  const dm=dt/60; S.escort.samCd-=dm*60;
+  if(S.escort.posture==='TIGHT') return;
+  if(S.escort.samMag<=0||S.escort.samCd>0) return;
+  // pick nearest threat (asm first, then raider) within umbrella of escort or carrier
+  const ref=S.carrier;
+  let target=null, best=1e9;
+  S.asms.forEach(m=>{ if(m.alive&&!m._torp){ const d=dist(m,ref); if(d<=CFG.escortSAM.range&&d<best){best=d;target=m;} }});
+  if(!target){ S.enemies.forEach(e=>{ if(e.alive&&e.kind==='raid'){ const d=dist(e,ref); if(d<=CFG.escortSAM.range&&d<best){best=d;target={_raid:e};} }}); }
+  if(!target) return;
+  S.escort.samMag--; S.escort.samCd=CFG.escortSAM.cadence;
+  if(target._raid){ if(Math.random()<CFG.escortSAM.pHitRaid){ target._raid.strength-=1; if(target._raid.strength<=0){target._raid.alive=false;S.stats.raidersKilled+=target._raid.n;alert('✔ Escort SAM downed a raider','good');} } }
+  else { if(Math.random()<CFG.escortSAM.pHitAsm){ target.alive=false; S.stats.asmsStopped++; alert('✔ Escort SAM killed an inbound missile','good'); } }
+}
+
+function damageCarrier(dmg,cause){
+  S.carrier.hp=clamp(S.carrier.hp-dmg,0,100);
+  alert('💥 Carrier hit ('+cause+') −'+dmg+' → hull '+Math.round(S.carrier.hp),'bad');
+  if(S.carrier.hp<=0 && !S.objectives.carrierLost){ S.objectives.carrierLost=true; endMission(false,'Carrier lost'); }
+}
+function killAircraft(a,why){ a.alive=false; a.state='LOST'; S.stats.lost++;
+  alert('☠ '+a.pilot+' ('+TYPES[a.type].short+') '+why,'bad');
+  if(a.spot>=0)a.spot=-1; a.cat=-1; }
+
+/* ------------------------------- Aircraft update -------------------------- */
+function updateAircraft(dt){
+  const dm=dt/60;
+  S.aircraft.forEach(a=>{
+    if(!a.alive) return;
+    if(a.state==='ARMING'){ a.timer-=dm; if(a.timer<=0){ a.state='READY'; alert(a.pilot+' armed & ready ('+labelLoad(a)+')',''); } return; }
+    if(a.state==='SPOTTING'){ a.timer-=dm; if(a.timer<=0){ a.state='ONCAT'; } return; }
+    if(a.state==='LAUNCHING'){ a.timer-=dm; if(a.timer<=0){ afterLaunch(a);} return; }
+    if(a.state==='RECOVERING'){ a.timer-=dm; if(a.timer<=0){ a.state='STORED'; a.loadout=null; a.spot=freeSpot(); a.fatigue=clamp(a.fatigue+0.25,0,1);
+        alert(a.pilot+' recovered — needs re-arm',''); } return; }
+    if(a.state!=='AIRBORNE') return;
+
+    // fuel + fatigue
+    a.fuel-=dm/fuelMinutes(a); a.fatigue=clamp(a.fatigue+dm*0.012,0,1);
+    // tanker refuel of nearby low friends
+    if(a.type!=='TANKER'){
+      const tk=S.aircraft.find(t=>t.alive&&t.state==='AIRBORNE'&&t.type==='TANKER'&&dist(t,a)<10);
+      if(tk && a.fuel<0.85 && a.task!=='RTB'){ a.fuel=clamp(a.fuel+dm/6,0,1); }
+    }
+    if(a.fuel<=CFG.bingoFrac && a.task!=='RTB' && a.type!=='TANKER'){ a.task='RTB'; alert(a.pilot+' bingo fuel — returning','warn'); }
+    if(a.fuel<=0){ killAircraft(a,'flamed out — went in the water'); tryRescue(a); return; }
+
+    // task behavior
+    doTask(a,dm);
+  });
+}
+
+function doTask(a,dm){
+  const jet = a.type==='ASW'?CFG.speeds.helo:CFG.speeds.jet;
+  if(a.task==='RTB'){
+    const arrived=moveToward(a,S.carrier.x,S.carrier.y-1.5,jet*dm);
+    if(arrived){
+      if(flightOpsGo() && landingClear() && freeSpot()>=0){
+        // recovery accident chance in poor conditions / high fatigue
+        a.state='RECOVERING'; a.timer=CFG.recover;
+        if(Math.random()< (0.02 + a.fatigue*0.06)*(1-0.5*a.xp)){
+          damageDeckAccident(a);
+        }
+      } else {
+        // hold overhead (bolter) — burn a little extra fuel waiting
+        a.x=S.carrier.x+Math.cos(S.t)*3; a.y=S.carrier.y-4+Math.sin(S.t)*2;
+      }
+    }
+    return;
+  }
+  if(a.task==='CAP'||a.task==='STATION'||a.task==='ORBIT'){
+    const p=a.taskPt||{x:S.carrier.x,y:S.carrier.y-12};
+    const d=dist(a,p);
+    if(d>3) moveToward(a,p.x,p.y,jet*dm);
+    else { a.x=p.x+Math.cos(S.t*0.7)*2.2; a.y=p.y+Math.sin(S.t*0.7)*2.2; }
+    return;
+  }
+  if(a.task==='INTERCEPT'){
+    const e=S.enemies.find(x=>x.id===a.taskTgt&&x.alive);
+    if(!e){ a.task='CAP'; a.engaging=null; return; }
+    const arrived=moveToward(a,e.x,e.y,jet*dm);
+    if(dist(a,e)<=CFG.fighter.engage){ a.engaging=e.id; } else a.engaging=null;
+    return;
+  }
+  if(a.task==='STRIKE'){
+    const tg=S.coastal;
+    if(!tg.alive){ a.task='RTB'; return; }
+    const inRing = dist(a,tg)<=CFG.coastal.samRange;
+    const suppressed = samSuppressed();
+    if(inRing && tg.samAlive && !suppressed){
+      // exposed to SAM
+      if(Math.random()< CFG.coastal.strikerKillInRing*(dm)*(1-0.3*a.xp)){ killAircraft(a,'downed by the SAM over the target'); tryRescue(a); return; }
+    }
+    const arrived=moveToward(a,tg.x,tg.y,CFG.speeds.jet*dm);
+    if(dist(a,tg)<=CFG.coastal.dropRange && a.ord>0){
+      a.ord=0; tg.hits++; a.task='RTB';
+      alert('🎯 '+a.pilot+' put bombs on the target ('+tg.hits+'/'+CFG.coastal.hitsToKill+')','good');
+      if(tg.hits>=CFG.coastal.hitsToKill){ tg.alive=false; alert('✔✔ COASTAL TARGET DESTROYED','good'); }
+    }
+    return;
+  }
+  if(a.task==='SEAD'){
+    const tg=S.coastal;
+    if(!tg.samAlive){ a.task='RTB'; return; }
+    // loiter on a standoff station at the ring edge on the friendly (south) side
+    const station={ x:tg.x+5, y:tg.y+CFG.coastal.samRange*0.55 };
+    a.taskPt=station;
+    moveToward(a,station.x,station.y,CFG.speeds.jet*dm);
+    if(dist(a,tg)<=CFG.coastal.samRange+6){
+      tg.suppressedUntil=S.t+3; // keeps the "suppressed" label lit while SEAD is present
+      a._harmCd=(a._harmCd||0)-dm*60;
+      if(a.harm>0 && a._harmCd<=0){
+        a.harm--; a._harmCd=16; tg._harmHits=(tg._harmHits||0)+1;
+        alert('📡 '+a.pilot+' fired HARM at the SAM ('+tg._harmHits+'/2)','good');
+        if(tg._harmHits>=2){ tg.samAlive=false; alert('✔ SAM SITE DESTROYED — ring is open (DEAD)','good'); a.task='RTB'; }
+      }
+      // SEAD is built for this, but it is not invulnerable while the SAM lives
+      if(tg.samAlive && Math.random()<0.04*dm*(1-0.3*a.xp)){ killAircraft(a,'SEAD downed suppressing the SAM'); tryRescue(a); }
+    }
+    return;
+  }
+  if(a.task==='PROSECUTE'){
+    const e=S.enemies.find(x=>x.id===a.taskTgt&&x.alive);
+    if(!e){ a.task='RTB'; return; }
+    moveToward(a,e.estX||e.x,e.estY||e.y,CFG.speeds.helo*dm);
+    return;
+  }
+}
+function damageDeckAccident(a){ alert('⚠ Landing accident — '+a.pilot+' fouled the deck','warn');
+  // brief foul: extend recovery
+  a.timer+=0.8; }
+function tryRescue(a){ /* CSAR not in this slice; pilot lost */ }
+
+/* ------------------------------- Objectives / end ------------------------- */
+function updateObjectives(){
+  if(!S.coastal.alive) S.objectives.strikeTarget=true;
+  if(S.t/60>=CFG.missionMinutes) S.objectives.survive=true;
+  if(S.objectives.strikeTarget && S.objectives.survive && !S.over){ endMission(true,'Objectives complete'); }
+  if(S.t/60>=CFG.missionMinutes && !S.objectives.strikeTarget && !S.over){ endMission(false,'Time expired — target still standing'); }
+}
+function endMission(win,reason){
+  if(S.over) return; S.over=true; S.win=win; S.running=false; S.speed=0;
+  showAfterAction(win,reason);
+}
+
+/* ------------------------------- Main loop -------------------------------- */
+let lastReal=0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  if(!lastReal) lastReal=ts;
+  let rdt=(ts-lastReal)/1000; lastReal=ts; rdt=Math.min(rdt,0.05);
+  if(S.running && S.speed>0 && !S.over){
+    const dt = rdt*CFG.simPerReal*S.speed; // sim-seconds
+    step(dt);
+  }
+  render();
+}
+function step(dt){
+  S.t+=dt;
+  // wind shift
+  S.wind.from=(S.wind.from+CFG.wind.shiftPerMin*(dt/60))%360;
+  // carrier turn toward ordered heading
+  const c=S.carrier; const turn=40*(dt/60);
+  let d=((c.ordHeading-c.heading+540)%360)-180; c.heading=(c.heading+clamp(d,-turn,turn)+360)%360;
+  // carrier creeps forward
+  c.x+=Math.cos((c.heading-90)*Math.PI/180)*c.speed*(dt/60)*0; // keep station (station-keeping ops box)
+  updateAircraft(dt);
+  updateEnemies(dt);
+  updateContacts(dt);
+  updateObjectives();
+}
+
+/* ============================== RENDER ==================================== */
+const canvas=document.getElementById('map'), ctx=canvas.getContext('2d');
+let VIEW={w:0,h:0,scale:1,ox:0,oy:0,dpr:1};
+function resize(){
+  const r=canvas.parentElement.getBoundingClientRect();
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=r.width*dpr; canvas.height=r.height*dpr;
+  VIEW.w=r.width; VIEW.h=r.height; VIEW.dpr=dpr;
+  const pad=10; const s=Math.min((r.width-pad*2),(r.height-pad*2))/CFG.world;
+  VIEW.scale=s; VIEW.ox=(r.width-CFG.world*s)/2; VIEW.oy=(r.height-CFG.world*s)/2;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener('resize',resize);
+function w2s(x,y){ return {x:VIEW.ox+x*VIEW.scale, y:VIEW.oy+y*VIEW.scale}; }
+function s2w(px,py){ return {x:(px-VIEW.ox)/VIEW.scale, y:(py-VIEW.oy)/VIEW.scale}; }
+
+function render(){
+  const g=ctx; g.clearRect(0,0,VIEW.w,VIEW.h);
+  // operating area
+  const o=w2s(0,0), e=w2s(CFG.world,CFG.world);
+  g.fillStyle='#070c13'; g.fillRect(o.x,o.y,e.x-o.x,e.y-o.y);
+  // land band (north) — target region
+  g.fillStyle='#0c130c'; g.fillRect(o.x,o.y,e.x-o.x,(w2s(0,CFG.coastal.y+12).y)-o.y);
+  g.strokeStyle='#16351c'; g.beginPath(); const cl=w2s(0,CFG.coastal.y+12); g.moveTo(o.x,cl.y); g.lineTo(e.x,cl.y); g.stroke();
+  // grid
+  g.strokeStyle='rgba(40,60,85,.25)'; g.lineWidth=1;
+  for(let i=0;i<=CFG.world;i+=20){ const a=w2s(i,0),b=w2s(i,CFG.world); g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();
+    const cc=w2s(0,i),dd=w2s(CFG.world,i); g.beginPath();g.moveTo(cc.x,cc.y);g.lineTo(dd.x,dd.y);g.stroke(); }
+  g.strokeStyle='rgba(60,90,120,.5)'; g.strokeRect(o.x,o.y,e.x-o.x,e.y-o.y);
+
+  drawWind(g);
+  drawRanges(g);
+  drawCoastal(g);
+  drawEscortsCarrier(g);
+  drawContacts(g);
+  drawAsms(g);
+  drawAircraft(g);
+  drawSelectionRing(g);
+
+  renderStatus();
+  renderDeck();
+  renderOrders();
+}
+
+function drawWind(g){
+  // wind arrow top-left showing direction FROM
+  const cx=VIEW.w-38, cy=VIEW.h-38, r=20;
+  g.save(); g.translate(cx,cy);
+  g.strokeStyle='rgba(120,160,200,.6)'; g.beginPath(); g.arc(0,0,r,0,7); g.stroke();
+  const ang=(S.wind.from-90)*Math.PI/180;
+  g.rotate(ang);
+  g.strokeStyle='#7fd0ff'; g.lineWidth=2; g.beginPath(); g.moveTo(-r,0); g.lineTo(r,0); g.stroke();
+  g.fillStyle='#7fd0ff'; g.beginPath(); g.moveTo(r,0); g.lineTo(r-6,-4); g.lineTo(r-6,4); g.fill();
+  g.restore();
+  g.fillStyle='var(--dim)'; g.fillStyle='#7e93ad'; g.font='9px monospace'; g.textAlign='center';
+  g.fillText('WIND', cx, cy-26);
+}
+function drawRanges(g){
+  // escort SAM umbrella
+  ring(g,S.carrier,CFG.escortSAM.range,'rgba(79,208,138,.12)','rgba(79,208,138,.35)');
+  // carrier radar if emitting
+  if(!S.emcon){ ring(g,S.carrier,CFG.carrier.radar,'rgba(57,208,255,.05)','rgba(57,208,255,.25)'); }
+  // AEW radar
+  S.aircraft.forEach(a=>{ if(a.alive&&a.state==='AIRBORNE'&&a.type==='AEW') ring(g,a,CFG.detect.aewRange,'rgba(57,208,255,.04)','rgba(57,208,255,.18)'); });
+}
+function ring(g,c,rNm,fill,stroke){ const p=w2s(c.x,c.y),r=rNm*VIEW.scale;
+  g.beginPath(); g.arc(p.x,p.y,r,0,7); if(fill){g.fillStyle=fill;g.fill();} g.strokeStyle=stroke;g.lineWidth=1;g.stroke(); }
+
+function drawCoastal(g){
+  const t=S.coastal; const p=w2s(t.x,t.y);
+  if(t.samAlive){
+    const suppressed=samSuppressed();
+    ring(g,t,CFG.coastal.samRange, suppressed?'rgba(255,207,92,.06)':'rgba(255,107,107,.10)',
+         suppressed?'rgba(255,207,92,.5)':'rgba(255,107,107,.55)');
+    // SAM site
+    g.fillStyle=suppressed?'#ffcf5c':'#ff6b6b'; g.beginPath(); g.moveTo(p.x,p.y-7);g.lineTo(p.x+6,p.y+5);g.lineTo(p.x-6,p.y+5);g.closePath();g.fill();
+    g.fillStyle='#9fb0c4'; g.font='9px monospace'; g.textAlign='center';
+    g.fillText(suppressed?'SAM (suppressed)':'SAM', p.x, p.y-11);
+  }
+  if(t.alive){
+    g.strokeStyle='#ffd479'; g.lineWidth=2; g.strokeRect(p.x-7,p.y+8,14,10);
+    g.fillStyle='rgba(255,212,121,.15)'; g.fillRect(p.x-7,p.y+8,14,10);
+    g.fillStyle='#ffd479'; g.font='9px monospace'; g.fillText('TARGET '+t.hits+'/'+CFG.coastal.hitsToKill, p.x, p.y+28);
+  } else {
+    g.strokeStyle='#4fd08a'; g.lineWidth=2; g.beginPath();g.moveTo(p.x-6,p.y+8);g.lineTo(p.x+6,p.y+20);g.moveTo(p.x+6,p.y+8);g.lineTo(p.x-6,p.y+20);g.stroke();
+  }
+}
+
+function drawEscortsCarrier(g){
+  // escorts
+  [S.escort,S.escort2].forEach(s=>{ const p=w2s(s.x,s.y); g.fillStyle='#5f7fa0';
+    g.fillRect(p.x-3,p.y-3,6,6); g.strokeStyle='#8fb0d0'; g.strokeRect(p.x-3,p.y-3,6,6); });
+  // carrier
+  const c=S.carrier, p=w2s(c.x,c.y);
+  g.save(); g.translate(p.x,p.y); g.rotate((c.heading)*Math.PI/180);
+  g.fillStyle=flightOpsGo()?'#4fd08a':'#8fb0d0'; g.strokeStyle='#cfe3ff';
+  g.beginPath(); g.moveTo(10,0);g.lineTo(-8,5);g.lineTo(-8,-5);g.closePath(); g.fill();
+  // deck line
+  g.strokeStyle=flightOpsGo()?'rgba(79,208,138,.9)':'rgba(143,176,208,.5)'; g.lineWidth=2;
+  g.beginPath();g.moveTo(-6,0);g.lineTo(9,0);g.stroke();
+  g.restore();
+  g.fillStyle='#cfe3ff'; g.font='9px monospace'; g.textAlign='center'; g.fillText('CVN', p.x, p.y+16);
+  // ordered heading tick
+  const oh=(c.ordHeading-90)*Math.PI/180; g.strokeStyle='rgba(57,208,255,.5)';
+  g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x+Math.cos(oh)*18,p.y+Math.sin(oh)*18);g.stroke();
+}
+
+function drawContacts(g){
+  S.enemies.forEach(e=>{
+    if(!e.alive){ return; }
+    if(!e.classified && e.quality<1) return;
+    const useEst = e.quality<2;
+    const x=useEst?(e.estX):e.x, y=useEst?(e.estY):e.y;
+    const p=w2s(x,y);
+    // uncertainty
+    if(e.quality<2){ g.strokeStyle='rgba(255,107,107,.3)'; g.setLineDash([3,3]);
+      g.beginPath();g.arc(p.x,p.y,e.uncert*VIEW.scale,0,7);g.stroke(); g.setLineDash([]); }
+    g.fillStyle='#ff6b6b'; g.strokeStyle='#ff9a9a';
+    if(e.kind==='raid'){
+      g.beginPath(); g.moveTo(p.x,p.y-6);g.lineTo(p.x+5,p.y+4);g.lineTo(p.x-5,p.y+4);g.closePath();
+      if(e.quality>=2) g.fill(); else g.stroke();
+      g.fillStyle='#ffb3b3'; g.font='9px monospace'; g.textAlign='left';
+      g.fillText((e.quality>=2? Math.max(1,Math.round(e.strength))+' air':'raid?'), p.x+7, p.y+3);
+    } else if(e.kind==='sub'){
+      g.beginPath(); g.arc(p.x,p.y,5,0,7); if(e.quality>=2)g.fill(); else g.stroke();
+      g.fillStyle='#ffb3b3'; g.font='9px monospace'; g.fillText(e.quality>=2?'SUB':'sub?', p.x+7,p.y+3);
+    }
+  });
+}
+function drawAsms(g){ S.asms.forEach(m=>{ if(!m.alive)return; const p=w2s(m.x,m.y);
+  g.fillStyle='#ff5040'; g.beginPath();g.arc(p.x,p.y,2.2,0,7);g.fill(); }); }
+
+function drawAircraft(g){
+  S.aircraft.forEach(a=>{
+    if(!a.alive||a.state!=='AIRBORNE') return;
+    const p=w2s(a.x,a.y);
+    const col = a.type==='FIGHTER'?'#4fd08a': a.type==='STRIKER'?'#ffd479':
+                a.type==='SEAD'?'#c98bff': a.type==='AEW'?'#39d0ff': a.type==='ASW'?'#7fe0d0':'#9ad0ff';
+    g.save(); g.translate(p.x,p.y);
+    g.fillStyle=col;
+    if(a.type==='ASW'){ g.beginPath();g.arc(0,0,3.5,0,7);g.fill(); }
+    else { g.beginPath(); g.moveTo(6,0);g.lineTo(-4,3.5);g.lineTo(-4,-3.5);g.closePath(); g.fill(); }
+    g.restore();
+    g.fillStyle=col; g.font='8px monospace'; g.textAlign='left';
+    g.fillText(TYPES[a.type].short, p.x+7, p.y+2);
+    // fuel tick
+    g.fillStyle=a.fuel<CFG.bingoFrac?'#ff6b6b':'rgba(207,227,255,.5)';
+    g.fillRect(p.x-4,p.y+6,8*clamp(a.fuel,0,1),1.5);
+    // task line for selected
+    if(S.selAc===a.id && a.taskPt){ const q=w2s(a.taskPt.x,a.taskPt.y);
+      g.strokeStyle='rgba(57,208,255,.5)';g.setLineDash([4,4]);g.beginPath();g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);g.stroke();g.setLineDash([]); }
+  });
+}
+function drawSelectionRing(g){
+  if(S.selAc!=null){ const a=S.aircraft.find(x=>x.id===S.selAc);
+    if(a&&a.state==='AIRBORNE'){ const p=w2s(a.x,a.y); g.strokeStyle='#39d0ff';g.lineWidth=1.5;
+      g.beginPath();g.arc(p.x,p.y,10,0,7);g.stroke(); } }
+  if(S.selContact){ const e=S.enemies.find(x=>x.id===S.selContact&&x.alive);
+    if(e){ const x=e.quality<2?e.estX:e.x,y=e.quality<2?e.estY:e.y; const p=w2s(x,y);
+      g.strokeStyle='#ffcf5c';g.lineWidth=1.5;g.beginPath();g.arc(p.x,p.y,11,0,7);g.stroke(); } }
+}
+
+/* ------------------------------- Status bar ------------------------------- */
+function renderStatus(){
+  document.getElementById('clock').textContent=fmtTime(S.t)+' / '+fmtTime(CFG.missionMinutes*60);
+  const hp=document.getElementById('hull'); hp.textContent=Math.round(S.carrier.hp);
+  hp.style.color=S.carrier.hp>60?'var(--good)':S.carrier.hp>30?'var(--warn)':'var(--bad)';
+  document.getElementById('wind').textContent='from '+String(Math.round(S.wind.from)).padStart(3,'0')+'°';
+  const fo=document.getElementById('flightops'); const go=flightOpsGo();
+  fo.textContent=go?'FLIGHT OPS ✔':'FLIGHT OPS ✖ (turn into wind)'; fo.className='pill '+(go?'go':'nogo');
+  const sm=document.getElementById('sam'); sm.textContent=S.escort.samMag+' / '+CFG.escortSAM.magazine;
+  sm.style.color=S.escort.samMag>6?'var(--ink)':'var(--bad)';
+  const em=document.getElementById('emcon'); em.textContent='EMCON: '+(S.emcon?'SILENT':'RADIATE');
+  em.className='pill '+(S.emcon?'':'nogo');
+  // objectives
+  const ob=document.getElementById('obj');
+  ob.innerHTML='';
+  ob.appendChild(objChip('STRIKE target', S.objectives.strikeTarget?'done':(S.coastal.alive?'':'done')));
+  ob.appendChild(objChip('DEFEND group ('+Math.max(0,Math.ceil(CFG.missionMinutes-S.t/60))+'m)', S.carrier.hp>0?(S.objectives.survive?'done':''):'fail'));
+}
+function objChip(label,cls){ const d=document.createElement('div'); d.className='objitem '+(cls==='done'?'objdone':cls==='fail'?'objfail':'');
+  d.innerHTML=(cls==='done'?'✔ ':cls==='fail'?'✖ ':'▸ ')+'<b>'+label+'</b>'; return d; }
+
+/* ------------------------------- Deck panel ------------------------------- */
+function renderDeck(){
+  // cats
+  for(let ci=0;ci<2;ci++){ const el=document.getElementById('cat'+ci);
+    const a=S.aircraft.find(x=>x.cat===ci);
+    if(a){ el.classList.add('busy');
+      el.innerHTML='CAT '+(ci+1)+'<br><b>'+a.pilot+'</b><br>'+(a.state==='SPOTTING'?'spotting…':a.state==='LAUNCHING'?'LAUNCHING':'ready to launch');
+    } else { el.classList.remove('busy'); el.innerHTML='CAT '+(ci+1)+'<br>empty'; }
+  }
+  const wrap=document.getElementById('spots'); wrap.innerHTML='';
+  // sort: deck first, then airborne, then hangar
+  const order={ARMING:0,READY:1,ONCAT:2,SPOTTING:2,LAUNCHING:2,AIRBORNE:3,RECOVERING:3,STORED:5,LOST:9};
+  const list=[...S.aircraft].filter(a=>a.alive).sort((a,b)=>(order[a.state]-order[b.state])||a.id-b.id);
+  list.forEach(a=>{
+    const d=document.createElement('div'); d.className='ac'+(S.selAc===a.id?' sel':'');
+    let stateTxt='', barW=0, barCol='var(--good)';
+    if(a.state==='STORED'){ stateTxt='hangar/parked'; }
+    else if(a.state==='ARMING'){ stateTxt='arming '+labelLoad(a)+' '+a.timer.toFixed(1)+'m'; barW=1-a.timer/(CFG.arm[a.type]); barCol='var(--warn)'; }
+    else if(a.state==='READY'){ stateTxt='READY · '+labelLoad(a); barW=1; }
+    else if(a.state==='SPOTTING'){ stateTxt='taxiing to CAT'; barW=0.5; }
+    else if(a.state==='ONCAT'){ stateTxt='on CAT — launch!'; barW=1; barCol='var(--accent)'; }
+    else if(a.state==='LAUNCHING'){ stateTxt='LAUNCHING'; barW=1; barCol='var(--accent)'; }
+    else if(a.state==='AIRBORNE'){ stateTxt=taskLabel(a); barW=clamp(a.fuel,0,1); barCol=a.fuel<CFG.bingoFrac?'var(--bad)':'var(--good)'; }
+    else if(a.state==='RECOVERING'){ stateTxt='recovering'; barW=0.5; barCol='var(--accent)'; }
+    d.innerHTML='<div class="t">'+TYPES[a.type].short+'<span class="role" style="font-weight:400">'+a.pilot+'</span></div>'+
+      '<div class="role">'+TYPES[a.type].name+(a.xp?' ★':'')+'</div>'+
+      '<div class="bar"><i style="width:'+Math.round(barW*100)+'%;background:'+barCol+'"></i></div>'+
+      '<div class="st">'+stateTxt+'</div>'+
+      '<span class="badge">'+shortState(a)+'</span>';
+    d.onclick=()=>selectAircraft(a.id);
+    wrap.appendChild(d);
+  });
+  const air=S.aircraft.filter(a=>a.alive&&a.state==='AIRBORNE').length;
+  const rdy=S.aircraft.filter(a=>a.alive&&(a.state==='READY'||a.state==='ONCAT')).length;
+  document.getElementById('hangar').textContent='Airborne: '+air+'   Ready on deck: '+rdy+'   Lost: '+S.stats.lost;
+}
+function shortState(a){ return a.state==='AIRBORNE'?'AIR':a.state==='STORED'?'DECK':a.state.slice(0,4); }
+function taskLabel(a){
+  const map={CAP:'CAP',STATION:'on station',ORBIT:'orbiting',INTERCEPT:'INTERCEPT',STRIKE:'striking',SEAD:'SEAD run',PROSECUTE:'prosecuting',RTB:'RTB'};
+  return (map[a.task]||a.task||'—')+(a.engaging?' ⚔':'');
+}
+
+/* ------------------------------- Orders / interaction --------------------- */
+function selectAircraft(id){ S.selAc=id; S.selContact=null; S.pending=null; renderOrders(); renderDeck(); }
+function clearSel(){ S.selAc=null; S.selContact=null; S.pending=null; hideHint(); renderOrders(); renderDeck(); }
+function showHint(t){ const h=document.getElementById('hint'); h.textContent=t; h.classList.add('show'); }
+function hideHint(){ document.getElementById('hint').classList.remove('show'); }
+
+function renderOrders(){
+  const box=document.getElementById('orders'), btns=document.getElementById('obtns'), title=document.getElementById('ordtitle');
+  if(S.selAc==null && !S.selContact){ box.classList.remove('show'); return; }
+  box.classList.add('show'); btns.innerHTML='';
+  if(S.selContact){
+    const e=S.enemies.find(x=>x.id===S.selContact&&x.alive);
+    if(!e){ clearSel(); return; }
+    title.textContent='Contact — '+(e.kind==='raid'?'air raid':'submarine')+' ('+(e.quality>=2?'tracked':'estimate')+')';
+    if(e.kind==='raid'){
+      const readyF=S.aircraft.filter(a=>a.alive&&a.state==='AIRBORNE'&&a.type==='FIGHTER');
+      const b=mkBtn('Vector fighters to intercept', readyF.length===0, ()=>{
+        readyF.slice(0,2).forEach(f=>{ f.task='INTERCEPT'; f.taskTgt=e.id; }); alert('Fighters vectored to intercept','');
+        clearSel(); });
+      b.className='go'; btns.appendChild(b);
+    } else {
+      const helo=S.aircraft.filter(a=>a.alive&&a.state==='AIRBORNE'&&a.type==='ASW');
+      const b=mkBtn('Prosecute with ASW helo', helo.length===0, ()=>{ helo[0].task='PROSECUTE'; helo[0].taskTgt=e.id; alert('ASW helo prosecuting datum',''); clearSel(); });
+      b.className='go'; btns.appendChild(b);
+    }
+    return;
+  }
+  const a=S.aircraft.find(x=>x.id===S.selAc); if(!a||!a.alive){ clearSel(); return; }
+  title.textContent=TYPES[a.type].name+' — '+a.pilot+'  ['+a.state.toLowerCase()+']';
+
+  if(a.state==='STORED'||a.state==='READY'){
+    // arm buttons per type (single loadout each here, but shows the conversion cost)
+    const b=mkBtn((a.state==='READY'?'Re-arm ':'Arm ')+labelLoad({type:a.type}), false, ()=>{ orderArm(a, a.type); });
+    b.className='load'; btns.appendChild(b);
+    if(a.state==='READY'){
+      btns.appendChild(mkBtn('Spot → CAT 1', !catFree(0), ()=>orderSpot(a,0)));
+      btns.appendChild(mkBtn('Spot → CAT 2', !catFree(1), ()=>orderSpot(a,1)));
+    }
+  }
+  if(a.state==='ONCAT'){
+    const b=mkBtn('LAUNCH', !flightOpsGo(), ()=>orderLaunch(a)); b.className='go'; btns.appendChild(b);
+    if(!flightOpsGo()) btns.appendChild(mkBtn('(turn carrier into wind first)',true,()=>{}));
+  }
+  if(a.state==='AIRBORNE'){
+    // tasks by type
+    if(a.type==='FIGHTER'){
+      btns.appendChild(mkBtn('CAP here (pick point)', false, ()=>pickPoint(a,'CAP')));
+      btns.appendChild(mkBtn('Escort strike', false, ()=>{ a.task='CAP'; a.taskPt={x:S.coastal.x,y:S.coastal.y+30}; alert(a.pilot+' escorting toward target area',''); clearSel(); }));
+    }
+    if(a.type==='STRIKER'){ const bb=mkBtn('STRIKE coastal target', a.ord<=0, ()=>{ a.task='STRIKE'; alert(a.pilot+' inbound to strike target',''); clearSel(); }); bb.className='warn'; btns.appendChild(bb); }
+    if(a.type==='SEAD'){ const bb=mkBtn('SEAD — suppress SAM', a.harm<=0, ()=>{ a.task='SEAD'; alert(a.pilot+' rolling in for SEAD',''); clearSel(); }); bb.className='warn'; btns.appendChild(bb); }
+    if(a.type==='AEW'||a.type==='TANKER'){ btns.appendChild(mkBtn('Station here (pick point)', false, ()=>pickPoint(a,'STATION'))); }
+    if(a.type==='ASW'){ btns.appendChild(mkBtn('Search here (pick point)', false, ()=>pickPoint(a,'ORBIT'))); }
+    btns.appendChild(mkBtn('Recall (RTB)', false, ()=>{ orderRecall(a); clearSel(); }));
+  }
+  const x=mkBtn('close',false,()=>clearSel()); x.style.opacity='.6'; btns.appendChild(x);
+}
+function mkBtn(label,disabled,fn){ const b=document.createElement('button'); b.textContent=label; b.disabled=!!disabled; if(!disabled)b.onclick=fn; return b; }
+function pickPoint(a,task){ S.pending={acId:a.id,task}; showHint('Tap the map to set '+(task==='CAP'?'CAP station':'station')+' for '+a.pilot); }
+
+document.getElementById('ordclose').onclick=clearSel;
+
+/* map interaction */
+function canvasPt(ev){ const r=canvas.getBoundingClientRect(); const cx=(ev.touches?ev.touches[0].clientX:ev.clientX)-r.left;
+  const cy=(ev.touches?ev.touches[0].clientY:ev.clientY)-r.top; return {px:cx,py:cy}; }
+function onMapTap(ev){
+  ev.preventDefault();
+  const {px,py}=canvasPt(ev); const wpt=s2w(px,py);
+  if(S.pending){ const a=S.aircraft.find(x=>x.id===S.pending.acId);
+    if(a&&a.state==='AIRBORNE'){ a.task=S.pending.task; a.taskPt={x:clamp(wpt.x,0,CFG.world),y:clamp(wpt.y,0,CFG.world)};
+      alert(a.pilot+' → new station',''); }
+    S.pending=null; hideHint(); clearSel(); return; }
+  // hit test: airborne aircraft
+  let bestA=null,bd=14;
+  S.aircraft.forEach(a=>{ if(a.alive&&a.state==='AIRBORNE'){ const p=w2s(a.x,a.y); const d=Math.hypot(p.x-px,p.y-py); if(d<bd){bd=d;bestA=a;} }});
+  let bestE=null,be=16;
+  S.enemies.forEach(e=>{ if(e.alive&&(e.classified||e.quality>=1)){ const x=e.quality<2?e.estX:e.x,y=e.quality<2?e.estY:e.y; const p=w2s(x,y); const d=Math.hypot(p.x-px,p.y-py); if(d<be){be=d;bestE=e;} }});
+  if(bestA&&bd<=be){ selectAircraft(bestA.id); }
+  else if(bestE){ S.selContact=bestE.id; S.selAc=null; renderOrders(); renderDeck(); }
+  else { clearSel(); }
+}
+canvas.addEventListener('mousedown',onMapTap);
+canvas.addEventListener('touchstart',onMapTap,{passive:false});
+
+/* ------------------------------- Controls --------------------------------- */
+function setSpeed(s){ S.speed=s; S.running=s>0||S.speed>0; if(s===0)S.running=true; // paused = running true but speed 0? keep sim frozen
+  S.speed=s; ['sp0','sp1','sp2'].forEach((id,i)=>document.getElementById(id).classList.toggle('on', (s===0&&i===0)||(s===1&&i===1)||(s===2&&i===2))); }
+document.getElementById('sp0').onclick=()=>setSpeed(0);
+document.getElementById('sp1').onclick=()=>setSpeed(1);
+document.getElementById('sp2').onclick=()=>setSpeed(2);
+document.getElementById('emcon').onclick=()=>{ S.emcon=!S.emcon; alert('EMCON: '+(S.emcon?'radar silent (harder to be found)':'radiating (you see air, they see you)'),''); };
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'){ e.preventDefault(); setSpeed(S.speed===0?1:0); }
+  else if(e.key==='1') setSpeed(1); else if(e.key==='2') setSpeed(2);
+  else if(e.key==='a'||e.key==='ArrowLeft'){ S.carrier.ordHeading=(S.carrier.ordHeading-10+360)%360; }
+  else if(e.key==='d'||e.key==='ArrowRight'){ S.carrier.ordHeading=(S.carrier.ordHeading+10)%360; }
+  else if(e.key==='w'){ S.carrier.ordHeading=windToHeading(); alert('Coming into the wind for flight ops',''); }
+  else if(e.key==='Escape'){ clearSel(); }
+});
+
+/* Carrier heading via dragging on the wind compass area is overkill; add simple buttons in status via 'w' key.
+   Provide on-canvas double-use: right-click sets ordered heading toward click. */
+canvas.addEventListener('contextmenu',e=>{ e.preventDefault(); const {px,py}=canvasPt(e); const wpt=s2w(px,py);
+  const h=(Math.atan2(wpt.y-S.carrier.y,wpt.x-S.carrier.x)*180/Math.PI+360)%360; S.carrier.ordHeading=h; alert('Carrier ordered to heading '+Math.round(h)+'°',''); });
+
+/* ------------------------------- Alerts render ---------------------------- */
+function renderAlerts(){ const box=document.getElementById('alerts'); box.innerHTML='';
+  S.alerts.slice(-5).forEach(a=>{ const d=document.createElement('div'); d.className='alert '+(a.kind||''); d.textContent=a.msg; box.appendChild(d); }); }
+
+/* ------------------------------- Modals ----------------------------------- */
+function showBriefing(){
+  const c=document.getElementById('modalcard');
+  c.innerHTML=`
+   <h1>CARRIER COMMAND</h1>
+   <p class="muted">Playtest build v0.1 — Mission: <b style="color:#fff">Littoral Dawn</b></p>
+   <h2>Your seat</h2>
+   <p>You command the strike group. You never fly and never steer a jet — you <b>arm, spot, launch and task</b>. The deck is your bottleneck: two catapults, a handful of spots, and you can only launch when the carrier is <b>into the wind</b>.</p>
+   <h2>Mission</h2>
+   <div class="kv">
+     <span>PRIMARY</span><b>Destroy the coastal TARGET ashore (needs ${CFG.coastal.hitsToKill} bomb hits)</b>
+     <span>PRIMARY</span><b>Keep the carrier alive for ${CFG.missionMinutes} minutes</b>
+     <span>THREAT</span><b>A SAM ring guards the target — strikers die in it unless SEAD suppresses it first</b>
+     <span>THREAT</span><b>Air raids inbound from seaward; a submarine will appear mid-mission</b>
+   </div>
+   <h2>The winning idea</h2>
+   <ul>
+     <li><b>Launch the AEW first</b> for the picture, and keep <b>2 fighters on CAP</b> — raids only die if fighters are <i>already up</i>.</li>
+     <li>Build the strike: <b>SEAD first</b> to suppress the SAM, then <b>strikers</b> arrive during the ~${Math.round(CFG.coastal.suppressSec)}s suppression window.</li>
+     <li>Tap a red contact → <b>vector fighters</b>. Tap the sub → <b>ASW helo</b>. Watch your escort SAM magazine (${CFG.escortSAM.magazine}).</li>
+   </ul>
+   <h2>Controls</h2>
+   <p class="muted"><b>Tap</b> aircraft (deck or map) to give orders · <b>Tap</b> a contact to engage it · <b>Space</b> pause · <b>1/2</b> speed · <b>W</b> turn into wind · <b>A/D</b> or <b>right-click</b> steer carrier · <b>EMCON</b> toggles radar.</p>
+   <button class="btn" id="startbtn">Launch operations ▸</button>`;
+  document.getElementById('modal').classList.remove('hide');
+  document.getElementById('startbtn').onclick=()=>{ document.getElementById('modal').classList.add('hide');
+    S.carrier.ordHeading=windToHeading(); setSpeed(1); };
+}
+function showAfterAction(win,reason){
+  const s=S.stats;
+  const survivors=S.aircraft.filter(a=>a.alive).map(a=>a.pilot);
+  const lost=S.aircraft.filter(a=>!a.alive).map(a=>a.pilot+' ('+TYPES[a.type].short+')');
+  const c=document.getElementById('modalcard');
+  c.innerHTML=`
+   <h1 style="color:${win?'var(--good)':'var(--bad)'}">${win?'MISSION COMPLETE':'MISSION FAILED'}</h1>
+   <p class="muted">${reason}</p>
+   <h2>After-action</h2>
+   <div class="kv">
+     <span>Coastal target</span><b>${S.coastal.alive?'still standing':'destroyed'}</b>
+     <span>Carrier hull</span><b>${Math.round(S.carrier.hp)} / 100</b>
+     <span>Raiders killed</span><b>${s.raidersKilled}</b>
+     <span>Missiles stopped / hit</span><b>${s.asmsStopped} / ${s.asmsHit}</b>
+     <span>Sorties launched</span><b>${s.launched}</b>
+     <span>Aircrew lost</span><b>${s.lost}</b>
+   </div>
+   <h2>Pivotal read</h2>
+   <p class="muted">${afterThought(win)}</p>
+   ${lost.length?`<h2>Lost aircrew</h2><p>${lost.join(', ')}</p>`:''}
+   <h2>Timeline</h2>
+   <p class="muted" style="font-size:11px;max-height:120px;overflow:auto">${S.log.slice(-16).join('<br>')}</p>
+   <button class="btn" id="againbtn">Re-fly mission ↻</button>`;
+  document.getElementById('modal').classList.remove('hide');
+  document.getElementById('againbtn').onclick=()=>{ boot(); };
+}
+function afterThought(win){
+  if(win && S.carrier.hp>70) return 'Clean strike. SEAD was on time and the CAP held — the group barely felt the raids.';
+  if(win) return 'Target down, but the carrier took a beating. The strike package likely fouled the deck while a raid was inbound — sequence SEAD and strikers so the deck is free when the raid arrives.';
+  if(S.objectives.carrierLost && S.coastal.alive) return 'The carrier was lost with the target still up. Classic overreach: the deck was committed to the strike when the raid (or the sub) hit. CAP must be airborne BEFORE the raid, not after.';
+  if(S.objectives.carrierLost) return 'Target destroyed, carrier lost. You won the strike and lost the ship — anticipation on defense matters as much as the strike itself.';
+  return 'Time ran out with the target standing. The SEAD-then-strike package never came together — build it earlier and launch SEAD ahead of the strikers.';
+}
+
+/* ------------------------------- Boot ------------------------------------- */
+function boot(){ S=newState(); resize(); renderAlerts(); showBriefing(); }
+window.addEventListener('load',()=>{ boot(); requestAnimationFrame(loop); });
+resize();
+</script>
+</body>
+</html>
