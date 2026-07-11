@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <!--
-  file: p51_dogfight_v4.1.html
-  version: 4.1
+  file: p51_dogfight_v4.2.html
+  version: 4.2
   author: Sam
   created: 2026-05-15
   last_updated: 2026-07-11
-  description: Single-file WWII P-51 dogfight. Mouse/touch flight, 7 stacking weapon tiers, gold ARMAMENTS SHOP, wingmen with reserve pool. Standalone vanilla HTML with high-score persistence and WebAudio sound. v4.1 adds game-feel juice (screen shake, muzzle flash, hurt vignette, combo multiplier, shockwave rings) and a data-driven difficulty tune from bot playtesting.
+  description: Single-file WWII P-51 dogfight. Mouse/touch flight, 7 stacking weapon tiers, gold ARMAMENTS SHOP, wingmen with reserve pool. Standalone vanilla HTML with high-score persistence, WebAudio sound, and game-feel juice. v4.2 adds an enemy rogues' gallery (fast evasive aces, tanky spread-firing gunships) and collectable gold coins dropped by elites.
   ai_update: Update last_updated to today and increment version. Rename file to match (p51_dogfight_vX.Y.html). Append a changelog comment entry at the bottom of this file (before </html>).
 -->
 <html lang="en">
@@ -112,6 +112,7 @@
     <div><b>Space / Z</b> FIRE (keyboard)</div>
     <div><b>M</b> MUTE / UNMUTE</div>
     <div><b>Combos</b> CHAIN KILLS FOR ×SCORE</div>
+    <div><b>Elites</b> ACES &amp; GUNSHIPS DROP GOLD</div>
   </div>
   <div class="best"><span class="lbl">BEST SCORE&nbsp;&nbsp;</span><span id="title-best">0</span></div>
   <button class="btn btn-scramble" id="btn-start">SCRAMBLE</button>
@@ -201,7 +202,16 @@ function ptLineDist(px, py, ax, ay, bx, by) {
 
 // ── ENEMY SPAWN ───────────────────────────────────────────────────────────────
 let uid = 0;
-function spawnEnemy(wave, px, py) {
+// Rogues' gallery (v4.2): grunts are the baseline; aces are fast, evasive, and
+// deadly; gunships are slow, tanky bruisers that spray heavy spread fire. Elites
+// scale in from mid-game and drop collectable gold.
+function pickType(wave) {
+  const r = Math.random();
+  if (wave >= 6 && r < 0.16) return "gunship";
+  if (wave >= 4 && r < 0.34) return "ace";
+  return "grunt";
+}
+function spawnEnemy(wave, px, py, forceType) {
   const cfg = waveCfg(wave);
   const edge = Math.floor(Math.random() * 4);
   const r = 340 + Math.random() * 100;
@@ -209,11 +219,21 @@ function spawnEnemy(wave, px, py) {
     : edge===1 ? [px+r, py+(Math.random()-.5)*H]
     : edge===2 ? [px+(Math.random()-.5)*W, py+r]
     : [px-r, py+(Math.random()-.5)*H];
+  const type = forceType || pickType(wave);
+  let hp=cfg.hp, spd=cfg.spd, turn=cfg.turn, fdly=cfg.fdly, aim=cfg.aim, range=cfg.range;
+  let scale=1, tint=null, points=1, drop=0, shots=1, spread=0;
+  if (type==="ace") {
+    hp=cfg.hp+1; spd=cfg.spd*1.16; turn=cfg.turn*1.5; fdly=Math.max(14,Math.round(cfg.fdly*0.78));
+    aim=Math.min(0.5,cfg.aim*1.3); range=cfg.range+40; scale=0.92; tint="#7A2A2A"; points=1.8; drop=10;
+  } else if (type==="gunship") {
+    hp=cfg.hp*3+2; spd=cfg.spd*0.62; turn=cfg.turn*0.6; fdly=Math.round(cfg.fdly*1.15);
+    aim=Math.min(0.5,cfg.aim+0.08); range=cfg.range+30; scale=1.5; tint="#5A6570"; points=2.6; drop=24; shots=5; spread=0.16;
+  }
   return {
     x, y, angle: Math.random()*Math.PI*2, vx:0, vy:0,
-    hp: cfg.hp, maxHp: cfg.hp,
-    spd: cfg.spd, turn: cfg.turn, fdly: cfg.fdly, aim: cfg.aim, range: cfg.range,
-    shootTimer: cfg.fdly + Math.random()*cfg.fdly,
+    hp, maxHp: hp,
+    spd, turn, fdly, aim, range, type, scale, tint, points, drop, shots, spread,
+    shootTimer: fdly + Math.random()*fdly,
     alive: true, flash: 0, id: uid++,
   };
 }
@@ -276,11 +296,12 @@ function drawCloud(ctx, c, camX, camY) {
 }
 
 // ── DRAW PLANE ────────────────────────────────────────────────────────────────
-function drawPlane(ctx, x, y, angle, isPlayer, flash, tint) {
+function drawPlane(ctx, x, y, angle, isPlayer, flash, tint, scale) {
   ctx.save(); ctx.translate(x,y); ctx.rotate(angle+Math.PI/2);
   if (flash>0){ctx.shadowBlur=20;ctx.shadowColor="#ff4444";}
   else if (isPlayer){ctx.shadowBlur=10;ctx.shadowColor="rgba(255,200,60,0.5)";}
-  ctx.scale(isPlayer?1.15:1.0, isPlayer?1.15:1.0);
+  const _sc=(isPlayer?1.15:1.0)*(scale||1);
+  ctx.scale(_sc, _sc);
   const body=flash>0?"#ff7766":(tint||(isPlayer?"#8B9960":"#6A4A4A"));
   const wing=flash>0?"#ff5544":(tint?tint+"bb":(isPlayer?"#798A52":"#5A3A3A"));
   ctx.fillStyle="rgba(0,0,0,0.18)"; ctx.beginPath(); ctx.ellipse(2,3,22,5.5,0,0,Math.PI*2); ctx.fill();
@@ -344,15 +365,23 @@ const wingmanCostFor = n => 100 + n * 35; // steeper curve (v4.1) so the reserve
 // ── GAME-FEEL HELPERS (v4.1) ──
 function addShake(mag){ if (game) game.shake = Math.min(game.shake + mag, 18); }
 function addRing(x, y, big){ if (game) game.rings.push({ x, y, r: big?9:5, life: big?24:15, maxLife: big?24:15, big }); }
-// Centralised kill scoring: combo streak drives a score multiplier + a rising popup.
-function killScore(base, x, y){
+// Centralised kill scoring: combo streak drives a score multiplier + a rising
+// popup. Tougher enemy types (aces, gunships, bosses) award more and drop gold.
+function killScore(base, e){
   const s = game; if (!s) return;
   s.combo++; s.comboTimer = 150;
   if (s.combo > s.bestCombo) s.bestCombo = s.combo;
   const mult = Math.min(1 + Math.floor((s.combo - 1) / 4), 5);   // ×1 at 1-4, ×2 at 5-8 … capped ×5
-  const pts = base * mult;
+  const pts = Math.round(base * (e.points || 1) * mult);
   s.score += pts; s.kills++;
-  s.popups.push({ x, y, vy:-0.65, life:54, maxLife:54, text:"+"+pts, mult });
+  s.popups.push({ x:e.x, y:e.y, vy:-0.65, life:54, maxLife:54, text:"+"+pts, mult });
+  if (e.drop) {  // scatter collectable gold coins
+    const n = Math.max(1, Math.round(e.drop / 8));
+    for (let i=0;i<n;i++){
+      const a=Math.random()*Math.PI*2, sp=0.6+Math.random()*1.6;
+      s.pickups.push({ x:e.x, y:e.y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, amt:Math.round(e.drop/n), life:520, spin:Math.random()*Math.PI });
+    }
+  }
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -420,6 +449,7 @@ function sfxWaveClear(){ tone(523,0.12,"triangle",0.2); setTimeout(()=>tone(784,
 function sfxSave()     { tone(300,0.1,"square",0.22,600); setTimeout(()=>tone(660,0.22,"triangle",0.22),90); }
 function sfxGameOver() { tone(400,0.5,"sawtooth",0.3,70); }
 function sfxClick()    { tone(600,0.06,"square",0.16); }
+function sfxCoin()     { tone(1050,0.05,"triangle",0.16); setTimeout(()=>tone(1550,0.07,"triangle",0.16),45); }
 function updateLaserHum() {
   if (!laserGainNode || !actx) return;
   const target = (laserWant && !muted) ? 0.14 : 0;
@@ -472,6 +502,8 @@ function initState() {
     camX:W/2, camY:H/2, laserActive:false, saveFlash:0,
     // ── game-feel state (v4.1) ──
     shake:0, hurtFlash:0, combo:0, comboTimer:0, bestCombo:0, popups:[], rings:[],
+    // ── content state (v4.2) ──
+    pickups:[],
   };
 }
 
@@ -732,9 +764,9 @@ function loop() {
     const lx2 = p.x+Math.cos(p.angle)*540, ly2 = p.y+Math.sin(p.angle)*540;
     s.enemies.forEach(e => {
       if (!e.alive) return;
-      if (ptLineDist(e.x, e.y, p.x, p.y, lx2, ly2) < 22) {
+      if (ptLineDist(e.x, e.y, p.x, p.y, lx2, ly2) < 22*(e.scale||1)) {
         e.hp -= 0.20; e.flash = Math.max(e.flash, 4);
-        if (e.hp <= 0) { e.alive=false; boom(s.particles,e.x,e.y,true); killScore(150,e.x,e.y); }
+        if (e.hp <= 0) { e.alive=false; boom(s.particles,e.x,e.y,true); killScore(150,e); }
       }
     });
   } else { s.laserActive = false; }
@@ -833,9 +865,9 @@ function loop() {
       const lx2=w.x+Math.cos(sa)*540, ly2=w.y+Math.sin(sa)*540;
       s.enemies.forEach(e => {
         if (!e.alive) return;
-        if (ptLineDist(e.x,e.y,w.x,w.y,lx2,ly2) < 22) {
+        if (ptLineDist(e.x,e.y,w.x,w.y,lx2,ly2) < 22*(e.scale||1)) {
           e.hp -= 0.20; e.flash = Math.max(e.flash, 4);
-          if (e.hp <= 0) { e.alive=false; boom(s.particles,e.x,e.y,true); killScore(150,e.x,e.y); }
+          if (e.hp <= 0) { e.alive=false; boom(s.particles,e.x,e.y,true); killScore(150,e); }
         }
       });
     }
@@ -860,9 +892,9 @@ function loop() {
     if (r.life<=0) return false;
     for (const e of s.enemies) {
       if (!e.alive) continue;
-      if (dist(r,e)<32) {
+      if (dist(r,e)<32*(e.scale||1)) {
         boom(s.particles,r.x,r.y,true);
-        s.enemies.forEach(o=>{if(!o.alive)return;const dd=dist(r,{x:o.x,y:o.y});if(dd<88){o.hp-=Math.ceil(2.5*(1-dd/88));o.flash=10;if(o.hp<=0){o.alive=false;boom(s.particles,o.x,o.y,true);killScore(120,o.x,o.y);}}});
+        s.enemies.forEach(o=>{if(!o.alive)return;const dd=dist(r,{x:o.x,y:o.y});if(dd<88){o.hp-=Math.ceil(2.5*(1-dd/88));o.flash=10;if(o.hp<=0){o.alive=false;boom(s.particles,o.x,o.y,true);killScore(120,o);}}});
         return false;
       }
     }
@@ -885,7 +917,16 @@ function loop() {
       const aa=ang2(e,p), diff=Math.abs(norm(aa-e.angle));
       if (diff<(e.aim||.22)&&d<(e.range||340)) {
         e.shootTimer=e.fdly+Math.random()*e.fdly;
-        for(let b=0;b<3;b++){setTimeout(()=>{if(game!==s||!e.alive)return;const bvx=Math.cos(e.angle)*7.2+e.vx,bvy=Math.sin(e.angle)*7.2+e.vy;s.enemyBullets.push({x:e.x+Math.cos(e.angle)*22+bvx,y:e.y+Math.sin(e.angle)*22+bvy,sx:e.x+Math.cos(e.angle)*22,sy:e.y+Math.sin(e.angle)*22,vx:bvx,vy:bvy,life:48});},b*85);}
+        if ((e.shots||1) > 1) {
+          // gunship: one heavy spread volley
+          const shots=e.shots, spr=e.spread||0.16;
+          for(let k=0;k<shots;k++){
+            const a=e.angle+(k-(shots-1)/2)*spr, bvx=Math.cos(a)*6.8+e.vx, bvy=Math.sin(a)*6.8+e.vy;
+            s.enemyBullets.push({x:e.x+Math.cos(a)*22,y:e.y+Math.sin(a)*22,sx:e.x+Math.cos(a)*22,sy:e.y+Math.sin(a)*22,vx:bvx,vy:bvy,life:54});
+          }
+        } else {
+          for(let b=0;b<3;b++){setTimeout(()=>{if(game!==s||!e.alive)return;const bvx=Math.cos(e.angle)*7.2+e.vx,bvy=Math.sin(e.angle)*7.2+e.vy;s.enemyBullets.push({x:e.x+Math.cos(e.angle)*22+bvx,y:e.y+Math.sin(e.angle)*22+bvy,sx:e.x+Math.cos(e.angle)*22,sy:e.y+Math.sin(e.angle)*22,vx:bvx,vy:bvy,life:48});},b*85);}
+        }
       } else { e.shootTimer=12; }
     }
     if (e.flash>0) e.flash--;
@@ -901,7 +942,7 @@ function loop() {
   s.playerBullets=s.playerBullets.filter(b=>{
     for (const e of s.enemies){
       if(!e.alive)continue;
-      if(dist(b,e)<20){e.hp--;e.flash=10;if(e.hp<=0){e.alive=false;boom(s.particles,e.x,e.y,true);killScore(100,e.x,e.y);}else boom(s.particles,b.x,b.y,false);return false;}
+      if(dist(b,e)<20*(e.scale||1)){e.hp--;e.flash=10;if(e.hp<=0){e.alive=false;boom(s.particles,e.x,e.y,true);killScore(100,e);}else boom(s.particles,b.x,b.y,false);return false;}
     }return true;
   });
 
@@ -926,6 +967,23 @@ function loop() {
   if(s.comboTimer>0){s.comboTimer--; if(s.comboTimer===0) s.combo=0;}
   s.shake = s.shake>0.1 ? s.shake*0.86 : 0;
   s.hurtFlash = s.hurtFlash>0.01 ? s.hurtFlash*0.90 : 0;
+
+  // ── GOLD PICKUPS (v4.2): magnet toward the player, collect on contact ──
+  s.pickups.forEach(pk=>{
+    pk.spin += 0.2;
+    const dxp=p.x-pk.x, dyp=p.y-pk.y, dp=Math.hypot(dxp,dyp);
+    if (dp < 130) { pk.vx += (dxp/dp)*0.55; pk.vy += (dyp/dp)*0.55; }  // magnetic pull
+    pk.vx*=0.92; pk.vy*=0.92; pk.x+=pk.vx; pk.y+=pk.vy; pk.life--;
+  });
+  s.pickups = s.pickups.filter(pk=>{
+    if (dist(pk,p) < 22) {
+      s.gold += pk.amt;
+      s.popups.push({x:pk.x,y:pk.y,vy:-0.7,life:46,maxLife:46,text:"+"+pk.amt+"g",mult:1,gold:true});
+      sfxCoin();
+      return false;
+    }
+    return pk.life>0;
+  });
 
   // ── WAVE CHECK ──
   const alive=s.enemies.filter(e=>e.alive);
@@ -1033,6 +1091,18 @@ function loop() {
     ctx.globalAlpha=1;
   });
 
+  // ── GOLD PICKUPS (v4.2) ──
+  s.pickups.forEach(pk=>{
+    const px=wx(pk), py=wy(pk), blink=pk.life<90 && Math.floor(pk.life/6)%2===0;
+    if (blink) return; // flash out when about to expire
+    const wob=Math.abs(Math.cos(pk.spin)); // spinning-coin squash
+    ctx.save(); ctx.globalAlpha=0.96;
+    ctx.shadowBlur=8; ctx.shadowColor="#FFD700";
+    ctx.fillStyle="#FFCC22"; ctx.beginPath(); ctx.ellipse(px,py,3+wob*3.2,5.2,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#FFF0A0"; ctx.beginPath(); ctx.ellipse(px-0.6,py-0.8,1.2+wob*1.4,2.4,0,0,Math.PI*2); ctx.fill();
+    ctx.shadowBlur=0; ctx.restore();
+  });
+
   // ── ENEMY BULLETS ──
   s.enemyBullets.forEach(b=>{
     ctx.save(); ctx.strokeStyle="rgba(255,80,60,0.92)"; ctx.lineWidth=2.2; ctx.lineCap="round";
@@ -1061,10 +1131,11 @@ function loop() {
   // ── ENEMIES ──
   s.enemies.forEach(e=>{
     if(!e.alive)return;
-    drawPlane(ctx,wx(e),wy(e),e.angle,false,e.flash,null);
+    drawPlane(ctx,wx(e),wy(e),e.angle,false,e.flash,e.tint,e.scale);
     if(e.hp<e.maxHp){
-      ctx.fillStyle="rgba(0,0,0,0.55)"; ctx.fillRect(wx(e)-16,wy(e)-30,32,5);
-      ctx.fillStyle="#ff3333"; ctx.fillRect(wx(e)-16,wy(e)-30,32*(e.hp/e.maxHp),5);
+      const bw=32*(e.scale||1), by=wy(e)-30*(e.scale||1);
+      ctx.fillStyle="rgba(0,0,0,0.55)"; ctx.fillRect(wx(e)-bw/2,by,bw,5);
+      ctx.fillStyle=e.type==="gunship"?"#ff8844":e.type==="ace"?"#ff5566":"#ff3333"; ctx.fillRect(wx(e)-bw/2,by,bw*(e.hp/e.maxHp),5);
     }
   });
 
@@ -1095,8 +1166,8 @@ function loop() {
   s.popups.forEach(pp=>{
     const a=Math.min(1,pp.life/22);
     ctx.globalAlpha=a; ctx.textAlign="center";
-    ctx.font=`bold ${pp.mult>1?15:12}px 'Courier New'`;
-    ctx.fillStyle=pp.mult>=3?"#FF66FF":pp.mult>=2?"#FFD700":"#FFF0A0";
+    ctx.font=`bold ${pp.gold?13:pp.mult>1?15:12}px 'Courier New'`;
+    ctx.fillStyle=pp.gold?"#FFCC33":pp.mult>=3?"#FF66FF":pp.mult>=2?"#FFD700":"#FFF0A0";
     ctx.shadowBlur=4; ctx.shadowColor="#000";
     ctx.fillText(pp.text,wx(pp),wy(pp));
     ctx.shadowBlur=0; ctx.textAlign="left"; ctx.globalAlpha=1;
@@ -1145,11 +1216,12 @@ function loop() {
 
   // Kills/Score
   ctx.fillStyle="rgba(0,0,0,0.58)";
-  ctx.beginPath(); ctx.roundRect(W-182,8,170,74,6); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(W-182,8,170,92,6); ctx.fill();
   ctx.font="bold 13px 'Courier New'";
   ctx.fillStyle="#FFD700"; ctx.fillText(`SCORE  ${s.score}`,W-174,28);
   ctx.fillStyle="#aaddff"; ctx.fillText(`WAVE   ${s.wave}`,W-174,46);
   ctx.fillStyle="#ffaaaa"; ctx.fillText(`BOGEYS ${alive.length}`,W-174,64);
+  ctx.fillStyle="#FFCC33"; ctx.fillText(`GOLD   ${s.gold}g`,W-174,82);
 
   // Combo streak (v4.1)
   if (s.combo >= 3) {
@@ -1187,9 +1259,9 @@ function loop() {
   // Mute indicator
   if (muted) {
     ctx.fillStyle="rgba(0,0,0,0.55)";
-    ctx.beginPath(); ctx.roundRect(W-182,86,84,24,5); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(W-182,106,84,24,5); ctx.fill();
     ctx.fillStyle="#FF8888"; ctx.font="bold 11px 'Courier New'";
-    ctx.fillText("🔇 MUTED",W-174,103);
+    ctx.fillText("🔇 MUTED",W-174,123);
   }
 
   // Wave clear flash
@@ -1286,6 +1358,7 @@ showScreen("title");
   v3.1 (2026-07-11): Active wingmen capped at 3; extra purchases go to a reserve pool that auto-deploys when a frontline wingman is consumed.
   v3.2 (2026-07-11): Wingman cost now scales: 100g + 25g per prior purchase.
   v4.0 (2026-07-11): Ported from React JSX artifact to a single-file standalone HTML game (no build step, no server, no assets — runs by double-clicking). React shell (useState screen machine, upgradeInfo snapshot, finalScore, four JSX screens, refs/callbacks) replaced with a showScreen() div toggler, a top-level `game` object, and a renderShop() that reads game state directly. Fixed a latent crash: PRICES (weapon 120 / heal 60 / wingmanWeapons 150) was referenced but never defined in the source. Dropped the Google Fonts dependency for true offline use (system monospace stack). Added: high-score persistence via localStorage; WebAudio-synthesized sound (guns, laser hum, explosions, rockets, hits, wave-clear, wingman-save, game-over) with an M-key mute toggle; late-game difficulty rebalance (from wave 7 bogeys grow in count, HP, speed, evasion, and fire rate — waves 1–6 unchanged).
-  v4.1 (2026-07-11): Built an autonomous bot-pilot playtest harness (p51_playtest.mjs) — 3 runs reached wave ~17 with ZERO deaths and a banked reserve of 10+ wingmen, confirming the late game was trivially easy. Response: deadlier late waves (more bogeys, wider/longer firing envelope via per-enemy aim+range, faster fire) and a steeper wingman cost curve (100+35n, was +25n) so the reserve life-bank stays scarce and hull management matters; waves 1–6 remain identical to v3.0. Game-feel juice: screen shake on explosions/hits (world layer only, HUD steady), muzzle flash, red hurt vignette on damage, shockwave rings on big kills, and a combo system — a kill streak drives a score multiplier (×1/×2/×3…) shown in the HUD with rising +score popups. Kill scoring centralised through killScore().
+  v4.1 (2026-07-11): Built an autonomous bot-pilot playtest harness (p51_playtest.mjs) — 3 runs reached wave ~17 with ZERO deaths and a banked reserve of 10+ wingmen, confirming the late game was trivially easy. Response: deadlier late waves (more bogeys, wider/longer firing envelope via per-enemy aim+range, faster fire) and a steeper wingman cost curve (100+35n, was +25n) so the reserve life-bank stays scarce and hull management matters; waves 1–6 remain identical to v3.0. Game-feel juice: screen shake on explosions/hits (world layer only, HUD steady), muzzle flash, red hurt vignette on damage, shockwave rings on big kills, and a combo system — a kill streak drives a score multiplier (×1..×5 MAX) shown in the HUD with rising +score popups. Kill scoring centralised through killScore().
+  v4.2 (2026-07-11): Enemy rogues' gallery — grunts (baseline) now mix with ACES (fast, evasive, tighter aim, dark-red, from wave 4) and GUNSHIPS (slow, 3× HP, oversized, fire a heavy 5-round spread volley, grey, from wave 6). Elite share scales with wave; hit radii scale with enemy size for fairness; tougher types award more score. Collectable GOLD COINS drop from elites, magnetically home toward the player, and add spendable gold mid-wave (shown live in the HUD and banked into the shop) — rewards aggressive hunting. New coin pickup sound; combo multiplier capped at ×5.
 -->
 </html>
