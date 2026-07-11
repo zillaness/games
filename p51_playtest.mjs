@@ -14,9 +14,10 @@ import { createServer } from 'http';
 import { readFileSync } from 'fs';
 const { chromium } = pw;
 
-const FILE = process.argv[2] || '/home/user/games/p51_dogfight_v4.5.html';
+const FILE = process.argv[2] || '/home/user/games/p51_dogfight_v4.6.html';
 const RUN_SECONDS = Number(process.argv[3] || 70);
 const RUNS = Number(process.argv[4] || 3);
+const DIFFICULTY = process.argv[5] || null; // 'rookie' | 'veteran' | 'ace' (v4.6+)
 const html = readFileSync(FILE.startsWith('/') ? FILE : '/home/user/games/' + FILE, 'utf8');
 
 const server = createServer((_, res) => { res.writeHead(200, {'Content-Type':'text/html'}); res.end(html); });
@@ -87,6 +88,7 @@ for (let run=0; run<RUNS; run++){
   page.on('pageerror', e=>perr.push(e.message));
   await page.goto(url, { waitUntil:'load' });
   await page.addScriptTag({ content: BOT_SRC });
+  if (DIFFICULTY) { const sel = await page.$(`#diffsel button[data-diff=${DIFFICULTY}]`); if (sel) await sel.click(); }
   await page.click('#btn-start');
 
   const deadline = Date.now() + RUN_SECONDS*1000;
@@ -106,7 +108,7 @@ await browser.close();
 server.close();
 
 // ── report ──
-console.log(`\n=== P-51 PLAYTEST — ${FILE.split('/').pop()} — ${RUNS} runs × ${RUN_SECONDS}s ===\n`);
+console.log(`\n=== P-51 PLAYTEST — ${FILE.split('/').pop()} — ${RUNS} runs × ${RUN_SECONDS}s${DIFFICULTY?` — ${DIFFICULTY.toUpperCase()}`:''} ===\n`);
 for(const s of summaries){
   console.log(`RUN ${s.run}: ${s.gameOver?'💀 SHOT DOWN':'⏱ survived'} at wave ${s.reachedWave} | score ${s.score} | wpn L${s.wpn} | wings ${s.wings}(+${s.reserve}) | endHp ${s.endHp}%${s.errors.length?' | ERRORS:'+s.errors.join(';'):''}`);
   const rows = s.log.slice(-8);
