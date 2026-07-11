@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <!--
-  file: p51_dogfight_v4.6.html
-  version: 4.6
+  file: p51_dogfight_v4.7.html
+  version: 4.7
   author: Sam
   created: 2026-05-15
   last_updated: 2026-07-11
-  description: Single-file WWII P-51 dogfight. Mouse/touch flight, 7 stacking weapon tiers, gold ARMAMENTS SHOP, wingmen, an enemy rogues' gallery, gold pickups, HEAVY BOMBER boss battles, collectable powerups, a top-5 leaderboard, and pilot rank medals. Standalone vanilla HTML with WebAudio sound and game-feel juice. v4.6 adds selectable difficulty modes — ROOKIE / VETERAN / ACE — that scale enemy speed, numbers, fire rate, damage, and shop economy.
+  description: Single-file WWII P-51 dogfight. Mouse/touch flight, 7 stacking weapon tiers, gold ARMAMENTS SHOP, wingmen, an enemy rogues' gallery, gold pickups, two boss types, collectable powerups, difficulty modes, a top-5 leaderboard, and pilot rank medals. Standalone vanilla HTML with WebAudio sound and game-feel juice. v4.7 adds a second boss — the fast ACE INTERCEPTOR that alternates with the bomber — and a SHIELD powerup.
   ai_update: Update last_updated to today and increment version. Rename file to match (p51_dogfight_vX.Y.html). Append a changelog comment entry at the bottom of this file (before </html>).
 -->
 <html lang="en">
@@ -137,7 +137,7 @@
     <div><b>Combos</b> CHAIN KILLS FOR ×SCORE</div>
     <div><b>Elites</b> ACES &amp; GUNSHIPS DROP GOLD</div>
     <div><b>Wave 5+</b> HEAVY BOMBER BOSS BATTLES</div>
-    <div><b>Powerups</b> 💥 SMART BOMB &nbsp; ⚡ OVERDRIVE</div>
+    <div><b>Powerups</b> 💥 BOMB &nbsp; ⚡ OVERDRIVE &nbsp; 🛡 SHIELD</div>
   </div>
   <div class="best"><span class="lbl">BEST SCORE&nbsp;&nbsp;</span><span id="title-best">0</span></div>
   <div class="title-board" id="title-board"></div>
@@ -274,19 +274,27 @@ function spawnEnemy(wave, px, py, forceType) {
   };
 }
 
-// ── BOSS (v4.3): a heavy bomber that anchors every 5th wave ──────────────────
+// ── BOSSES (v4.3 bomber / v4.7 interceptor): anchor every 5th wave, alternating ──
 function makeBoss(wave, px, py) {
   const ang = Math.random()*Math.PI*2, r = 430;
-  const hp = 60 + wave*8;
-  return {
+  const variant = (wave % 10 === 0) ? "interceptor" : "bomber";  // 10,20…=interceptor; 5,15…=bomber
+  const base = {
     x: px+Math.cos(ang)*r, y: py+Math.sin(ang)*r,
     angle: Math.random()*Math.PI*2, vx:0, vy:0,
-    hp, maxHp: hp,
-    spd: 0.95, turn: 0.011, fdly: 68, aim: 0.6, range: 540,
-    type:"boss", boss:true, scale:2.6, tint:"#3E4A42", points:6, drop:110, shots:1, spread:0,
-    shootTimer: 60, burstTimer: 150 + Math.floor(Math.random()*90),
+    type:"boss", boss:true, variant, points:6, shots:1, spread:0,
     alive:true, flash:0, id: uid++,
   };
+  if (variant === "interceptor") {
+    const hp = 42 + wave*6;
+    return { ...base, hp, maxHp:hp,
+      spd: 2.35*diff.spd, turn: 0.032, fdly: Math.round(40*diff.fire), aim: 0.5, range: 520,
+      scale: 1.75, tint:"#2A1420", drop:100, strafeTimer: 90 };
+  }
+  const hp = 60 + wave*8;   // bomber
+  return { ...base, hp, maxHp:hp,
+    spd: 0.95, turn: 0.011, fdly: 68, aim: 0.6, range: 540,
+    scale: 2.6, tint:"#3E4A42", drop:110,
+    shootTimer: 60, burstTimer: 150 + Math.floor(Math.random()*90) };
 }
 
 // Populate a wave: boss + escorts every 5th wave, otherwise a normal swarm.
@@ -426,6 +434,36 @@ function drawBoss(ctx, x, y, angle, e) {
   ctx.restore();
 }
 
+// ── DRAW INTERCEPTOR (v4.7): a large hostile crimson fighter ──────────────────
+function drawInterceptor(ctx, x, y, angle, e) {
+  ctx.save(); ctx.translate(x,y); ctx.rotate(angle+Math.PI/2);
+  const flash = e.flash>0;
+  ctx.shadowBlur = flash?24:16; ctx.shadowColor = flash?"#ff6666":"#8a1030";
+  const body = flash?"#a04050":"#2A1420", wing = flash?"#902838":"#3A1A28", edge="#C01840";
+  ctx.shadowBlur=0; ctx.fillStyle="rgba(0,0,0,0.22)";
+  ctx.beginPath(); ctx.ellipse(3,4,30,7,0,0,Math.PI*2); ctx.fill();
+  // swept wings
+  ctx.fillStyle=wing;
+  ctx.beginPath(); ctx.moveTo(0,-6); ctx.lineTo(-30,15); ctx.lineTo(-23,21); ctx.lineTo(0,7); ctx.lineTo(23,21); ctx.lineTo(30,15); ctx.closePath(); ctx.fill();
+  // fuselage
+  ctx.fillStyle=body; ctx.beginPath(); ctx.ellipse(0,0,7,30,0,0,Math.PI*2); ctx.fill();
+  // crimson leading edges
+  ctx.strokeStyle=edge; ctx.lineWidth=2; ctx.lineCap="round";
+  ctx.beginPath(); ctx.moveTo(-28,15); ctx.lineTo(0,-6); ctx.lineTo(28,15); ctx.stroke();
+  // cockpit
+  ctx.fillStyle="rgba(230,70,90,0.85)"; ctx.beginPath(); ctx.ellipse(0,-8,4,8,0,0,Math.PI*2); ctx.fill();
+  // spinner + prop
+  const pa=(Date.now()*.04)%(Math.PI*2);
+  ctx.strokeStyle="rgba(15,15,15,0.85)"; ctx.lineWidth=2.5; ctx.lineCap="round";
+  ctx.beginPath(); ctx.moveTo(Math.cos(pa)*-16,-30); ctx.lineTo(Math.cos(pa)*16,-30); ctx.stroke();
+  ctx.fillStyle="#CC1030"; ctx.shadowBlur=8; ctx.shadowColor="#FF0030";
+  ctx.beginPath(); ctx.arc(0,-30,4,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0;
+  // twin exhaust glow
+  ctx.fillStyle="#FF3050"; ctx.shadowBlur=10; ctx.shadowColor="#FF0040";
+  ctx.beginPath(); ctx.arc(-5,28,2.5,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(5,28,2.5,0,Math.PI*2); ctx.fill();
+  ctx.shadowBlur=0; ctx.restore();
+}
+
 // ── DRAW ROCKET ───────────────────────────────────────────────────────────────
 function drawRocket(ctx, rx, ry, angle, homing) {
   ctx.save(); ctx.translate(rx,ry); ctx.rotate(angle+Math.PI/2);
@@ -480,15 +518,16 @@ function killScore(base, e){
     }
   }
   if (e.boss) {  // boss-death spectacle
-    s.bossDown = 150; addShake(16);
+    s.bossDown = 150; s.bossDownName = e.variant==="interceptor" ? "INTERCEPTOR DOWN!" : "BOMBER DESTROYED!"; addShake(16);
     for (let i=0;i<6;i++) addRing(e.x+(Math.random()-.5)*80, e.y+(Math.random()-.5)*80, true);
     for (let i=0;i<6;i++) boom(s.particles, e.x+(Math.random()-.5)*70, e.y+(Math.random()-.5)*70, true);
     sfxSave();
   }
-  // ── POWERUP DROPS (v4.5): bosses always, gunships occasionally ──
-  if (e.boss) dropPower(s, e.x, e.y, Math.random()<0.5 ? "overdrive" : "bomb");
-  else if (e.type==="gunship" && Math.random()<0.12) dropPower(s, e.x, e.y, Math.random()<0.5 ? "overdrive" : "bomb");
+  // ── POWERUP DROPS (v4.5/v4.7): bosses always, gunships occasionally ──
+  if (e.boss) dropPower(s, e.x, e.y, randPower());
+  else if (e.type==="gunship" && Math.random()<0.12) dropPower(s, e.x, e.y, randPower());
 }
+function randPower(){ return ["bomb","overdrive","shield"][Math.floor(Math.random()*3)]; }
 
 // ── POWERUPS (v4.5) ──────────────────────────────────────────────────────────
 function dropPower(s, x, y, kind) {
@@ -668,8 +707,8 @@ function initState() {
     shake:0, hurtFlash:0, combo:0, comboTimer:0, bestCombo:0, popups:[], rings:[],
     // ── content state (v4.2 / v4.3) ──
     pickups:[], bossDown:0,
-    // ── powerups (v4.5) ──
-    overdrive:0, bombFlash:0,
+    // ── powerups (v4.5 / v4.7) ──
+    overdrive:0, bombFlash:0, shieldTime:0, bossDownName:"",
   };
 }
 
@@ -1110,6 +1149,26 @@ function loop() {
     if (!e.alive) return;
 
     // ── BOSS AI (v4.3): hover at range, aimed spread volleys + periodic radial bursts ──
+    if (e.type === "boss" && e.variant === "interceptor") {
+      // ── ACE INTERCEPTOR: aggressive chase + rapid aimed twin bursts ──
+      const ta = ang2(e,p), da = norm(ta - e.angle);
+      e.angle += clamp(da, -e.turn, e.turn);
+      const d = dist(e,p), thr = d < 120 ? 0.3 : 1.0;
+      e.vx += Math.cos(e.angle)*0.16*thr; e.vy += Math.sin(e.angle)*0.16*thr;
+      const ies=Math.hypot(e.vx,e.vy); if(ies>e.spd){e.vx=e.vx/ies*e.spd;e.vy=e.vy/ies*e.spd;}
+      e.vx*=.985; e.vy*=.985; e.x+=e.vx; e.y+=e.vy;
+      e.shootTimer--;
+      if (e.shootTimer<=0 && Math.abs(norm(ta-e.angle))<0.4 && d<e.range) {
+        e.shootTimer = e.fdly;
+        for (const off of [-6,6]) {
+          const ox=Math.cos(e.angle+Math.PI/2)*off, oy=Math.sin(e.angle+Math.PI/2)*off;
+          const bvx=Math.cos(e.angle)*7.6+e.vx, bvy=Math.sin(e.angle)*7.6+e.vy;
+          s.enemyBullets.push({x:e.x+ox,y:e.y+oy,sx:e.x+ox,sy:e.y+oy,vx:bvx,vy:bvy,life:60});
+        }
+      }
+      if (e.flash>0) e.flash--;
+      return;
+    }
     if (e.type === "boss") {
       const d = dist(e,p);
       const ta = ang2(e,p), da = norm(ta - e.angle);
@@ -1183,7 +1242,13 @@ function loop() {
   });
 
   // Enemy bullets vs player
-  if (p.inv<=0){
+  if (s.shieldTime > 0) {
+    // shield absorbs everything — pop any bullet that touches, no damage
+    s.enemyBullets=s.enemyBullets.filter(b=>{
+      if(dist(b,p)<26){ boom(s.particles,b.x,b.y,false); return false; } return true;
+    });
+    if (p.inv>0) p.inv--;
+  } else if (p.inv<=0){
     s.enemyBullets=s.enemyBullets.filter(b=>{
       if(dist(b,p)<18){p.hp-=Math.round(10*diff.dmg);p.inv=50;boom(s.particles,b.x,b.y,false);sfxHit();s.hurtFlash=1;addShake(4);return false;}return true;
     });
@@ -1219,6 +1284,9 @@ function loop() {
       } else if (pk.power === "overdrive") {
         s.overdrive = 480; sfxPower();
         s.popups.push({x:pk.x,y:pk.y,vy:-0.7,life:64,maxLife:64,text:"OVERDRIVE!",mult:3});
+      } else if (pk.power === "shield") {
+        s.shieldTime = 420; sfxPower();
+        s.popups.push({x:pk.x,y:pk.y,vy:-0.7,life:64,maxLife:64,text:"SHIELD UP!",mult:3});
       } else {
         s.gold += pk.amt;
         s.popups.push({x:pk.x,y:pk.y,vy:-0.7,life:46,maxLife:46,text:"+"+pk.amt+"g",mult:1,gold:true});
@@ -1229,6 +1297,7 @@ function loop() {
     return pk.life>0;
   });
   if (s.overdrive > 0) s.overdrive--;
+  if (s.shieldTime > 0) s.shieldTime--;
   s.bombFlash = s.bombFlash>0.02 ? s.bombFlash*0.85 : 0;
 
   // ── WAVE CHECK ──
@@ -1331,15 +1400,15 @@ function loop() {
     if (blink) return; // flash out when about to expire
     if (pk.power) {
       // powerup capsule — pulsing glowing badge with an icon
-      const isBomb = pk.power==="bomb";
-      const col = isBomb ? "#FF5544" : "#33DDFF";
+      const col = pk.power==="bomb" ? "#FF5544" : pk.power==="shield" ? "#48D8FF" : "#33DDFF";
+      const icon = pk.power==="bomb" ? "💥" : pk.power==="shield" ? "🛡️" : "⚡";
       const pulse = 12 + 5*Math.sin(pk.spin);
       ctx.save();
       ctx.shadowBlur=pulse; ctx.shadowColor=col;
       ctx.fillStyle="rgba(10,14,26,0.9)"; ctx.strokeStyle=col; ctx.lineWidth=2;
       ctx.beginPath(); ctx.arc(px,py,11,0,Math.PI*2); ctx.fill(); ctx.stroke();
       ctx.shadowBlur=0; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.font="13px sans-serif";
-      ctx.fillText(isBomb?"💥":"⚡", px, py+1);
+      ctx.fillText(icon, px, py+1);
       ctx.textAlign="left"; ctx.textBaseline="alphabetic"; ctx.restore();
     } else {
       const wob=Math.abs(Math.cos(pk.spin)); // spinning-coin squash
@@ -1379,7 +1448,7 @@ function loop() {
   // ── ENEMIES ──
   s.enemies.forEach(e=>{
     if(!e.alive)return;
-    if(e.type==="boss"){ drawBoss(ctx,wx(e),wy(e),e.angle,e); return; }
+    if(e.type==="boss"){ (e.variant==="interceptor"?drawInterceptor:drawBoss)(ctx,wx(e),wy(e),e.angle,e); return; }
     drawPlane(ctx,wx(e),wy(e),e.angle,false,e.flash,e.tint,e.scale);
     if(e.hp<e.maxHp){
       const bw=32*(e.scale||1), by=wy(e)-30*(e.scale||1);
@@ -1410,6 +1479,20 @@ function loop() {
 
   // ── PLAYER ──
   if(p.inv<=0||Math.floor(frame/4)%2===0) drawPlane(ctx,wx(p),wy(p),p.angle,true,0,null);
+
+  // ── SHIELD BUBBLE (v4.7) ──
+  if (s.shieldTime > 0) {
+    const fade = Math.min(1, s.shieldTime/48);           // fade out in the last ~0.8s
+    const pulse = 25 + 2.5*Math.sin(frame*0.35);
+    ctx.save();
+    ctx.globalAlpha = fade * (0.5 + 0.25*Math.sin(frame*0.35));
+    ctx.strokeStyle = "#48D8FF"; ctx.lineWidth = 2.5;
+    ctx.shadowBlur = 14; ctx.shadowColor = "#48D8FF";
+    ctx.beginPath(); ctx.arc(wx(p), wy(p), pulse, 0, Math.PI*2); ctx.stroke();
+    ctx.globalAlpha = fade * 0.12; ctx.fillStyle = "#48D8FF";
+    ctx.beginPath(); ctx.arc(wx(p), wy(p), pulse, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
 
   // ── SCORE POPUPS (v4.1) ──
   s.popups.forEach(pp=>{
@@ -1471,15 +1554,18 @@ function loop() {
   ctx.fillStyle="#FFD700"; ctx.font="bold 11px 'Courier New'";
   ctx.fillText(WEAPONS[s.weaponLevel].tag, 18, 28);
 
-  // Overdrive timer (v4.5)
-  if (s.overdrive > 0) {
-    const f = s.overdrive/480;
-    ctx.fillStyle="rgba(0,0,0,0.55)"; ctx.beginPath(); ctx.roundRect(12,44,168,20,4); ctx.fill();
-    ctx.fillStyle="#0a2a33"; ctx.fillRect(14,46,164,16);
-    ctx.fillStyle="#33DDFF"; ctx.shadowBlur=8; ctx.shadowColor="#00FFFF"; ctx.fillRect(14,46,164*f,16); ctx.shadowBlur=0;
-    ctx.fillStyle="#04181d"; ctx.font="bold 11px 'Courier New'"; ctx.textAlign="center";
-    ctx.fillText("⚡ OVERDRIVE", 96, 59); ctx.textAlign="left";
-  }
+  // Active powerup timers (v4.5/v4.7) — stack under the weapon badge
+  let powY = 44;
+  const powBar = (frac, fill, glow, label, textCol) => {
+    ctx.fillStyle="rgba(0,0,0,0.55)"; ctx.beginPath(); ctx.roundRect(12,powY,168,20,4); ctx.fill();
+    ctx.fillStyle="#0a2a33"; ctx.fillRect(14,powY+2,164,16);
+    ctx.fillStyle=fill; ctx.shadowBlur=8; ctx.shadowColor=glow; ctx.fillRect(14,powY+2,164*frac,16); ctx.shadowBlur=0;
+    ctx.fillStyle=textCol; ctx.font="bold 11px 'Courier New'"; ctx.textAlign="center";
+    ctx.fillText(label, 96, powY+15); ctx.textAlign="left";
+    powY += 24;
+  };
+  if (s.overdrive > 0) powBar(s.overdrive/480, "#33DDFF", "#00FFFF", "⚡ OVERDRIVE", "#04181d");
+  if (s.shieldTime > 0) powBar(s.shieldTime/420, "#48D8FF", "#48D8FF", "🛡 SHIELD", "#04181d");
 
   // Kills/Score
   ctx.fillStyle="rgba(0,0,0,0.58)";
@@ -1539,7 +1625,7 @@ function loop() {
     const bw=284, bx=W/2-bw/2, by=H-64;
     ctx.fillStyle="rgba(0,0,0,0.62)"; ctx.beginPath(); ctx.roundRect(bx-8,by-18,bw+16,34,6); ctx.fill();
     ctx.fillStyle="#FF5544"; ctx.font="bold 10px 'Courier New'"; ctx.textAlign="center";
-    ctx.fillText("⚠  HEAVY BOMBER  ⚠", W/2, by-5);
+    ctx.fillText(boss.variant==="interceptor" ? "⚠  ACE INTERCEPTOR  ⚠" : "⚠  HEAVY BOMBER  ⚠", W/2, by-5);
     ctx.fillStyle="#3a0a0a"; ctx.fillRect(bx,by,bw,10);
     const bf=Math.max(0,boss.hp/boss.maxHp);
     ctx.fillStyle="#FF2A2A"; ctx.shadowBlur=8; ctx.shadowColor="#FF0000"; ctx.fillRect(bx,by,bw*bf,10); ctx.shadowBlur=0;
@@ -1553,7 +1639,7 @@ function loop() {
     ctx.globalAlpha = fade;
     ctx.fillStyle = "#FFD700"; ctx.font = "bold 30px 'Courier New'"; ctx.textAlign = "center";
     ctx.shadowBlur = 12; ctx.shadowColor = "#FF8800";
-    ctx.fillText("BOMBER DESTROYED!", W/2, H/2-40);
+    ctx.fillText(s.bossDownName || "BOMBER DESTROYED!", W/2, H/2-40);
     ctx.shadowBlur = 0; ctx.textAlign = "left"; ctx.globalAlpha = 1;
   }
 
@@ -1670,6 +1756,7 @@ showScreen("title");
   v4.3 (2026-07-11): HEAVY BOMBER boss battles. Every 5th wave (5, 10, 15…) spawns a giant four-engine bomber plus a small escort instead of the usual swarm. The boss hovers at range, tracks the player with aimed 5-round spread volleys, and periodically unleashes a 14-round radial burst (with a screen-shake tell). It has scaled HP (60 + wave×8), a dedicated on-screen health bar, a gold off-screen locator arrow, and a big gold coin payout. Killing it triggers a multi-explosion, heavy screen shake, and a BOMBER DESTROYED! banner. New spawnWave() helper centralises normal-vs-boss wave population; custom drawBoss() renders the bomber (wide wing, four spinning-prop nacelles, twin tail, hostile red markings).
   v4.4 (2026-07-11): Hall of Fame — a persistent top-5 local leaderboard (localStorage) shown on the title screen and, with your run highlighted, on the game-over screen. Each run is graded into a pilot rank with a medal: Rookie (🎗️) -> Wingman (🥉) -> Fighter Pilot (🥈) -> Ace (🥇) -> Legend of the Skies (🏆). Game-over now reports your rank on the machine (or NEW HIGH SCORE) alongside the medal and board.
   v4.5 (2026-07-11): Collectable powerups. Bosses always drop one and gunships occasionally do; they magnet in like coins. SMART BOMB (💥) wipes all enemy fire and vaporises every on-screen fighter (heavy boss damage) with a white flash + shake. OVERDRIVE (⚡) doubles the player's fire rate for 8 seconds, shown as a draining HUD bar. New power/bomb sounds. Powerups render as pulsing glowing capsules; combo/score, coins, and leaderboard all interoperate with them.
-  v4.6 (2026-07-11): Selectable difficulty modes chosen on the title screen (remembered via localStorage). ROOKIE — fewer, slower, weaker bogeys, 60% incoming damage, +30% gold, and a 120g head start. VETERAN — the standard v4.5 balance. ACE — 15% more bogeys, faster and more accurate fire, 140% incoming damage, 90% gold. Multipliers apply to enemy speed/count/fire-rate and player damage taken plus the shop economy; the active mode shows in the HUD and each leaderboard entry is tagged with the difficulty it was earned on.
+  v4.6 (2026-07-11): Selectable difficulty modes chosen on the title screen (remembered via localStorage). ROOKIE — fewer, slower, weaker bogeys, 60% incoming damage, +30% gold, and a 120g head start. VETERAN — the standard v4.5 balance. ACE — 15% more bogeys, faster and more accurate fire, 140% incoming damage, 90% gold. Multipliers apply to enemy speed/count/fire-rate and player damage taken plus the shop economy; the active mode shows in the HUD and each leaderboard entry is tagged with the difficulty it was earned on. (Bot-verified: ACE roughly doubles damage-taken vs Veteran.)
+  v4.7 (2026-07-11): Combat variety. Second boss — the ACE INTERCEPTOR (a large crimson fighter) now alternates with the bomber: bombers anchor waves 5/15/25…, interceptors 10/20/30…. The interceptor is fast and aggressive, chasing the player and strafing with rapid aimed twin bursts (contrasting the bomber's stationary bullet-hell); its own draw, health-bar label, and DOWN banner. New SHIELD powerup (🛡) — a ~7s invulnerability bubble that pops incoming fire harmlessly; joins Smart Bomb and Overdrive in the drop pool. Stacked powerup HUD timers.
 -->
 </html>
