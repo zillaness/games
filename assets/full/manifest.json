@@ -1,0 +1,100 @@
+{
+  "enemy_camo": [
+    {
+      "file": "/home/user/games/assets/full/enemy_camo.png",
+      "w": 996,
+      "h": 849
+    }
+  ],
+  "player": [
+    {
+      "file": "/home/user/games/assets/full/player_0.png",
+      "w": 415,
+      "h": 418
+    },
+    {
+      "file": "/home/user/games/assets/full/player_1.png",
+      "w": 349,
+      "h": 384
+    },
+    {
+      "file": "/home/user/games/assets/full/player_2.png",
+      "w": 339,
+      "h": 431
+    },
+    {
+      "file": "/home/user/games/assets/full/player_3.png",
+      "w": 337,
+      "h": 394
+    },
+    {
+      "file": "/home/user/games/assets/full/player_4.png",
+      "w": 340,
+      "h": 422
+    }
+  ],
+  "explosion": [
+    {
+      "file": "/home/user/games/assets/full/explosion_0.png",
+      "w": 129,
+      "h": 135
+    },
+    {
+      "file": "/home/user/games/assets/full/explosion_1.png",
+      "w": 222,
+      "h": 224
+    },
+    {
+      "file": "/home/user/games/assets/full/explosion_2.png",
+      "w": 342,
+      "h": 333
+    },
+    {
+      "file": "/home/user/games/assets/full/explosion_3.png",
+      "w": 375,
+      "h": 376
+    },
+    {
+      "file": "/home/user/games/assets/full/explosion_4.png",
+      "w": 393,
+      "h": 366
+    },
+    {
+      "file": "/home/user/games/assets/full/explosion_5.png",
+      "w": 380,
+      "h": 360
+    },
+    {
+      "file": "/home/user/games/assets/full/explosion_6.png",
+      "w": 363,
+      "h": 330
+    },
+    {
+      "file": "/home/user/games/assets/full/explosion_7.png",
+      "w": 48,
+      "h": 53
+    }
+  ],
+  "cloud": [
+    {
+      "file": "/home/user/games/assets/full/cloud_0.png",
+      "w": 455,
+      "h": 346
+    },
+    {
+      "file": "/home/user/games/assets/full/cloud_1.png",
+      "w": 686,
+      "h": 240
+    },
+    {
+      "file": "/home/user/games/assets/full/cloud_2.png",
+      "w": 402,
+      "h": 216
+    },
+    {
+      "file": "/home/user/games/assets/full/cloud_3.png",
+      "w": 840,
+      "h": 346
+    }
+  ]
+}
