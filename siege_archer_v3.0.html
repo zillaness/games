@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<!--
+  file: siege_archer_v3.0.html
+  version: 3.0
+  author: Sam
+  created: 2026-05-15
+  last_updated: 2026-07-11
+  description: Archery tower defense — drag-and-release bow, 5 ammo types, 4 purchasable auto-defenses, 3 lanes, boss ogres. Ported from React JSX to a single-file standalone HTML game (no build step, no server, no assets — runs by double-clicking). Strict feature parity with the v2.0 JSX.
+  ai_update: Update last_updated to today and increment version. Rename file to match (siege_archer_vX.Y.html). Append a changelog comment entry at the bottom of this file (before </html>).
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Siege Archer</title>
+<style>
+  :root{ --serif:Georgia,'Times New Roman',serif; --mono:'Courier New',ui-monospace,monospace; }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    background:#060309; color:#D4B870; overflow:hidden; user-select:none; -webkit-user-select:none;
+    font-family:var(--serif);
+    display:flex; align-items:center; justify-content:center; min-height:100vh;
+  }
+  .screen{display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center}
+  .hidden{display:none!important}
+  canvas#game{ border-radius:6px; box-shadow:0 0 55px rgba(0,0,0,.9); cursor:crosshair; max-width:99vw; height:auto; display:block; touch-action:none; }
+
+  /* ── TITLE ── */
+  #screen-title{max-width:640px; padding:24px}
+  .eyebrow{font-size:10px; letter-spacing:8px; color:#4A3010; margin-bottom:10px; font-family:var(--mono)}
+  h1.logo{font-size:62px; margin:0 0 6px; line-height:1.05;
+    background:linear-gradient(180deg,#FFE066,#906008); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:#E0B040}
+  .sublogo{font-size:11px; letter-spacing:6px; color:#4A3010; margin-bottom:20px; font-family:var(--mono)}
+  .intro{color:#6A5028; font-size:15px; margin-bottom:18px; line-height:1.8}
+  .cardgrid{display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-bottom:14px; text-align:left}
+  .panel{background:rgba(8,5,2,0.94); border:1px solid rgba(200,160,60,0.2); border-radius:6px}
+  .icard{padding:10px 12px}
+  .icard .row{display:flex; align-items:center; gap:8px; margin-bottom:4px}
+  .icard .badge{width:24px; height:24px; border-radius:50%; background:rgba(80,60,20,0.4); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:bold; flex-shrink:0}
+  .icard .nm{font-size:12px; font-weight:700}
+  .icard .cost{font-size:9px; color:#4A3010; font-family:var(--mono)}
+  .icard .desc{font-size:10px; color:#4A3818}
+  .sechead{margin-bottom:10px; color:#7A6030; font-size:13px; font-weight:700}
+  .keys{padding:10px 18px; margin-bottom:22px; text-align:left; font-size:12px; color:#5A4020; line-height:2.0}
+  .btn{border:none; cursor:pointer; font-family:var(--serif)}
+  .btn-primary{background:linear-gradient(135deg,#4A3008,#A87018); color:#FFF0C0; border:1px solid #A87018; border-radius:4px; padding:14px 60px; font-size:18px; letter-spacing:0.1em; box-shadow:0 4px 24px rgba(168,112,24,0.4)}
+  .btn-primary:hover{filter:brightness(1.1)}
+
+  /* ── PLAYING ── */
+  #screen-play{display:flex; flex-direction:column; gap:7px; align-items:center}
+  #controls{padding:8px 12px; display:flex; gap:5px; align-items:center; max-width:99vw; flex-wrap:wrap}
+  .tabgroup{display:flex; gap:0; margin-right:6px}
+  .tab{border:1px solid rgba(200,160,60,0.2); padding:7px 14px; cursor:pointer; font-size:11px; font-family:var(--serif); letter-spacing:0.05em; background:transparent; color:#6A5018}
+  .tab.fire{border-radius:4px 0 0 4px}
+  .tab.build{border-radius:0 4px 4px 0; border-color:rgba(60,140,80,0.3); color:#4A8040}
+  .tab.fire.on{background:rgba(200,160,60,0.2); color:#FFD700}
+  .tab.build.on{background:rgba(40,120,60,0.3); color:#88FF88}
+  .vsep{width:1px; background:rgba(200,160,60,0.15); align-self:stretch; margin:0 3px}
+  .ctl-btn{border-radius:5px; padding:7px 10px; cursor:pointer; font-family:var(--serif); transition:all .15s; background:rgba(255,255,255,0.03)}
+  .ctl-btn .t1{font-size:11px; font-weight:700; text-align:center}
+  .ctl-btn.dbtn .t1{font-size:10px}
+  .ctl-btn .t2{font-size:9px; text-align:center; font-family:var(--mono); margin-top:2px}
+  .ctl-btn.cant{opacity:.35; cursor:not-allowed}
+  .ctl-btn.cancel{background:rgba(100,20,20,0.4); color:#FF6644; border:1px solid rgba(200,60,60,0.3); border-radius:4px; padding:7px 14px; font-size:11px}
+  .goldbox{text-align:center; padding:0 8px}
+  .goldbox .g{font-size:20px; color:#FFD700; font-weight:700; font-family:var(--serif)}
+  .goldbox .l{font-size:8px; color:#4A3010; font-family:var(--mono)}
+
+  /* ── GAME OVER ── */
+  #screen-over{position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.80); z-index:10}
+  .over-inner{text-align:center; color:#D4B870; padding:32px}
+  .over-emoji{font-size:68px; margin-bottom:8px}
+  h2.over-title{font-size:52px; margin:0 0 8px; color:#FF4444; letter-spacing:0.08em}
+  .over-sub{color:#7A5028; font-size:17px; margin-bottom:6px; font-style:italic}
+  .over-score{color:#FFD700; font-size:22px; margin-bottom:30px}
+  .over-btns{display:flex; gap:12px; justify-content:center}
+  .btn-again{background:linear-gradient(135deg,#4A3008,#A87018); color:#FFF0C0; border:1px solid #A87018; border-radius:4px; padding:12px 38px; font-size:16px; letter-spacing:0.1em}
+  .btn-menu{background:transparent; color:#5A3A14; border:1px solid #3A2008; border-radius:4px; padding:12px 28px; font-size:15px}
+  .btn-again:hover,.btn-menu:hover{filter:brightness(1.15)}
+</style>
+</head>
+<body>
+
+<!-- ── TITLE ── -->
+<div id="screen-title" class="screen">
+  <div class="eyebrow">TOWER DEFENSE</div>
+  <h1 class="logo">SIEGE ARCHER</h1>
+  <div class="sublogo">DEFEND THE FORT</div>
+  <p class="intro">Drag from anywhere inside the castle to draw the bowstring — the courtyard gives you full room to pull back. Release to fire at incoming waves.</p>
+  <div class="cardgrid" id="title-ammo"></div>
+  <div class="sechead">AUTO-DEFENSES (place on battlefield for gold)</div>
+  <div class="cardgrid" id="title-def"></div>
+  <div class="panel keys">Keys 1-5 to switch ammo type &nbsp;|&nbsp; Click BUILD tab to place auto-defenses on the battlefield</div>
+  <button class="btn btn-primary" id="btn-start">DEFEND THE FORT</button>
+</div>
+
+<!-- ── PLAYING ── -->
+<div id="screen-play" class="screen hidden">
+  <canvas id="game" width="900" height="480"></canvas>
+  <div class="panel" id="controls"></div>
+</div>
+
+<!-- ── GAME OVER ── -->
+<div id="screen-over" class="screen hidden">
+  <div class="over-inner">
+    <div class="over-emoji">🏰</div>
+    <h2 class="over-title">FORT FALLEN</h2>
+    <p class="over-sub">The walls have been breached.</p>
+    <p class="over-score">SCORE: <span id="over-score">0</span> · WAVE <span id="over-wave">1</span></p>
+    <div class="over-btns">
+      <button class="btn btn-again" id="btn-again">TRY AGAIN</button>
+      <button class="btn btn-menu" id="btn-menu">MENU</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ════════════════════════════════════════════════════════════════════════════
+//  SIEGE ARCHER — vanilla single-file engine
+//  Ported verbatim from siege_archer_v2.0.jsx. Only the React shell was rewritten:
+//  useState screen machine -> showScreen() div toggler; useRefs -> plain vars;
+//  the JSX bottom control bar -> a renderControls() DOM builder reading game state.
+// ════════════════════════════════════════════════════════════════════════════
+
+const CW = 900, CH = 480;
+const BOW_X = 210, BOW_Y = 252, MAX_PULL = 125;
+const CASTLE_EDGE = 78;   // exterior wall right edge
+const CASTLE_INNER = 210; // interior wall / bow position
+const LANES = [168, 268, 362];
+const DEF_MIN_X = 90, DEF_MAX_X = 520; // placeable zone
+
+const AMMO = {
+  standard: { name:"Arrow",  color:"#EDD890", glow:"#FFE880", dmg:30, spd:17, cost:0,  pierce:2,                   desc:"Fast. Pierces 2 targets." },
+  fire:     { name:"Flame",  color:"#FF6C18", glow:"#FF8830", dmg:22, spd:13, cost:4,  dot:9, dotTicks:80,          desc:"Burns over time, 3 seconds." },
+  ice:      { name:"Frost",  color:"#7AECFF", glow:"#40CCFF", dmg:18, spd:12, cost:5,  slow:0.40, slowTicks:130,    desc:"Slows 60% for 2 seconds." },
+  bomb:     { name:"Bomb",   color:"#FF5500", glow:"#FF8800", dmg:55, spd:10, cost:10, aoe:92,                     desc:"Explosive AOE, 90px radius." },
+  multi:    { name:"Triple", color:"#FFD700", glow:"#FFEE80", dmg:22, spd:14, cost:7,  spread:3,                   desc:"Fan of 3 arrows." },
+};
+const AKEYS = Object.keys(AMMO);
+
+const ENEMIES = {
+  grunt:  { name:"Grunt",  hp:80,  spd:0.90, w:22, h:32, reward:6,  col:"#8B4040", hi:"#CC7070", armor:0 },
+  scout:  { name:"Scout",  hp:45,  spd:2.00, w:18, h:26, reward:9,  col:"#408040", hi:"#70CC70", armor:0 },
+  knight: { name:"Knight", hp:240, spd:0.60, w:28, h:38, reward:20, col:"#405090", hi:"#6080CC", armor:0.28 },
+  shaman: { name:"Shaman", hp:65,  spd:1.10, w:20, h:30, reward:12, col:"#884488", hi:"#BB66BB", armor:0 },
+  ogre:   { name:"OGRE",   hp:720, spd:0.38, w:44, h:56, reward:55, col:"#664422", hi:"#AA8844", armor:0.15, boss:true },
+};
+
+const DEFENSES = {
+  ballista: { name:"Ballista",      cost:60, dmg:55, range:360, rate:105, r:16, color:"#8B5A2B", hi:"#CC8844", proj:"bolt",  desc:"Fires heavy bolts, massive damage" },
+  guard:    { name:"Tower Guard",   cost:40, dmg:22, range:260, rate:58,  r:13, color:"#226644", hi:"#44BB88", proj:"arrow", desc:"Auto-fires arrows steadily" },
+  spikes:   { name:"Spike Trap",    cost:25, dmg:13, range:35,  rate:18,  r:15, color:"#556677", hi:"#8899AA", proj:"aoe",   desc:"Damages all enemies walking over it" },
+  cauldron: { name:"Fire Cauldron", cost:45, dmg:6,  range:80,  rate:26,  r:15, color:"#AA4400", hi:"#FF7722", proj:"fire",  desc:"Burns all nearby enemies with fire DOT", dot:true },
+};
+const DKEYS = Object.keys(DEFENSES);
+
+function buildWave(wn) {
+  const pool = wn <= 1 ? ["grunt","grunt","scout"]
+             : wn <= 3 ? ["grunt","scout","knight","grunt"]
+             : Object.keys(ENEMIES).filter(k => k !== "ogre");
+  const q = [];
+  const n = 4 + wn * 2;
+  for (let i = 0; i < n; i++) {
+    const t = pool[Math.floor(Math.random() * pool.length)];
+    q.push({ type:t, lane:Math.floor(Math.random()*3), delay: i * 70 + Math.random()*18 });
+  }
+  if (wn > 0 && wn % 4 === 0) q.push({ type:"ogre", lane:1, delay: n * 75 });
+  return q;
+}
+
+let uid = 0;
+const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+// ── BACKGROUND ────────────────────────────────────────────────────────────────
+function drawBackground(ctx, stars) {
+  const sky = ctx.createLinearGradient(0, 0, 0, CH);
+  sky.addColorStop(0, "#080414"); sky.addColorStop(0.5, "#150a26");
+  sky.addColorStop(0.72, "#2a1008"); sky.addColorStop(1, "#180804");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, CW, CH);
+
+  stars.forEach(s => {
+    if (s.x < CASTLE_INNER) return;
+    ctx.globalAlpha = 0.4 + Math.sin(Date.now() * 0.001 * s.tw) * 0.3;
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // Moon
+  ctx.fillStyle = "rgba(255,245,190,0.92)"; ctx.shadowBlur = 35; ctx.shadowColor = "rgba(255,240,160,0.5)";
+  ctx.beginPath(); ctx.arc(CW - 140, 58, 28, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = "#080414"; ctx.shadowBlur = 0;
+  ctx.beginPath(); ctx.arc(CW - 127, 52, 24, 0, Math.PI*2); ctx.fill();
+
+  // Far hills (only past castle interior)
+  const hx = CASTLE_INNER;
+  ctx.fillStyle = "#0f0820";
+  ctx.beginPath(); ctx.moveTo(CW, CH); ctx.lineTo(CW, 165);
+  ctx.bezierCurveTo(CW-80, 142, CW-200, 185, CW-320, 160);
+  ctx.bezierCurveTo(CW-430, 140, CW-520, 195, CW-610, 168);
+  ctx.bezierCurveTo(CW-680, 148, CW-730, 180, hx, 188);
+  ctx.lineTo(hx, CH); ctx.closePath(); ctx.fill();
+
+  // Ground
+  ctx.fillStyle = "#180c04"; ctx.fillRect(CASTLE_INNER, 395, CW - CASTLE_INNER, CH - 395);
+
+  // Dirt path / lane area
+  const pathG = ctx.createLinearGradient(0, 140, 0, 400);
+  pathG.addColorStop(0, "transparent"); pathG.addColorStop(0.4, "rgba(55,32,10,0.55)"); pathG.addColorStop(1, "transparent");
+  ctx.fillStyle = pathG; ctx.fillRect(CASTLE_INNER, 140, CW - CASTLE_INNER, 260);
+
+  // Lane tracks
+  LANES.forEach(ly => {
+    ctx.fillStyle = "rgba(65,38,12,0.30)"; ctx.fillRect(CASTLE_INNER, ly-15, CW-CASTLE_INNER, 30);
+    ctx.strokeStyle = "rgba(90,55,15,0.18)"; ctx.lineWidth = 1; ctx.setLineDash([8,14]);
+    ctx.beginPath(); ctx.moveTo(CASTLE_INNER, ly); ctx.lineTo(CW, ly); ctx.stroke();
+    ctx.setLineDash([]);
+  });
+}
+
+// ── CASTLE (wall + interior courtyard) ────────────────────────────────────────
+function drawCastle(ctx, hp) {
+  const cig = ctx.createLinearGradient(CASTLE_EDGE, 0, CASTLE_INNER, 0);
+  cig.addColorStop(0, "#1e1c28"); cig.addColorStop(1, "#232038");
+  ctx.fillStyle = cig; ctx.fillRect(CASTLE_EDGE, 0, CASTLE_INNER - CASTLE_EDGE, CH);
+  ctx.strokeStyle = "rgba(0,0,0,0.22)"; ctx.lineWidth = 1;
+  for (let fy = 28; fy < CH; fy += 26) {
+    const off = (Math.floor(fy/26) % 2) * 18;
+    ctx.beginPath(); ctx.moveTo(CASTLE_EDGE, fy); ctx.lineTo(CASTLE_INNER, fy); ctx.stroke();
+    for (let fx = CASTLE_EDGE + off; fx < CASTLE_INNER; fx += 36) {
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy + 26); ctx.stroke();
+    }
+  }
+  [140, 260, 360].forEach(ty => {
+    ctx.fillStyle = "#FF8820"; ctx.shadowBlur = 14; ctx.shadowColor = "#FF6600";
+    ctx.beginPath(); ctx.arc(CASTLE_INNER - 14, ty, 5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#FFCC60"; ctx.beginPath(); ctx.arc(CASTLE_INNER - 14, ty - 3, 3, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "rgba(255,120,20,0.08)";
+    ctx.beginPath(); ctx.arc(CASTLE_INNER - 14, ty, 35, 0, Math.PI*2); ctx.fill();
+  });
+
+  const wallG = ctx.createLinearGradient(0, 0, CASTLE_EDGE, 0);
+  wallG.addColorStop(0, "#181820"); wallG.addColorStop(1, "#24222e");
+  ctx.fillStyle = wallG; ctx.fillRect(0, 0, CASTLE_EDGE, CH);
+  ctx.strokeStyle = "rgba(0,0,0,0.4)"; ctx.lineWidth = 1;
+  for (let by = 0; by < CH; by += 26) { ctx.beginPath(); ctx.moveTo(0, by); ctx.lineTo(CASTLE_EDGE, by); ctx.stroke(); }
+  for (let by = 0; by < CH; by += 26) {
+    const off = (Math.floor(by/26) % 2) * 18;
+    for (let bx = off - 5; bx < CASTLE_EDGE; bx += 36) { ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by + 26); ctx.stroke(); }
+  }
+  for (let bm = 0; bm < CASTLE_EDGE; bm += 16) { ctx.fillStyle = "#1a1824"; ctx.fillRect(bm, 0, 10, 20); }
+
+  const hpPct = Math.max(0, hp / 100);
+  ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(2, 8, 12, CH - 16);
+  if (hpPct < 0.25) { ctx.shadowBlur = 10; ctx.shadowColor = "#FF0000"; }
+  ctx.fillStyle = hpPct > 0.5 ? "#44FF44" : hpPct > 0.25 ? "#FFAA00" : "#FF2222";
+  ctx.fillRect(2, 8 + (1 - hpPct) * (CH - 16), 12, hpPct * (CH - 16));
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(200,200,200,0.18)"; ctx.lineWidth = 1; ctx.strokeRect(2, 8, 12, CH - 16);
+
+  LANES.forEach(ly => {
+    ctx.fillStyle = "#0a0810";
+    ctx.beginPath(); ctx.moveTo(CASTLE_EDGE-6, ly-5); ctx.lineTo(CASTLE_EDGE, ly-14); ctx.lineTo(CASTLE_EDGE, ly+14); ctx.lineTo(CASTLE_EDGE-6, ly+5); ctx.closePath(); ctx.fill();
+  });
+
+  if (hpPct < 0.75) {
+    const cr = (1 - hpPct) * 0.8;
+    ctx.strokeStyle = `rgba(0,0,0,${cr})`; ctx.lineWidth = 1.5;
+    if (cr > 0.25) {
+      ctx.beginPath(); ctx.moveTo(18, 95); ctx.lineTo(36, 148); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(52, 205); ctx.lineTo(28, 252); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(12, 318); ctx.lineTo(48, 356); ctx.stroke();
+    }
+  }
+  ctx.fillStyle = "rgba(180,160,120,0.3)"; ctx.font = "bold 8px monospace"; ctx.textAlign = "center";
+  ctx.fillText("FORT", 39, CH - 6); ctx.textAlign = "left";
+}
+
+// ── BOW ──────────────────────────────────────────────────────────────────────
+function drawBow(ctx, pulling, px, py, ammoKey) {
+  const A = AMMO[ammoKey];
+  ctx.strokeStyle = "#7A5820"; ctx.lineWidth = 5.5; ctx.lineCap = "round";
+  ctx.shadowBlur = 8; ctx.shadowColor = "rgba(100,65,15,0.45)";
+  ctx.beginPath(); ctx.moveTo(BOW_X, BOW_Y-58); ctx.bezierCurveTo(BOW_X+20, BOW_Y-36, BOW_X+20, BOW_Y-14, BOW_X, BOW_Y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(BOW_X, BOW_Y+58); ctx.bezierCurveTo(BOW_X+20, BOW_Y+36, BOW_X+20, BOW_Y+14, BOW_X, BOW_Y); ctx.stroke();
+  ctx.shadowBlur = 0;
+  const sx = pulling ? px : BOW_X+18, sy = pulling ? py : BOW_Y;
+  ctx.strokeStyle = pulling ? "#D8C060" : "#B8A050"; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(BOW_X, BOW_Y-58); ctx.lineTo(sx, sy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(BOW_X, BOW_Y+58); ctx.lineTo(sx, sy); ctx.stroke();
+  if (pulling) {
+    const ang = Math.atan2(sy - BOW_Y, sx - BOW_X);
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang + Math.PI);
+    ctx.shadowBlur = 12; ctx.shadowColor = A.glow;
+    ctx.strokeStyle = A.color; ctx.lineWidth = 2.8; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(52, 0); ctx.stroke();
+    ctx.fillStyle = A.color;
+    ctx.beginPath(); ctx.moveTo(57, 0); ctx.lineTo(49, -4); ctx.lineTo(49, 4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(200,60,60,0.65)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-18, -9); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-18, 9); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.restore();
+    const dd = Math.hypot(sx-BOW_X, sy-BOW_Y), pct = dd / MAX_PULL;
+    ctx.globalAlpha = 0.38;
+    ctx.strokeStyle = pct>0.8 ? "#FF3333" : pct>0.5 ? "#FFAA00" : "#44FF88"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(BOW_X, BOW_Y, MAX_PULL, 0, Math.PI*2*pct); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawTrajectory(ctx, vx, vy, ammoKey) {
+  const A = AMMO[ammoKey];
+  ctx.save(); ctx.setLineDash([3, 8]); ctx.strokeStyle = A.color; ctx.lineWidth = 1.4; ctx.globalAlpha = 0.42;
+  ctx.shadowBlur = 4; ctx.shadowColor = A.glow;
+  ctx.beginPath(); ctx.moveTo(BOW_X, BOW_Y);
+  let x = BOW_X, y = BOW_Y, dvx = vx, dvy = vy;
+  for (let i = 0; i < 55; i++) { x += dvx; y += dvy; dvy += 0.18; ctx.lineTo(x, y); if (x > CW || y > CH+20 || x < 0) break; }
+  ctx.stroke(); ctx.restore();
+}
+
+function drawArrowProj(ctx, a) {
+  const A = AMMO[a.type];
+  ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(Math.atan2(a.vy, a.vx));
+  ctx.shadowBlur = 10; ctx.shadowColor = A.glow;
+  ctx.strokeStyle = A.color; ctx.lineWidth = 2.6; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(8, 0); ctx.stroke();
+  ctx.fillStyle = A.color;
+  ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(5, -3.5); ctx.lineTo(5, 3.5); ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0; ctx.restore();
+}
+
+// ── ENEMY ─────────────────────────────────────────────────────────────────────
+function drawEnemy(ctx, e) {
+  if (e.hp <= 0) return;
+  const E = ENEMIES[e.type];
+  if (e.effects.iceSlowTicks > 0) {
+    ctx.globalAlpha = 0.32; ctx.fillStyle = "#88DDFF"; ctx.shadowBlur = 14; ctx.shadowColor = "#44AAFF";
+    ctx.beginPath(); ctx.ellipse(e.x, e.y, e.w+10, e.h+10, 0, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  }
+  if (e.effects.dotTicks > 0) {
+    ctx.globalAlpha = 0.35; ctx.fillStyle = "#FF5020"; ctx.shadowBlur = 12; ctx.shadowColor = "#FF3000";
+    ctx.beginPath(); ctx.ellipse(e.x, e.y, e.w+8, e.h+8, 0, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  }
+  const bodyCol = e.flash > 0 ? "#fff" : e.effects.iceSlowTicks > 0 ? "#99CCFF" : E.col;
+  ctx.fillStyle = bodyCol;
+  ctx.shadowBlur = E.boss ? 10 : e.flash > 0 ? 14 : 3;
+  ctx.shadowColor = e.flash > 0 ? "#FFFFFF" : E.boss ? "#FF5500" : E.hi;
+  const wp = Date.now() * 0.007 * Math.abs(e.spd);
+  const l1 = Math.sin(wp) * 11, l2 = Math.sin(wp + Math.PI) * 11;
+  ctx.fillRect(e.x-e.w/2, e.y-e.h*0.55, e.w, e.h*0.65);
+  const hr = E.boss ? 11 : 7.5;
+  ctx.beginPath(); ctx.arc(e.x, e.y-e.h*0.55-hr, hr, 0, Math.PI*2); ctx.fill();
+  ctx.lineWidth = E.boss ? 5.5 : 3.2; ctx.strokeStyle = bodyCol; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(e.x-e.w*0.2, e.y+e.h*0.09); ctx.lineTo(e.x-e.w*0.2+l1*0.45, e.y+e.h*0.38); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(e.x+e.w*0.2, e.y+e.h*0.09); ctx.lineTo(e.x+e.w*0.2+l2*0.45, e.y+e.h*0.38); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(e.x-e.w*0.46, e.y-e.h*0.28); ctx.lineTo(e.x-e.w*0.46-l1*0.3, e.y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(e.x+e.w*0.46, e.y-e.h*0.28); ctx.lineTo(e.x+e.w*0.46-l2*0.3, e.y); ctx.stroke();
+  if (e.type === "knight") { ctx.fillStyle = "rgba(130,165,215,0.28)"; ctx.fillRect(e.x-e.w/2+2, e.y-e.h*0.52, e.w-4, e.h*0.5); }
+  if (E.boss) {
+    ctx.fillStyle = "#FFD700"; ctx.shadowBlur = 12; ctx.shadowColor = "#FFD700";
+    for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(e.x+i*9, e.y-e.h*0.55-hr-1); ctx.lineTo(e.x+i*9+4, e.y-e.h*0.55-hr-13); ctx.lineTo(e.x+i*9+8, e.y-e.h*0.55-hr-1); ctx.fill(); }
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#FFD700"; ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
+    ctx.fillText("OGRE", e.x, e.y-e.h*0.55-hr-20); ctx.textAlign = "left";
+  }
+  ctx.shadowBlur = 0;
+  const bw = Math.max(e.w+4, 32), bby = e.y-e.h*0.55-hr*2-14;
+  ctx.fillStyle = "rgba(0,0,0,0.7)"; ctx.fillRect(e.x-bw/2, bby, bw, 5);
+  const hp2 = e.hp / e.maxHp;
+  ctx.fillStyle = hp2>0.5 ? "#44EE44" : hp2>0.25 ? "#FFAA00" : "#FF1E1E";
+  ctx.fillRect(e.x-bw/2, bby, bw*hp2, 5);
+}
+
+// ── DEFENSE STRUCTURES ────────────────────────────────────────────────────────
+function drawDefenseStructure(ctx, def, ghost) {
+  const DT = DEFENSES[def.type];
+  ctx.globalAlpha = ghost ? 0.5 : 1;
+  ctx.shadowBlur = ghost ? 0 : (def.fireFlash > 0 ? 16 : 4);
+  ctx.shadowColor = DT.hi;
+
+  if (def.type === "ballista") {
+    ctx.fillStyle = "#5A3A10"; ctx.fillRect(def.x-12, def.y+8, 24, 7);
+    ctx.strokeStyle = "#AA7820"; ctx.lineWidth = 4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(def.x-20, def.y); ctx.lineTo(def.x+20, def.y); ctx.stroke();
+    ctx.strokeStyle = DT.color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(def.x-6, def.y+2); ctx.lineTo(def.x+22, def.y+4); ctx.stroke();
+    ctx.strokeStyle = "#DDD8A0"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(def.x-20, def.y); ctx.lineTo(def.x-6, def.y-9); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(def.x-20, def.y); ctx.lineTo(def.x-6, def.y+9); ctx.stroke();
+    ctx.strokeStyle = "#CC8844"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(def.x-5, def.y); ctx.lineTo(def.x+18, def.y); ctx.stroke();
+  } else if (def.type === "guard") {
+    ctx.fillStyle = "#1a3a28"; ctx.fillRect(def.x-8, def.y+8, 16, 8);
+    ctx.fillStyle = DT.color;
+    ctx.fillRect(def.x-7, def.y-6, 14, 16);
+    ctx.beginPath(); ctx.arc(def.x, def.y-12, 7, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#1a4a30"; ctx.beginPath(); ctx.arc(def.x, def.y-13, 7.5, Math.PI, 0); ctx.fill();
+    ctx.strokeStyle = "#8B6528"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(def.x+11, def.y-7, 10, -Math.PI*0.6, Math.PI*0.6); ctx.stroke();
+    ctx.strokeStyle = "#DDD8A0"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(def.x+11, def.y-17); ctx.lineTo(def.x+11, def.y+3); ctx.stroke();
+  } else if (def.type === "spikes") {
+    ctx.fillStyle = "#3a4a55"; ctx.fillRect(def.x-24, def.y+8, 48, 7);
+    ctx.fillStyle = DT.hi;
+    for (let si = -2; si <= 2; si++) {
+      ctx.beginPath(); ctx.moveTo(def.x+si*10-4, def.y+8); ctx.lineTo(def.x+si*10, def.y-11); ctx.lineTo(def.x+si*10+4, def.y+8); ctx.closePath(); ctx.fill();
+    }
+  } else if (def.type === "cauldron") {
+    ctx.strokeStyle = "#553300"; ctx.lineWidth = 3.5; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(def.x-10, def.y+14); ctx.lineTo(def.x-5, def.y+5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(def.x+10, def.y+14); ctx.lineTo(def.x+5, def.y+5); ctx.stroke();
+    ctx.fillStyle = DT.color;
+    ctx.beginPath(); ctx.moveTo(def.x-16, def.y-3); ctx.lineTo(def.x-11, def.y+7); ctx.lineTo(def.x+11, def.y+7); ctx.lineTo(def.x+16, def.y-3); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "#884400"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.ellipse(def.x, def.y-3, 16, 6, 0, 0, Math.PI*2); ctx.stroke();
+    if (!ghost) {
+      const ft = Date.now() * 0.005;
+      ctx.fillStyle = "#FF6600"; ctx.shadowBlur = 10; ctx.shadowColor = "#FF4400";
+      ctx.beginPath(); ctx.ellipse(def.x, def.y-8+Math.sin(ft)*2, 8, 7, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#FFAA00";
+      ctx.beginPath(); ctx.ellipse(def.x-4, def.y-11+Math.sin(ft+1)*2, 4, 5, 0, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(def.x+5, def.y-10+Math.sin(ft+2)*2, 3, 4, 0, 0, Math.PI*2); ctx.fill();
+    }
+  }
+
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = ghost ? 0.3 : 0.10;
+  ctx.fillStyle = DT.hi;
+  ctx.beginPath(); ctx.arc(def.x, def.y, DT.range, 0, Math.PI*2); ctx.fill();
+  ctx.globalAlpha = ghost ? 0.55 : 0.22;
+  ctx.strokeStyle = DT.hi; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(def.x, def.y, DT.range, 0, Math.PI*2); ctx.stroke();
+
+  if (!ghost && def.fireFlash > 0) {
+    ctx.globalAlpha = def.fireFlash / 12;
+    ctx.fillStyle = DT.hi; ctx.shadowBlur = 12; ctx.shadowColor = DT.hi;
+    ctx.beginPath(); ctx.arc(def.x, def.y, def.r+6, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  RUNTIME STATE + SCREEN MACHINE  (was React useState/useRef)
+// ════════════════════════════════════════════════════════════════════════════
+let game = null;           // was gs.current
+let rafId = null;
+let screen = "title";      // "title" | "playing" | "gameover"
+let ammo = "standard";     // was aRef.current
+let buildMode = false;     // was buildModeRef.current
+let buildType = "ballista"; // was buildTypeRef.current
+let tab = "ammo";          // was useState tab
+let mousePos = { x:-1, y:-1 };
+const stars = Array.from({ length: 90 }, () => ({
+  x: Math.random() * CW, y: Math.random() * 150,
+  r: Math.random() * 1.5 + 0.3, tw: Math.random() * 3 + 1,
+}));
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const el = id => document.getElementById(id);
+
+const SCREENS = { title:"screen-title", playing:"screen-play", gameover:"screen-over" };
+function showScreen(name) {
+  screen = name;
+  for (const k in SCREENS) el(SCREENS[k]).classList.add("hidden");
+  el(SCREENS[name]).classList.remove("hidden");
+}
+
+function initGame() {
+  uid = 0;
+  game = {
+    enemies:[], arrows:[], parts:[], defenses:[],
+    gold: 35, castleHp: 100, score: 0,
+    wave: 1, waveQ: buildWave(1), waveF: 0,
+    betweenWaves: false, betweenT: 0,
+    bow: { pulling:false, px:BOW_X, py:BOW_Y },
+    shake: 0,
+  };
+  ammo = "standard"; buildMode = false; buildType = "ballista"; tab = "ammo";
+  renderControls();
+}
+
+function start() {
+  initGame();
+  showScreen("playing");
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(loop);
+}
+
+// ── GAME LOGIC (ported verbatim from the JSX effect) ──
+function awardKill(s, enemy) {
+  const reward = Math.round(ENEMIES[enemy.type].reward * (1 + s.wave * 0.06));
+  s.gold += reward; s.score += reward * 10;
+  for (let i = 0; i < 14; i++) {
+    const ang = Math.random()*Math.PI*2, sp = Math.random()*3.5+0.5;
+    s.parts.push({ x:enemy.x, y:enemy.y, vx:Math.cos(ang)*sp, vy:Math.sin(ang)*sp-1.5, life:24, ml:24, r:Math.random()*4+1.5, col:ENEMIES[enemy.type].col });
+  }
+}
+
+function fireBow(s, mx, my) {
+  if (buildMode) return;
+  const dx = mx-BOW_X, dy = my-BOW_Y;
+  const pullDist = Math.hypot(dx, dy);
+  if (pullDist < 8) return;
+  const atype = ammo, A = AMMO[atype];
+  if (atype !== "standard" && s.gold < A.cost) return;
+  if (atype !== "standard") s.gold -= A.cost;
+  const clamped = Math.min(pullDist, MAX_PULL), power = clamped / MAX_PULL;
+  const angle = Math.atan2(dy/pullDist, dx/pullDist) + Math.PI;
+  const speed = A.spd * power;
+  if (A.spread) {
+    for (let si = -1; si <= 1; si++) {
+      const a2 = angle + si * 0.2;
+      s.arrows.push({ id:uid++, type:atype, x:BOW_X, y:BOW_Y, vx:Math.cos(a2)*speed, vy:Math.sin(a2)*speed, hits:0, maxHits:1 });
+    }
+  } else {
+    s.arrows.push({ id:uid++, type:atype, x:BOW_X, y:BOW_Y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed, hits:0, maxHits:A.pierce||1 });
+  }
+  for (let i=0; i<6; i++) s.parts.push({ x:BOW_X, y:BOW_Y, vx:(Math.random()-.5)*3.5, vy:(Math.random()-.5)*3.5, life:14, ml:14, r:2.2, col:A.color });
+}
+
+function placeDefense(s, cx, cy) {
+  const dtype = buildType, DT = DEFENSES[dtype];
+  if (s.gold < DT.cost) return;
+  if (cx < DEF_MIN_X || cx > DEF_MAX_X || cy < 115 || cy > 425) return;
+  for (const d of s.defenses) { if (Math.hypot(cx-d.x, cy-d.y) < 44) return; }
+  s.gold -= DT.cost;
+  s.defenses.push({ id:uid++, type:dtype, x:cx, y:cy, fireTimer:0, fireFlash:0, r:DT.r });
+}
+
+// ── INPUT (attached once) ──
+function evtToCanvas(clientX, clientY) {
+  const r = canvas.getBoundingClientRect(), sx = CW/r.width, sy = CH/r.height;
+  return { x:(clientX-r.left)*sx, y:(clientY-r.top)*sy };
+}
+const onDown = e => {
+  const p = evtToCanvas(e.clientX, e.clientY);
+  if (!buildMode) game.bow = { pulling:true, px:p.x, py:p.y };
+};
+const onMove = e => {
+  const p = evtToCanvas(e.clientX, e.clientY);
+  mousePos = { x:p.x, y:p.y };
+  const s = game;
+  if (s && s.bow.pulling && !buildMode) { s.bow.px = p.x; s.bow.py = p.y; }
+};
+const onUp = e => {
+  const p = evtToCanvas(e.clientX, e.clientY);
+  const s = game; if (!s) return;
+  if (buildMode) { placeDefense(s, p.x, p.y); }
+  else if (s.bow.pulling) { fireBow(s, p.x, p.y); s.bow.pulling = false; }
+};
+const onTS = e => { e.preventDefault(); onDown(e.touches[0]); };
+const onTM = e => { e.preventDefault(); onMove(e.touches[0]); };
+const onTE = e => { e.preventDefault(); onUp(e.changedTouches[0]); };
+const onKey = e => {
+  if (screen !== "playing") return;
+  const i = parseInt(e.key) - 1;
+  if (i >= 0 && i < AKEYS.length) { ammo = AKEYS[i]; buildMode = false; tab = "ammo"; renderControls(); }
+  if (e.key === "Escape" || e.key === "b" || e.key === "B") { buildMode = false; renderControls(); }
+};
+canvas.addEventListener("mousedown", onDown);
+canvas.addEventListener("mousemove", onMove);
+canvas.addEventListener("mouseup",   onUp);
+canvas.addEventListener("touchstart", onTS, { passive:false });
+canvas.addEventListener("touchmove",  onTM, { passive:false });
+canvas.addEventListener("touchend",   onTE, { passive:false });
+window.addEventListener("keydown", onKey);
+
+// ════════════════════════════════════════════════════════════════════════════
+//  MAIN LOOP  (ported; React setters replaced with direct DOM/state)
+// ════════════════════════════════════════════════════════════════════════════
+function loop() {
+  const s = game; if (!s) return;
+  s.waveF++;
+
+  // Spawn enemies
+  if (!s.betweenWaves) {
+    while (s.waveQ.length > 0 && s.waveQ[0].delay <= s.waveF) {
+      const spec = s.waveQ.shift(), E = ENEMIES[spec.type];
+      s.enemies.push({
+        id:uid++, type:spec.type, ...E,
+        hp:  E.hp  * (1 + s.wave*0.09),
+        maxHp: E.hp * (1 + s.wave*0.09),
+        x: CW + E.w + 12, y: LANES[spec.lane],
+        vx: -E.spd * (0.88 + Math.random()*0.24),
+        effects:{ fire:0, dotTicks:0, iceSlowTicks:0 }, flash:0,
+      });
+    }
+    if (s.waveQ.length === 0 && s.enemies.every(e => e.hp <= 0)) {
+      s.betweenWaves = true; s.betweenT = 0;
+    }
+  } else {
+    s.betweenT++;
+    if (s.betweenT > 320) {
+      s.wave++; s.waveQ = buildWave(s.wave); s.waveF = 0; s.betweenWaves = false;
+      s.gold += 10 + s.wave * 3; // wave-clear bonus
+    }
+  }
+
+  // Update enemies
+  let breached = false;
+  s.enemies.forEach(e => {
+    if (e.hp <= 0) return;
+    if (e.flash > 0) e.flash--;
+    const sm = e.effects.iceSlowTicks > 0 ? (1 - AMMO.ice.slow) : 1;
+    e.effects.iceSlowTicks = Math.max(0, e.effects.iceSlowTicks - 1);
+    e.x += e.vx * sm;
+    if (e.effects.dotTicks > 0) {
+      e.effects.dotTicks--;
+      if (e.effects.dotTicks % 8 === 0) {
+        e.hp -= e.effects.fire; e.flash = 4;
+        if (Math.random() < 0.55) s.parts.push({ x:e.x+(Math.random()-.5)*e.w, y:e.y-e.h*0.3, vx:(Math.random()-.5)*2, vy:-Math.random()*2-.5, life:18, ml:18, r:3, col:"#FF6020" });
+      }
+    }
+    if (e.x <= CASTLE_EDGE + e.w/2 && e.hp > 0) {
+      e.hp = 0; s.castleHp = Math.max(0, s.castleHp - 15); s.shake = 12;
+      for (let i=0; i<10; i++) s.parts.push({ x:CASTLE_EDGE, y:LANES[0]+Math.random()*(LANES[2]-LANES[0]), vx:(Math.random()-.5)*5, vy:(Math.random()-.5)*4, life:28, ml:28, r:4, col:"#FF2200" });
+      if (s.castleHp <= 0) breached = true;
+    }
+  });
+  s.enemies = s.enemies.filter(e => e.hp > 0 || e.flash > 0);
+  if (breached) { endGame(s); return; }
+
+  // Update defenses
+  s.defenses.forEach(def => {
+    if (def.fireFlash > 0) def.fireFlash--;
+    const DT = DEFENSES[def.type];
+    if (def.fireTimer > 0) { def.fireTimer--; return; }
+    const live = s.enemies.filter(e => e.hp > 0);
+    if (!live.length) return;
+
+    if (def.type === "spikes" || def.type === "cauldron") {
+      let hit = false;
+      live.forEach(e => {
+        if (d2(def, { x:e.x, y:e.y }) <= DT.range) {
+          const dmg = Math.round(DT.dmg * (0.85 + Math.random()*0.3));
+          e.hp -= dmg; e.flash = 6; hit = true;
+          if (DT.dot) { e.effects.fire = 5; e.effects.dotTicks = 70; }
+          if (e.hp <= 0) awardKill(s, e);
+        }
+      });
+      if (hit) { def.fireTimer = DT.rate; def.fireFlash = 8; }
+    } else {
+      let tgt = null, minD = DT.range + 1;
+      live.forEach(e => { const dd = d2(def, { x:e.x, y:e.y }); if (dd <= DT.range && dd < minD) { tgt = e; minD = dd; } });
+      if (tgt) {
+        const dmg = Math.round(DT.dmg * (0.85 + Math.random()*0.3));
+        tgt.hp -= dmg; tgt.flash = 10; def.fireTimer = DT.rate; def.fireFlash = 12;
+        const steps = Math.min(12, Math.ceil(minD / 18));
+        for (let i = 0; i < steps; i++) {
+          const t = i / steps;
+          s.parts.push({ x:def.x+(tgt.x-def.x)*t, y:def.y+(tgt.y-def.y)*t, vx:(Math.random()-.5)*.8, vy:(Math.random()-.5)*.8, life:10, ml:10, r:def.type==="ballista"?4:2.2, col:DT.hi });
+        }
+        if (tgt.hp <= 0) awardKill(s, tgt);
+      }
+    }
+  });
+
+  // Update arrows
+  s.arrows.forEach(a => {
+    a.x += a.vx; a.y += a.vy; a.vy += 0.18;
+    const A = AMMO[a.type];
+    if (a.type === "fire"  && Math.random() < 0.55) s.parts.push({ x:a.x, y:a.y, vx:(Math.random()-.5)*1.5, vy:-Math.random()*.8, life:14, ml:14, r:2.8, col:"#FF6020" });
+    if (a.type === "ice"   && Math.random() < 0.45) s.parts.push({ x:a.x, y:a.y, vx:(Math.random()-.5)*1.2, vy:-Math.random()*.5, life:11, ml:11, r:2.2, col:"#88EEFF" });
+    if (a.type === "bomb"  && Math.random() < 0.60) s.parts.push({ x:a.x, y:a.y, vx:(Math.random()-.5)*2,   vy:-Math.random()*1.5, life:10, ml:10, r:3.5, col:"#FF8800" });
+
+    for (const e of s.enemies.filter(e => e.hp > 0)) {
+      if (a.hits >= a.maxHits) break;
+      if (Math.abs(a.x-e.x) < e.w*0.72 && Math.abs(a.y-e.y) < e.h*0.58) {
+        a.hits++;
+        const armor = ENEMIES[e.type].armor || 0;
+        const dmg = Math.round(A.dmg * (1-armor) * (0.82 + Math.random()*0.36));
+        e.hp -= dmg; e.flash = 11;
+        if (a.type === "fire")  { e.effects.fire = A.dot; e.effects.dotTicks = A.dotTicks; }
+        if (a.type === "ice")   { e.effects.iceSlowTicks = A.slowTicks; }
+        if (a.type === "bomb")  {
+          s.shake = 16;
+          for (let bi=0; bi<28; bi++) { const ba=Math.random()*Math.PI*2, bs=Math.random()*5.5+1; s.parts.push({ x:a.x,y:a.y,vx:Math.cos(ba)*bs,vy:Math.sin(ba)*bs-1,life:32,ml:32,r:Math.random()*5+2,col:Math.random()<.5?"#FF6600":"#FFB800" }); }
+          s.enemies.filter(o => o.hp>0 && o!==e).forEach(o => { const dd=d2(a,{x:o.x,y:o.y}); if(dd<A.aoe){o.hp-=Math.round(A.dmg*.65*(1-dd/A.aoe)*(1-(ENEMIES[o.type].armor||0)));o.flash=8;if(o.hp<=0)awardKill(s,o);} });
+          a.hits = 999;
+        }
+        if (e.hp <= 0) awardKill(s, e);
+      }
+    }
+  });
+  s.arrows = s.arrows.filter(a => a.hits < a.maxHits && a.x < CW+30 && a.x > -30 && a.y < CH+60);
+
+  s.parts.forEach(p => { p.x+=p.vx; p.y+=p.vy; p.vy+=0.07; p.vx*=0.95; p.life--; });
+  s.parts = s.parts.filter(p => p.life > 0);
+  if (s.shake > 0) s.shake--;
+
+  // Sync the DOM control bar (gold + affordability) — was React setGold/etc
+  syncControls();
+
+  // ── DRAW ──
+  ctx.save();
+  if (s.shake > 0) ctx.translate((Math.random()-.5)*s.shake*.7, (Math.random()-.5)*s.shake*.35);
+
+  drawBackground(ctx, stars);
+  drawCastle(ctx, s.castleHp);
+
+  // Wave-clear banner
+  if (s.betweenWaves) {
+    const al = Math.min(1, s.betweenT/25), cd = Math.max(0, Math.ceil((320-s.betweenT)/60));
+    ctx.globalAlpha = al*.82; ctx.fillStyle = "#080414";
+    ctx.fillRect(CW/2-200, CH/2-44, 400, 88);
+    ctx.globalAlpha = al;
+    ctx.fillStyle = "#FFD700"; ctx.font = "bold 22px serif"; ctx.textAlign = "center";
+    ctx.fillText(`WAVE ${s.wave} CLEARED!`, CW/2, CH/2-10);
+    ctx.fillStyle = "#88AAFF"; ctx.font = "13px monospace";
+    ctx.fillText(cd > 0 ? `Next wave in ${cd}s  —  Buy defenses!` : "BRACE YOURSELF!", CW/2, CH/2+16);
+    ctx.fillStyle = "#44FF88"; ctx.font = "11px monospace";
+    ctx.fillText(`+${10 + s.wave*3}g wave bonus`, CW/2, CH/2+35);
+    ctx.textAlign = "left"; ctx.globalAlpha = 1;
+  }
+
+  // Particles
+  s.parts.forEach(p => {
+    ctx.globalAlpha = p.life/p.ml; ctx.fillStyle = p.col; ctx.shadowBlur = 5; ctx.shadowColor = p.col;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  });
+
+  s.defenses.forEach(d => drawDefenseStructure(ctx, d, false));
+  s.arrows.forEach(a => drawArrowProj(ctx, a));
+  [...s.enemies].sort((a,b) => a.y-b.y).forEach(e => { if (e.hp>0) drawEnemy(ctx,e); });
+
+  // Build mode preview
+  if (buildMode) {
+    const mp = mousePos;
+    if (mp.x > 0) {
+      const inZone = mp.x >= DEF_MIN_X && mp.x <= DEF_MAX_X && mp.y >= 115 && mp.y <= 425;
+      const noOverlap = !s.defenses.some(d => Math.hypot(mp.x-d.x, mp.y-d.y) < 44);
+      const valid = inZone && noOverlap;
+      ctx.strokeStyle = valid ? "rgba(100,255,100,0.22)" : "rgba(255,80,80,0.18)";
+      ctx.lineWidth = 1; ctx.setLineDash([6,10]);
+      ctx.strokeRect(DEF_MIN_X, 115, DEF_MAX_X-DEF_MIN_X, 310);
+      ctx.setLineDash([]);
+      if (!valid) {
+        ctx.globalAlpha = 0.3; ctx.fillStyle = "#FF3333";
+        ctx.beginPath(); ctx.arc(mp.x, mp.y, 28, 0, Math.PI*2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      drawDefenseStructure(ctx, { type:buildType, x:mp.x, y:mp.y, fireTimer:0, fireFlash:0, r:DEFENSES[buildType].r }, true);
+    }
+    ctx.fillStyle = "rgba(10,40,18,0.80)"; ctx.fillRect(0, CH-24, CW, 24);
+    ctx.fillStyle = "#88FF88"; ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
+    ctx.fillText(`BUILD: ${DEFENSES[buildType].name}  —  click battlefield to place  |  ESC to cancel`, CW/2, CH-8);
+    ctx.textAlign = "left";
+  }
+
+  // Bow
+  if (!buildMode && s.bow.pulling) {
+    const dx = s.bow.px - BOW_X, dy = s.bow.py - BOW_Y;
+    const dd = Math.hypot(dx, dy);
+    if (dd > 5) {
+      const clamped = Math.min(dd, MAX_PULL), nx = dx/dd, ny = dy/dd;
+      const cpx = BOW_X + nx*clamped, cpy = BOW_Y + ny*clamped;
+      const angle = Math.atan2(ny, nx) + Math.PI, speed = AMMO[ammo].spd * (clamped/MAX_PULL);
+      drawTrajectory(ctx, Math.cos(angle)*speed, Math.sin(angle)*speed, ammo);
+      drawBow(ctx, true, cpx, cpy, ammo);
+    }
+  } else {
+    drawBow(ctx, false, 0, 0, ammo);
+  }
+
+  // Top HUD
+  ctx.restore();
+  ctx.fillStyle = "rgba(0,0,0,0.72)"; ctx.fillRect(0, 0, CW, 40);
+  ctx.font = "bold 11px serif"; ctx.fillStyle = "#FF6644"; ctx.fillText("FORT", CASTLE_INNER+8, 24);
+  ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(CASTLE_INNER+50, 13, 110, 15);
+  const chp = s.castleHp / 100;
+  ctx.fillStyle = chp>0.5 ? "#44FF44" : chp>0.25 ? "#FFAA00" : "#FF2222";
+  ctx.fillRect(CASTLE_INNER+50, 13, 110*chp, 15);
+  ctx.strokeStyle = "rgba(200,200,200,0.2)"; ctx.lineWidth = 1; ctx.strokeRect(CASTLE_INNER+50, 13, 110, 15);
+  ctx.fillStyle = "#fff"; ctx.font = "9px monospace"; ctx.textAlign = "center"; ctx.fillText(Math.round(s.castleHp)+"%", CASTLE_INNER+105, 23); ctx.textAlign = "left";
+  ctx.fillStyle = "#FFD700"; ctx.font = "bold 15px serif"; ctx.textAlign = "center"; ctx.fillText(s.gold+"g", CW/2, 26); ctx.textAlign = "left";
+  ctx.fillStyle = "#88AAFF"; ctx.font = "bold 12px serif"; ctx.textAlign = "right"; ctx.fillText(`WAVE ${s.wave}   SCORE ${s.score}`, CW-10, 26); ctx.textAlign = "left";
+
+  rafId = requestAnimationFrame(loop);
+}
+
+function endGame(s) {
+  el("over-score").textContent = s.score;
+  el("over-wave").textContent = s.wave;
+  showScreen("gameover");
+  rafId = null;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  BOTTOM CONTROL BAR (was the JSX panel) — rebuild on selection change,
+//  refresh gold + affordability each frame via syncControls().
+// ════════════════════════════════════════════════════════════════════════════
+function renderControls() {
+  const c = el("controls");
+  const g = game ? game.gold : 35;
+  let html = `<div class="tabgroup">
+      <button class="tab fire ${tab==="ammo"?"on":""}" data-act="tab-ammo">FIRE</button>
+      <button class="tab build ${tab==="build"?"on":""}" data-act="tab-build">BUILD</button>
+    </div><div class="vsep"></div>`;
+
+  if (tab === "ammo") {
+    AKEYS.forEach((ak,i) => {
+      const A = AMMO[ak], sel = ammo===ak, canAff = g>=A.cost||A.cost===0;
+      const style = `border:1.5px solid ${sel?A.color:"rgba(160,120,40,0.18)"};color:${sel?A.color:"#7A5818"};min-width:76px;${sel?`background:rgba(200,160,60,0.18);box-shadow:0 0 14px ${A.glow}`:""}`;
+      const costCol = A.cost===0?"#44AA44":canAff?"#FFD060":"#884020";
+      html += `<button class="ctl-btn abtn ${(!canAff&&!sel)?"cant":""}" data-act="ammo" data-key="${ak}" data-cost="${A.cost}" style="${style}">
+        <div class="t1">${i+1} ${A.name}</div>
+        <div class="t2" style="color:${A.cost===0?"#44AA44":costCol}">${A.cost===0?"FREE":A.cost+"g"}</div></button>`;
+    });
+  } else {
+    DKEYS.forEach(dk => {
+      const DT = DEFENSES[dk], sel = buildMode&&buildType===dk, canAff = g>=DT.cost;
+      const style = `border:1.5px solid ${sel?DT.hi:"rgba(60,140,80,0.2)"};color:${sel?DT.hi:"#5A8040"};min-width:80px;${sel?`background:rgba(40,120,60,0.35);box-shadow:0 0 12px ${DT.hi}66`:""}`;
+      html += `<button class="ctl-btn dbtn ${!canAff?"cant":""}" data-act="build" data-key="${dk}" data-cost="${DT.cost}" style="${style}">
+        <div class="t1">${DT.name}</div>
+        <div class="t2" style="color:${canAff?"#88FF88":"#884020"}">${DT.cost}g</div></button>`;
+    });
+    if (buildMode) html += `<button class="ctl-btn cancel" data-act="cancel">Cancel</button>`;
+  }
+
+  html += `<div class="vsep"></div><div class="goldbox"><div class="g" id="ctl-gold">${g}g</div><div class="l">gold</div></div>`;
+  c.innerHTML = html;
+
+  c.querySelectorAll("[data-act]").forEach(btn => {
+    const act = btn.dataset.act;
+    btn.addEventListener("click", () => {
+      if (act === "tab-ammo") { tab = "ammo"; buildMode = false; }
+      else if (act === "tab-build") { tab = "build"; }
+      else if (act === "ammo") { ammo = btn.dataset.key; buildMode = false; }
+      else if (act === "build") { buildType = btn.dataset.key; buildMode = true; }
+      else if (act === "cancel") { buildMode = false; }
+      renderControls();
+    });
+  });
+}
+
+// Cheap per-frame refresh: gold text + affordability greying (no DOM rebuild).
+function syncControls() {
+  const g = game ? game.gold : 0;
+  const gEl = el("ctl-gold"); if (gEl) gEl.textContent = g + "g";
+  el("controls").querySelectorAll(".ctl-btn[data-cost]").forEach(btn => {
+    const cost = +btn.dataset.cost;
+    const sel = btn.classList.contains("abtn") ? (ammo===btn.dataset.key)
+              : (buildMode && buildType===btn.dataset.key);
+    const canAff = g >= cost || cost === 0;
+    btn.classList.toggle("cant", !canAff && !sel);
+  });
+}
+
+// ── TITLE-SCREEN INFO CARDS ──
+function buildTitleCards() {
+  const ammoWrap = el("title-ammo");
+  ammoWrap.innerHTML = AKEYS.map((ak,i) => {
+    const A = AMMO[ak];
+    return `<div class="panel icard">
+      <div class="row">
+        <div class="badge" style="border:1.5px solid ${A.color};color:${A.color};box-shadow:0 0 8px ${A.glow}">${i+1}</div>
+        <div><div class="nm" style="color:${A.color}">${A.name}</div><div class="cost">${A.cost===0?"FREE":A.cost+"g/shot"}</div></div>
+      </div><div class="desc">${A.desc}</div></div>`;
+  }).join("");
+  const defWrap = el("title-def");
+  defWrap.innerHTML = DKEYS.map(dk => {
+    const DT = DEFENSES[dk];
+    const rgb = DT.hi.replace("#","").match(/.{2}/g).map(h=>parseInt(h,16)).join(",");
+    return `<div class="panel icard" style="border-color:rgba(${rgb},.25)">
+      <div class="row">
+        <div class="badge" style="border:1.5px solid ${DT.hi};color:${DT.hi};background:rgba(60,40,10,0.5)">${DT.cost}</div>
+        <div><div class="nm" style="color:${DT.hi}">${DT.name}</div><div class="cost">${DT.cost}g one-time</div></div>
+      </div><div class="desc">${DT.desc}</div></div>`;
+  }).join("");
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  WIRE UP + BOOT
+// ════════════════════════════════════════════════════════════════════════════
+el("btn-start").addEventListener("click", start);
+el("btn-again").addEventListener("click", start);
+el("btn-menu").addEventListener("click", () => showScreen("title"));
+
+buildTitleCards();
+renderControls();
+showScreen("title");
+</script>
+</body>
+<!-- CHANGELOG
+  v1.0 (2026-05-15): Initial release. Drag-and-release bow with trajectory preview, 5 ammo types (arrow/flame/frost/bomb/triple), 5 enemy types across 3 lanes, gold economy.
+  v2.0 (2026-07-11): Major: canvas widened 760->900px, bow moved to x=210 with lit castle courtyard for full pull room. Wave pacing slowed (spawn delay 42->70f, between-wave 210->320f, count 5+3w -> 4+2w). Added 4 purchasable auto-defenses (Ballista, Tower Guard, Spike Trap, Fire Cauldron) with BUILD tab and placement preview.
+  v3.0 (2026-07-11): Ported from React JSX artifact to a single-file standalone HTML game (no build step, no server, no assets — runs by double-clicking). Strict feature parity with v2.0. React shell (useState screen machine, ammo/gold/hp/wave/score/tab/buildType/buildMode state, refs, four JSX regions) replaced with a showScreen() div toggler, a top-level `game` object, plain module vars for the ammo/build/tab selection, and a renderControls()/syncControls() pair that rebuilds the bottom control bar on selection changes and refreshes gold + affordability each frame directly from game state. All drawing, physics, wave/enemy/defense/arrow logic, and mouse/touch/keyboard input ported verbatim. No external fonts (system serif/monospace).
+-->
+</html>
