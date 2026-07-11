@@ -1,21 +1,22 @@
 <!doctype html>
 <!--
 ==================================================================
- file:         gridiron_v0.5.html
+ file:         gridiron_v0.6.html
  game:         GRIDIRON — top-down arcade football (teaches football)
- version:      0.5
- phase:        Phase 1, chunk 1.5 — Game flow & polish
+ version:      0.6
+ phase:        Phase 1, chunk 1.6 — Teaching layer (the differentiator)
  author:       Sam Cao
  created:      2026-07-11
  last_updated: 2026-07-11
- description:  Turns the sandbox into a complete, winnable game. A difficulty
-               select at kickoff (Rookie / Pro / All-Pro) tunes the CPU and
-               gates the coaching aids; a running game clock over four
-               quarters (ticks while the ball is live, plus a run-off between
-               plays) with halftime and a coin-toss opening kickoff; a final
-               scoreboard with WIN / LOSE / TIE and Play Again. This is the
-               "full playable game" milestone of Phase 1.
- see:          gridiron_prd_v1.0.md (§4 chunk 1.5, §6.4-6.5)
+ description:  Adds the teaching layer that sets Gridiron apart. A browsable
+               Codex (Positions / Rules / Offense / Defense / Play-Call Code)
+               reachable from the title and every play menu; contextual
+               coaching tips driven by down, distance, and field position;
+               and a pre-snap read phase where you can AUDIBLE to another
+               play (press 1-7) after seeing the defense, then snap. Coaching
+               aids are gated by difficulty (on for Rookie/Pro, off for
+               All-Pro). Completes the Phase 1 exhibition game.
+ see:          gridiron_prd_v1.0.md (§4 chunk 1.6, §6.6 teaching layer)
  ai_update:    Bump version + last_updated, rename file to match,
                append a CHANGELOG entry before </html>.
 ==================================================================
@@ -24,7 +25,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>GRIDIRON — v0.5</title>
+<title>GRIDIRON — v0.6</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; overflow: hidden; background: #070b07; }
@@ -104,6 +105,25 @@
   #kickResult{ min-height:24px; font-size:19px; font-weight:800; margin-top:12px; }
   #kickResult.kgood{ color:#4ade80; } #kickResult.kbad{ color:#f87171; }
   #kickHint{ font-size:11px; color:#64748b; margin-top:6px; }
+
+  /* Codex (teaching reference) */
+  #codex{ position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:60; width:min(680px,92vw);
+    max-height:82vh; display:flex; flex-direction:column; background:rgba(4,10,6,.985); border:2px solid #0e7490;
+    border-radius:14px; box-shadow:0 0 70px rgba(14,116,144,.45); overflow:hidden; }
+  #codex.khidden{ display:none; }
+  .codex-head{ display:flex; align-items:center; justify-content:space-between; padding:13px 20px; border-bottom:1px solid #10261f; }
+  .codex-title{ font-size:16px; font-weight:900; letter-spacing:3px; color:#22d3ee; }
+  #codexClose{ background:none; border:none; color:#7c8a99; font-size:20px; cursor:pointer; line-height:1; }
+  #codexClose:hover{ color:#fff; }
+  .codex-tabs{ display:flex; gap:6px; padding:12px 16px 8px; flex-wrap:wrap; border-bottom:1px solid #0d1a14; }
+  .ctab{ background:#0c1810; border:1px solid #1c3323; color:#9fb0c0; font-family:inherit; font-size:12px;
+    font-weight:700; padding:6px 12px; border-radius:6px; cursor:pointer; letter-spacing:.5px; }
+  .ctab:hover{ border-color:#0e7490; color:#e6edf3; }
+  .ctab.on{ background:#0e7490; color:#fff; border-color:#22d3ee; }
+  .codex-body{ padding:10px 22px 22px; overflow-y:auto; }
+  .centry{ padding:9px 0; border-bottom:1px solid rgba(255,255,255,.05); }
+  .cterm{ font-size:13.5px; font-weight:800; color:#e6edf3; }
+  .cdesc{ font-size:12.5px; line-height:1.55; color:#9fb0c0; margin-top:2px; }
 </style>
 </head>
 <body>
@@ -127,7 +147,7 @@
 <div id="modeTag" class="hidden"></div>
 
 <div id="hint"></div>
-<div id="ver">GRIDIRON v0.5 · chunk 1.5</div>
+<div id="ver">GRIDIRON v0.6 · chunk 1.6</div>
 <div id="overlay"><div class="panel" id="panel"></div></div>
 
 <div id="kick" class="khidden">
@@ -144,6 +164,12 @@
   </div>
   <div id="kickResult"></div>
   <div id="kickHint">Click to set AIM</div>
+</div>
+
+<div id="codex" class="khidden">
+  <div class="codex-head"><span class="codex-title">📖 FOOTBALL 101</span><button id="codexClose">✕</button></div>
+  <div id="codexTabs" class="codex-tabs"></div>
+  <div id="codexBody" class="codex-body"></div>
 </div>
 
 <script>
@@ -206,6 +232,7 @@ const G={
   down:1, toGo:10, los:25, dir:1, poss:'home',
   score:{home:0,away:0}, quarter:1, clock:QUARTER_SECONDS, openingReceiver:'home',
   diff:{ label:'Pro', awaySpeed:1, readDelay:0, awayTackle:1, awayCatch:1, playerCatch:1, cpuIntercept:1, tips:true },
+  playKey:null, presnapT:0,
   snapT:0, deadT:0, defPreT:0, playAction:0, autoHandoffT:0,
   cpuThinkT:0, cpuReadDelay:1.2,
   turnover:null, turnoverTo:null, intSpot:null, lastGain:0,
@@ -324,13 +351,16 @@ function nearestRusher(x,y){ let best=null,bd=1e9; for(const d of defense()){ if
 const MOVE=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','q','e']);
 addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); if(MOVE.has(k))e.preventDefault();
   if(G.keys[k])return; G.keys[k]=true;
-  if(G.phase==='run'&&G.ctrl){ if(k===' ')doHurdle(); else if(k==='q')doSpin(-1); else if(k==='e')doSpin(1); } });
+  if(G.phase==='run'&&G.ctrl){ if(k===' ')doHurdle(); else if(k==='q')doSpin(-1); else if(k==='e')doSpin(1); }
+  else if(G.phase==='presnap'){ if(k===' ') snapNow();
+    else { const i='1234567'.indexOf(k); if(i>=0&&i<ALL_KEYS.length) audible(ALL_KEYS[i]); } } });
 addEventListener('keyup',e=>{ G.keys[e.key.toLowerCase()]=false; });
 addEventListener('blur',()=>{ for(const k in G.keys)G.keys[k]=false; });
 addEventListener('mousemove',e=>{ G.mx=e.clientX; G.my=e.clientY; });
 addEventListener('click',e=>onClick(e.clientX,e.clientY));
 
 function onClick(mx,my){
+  if(G.phase==='presnap'){ if(G.presnapT>0.25) snapNow(); return; }  // ignore the click that started the play
   if(G.phase==='snap'){ G.playerOnOffense?snapClick(mx,my):defSelectClick(mx,my); }
   else if(G.phase==='pass'){ if(!G.playerOnOffense) defSelectClick(mx,my); }
   else if(G.phase==='run'){ G.playerOnOffense?offenseRunClick(mx,my):defenseRunClick(mx,my); }
@@ -655,7 +685,7 @@ function yardMarker(yl,color){ const x=sx(yardToWorldX(yl)); if(x<-6||x>viewW+6)
 // ---- Rendering: routes / players / ball ------------------------
 function drawRoutes(){
   if(!G.playerOnOffense) return;
-  if(G.phase!=='snap'&&G.phase!=='pass') return;
+  if(G.phase!=='presnap'&&G.phase!=='snap'&&G.phase!=='pass') return;
   ctx.save(); ctx.strokeStyle='rgba(255,255,255,0.15)'; ctx.lineWidth=1; ctx.setLineDash([3,4]);
   for(const p of offense()){ if(!p.route||!p.route.length)continue;
     ctx.beginPath(); ctx.moveTo(sx(p.x),sy(p.y)); for(const w of p.route) ctx.lineTo(sx(w.x),sy(w.y)); ctx.stroke(); }
@@ -740,7 +770,7 @@ function msg(t,c){ G.msg=t; G.msgClr=c||'#fff'; G.msgT=t?2.0:0; }
 function showTitle(){ G.phase='title'; setModeTag(null);
   el('panel').innerHTML=`
     <h1>GRIDIRON</h1>
-    <div class="tag">TOP-DOWN FOOTBALL · v0.5</div>
+    <div class="tag">TOP-DOWN FOOTBALL · v0.6</div>
     <p>You're <b style="color:#60a5fa">HOME</b>. Move the ball on <b style="color:#60a5fa">offense</b>,
        stop the CPU on <b style="color:#f87171">defense</b>, and win on the scoreboard across four quarters.</p>
     <p style="color:#8fa0b0">Move <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ·
@@ -749,12 +779,14 @@ function showTitle(){ G.phase='title'; setModeTag(null);
     <div id="diffRow" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
       ${Object.keys(DIFF).map(k=>`<button class="btn diffbtn" data-d="${k}"${k==='pro'?'':' style="background:#374151"'}>${DIFF[k].label}</button>`).join('')}
     </div>
-    <div class="coachtip" id="diffBlurb">Rookie: ${DIFF.rookie.blurb}</div>`;
+    <div class="coachtip" id="diffBlurb">Rookie: ${DIFF.rookie.blurb}</div>
+    <div style="margin-top:14px"><button class="btn" id="learnBtn" style="background:#0e7490;font-size:12px;padding:8px 18px;letter-spacing:1px">📖 New to football? Learn the basics</button></div>`;
   el('overlay').classList.remove('hidden');
   el('panel').querySelectorAll('.diffbtn').forEach(btn=>{
     btn.onmouseenter=()=>{ el('diffBlurb').innerHTML=`<b>${DIFF[btn.dataset.d].label}</b>: ${DIFF[btn.dataset.d].blurb}`; };
     btn.onclick=()=>startGame(btn.dataset.d);
   });
+  el('learnBtn').onclick=openCodex;
 }
 function startGame(diffKey){
   G.diff=DIFF[diffKey];
@@ -807,8 +839,7 @@ function showPlayMenu(isConv){
   const head=isConv?'2-Point Try':'Choose a Play';
   const tag=isConv?'Reach the end zone for +2':`${fieldPosLabelFor(G.los,G.poss)} · ${dd}`;
   const tip=isConv?'One play from the 2 — pick your best shot at the end zone.'
-    :(G.down===4?'4th down: convert, kick it, or punt. Short of the sticks and it goes to them.'
-                :'Read the card — each play tells you what it beats and when to call it.');
+    :(G.diff.tips?'🏈 '+coachTip():'Pick your play.');
   el('panel').innerHTML=`
     <h2>${head}</h2>
     <div class="tag">${tag}</div>
@@ -817,19 +848,53 @@ function showPlayMenu(isConv){
       <div class="playcol"><div class="grp">Run</div>${RUN_KEYS.map(card).join('')}</div>
     </div>
     ${stButtons}
-    <div class="coachtip">${tip}</div>`;
+    <div class="coachtip">${tip}</div>
+    <div style="margin-top:12px"><button class="btn" id="learnBtn" style="background:#0e7490;font-size:12px;padding:8px 18px;letter-spacing:1px">📖 Learn Football</button></div>`;
   el('overlay').classList.remove('hidden');
   el('panel').querySelectorAll('.card').forEach(c=>c.onclick=()=>startPlay(c.dataset.k));
   const fg=el('fgBtn'), pu=el('puntBtn');
   if(fg) fg.onclick=()=>{ el('overlay').classList.add('hidden'); startKick('fg','home'); };
   if(pu) pu.onclick=()=>{ el('overlay').classList.add('hidden'); startKick('punt','home'); };
+  el('learnBtn').onclick=openCodex;
   updateHUD();
 }
 function startPlay(k){
-  el('overlay').classList.add('hidden'); setupPlay(k); G.phase='snap'; G.snapT=0; msg('','');
-  const p=PLAYS[k];
+  el('overlay').classList.add('hidden'); setupPlay(k); G.playKey=k; msg('','');
+  G.phase='presnap'; G.presnapT=0;
+  if(G.diff.tips) msg(coachReadTip(),'#fcd34d');
+  hint('Read the defense — SPACE / click to snap · press 1–7 to audible to another play');
+}
+function snapNow(){
+  if(G.phase!=='presnap') return;
+  G.phase='snap'; G.snapT=0; msg('','');
+  const p=G.play;
   hint(p.type==='run'?'Designed run — take the handoff and hit the hole with WASD.'
                      :'Click an open receiver (green ring) to throw · or click the RB to hand off.');
+}
+function audible(k){
+  if(G.phase!=='presnap'||!PLAYS[k]||k===G.playKey) return;
+  setupPlay(k); G.playKey=k; G.presnapT=0;
+  msg('Audible → '+PLAYS[k].name,'#fcd34d');
+}
+function coachReadTip(){
+  const t=[ "They're in man coverage — beat it with a slant or win after the catch.",
+    "Man across the board — a spin or hurdle after the catch turns 5 into 15.",
+    "Watch the rush — get the ball out before the pocket collapses.",
+    "No safety help underneath — a quick in-breaker should come open." ];
+  return t[Math.floor(Math.random()*t.length)];
+}
+function coachTip(){
+  const toGoal=G.dir===1?100-G.los:G.los;
+  if(G.down===4){
+    if(toGoal+17<=45) return 'Fourth down — a field goal here is a solid bet for 3.';
+    if(G.toGo<=2) return 'Fourth-and-short — you can go for it, but a miss gives them the ball right here.';
+    return 'Fourth-and-long — punt to flip the field and pin them deep.';
+  }
+  if(toGoal<=12) return 'Red zone — the field is short, so deep routes have no room. Quick throws and runs.';
+  if(G.down===3&&G.toGo>=7) return 'Third-and-long — you need a chunk. A deeper pass concept beats a run here.';
+  if(G.down===3&&G.toGo<=3) return 'Third-and-short — a run or a quick pass moves the chains.';
+  if(G.down===1) return 'First down — stay balanced. A run keeps you on schedule and hides your hand.';
+  return 'Read each card — it tells you what the play beats and when to call it.';
 }
 
 // ---- Special teams: kickoffs, PAT, 2-pt ------------------------
@@ -943,6 +1008,61 @@ function cpuKick(type){
   }
 }
 
+// ---- The Codex (teaching reference) ----------------------------
+const CODEX={
+ 'Positions':[
+  ['QB — Quarterback','Takes the snap and runs the offense. Hands off or throws — the decision-maker on every play.'],
+  ['RB — Running Back','Takes handoffs and runs the ball; also catches short passes. Lives on speed and elusiveness.'],
+  ['WR — Wide Receiver','Runs routes to get open and catch passes. Speed and hands.'],
+  ['TE — Tight End','A hybrid: blocks like a lineman, catches like a receiver. Matchup problem.'],
+  ['OL — Offensive Line','Five blockers who protect the QB (the "pocket") and open running lanes. Unglamorous, essential.'],
+  ['DL — Defensive Line','Rush the passer and stuff the run at the point of attack.'],
+  ['LB — Linebacker','The defense\'s do-it-all: rush, cover, and tackle sideline to sideline.'],
+  ['CB — Cornerback','Covers wide receivers, usually man-to-man. Needs to run with the fastest players on the field.'],
+  ['S — Safety','The last line of defense. Patrols deep and cleans up what gets past everyone else.'],
+  ['K — Kicker','Field goals, extra points, and kickoffs.'],
+ ],
+ 'Rules':[
+  ['Downs','You get 4 downs (tries) to gain 10 yards. Succeed → a fresh set of downs (a "first down"). Fail → the other team takes over.'],
+  ['Line to gain','The yellow line on the field. Cross it to earn a first down. The blue line is the line of scrimmage — where the play starts.'],
+  ['Scoring','Touchdown = 6 (then +1 kick or +2 conversion). Field goal = 3. Safety = 2.'],
+  ['The clock','Runs while the ball is live; stops on incomplete passes and out of bounds. Four quarters, with halftime in the middle.'],
+  ['Turnovers','Losing the ball: an interception (defense catches your pass) or turnover on downs (you fail to convert 4th down).'],
+  ['Safety','Ball carrier tackled in his own end zone → 2 points for the defense, and they get the ball back.'],
+  ['Special teams','Kickoffs start each half and follow scores. On 4th down you can punt (flip the field) or try a field goal.'],
+ ],
+ 'Offense':[
+  ['Route','The path a receiver runs — slant, curl, go (streak), post, out. A "concept" combines several routes to stress the defense.'],
+  ['Reading the defense','Before you throw, figure out who\'s open by seeing how the defenders line up and move. That\'s the whole art of playing QB.'],
+  ['Play-action','Fake a handoff to freeze the linebackers and safety, then throw behind them. Best when the defense respects your run.'],
+  ['Run vs pass','Runs are safer and burn clock; passes gain more but risk incompletions and interceptions. Mix them to stay unpredictable.'],
+  ['Ball-carrier moves','Spin (Q/E), hurdle (Space), and stiff-arm (click) break tackles and turn short gains into big ones.'],
+  ['Separation','A receiver is "open" when no defender is close — shown by the green ring. Throw to separation.'],
+ ],
+ 'Defense':[
+  ['Man coverage','Each defender guards one specific receiver, everywhere he goes. Beaten by quick breaks and picks.'],
+  ['Zone coverage','Defenders guard areas of the field instead of men, watching the QB\'s eyes. Beaten by flooding a zone with more than one receiver.'],
+  ['The blitz','Send extra rushers to pressure the QB fast. High-risk, high-reward — it leaves receivers in single coverage.'],
+  ['Pursuit angle','Chase where the runner is going, not where he is. A good angle catches a faster player.'],
+  ['Coverage shells','How many safeties play deep: Cover 1 (one deep), Cover 2 (two), Cover 3 (three). It tells the QB where the soft spots are.'],
+ ],
+ 'Play-Call Code':[
+  ['The idea','A real play call is a compressed language. Once you know it, "Trips Right 62 Y-Stick" is a full set of instructions in three words.'],
+  ['Formation','Where players line up. "Trips Right" = three receivers bunched to the right. "I-Form" = a fullback and back stacked behind the QB.'],
+  ['Protection','How the line blocks, often a number. "62" = a slide protection. It tells everyone who has which rusher.'],
+  ['Concept','The route combination — the actual passing idea. "Y-Stick", "Smash", "Four Verticals", "Mesh".'],
+  ['Snap count','The cadence that starts the play — "on two" means the ball snaps on the second "hut". Varying it draws the defense offside.'],
+  ['Audible','Changing the play at the line when you don\'t like the look. In Gridiron: press 1–7 before you snap. That\'s a QB reading the defense.'],
+ ],
+};
+function openCodex(){ renderCodex('Positions'); el('codexClose').onclick=closeCodex; el('codex').classList.remove('khidden'); }
+function closeCodex(){ el('codex').classList.add('khidden'); }
+function renderCodex(tab){
+  el('codexTabs').innerHTML=Object.keys(CODEX).map(t=>`<button class="ctab${t===tab?' on':''}" data-t="${t}">${t}</button>`).join('');
+  el('codexBody').innerHTML=CODEX[tab].map(([term,desc])=>`<div class="centry"><div class="cterm">${term}</div><div class="cdesc">${desc}</div></div>`).join('');
+  el('codexTabs').querySelectorAll('.ctab').forEach(btn=>btn.onclick=()=>renderCodex(btn.dataset.t));
+}
+
 // ---- Main loop -------------------------------------------------
 let lastTs=0;
 function tick(ts){ const dt=lastTs?Math.min(0.05,(ts-lastTs)/1000):0; lastTs=ts; clock+=dt; if(dt>0)update(dt); render(); requestAnimationFrame(tick); }
@@ -950,6 +1070,7 @@ function decTimers(dt){ for(const p of G.players){ if(p.spinT>0)p.spinT-=dt; if(
 function update(dt){
   if(G.msgT>0)G.msgT-=dt; if(G.playAction>0)G.playAction-=dt;
   if(G.phase==='kick'){ updateKick(dt); return; }
+  if(G.phase==='presnap'){ G.presnapT+=dt; decTimers(dt); updateCamera(dt); if(G.presnapT>2.8) snapNow(); return; }
   if(G.phase==='defpre'){ G.defPreT+=dt; decTimers(dt); updateControlled(dt); updateCamera(dt); if(G.defPreT>1.4) startCpuSnap(); return; }
   if(['snap','pass','run'].includes(G.phase)){
     if(G.phase==='snap')G.snapT+=dt;
@@ -983,6 +1104,24 @@ init();
 ==================================================================
  CHANGELOG
 ------------------------------------------------------------------
+ v0.6 (2026-07-11) — Phase 1, chunk 1.6: Teaching layer (differentiator).
+   Completes the Phase 1 exhibition game with the feature that sets Gridiron
+   apart from the sibling games: it teaches football while you play (PRD §6.6).
+   • The Codex — a browsable "Football 101" reference with five tabs:
+     Positions, Rules, Offense, Defense, and the advanced Play-Call Code
+     (formation + protection + concept, snap counts, audibles). Reachable
+     from the title screen and from every play menu.
+   • Contextual coaching tips on the play menu, driven by down, distance,
+     and field position (red-zone, 3rd-and-long, 4th-down decisions, etc.),
+     plus a pre-snap "read the defense" tip. Gated by difficulty.
+   • Pre-snap read + audibles: after you pick a play you get a brief pre-snap
+     look at the defense with your routes drawn; press 1–7 to AUDIBLE to a
+     different play, then SPACE / click to snap (auto-snaps if you wait).
+     That is the quarterback's core skill — reading the look and checking
+     the call — turned into a mechanic.
+   • Phase 1 is now feature-complete: field, offense, defense, CPU, special
+     teams, four-quarter game flow, and the teaching layer. Phase 2 (the
+     RetroBowl-style franchise: draft + player development) is next, per PRD.
  v0.5 (2026-07-11) — Phase 1, chunk 1.5: Game flow & polish.
    • Complete, winnable game. Difficulty select at kickoff (Rookie / Pro /
      All-Pro) tunes CPU speed, QB read time, tackle/catch/interception rates,
