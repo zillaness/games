@@ -569,7 +569,7 @@ function isBoardable(s){
 // v3.0: each ammo does exactly ONE thing. No bleed-over.
 Ship.prototype.hit=function(ammo){
   if(ammo==='chainshot'){ // MASTS only — disable escape, cannot sink or wound crew
-    var mprev=this.masts;this.masts=Math.max(0,this.masts-ri(26,38));
+    var mprev=this.masts;this.masts=Math.max(0,this.masts-ri(20,28));
     return this.masts<=0?'Chain shot! Masts down — crippled!':'Chain shot! Masts -'+(mprev-this.masts)+'%';
   }
   if(ammo==='grapeshot'){ // CREW only — thin the defenders before boarding
@@ -769,7 +769,6 @@ function initShips(){
   SHIPS.push(new Ship(6000,5000,'sloop','pirate',null));
   SHIPS.push(new Ship(3000,7000,'sloop','pirate',null));
   SHIPS.push(new Ship(7000,7500,'brig','pirate',null));
-  SHIPS.push(new Ship(4000,6000,'frigate','pirate',null));
   // Neutral merchants carrying lootable cargo (the evil path's payday)
   SHIPS.push(new Ship(3600,4000,'merchant','merchant',null));
   SHIPS.push(new Ship(6200,5600,'merchant','merchant',null));
@@ -1000,11 +999,12 @@ function updateNeutralSpawns(dt){
     if(REP.tier>=4){ // Known+ : friendly patrols come to assist against pirates
       var want=Math.min(3,REP.tier-3);
       if(countFaction('patrol',false)<want){var p2=spawnAtEdge();var fp=new Ship(p2.x,p2.y,'patrol','patrol',null);fp.hostileToPlayer=false;SHIPS.push(fp);log('⚓ An allied patrol sails to join your cause.','#40c0ff');}
-    }else if(REP.tier<=1){ // Feared/Hated : bounty hunters hunt the player (cap 3; quality scales at Hated)
-      var wantH=Math.min(3,2+(1-REP.tier));
+    }else if(REP.tier<=1){ // Feared: a lone hunter. Hated: up to 3, some frigate-class (quality scales)
+      var wantH=REP.tier===0?3:1;
       if(countFaction('patrol',true)<wantH){
         var p3=spawnAtEdge();for(var t=0;t<6;t++){if(dst(p3,P)>1500)break;p3=spawnAtEdge();}
-        var hb=new Ship(p3.x,p3.y,REP.tier===0?'frigate':'patrol','patrol',null);
+        var htype=(REP.tier===0&&Math.random()<0.4)?'frigate':'patrol';
+        var hb=new Ship(p3.x,p3.y,htype,'patrol',null);
         hb.hostileToPlayer=true;hb.playerAttacked=true;SHIPS.push(hb);
         log('☠ A bounty hunter has taken your trail!','#e04040');rumble(.5,300);
       }
@@ -1086,7 +1086,7 @@ function updateWorldAI(dt){
     // Spawn up to keep ~8 pirates on the map; more if player owns forts
     var playerForts=[];
     for(var pfi=0;pfi<ISLES.length;pfi++){var pf=ISLES[pfi];if(pf.type==='fort'&&pf.owner==='player'&&pf.hp>0)playerForts.push(pf);}
-    var wantCount=8+playerForts.length*2; // more pirates when player holds more forts
+    var wantCount=7+playerForts.length*2; // more pirates when player holds more forts
     var toSpawn=Math.min(3,wantCount-pirateCount);
     if(toSpawn<1&&playerForts.length>0)toSpawn=1; // always send at least one when player holds a fort
     for(var si3=0;si3<toSpawn;si3++){
@@ -1465,7 +1465,7 @@ function buildPort(isle,isFort){
       mItem(cg2,'Sell '+c.qty+'x '+c.good,'Buy price: '+c.buyPrice+'g ea','+'+Math.round(sellPrice*c.qty*goldMult())+'g',
         function(cc,sp){return function(){
           var earned=Math.round(sp*cc.qty*goldMult());P.gold+=earned;
-          addRep(Math.floor(earned/50));
+          addRep(Math.floor(earned/40)); // honest trading builds a modest reputation
           CARGO.splice(CARGO.indexOf(cc),1);
           log('Sold '+cc.qty+'x '+cc.good+' for '+earned+'g!','#c8a850');
           updCargoHUD();updHUD();buildPort(isle,isFort);
@@ -1560,9 +1560,9 @@ function resolveBoard(ship,loss,gold,mode){
   P.gold+=gold;
   var survivors=Math.max(0,ship.crew-Math.max(2,Math.floor(ship.maxCrew*0.15)));
   var msg,col='#c8a850';
-  if(mode==='ransom'){addRep(30);msg='Prisoners ransomed for '+gold+'g. Your name is spoken well in every port.';}
-  else if(mode==='recruit'){var space=P.maxCrew-P.crew,got=cl(Math.max(1,Math.floor(survivors*0.6)),0,space);P.crew+=got;addRep(12);msg='Survivors pressed into service: +'+got+' crew, +'+gold+'g.';}
-  else if(mode==='spare'){addRep(16);msg='You spared her — she limps away. +'+gold+'g. Word of your mercy spreads.';}
+  if(mode==='ransom'){addRep(34);msg='Prisoners ransomed for '+gold+'g. Your name is spoken well in every port.';}
+  else if(mode==='recruit'){var space=P.maxCrew-P.crew,got=cl(Math.max(1,Math.floor(survivors*0.6)),0,space);P.crew+=got;addRep(15);msg='Survivors pressed into service: +'+got+' crew, +'+gold+'g.';}
+  else if(mode==='spare'){addRep(18);msg='You spared her — she limps away. +'+gold+'g. Word of your mercy spreads.';}
   else{bankBackup(ship);addRep(-45);col='#e05040';msg='Crew put to the sword, ship scuttled. +'+gold+'g. The sea grows to fear you.';}
   if(loss>0)msg+=' (Lost '+loss+' crew in the fight.)';
   log(msg,col);rumble(.5,300);shakeAdd(2);
@@ -2525,7 +2525,7 @@ function updateDayNight(dt){
 // Losses accrue faster than gains (bad deeds land hard; recovery is a slow grind).
 var REP={score:0,tier:3,
   TIERS:['Hated','Feared','Distrusted','Unknown','Known','Respected','Hero of the Seas'],
-  THRESH:[-1000000,-700,-250,0,250,700,1800]
+  THRESH:[-1000000,-640,-250,0,180,520,1200]
 };
 function addRep(n){
   var old=REP.tier;
@@ -2734,7 +2734,7 @@ Ship.prototype.doSink=function(){
       P.ammo.cannonball=Math.min(P.maxAmmo.cannonball,P.ammo.cannonball+20);
       P.gold+=Math.round(this.gold*goldMult());
       log('💰 +'+Math.round(this.gold*goldMult())+'g recovered from the Daemon\'s Fury!','#c050ff');
-    }else addRep(6); // minor honor, but you destroyed a boardable prize instead of taking it
+    }else addRep(9); // minor honor, but you destroyed a boardable prize instead of taking it
   }else if(this.faction==='merchant'){addRep(-22);log('An innocent merchant crew drowned. The sea remembers.','#c06040');}
   else if(this.faction==='patrol'){addRep(-16);}
 };
@@ -2743,7 +2743,7 @@ Ship.prototype.doSink=function(){
 var _origCaptureIsle=captureIsle;
 captureIsle=function(isle,by){
   _origCaptureIsle(isle,by);
-  if(by==='player')addRep(isle.type==='fort'?50:25);
+  if(by==='player')addRep(isle.type==='fort'?55:30);
 };
 window.captureIsle=captureIsle;
 
