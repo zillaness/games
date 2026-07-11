@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<!--
+  file: snowball_fight_v2.0.html
+  version: 2.0
+  author: Sam
+  created: 2026-05-15
+  last_updated: 2026-07-11
+  description: Tactical snowball fight — cover mechanic (can't throw from cover), snowball crafting with a 3-ball cap, enemy peek-and-throw AI, survival waves. Ported from React JSX to a single-file standalone HTML game (no build step, no server, no assets — runs by double-clicking). Strict feature parity with the v1.0 JSX.
+  ai_update: Update last_updated to today and increment version. Rename file to match (snowball_fight_vX.Y.html). Append a changelog comment entry at the bottom of this file (before </html>).
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Snowball Fight</title>
+<style>
+  :root{ --mono:'Courier New',ui-monospace,monospace; }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    background:linear-gradient(160deg,#0E1E3A,#1A3058);
+    color:#fff; overflow:hidden; user-select:none; -webkit-user-select:none;
+    font-family:var(--mono);
+    display:flex; align-items:center; justify-content:center; min-height:100vh;
+  }
+  .screen{display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center}
+  .hidden{display:none!important}
+  canvas#game{ border-radius:10px; box-shadow:0 0 60px rgba(60,120,200,0.45); cursor:crosshair; max-width:99vw; height:auto; display:block; touch-action:none; }
+
+  #screen-title{max-width:540px; padding:24px}
+  .emoji-xl{font-size:62px; margin-bottom:6px; filter:drop-shadow(0 0 20px rgba(140,200,255,0.6))}
+  h1.logo{font-size:46px; margin:0 0 4px; color:#88CCFF; letter-spacing:3px; text-shadow:0 0 30px rgba(100,180,255,0.5)}
+  .sublogo{color:#6AAAD4; margin-bottom:22px; font-size:12px; letter-spacing:4px}
+  .keys{background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.12); border-radius:10px; padding:18px 26px; margin-bottom:18px; text-align:left; color:#CCE8FF; line-height:2.2; font-size:12px}
+  .keys .k{display:inline-block; min-width:110px}
+  .tips{background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:14px 22px; margin-bottom:28px; text-align:left; color:#8AAEC8; font-size:11px; line-height:1.9}
+  .btn{cursor:pointer; font-family:var(--mono)}
+  .btn-play{background:linear-gradient(135deg,#1A5A8A,#3A8ABE); color:#fff; border:1px solid #5AAADE; border-radius:7px; padding:14px 60px; font-size:18px; letter-spacing:4px; box-shadow:0 4px 24px rgba(60,140,210,0.45)}
+  .btn-play:hover{filter:brightness(1.1)}
+
+  #screen-over{color:#fff}
+  .over-emoji{font-size:60px; margin-bottom:8px}
+  h2.over{font-size:40px; margin:0 0 8px; color:#FF8888; letter-spacing:2px}
+  .over-sub{font-size:14px; color:#AACCFF; margin-bottom:6px}
+  .over-score{font-size:22px; color:#FFD700; margin-bottom:6px}
+  .over-wave{font-size:13px; color:#6AAAD4; margin-bottom:30px}
+  .over-btns{display:flex; gap:14px; justify-content:center}
+  .btn-retry{background:linear-gradient(135deg,#1A5A8A,#3A8ABE); color:#fff; border:1px solid #5AAADE; border-radius:6px; padding:12px 40px; font-size:16px; letter-spacing:3px}
+  .btn-menu{background:transparent; color:#6AAAD4; border:1px solid #2A5A7A; border-radius:6px; padding:12px 28px; font-size:15px}
+  .btn-retry:hover,.btn-menu:hover{filter:brightness(1.15)}
+</style>
+</head>
+<body>
+
+<!-- ── TITLE ── -->
+<div id="screen-title" class="screen">
+  <div class="emoji-xl">❄️</div>
+  <h1 class="logo">SNOWBALL FIGHT</h1>
+  <div class="sublogo">SURVIVAL MODE</div>
+  <div class="keys">
+    <div><span class="k" style="color:#FFD700">WASD</span> Move</div>
+    <div><span class="k" style="color:#80FF80">SHIFT / E</span> Pack snowball (max 3)</div>
+    <div><span class="k" style="color:#80CCFF">SPACE</span> Take cover / Emerge</div>
+    <div><span class="k" style="color:#FFAA44">Left Click</span> Throw (only when exposed)</div>
+  </div>
+  <div class="tips">
+    <div>❄  Pack snowballs anywhere — hold Shift to fill your stack of 3</div>
+    <div>🛡  Run to a snow mound and press Space to take cover</div>
+    <div>⚠️  You can't throw from cover — emerge first, then click!</div>
+    <div>☃  Each wave gets faster. Stay mobile, stay alive.</div>
+  </div>
+  <button class="btn btn-play" id="btn-start">❄ PLAY</button>
+</div>
+
+<!-- ── PLAYING ── -->
+<canvas id="game" width="720" height="500" class="screen hidden"></canvas>
+
+<!-- ── GAME OVER ── -->
+<div id="screen-over" class="screen hidden">
+  <div class="over-emoji">☃️</div>
+  <h2 class="over">KNOCKED OUT</h2>
+  <p class="over-sub">The snowmen got you. Brrr.</p>
+  <p class="over-score">SCORE: <span id="go-score">0</span></p>
+  <p class="over-wave">WAVE: <span id="go-wave">1</span></p>
+  <div class="over-btns">
+    <button class="btn btn-retry" id="btn-retry">RETRY</button>
+    <button class="btn btn-menu" id="btn-menu">MENU</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ════════════════════════════════════════════════════════════════════════════
+//  SNOWBALL FIGHT — vanilla single-file engine (ported verbatim from
+//  snowball_fight_v1.0.jsx; React shell rewritten to a showScreen() toggler).
+// ════════════════════════════════════════════════════════════════════════════
+const W = 720, H = 500;
+const P_SPD = 2.8, SB_SPD = 7.2, PACK_FRAMES = 82, MAX_SB = 3;
+const P_R = 16, E_R = 15, SB_R = 7;
+
+const MOUNDS = [
+  { id:0, x:112, y:128, w:118, h:52 },
+  { id:1, x:362, y:112, w:112, h:55 },
+  { id:2, x:596, y:130, w:114, h:52 },
+  { id:3, x:68,  y:248, w:106, h:56 },
+  { id:4, x:306, y:255, w:130, h:58 },
+  { id:5, x:570, y:248, w:112, h:55 },
+  { id:6, x:172, y:382, w:118, h:54 },
+  { id:7, x:478, y:375, w:114, h:55 },
+];
+
+let uid = 0;
+
+function nearMound(x, y, maxD = 58) {
+  let best = null, bestD = maxD;
+  MOUNDS.forEach(m => {
+    const px = Math.max(m.x, Math.min(x, m.x + m.w));
+    const py = Math.max(m.y, Math.min(y, m.y + m.h));
+    const d = Math.hypot(px - x, py - y);
+    if (d < bestD) { best = m; bestD = d; }
+  });
+  return best;
+}
+function circHitsMound(cx, cy, r, m) {
+  const px = Math.max(m.x, Math.min(cx, m.x + m.w));
+  const py = Math.max(m.y, Math.min(cy, m.y + m.h));
+  return Math.hypot(px - cx, py - cy) < r;
+}
+function pushOut(x, y, r = P_R) {
+  let nx = x, ny = y;
+  MOUNDS.forEach(m => {
+    if (!circHitsMound(nx, ny, r, m)) return;
+    const px = Math.max(m.x, Math.min(nx, m.x + m.w));
+    const py = Math.max(m.y, Math.min(ny, m.y + m.h));
+    const dx = nx - px, dy = ny - py, d = Math.hypot(dx, dy);
+    if (d < 0.01) { ny -= r + 1; return; }
+    nx = px + (dx / d) * (r + 1);
+    ny = py + (dy / d) * (r + 1);
+  });
+  return { x: Math.max(r, Math.min(W - r, nx)), y: Math.max(r, Math.min(H - r, ny)) };
+}
+
+function makeWave(wave) {
+  const positions = [
+    { x:150, y:48 }, { x:370, y:38 }, { x:600, y:50 },
+    { x:255, y:68 }, { x:510, y:60 }, { x:370, y:25 },
+  ];
+  const count = Math.min(1 + wave, positions.length);
+  return positions.slice(0, count).map(pos => ({
+    id: uid++,
+    x: pos.x + (Math.random() - 0.5) * 30, y: pos.y,
+    angle: Math.PI / 2,
+    hp: 1 + Math.floor(wave / 3), maxHp: 1 + Math.floor(wave / 3),
+    snowballs: 0, packProgress: 0,
+    state: "seek", stateTimer: 30 + Math.random() * 40,
+    targetMound: null, hitFlash: 0,
+    aimNoise: Math.max(0.06, 0.28 - wave * 0.03),
+  }));
+}
+
+// ── DRAWING ───────────────────────────────────────────────────────────────────
+function drawBg(ctx) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#B2CCEE"); g.addColorStop(1, "#DFF0FF");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(255,255,255,0.55)";
+  for (let i = 0; i < 100; i++) {
+    const sx = ((i * 137.508) % W + W) % W;
+    const sy = ((i * 211.328) % H + H) % H;
+    ctx.beginPath(); ctx.arc(sx, sy, 0.8 + (i % 4) * 0.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(160,200,255,0.22)"; ctx.lineWidth = 1;
+  for (let y = 80; y < H; y += 90) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+}
+function drawMound(ctx, m, glowing) {
+  ctx.fillStyle = "rgba(90,130,210,0.20)";
+  ctx.beginPath(); ctx.roundRect(m.x + 5, m.y + 7, m.w, m.h, 22); ctx.fill();
+  const g = ctx.createLinearGradient(m.x, m.y, m.x, m.y + m.h);
+  g.addColorStop(0, "#FFFFFF"); g.addColorStop(1, "#C8DEFF");
+  ctx.fillStyle = g;
+  ctx.shadowBlur = glowing ? 18 : 10;
+  ctx.shadowColor = glowing ? "rgba(100,200,255,0.6)" : "rgba(130,180,255,0.3)";
+  ctx.beginPath(); ctx.roundRect(m.x, m.y, m.w, m.h, 22); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.fillStyle = "rgba(255,255,255,0.72)";
+  ctx.beginPath(); ctx.roundRect(m.x + 10, m.y + 7, m.w - 20, m.h * 0.36, 11); ctx.fill();
+  ctx.strokeStyle = "rgba(160,200,255,0.50)"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(m.x, m.y, m.w, m.h, 22); ctx.stroke();
+}
+function drawSnowman(ctx, x, y, angle, opts) {
+  const { isPlayer = false, inCover = false, hitFlash = 0, snowballs = 0, packing = false, packProgress = 0 } = opts;
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = "rgba(90,130,210,0.16)";
+  ctx.beginPath(); ctx.ellipse(3, 5, 21, 9, 0, 0, Math.PI * 2); ctx.fill();
+  const bc = hitFlash > 0 ? "#FFBBBB" : "#F0F8FF";
+  ctx.fillStyle = bc; ctx.shadowBlur = 8; ctx.shadowColor = "rgba(130,175,255,0.45)";
+  ctx.beginPath(); ctx.arc(0, 0, P_R, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(140,180,240,0.6)"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(0, 0, P_R, 0, Math.PI * 2); ctx.stroke();
+  const btnCol = isPlayer ? "#3B7FE8" : "#E84040";
+  ctx.fillStyle = btnCol;
+  [-5, 0, 5].forEach(by => { ctx.beginPath(); ctx.arc(0, by, 2, 0, Math.PI * 2); ctx.fill(); });
+  const hx = Math.cos(angle) * 13, hy = Math.sin(angle) * 13;
+  ctx.fillStyle = bc; ctx.shadowBlur = 6; ctx.shadowColor = "rgba(130,175,255,0.35)";
+  ctx.beginPath(); ctx.arc(hx, hy, 11, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(140,180,240,0.6)";
+  ctx.beginPath(); ctx.arc(hx, hy, 11, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = isPlayer ? "#1A3A8A" : "#8A1A1A"; ctx.shadowBlur = 4; ctx.shadowColor = "rgba(0,0,0,0.3)";
+  ctx.beginPath(); ctx.arc(hx, hy, 7, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = isPlayer ? "#3A6ADA" : "#DA3A3A"; ctx.lineWidth = 2.8;
+  ctx.beginPath(); ctx.arc(hx, hy, 9.5, 0, Math.PI * 2); ctx.stroke();
+  [angle + 0.52, angle - 0.52].forEach(a => {
+    ctx.fillStyle = "#1a1a2e";
+    ctx.beginPath(); ctx.arc(hx + Math.cos(a) * 8, hy + Math.sin(a) * 8, 1.8, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.strokeStyle = isPlayer ? "#4A90E8" : "#E84A4A"; ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.arc(hx, hy, 9, 0, Math.PI * 2); ctx.stroke();
+  const backAng = angle + Math.PI;
+  for (let i = 0; i < snowballs; i++) {
+    const off = (i - (snowballs - 1) / 2) * 14;
+    const sx2 = Math.cos(backAng) * 28 + Math.cos(backAng + Math.PI / 2) * off;
+    const sy2 = Math.sin(backAng) * 28 + Math.sin(backAng + Math.PI / 2) * off;
+    ctx.fillStyle = "#FFFFFF"; ctx.shadowBlur = 5; ctx.shadowColor = "#88AAFF";
+    ctx.beginPath(); ctx.arc(sx2, sy2, 6, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(140,180,240,0.5)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(sx2, sy2, 6, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (packing && snowballs < MAX_SB && packProgress > 0) {
+    ctx.strokeStyle = "rgba(80,220,80,0.88)"; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(0, 0, 24, -Math.PI / 2, -Math.PI / 2 + (packProgress / 100) * Math.PI * 2); ctx.stroke();
+    const tipA = -Math.PI / 2 + (packProgress / 100) * Math.PI * 2;
+    ctx.fillStyle = "rgba(80,220,80,0.95)"; ctx.shadowBlur = 6; ctx.shadowColor = "#60DD60";
+    ctx.beginPath(); ctx.arc(Math.cos(tipA) * 24, Math.sin(tipA) * 24, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+  }
+  if (inCover) {
+    ctx.strokeStyle = "rgba(70,175,255,0.75)"; ctx.lineWidth = 2.8; ctx.setLineDash([5, 3]);
+    ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(70,175,255,0.5)"; ctx.font = "10px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("🛡", 0, -30); ctx.textAlign = "left";
+  }
+  ctx.restore();
+}
+function drawProjectile(ctx, b) {
+  ctx.save();
+  ctx.fillStyle = "rgba(90,130,210,0.18)";
+  ctx.beginPath(); ctx.ellipse(b.x + 2, b.y + 4, SB_R * 1.3, SB_R * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.shadowBlur = 8; ctx.shadowColor = b.fromPlayer ? "#88AAFF" : "#FF8888";
+  ctx.beginPath(); ctx.arc(b.x, b.y, SB_R, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = b.fromPlayer ? "rgba(140,180,255,0.5)" : "rgba(255,140,140,0.5)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(b.x, b.y, SB_R, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+function splat(parts, x, y, fromPlayer) {
+  for (let i = 0; i < 14; i++) {
+    const a = Math.random() * Math.PI * 2, sp = Math.random() * 3.5 + 0.8;
+    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: Math.random() * 4.5 + 1.5, life: 22 + Math.random() * 18, ml: 40, col: fromPlayer ? "#C0DCFF" : "#FFD0D0" });
+  }
+  parts.push({ x, y, vx: 0, vy: 0, r: 6, life: 18, ml: 18, col: "rgba(255,255,255,0.7)" });
+}
+
+// ── RUNTIME STATE + SCREEN MACHINE (was React) ──
+let game = null, rafId = null, screen = "title";
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const el = id => document.getElementById(id);
+const SCREENS = { title:"screen-title", playing:"game", gameover:"screen-over" };
+function showScreen(name){ screen = name; for (const k in SCREENS) el(SCREENS[k]).classList.add("hidden"); el(SCREENS[name]).classList.remove("hidden"); }
+
+function init() {
+  uid = 0;
+  game = {
+    player: { x: W / 2, y: H - 62, angle: -Math.PI / 2, hp: 3, maxHp: 3, snowballs: 1, packProgress: 0, inCover: false, coverMound: null, throwCooldown: 0, hitFlash: 0, invTimer: 0 },
+    enemies: makeWave(1),
+    projectiles: [], particles: [],
+    keys: {}, mouse: { x: W / 2, y: H / 2, clicked: false },
+    wave: 1, score: 0, betweenWaves: false, betweenT: 0, shake: 0,
+  };
+}
+function start() {
+  init(); showScreen("playing");
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(loop);
+}
+
+function toggleCover() {
+  const s = game; if (!s) return;
+  const p = s.player;
+  if (p.inCover) { p.inCover = false; p.coverMound = null; }
+  else {
+    const m = nearMound(p.x, p.y);
+    if (m) {
+      p.inCover = true; p.coverMound = m;
+      p.x = Math.max(m.x + P_R, Math.min(m.x + m.w - P_R, p.x));
+      p.y = m.y + m.h + P_R + 4;
+    }
+  }
+}
+
+function tickEnemy(e, s) {
+  if (e.hitFlash > 0) e.hitFlash--;
+  const p = s.player;
+  if (e.snowballs < MAX_SB) {
+    e.packProgress += 100 / (PACK_FRAMES * 1.15);
+    if (e.packProgress >= 100) { e.packProgress = 0; e.snowballs++; }
+  }
+  e.stateTimer = Math.max(0, e.stateTimer - 1);
+  e.angle = Math.atan2(p.y - e.y, p.x - e.x);
+
+  if (e.state === "seek") {
+    if (!e.targetMound) {
+      let best = null, bestScore = Infinity;
+      MOUNDS.forEach(m => {
+        const mc = { x: m.x + m.w / 2, y: m.y + m.h / 2 };
+        const ed = Math.hypot(mc.x - e.x, mc.y - e.y);
+        const pd = Math.hypot(mc.x - p.x, mc.y - p.y);
+        const sc = ed + pd * 0.25;
+        if (sc < bestScore) { best = m; bestScore = sc; }
+      });
+      e.targetMound = best;
+    }
+    if (e.targetMound) {
+      const m = e.targetMound;
+      const tx = m.x + m.w / 2 + (Math.random() - 0.5) * 20;
+      const ty = m.y - E_R - 4;
+      const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
+      if (d > 6) { e.x += dx / d * P_SPD * 0.9; e.y += dy / d * P_SPD * 0.9; }
+      else { e.state = "cover"; e.stateTimer = 70 + Math.random() * 90; }
+    }
+  }
+  else if (e.state === "cover") {
+    if (e.targetMound) {
+      const m = e.targetMound;
+      e.x = Math.max(m.x + E_R, Math.min(m.x + m.w - E_R, e.x));
+      e.y = m.y - E_R - 3;
+    }
+    if (e.stateTimer <= 0 && e.snowballs > 0) { e.state = "emerge"; e.stateTimer = 42; }
+  }
+  else if (e.state === "emerge") {
+    if (e.targetMound) {
+      const m = e.targetMound;
+      e.x = m.x + m.w / 2;
+      e.y = m.y + m.h + E_R + 12;
+    }
+    if (e.stateTimer <= 0) {
+      if (e.snowballs > 0) {
+        e.snowballs--;
+        const base = Math.atan2(p.y - e.y, p.x - e.x);
+        const aim  = base + (Math.random() - 0.5) * e.aimNoise * 2;
+        s.projectiles.push({ id: uid++, x: e.x, y: e.y, vx: Math.cos(aim) * SB_SPD, vy: Math.sin(aim) * SB_SPD, fromPlayer: false, r: SB_R, life: 135 });
+      }
+      e.state = "cover"; e.stateTimer = 55 + Math.random() * 65;
+    }
+  }
+  const ef = { x: Math.max(E_R, Math.min(W - E_R, e.x)), y: Math.max(E_R, Math.min(H / 2 + 20, e.y)) };
+  e.x = ef.x; e.y = ef.y;
+}
+
+// ── INPUT (attached once) ──
+const onKey = e => {
+  if (!game) return;
+  game.keys[e.code] = e.type === "keydown";
+  if (e.code === "Space" && e.type === "keydown") { if (screen === "playing") { e.preventDefault(); toggleCover(); } }
+  if (screen === "playing" && e.type === "keydown" && ["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)) e.preventDefault();
+};
+window.addEventListener("keydown", onKey);
+window.addEventListener("keyup", onKey);
+canvas.addEventListener("mousemove", e => {
+  if (!game) return;
+  const r = canvas.getBoundingClientRect();
+  game.mouse.x = (e.clientX - r.left) * (W / r.width);
+  game.mouse.y = (e.clientY - r.top)  * (H / r.height);
+});
+canvas.addEventListener("mousedown", e => { if (game && e.button === 0) { e.preventDefault(); game.mouse.clicked = true; } });
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+// ════════════════════════════════════════════════════════════════════════════
+//  MAIN LOOP (ported; React setters replaced with direct DOM on game over)
+// ════════════════════════════════════════════════════════════════════════════
+function loop() {
+  const s = game; if (!s) return;
+  const p = s.player;
+  const K = s.keys;
+
+  let dx = 0, dy = 0;
+  if (K["KeyW"] || K["ArrowUp"])    dy -= 1;
+  if (K["KeyS"] || K["ArrowDown"])  dy += 1;
+  if (K["KeyA"] || K["ArrowLeft"])  dx -= 1;
+  if (K["KeyD"] || K["ArrowRight"]) dx += 1;
+  const packing = K["ShiftLeft"] || K["ShiftRight"] || K["KeyE"];
+  const spd = packing ? P_SPD * 0.42 : P_SPD;
+
+  if (p.inCover) {
+    const m = p.coverMound;
+    if (m && (dx !== 0 || dy !== 0)) {
+      const nx = Math.max(m.x + P_R, Math.min(m.x + m.w - P_R, p.x + dx * spd));
+      p.x = nx; p.y = m.y + m.h + P_R + 4;
+    }
+    if (m && !nearMound(p.x, p.y)) { p.inCover = false; p.coverMound = null; }
+  } else {
+    const len = Math.hypot(dx, dy);
+    if (len > 0) { p.x += (dx / len) * spd; p.y += (dy / len) * spd; }
+    const pf = pushOut(p.x, p.y, P_R);
+    p.x = pf.x; p.y = pf.y;
+  }
+
+  p.angle = Math.atan2(s.mouse.y - p.y, s.mouse.x - p.x);
+
+  if (packing && p.snowballs < MAX_SB) {
+    p.packProgress += 100 / PACK_FRAMES;
+    if (p.packProgress >= 100) { p.packProgress = 0; p.snowballs++; }
+  }
+
+  if (s.mouse.clicked) {
+    s.mouse.clicked = false;
+    if (!p.inCover && p.snowballs > 0 && p.throwCooldown <= 0) {
+      p.snowballs--; p.throwCooldown = 22;
+      const ang = Math.atan2(s.mouse.y - p.y, s.mouse.x - p.x);
+      s.projectiles.push({ id: uid++, x: p.x + Math.cos(ang) * 22, y: p.y + Math.sin(ang) * 22, vx: Math.cos(ang) * SB_SPD, vy: Math.sin(ang) * SB_SPD, fromPlayer: true, r: SB_R, life: 135 });
+    }
+  } else { s.mouse.clicked = false; }
+  if (p.throwCooldown > 0) p.throwCooldown--;
+  if (p.invTimer    > 0) p.invTimer--;
+  if (p.hitFlash    > 0) p.hitFlash--;
+
+  s.enemies.forEach(e => tickEnemy(e, s));
+
+  s.projectiles.forEach(b => { b.x += b.vx; b.y += b.vy; b.life--; });
+
+  s.projectiles = s.projectiles.filter(b => {
+    if (b.life <= 0 || b.x < -30 || b.x > W + 30 || b.y < -30 || b.y > H + 30) return false;
+    for (const m of MOUNDS) {
+      if (circHitsMound(b.x, b.y, b.r, m)) { splat(s.particles, b.x, b.y, b.fromPlayer); return false; }
+    }
+    return true;
+  });
+
+  if (!p.inCover && p.invTimer <= 0) {
+    s.projectiles = s.projectiles.filter(b => {
+      if (b.fromPlayer) return true;
+      if (Math.hypot(b.x - p.x, b.y - p.y) < P_R + b.r) {
+        p.hp--; p.hitFlash = 22; p.invTimer = 85; s.shake = 14;
+        splat(s.particles, b.x, b.y, false);
+        if (p.hp <= 0) { endGame(s); }
+        return false;
+      }
+      return true;
+    });
+    if (screen !== "playing") return; // game over triggered mid-filter
+  }
+
+  s.projectiles = s.projectiles.filter(b => {
+    if (!b.fromPlayer) return true;
+    for (let i = s.enemies.length - 1; i >= 0; i--) {
+      const e = s.enemies[i];
+      if (Math.hypot(b.x - e.x, b.y - e.y) < E_R + b.r) {
+        e.hp--; e.hitFlash = 18; s.score += 10;
+        splat(s.particles, b.x, b.y, true);
+        if (e.hp <= 0) {
+          s.score += 40;
+          for (let k = 0; k < 20; k++) {
+            const a = Math.random() * Math.PI * 2, sp = Math.random() * 5 + 1;
+            s.particles.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: Math.random() * 6 + 2, life: 30 + Math.random() * 20, ml: 50, col: "#C4E0FF" });
+          }
+          s.enemies.splice(i, 1);
+        }
+        return false;
+      }
+    }
+    return true;
+  });
+
+  s.particles.forEach(p2 => { p2.x += p2.vx; p2.y += p2.vy; p2.vx *= 0.91; p2.vy *= 0.91; p2.life--; });
+  s.particles = s.particles.filter(p2 => p2.life > 0);
+
+  if (!s.betweenWaves && s.enemies.length === 0) { s.betweenWaves = true; s.betweenT = 0; s.score += s.wave * 60; }
+  if (s.betweenWaves) {
+    s.betweenT++;
+    if (s.betweenT > 200) {
+      s.wave++; s.betweenWaves = false; s.betweenT = 0;
+      s.enemies = makeWave(s.wave);
+      p.hp = Math.min(p.hp + 1, p.maxHp);
+    }
+  }
+  if (s.shake > 0) s.shake--;
+
+  // ── DRAW ──
+  ctx.save();
+  if (s.shake > 0) ctx.translate((Math.random() - 0.5) * s.shake * 0.7, (Math.random() - 0.5) * s.shake * 0.38);
+
+  drawBg(ctx);
+  const nm = !p.inCover ? nearMound(p.x, p.y, 58) : null;
+  MOUNDS.forEach(m => drawMound(ctx, m, nm && nm.id === m.id));
+
+  s.particles.forEach(pt => {
+    ctx.globalAlpha = pt.life / pt.ml; ctx.fillStyle = pt.col; ctx.shadowBlur = 3; ctx.shadowColor = pt.col;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * (pt.life / pt.ml), 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  });
+
+  s.projectiles.forEach(b => drawProjectile(ctx, b));
+
+  [...s.enemies].sort((a, b2) => a.y - b2.y).forEach(e => {
+    drawSnowman(ctx, e.x, e.y, e.angle, { isPlayer: false, inCover: e.state === "cover", hitFlash: e.hitFlash, snowballs: e.snowballs, hp: e.hp, maxHp: e.maxHp });
+    if (e.maxHp > 1) {
+      for (let i = 0; i < e.maxHp; i++) {
+        ctx.fillStyle = i < e.hp ? "#FF6666" : "rgba(200,100,100,0.25)";
+        ctx.beginPath(); ctx.arc(e.x - (e.maxHp - 1) * 5 + i * 10, e.y - E_R - 12, 4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  });
+
+  if (p.invTimer <= 0 || Math.floor(Date.now() / 75) % 2 === 0) {
+    drawSnowman(ctx, p.x, p.y, p.angle, { isPlayer: true, inCover: p.inCover, hitFlash: p.hitFlash, snowballs: p.snowballs, packing: (K["ShiftLeft"] || K["ShiftRight"] || K["KeyE"]) && p.snowballs < MAX_SB, packProgress: p.packProgress, hp: p.hp, maxHp: p.maxHp });
+  }
+
+  // ── HUD ──
+  ctx.restore(); ctx.shadowBlur = 0;
+
+  for (let i = 0; i < p.maxHp; i++) {
+    ctx.fillStyle = i < p.hp ? "#FF4488" : "rgba(200,150,200,0.28)";
+    ctx.font = "22px sans-serif"; ctx.fillText("❤", 12 + i * 30, 33);
+  }
+
+  ctx.fillStyle = "rgba(10,20,45,0.50)";
+  ctx.beginPath(); ctx.roundRect(10, 44, 172, 40, 8); ctx.fill();
+  ctx.fillStyle = "#FFFFFF"; ctx.font = "bold 11px 'Courier New'"; ctx.textAlign = "left";
+  ctx.fillText("SNOWBALLS", 16, 62);
+  for (let i = 0; i < MAX_SB; i++) {
+    ctx.fillStyle = i < p.snowballs ? "#FFFFFF" : "rgba(255,255,255,0.18)";
+    ctx.shadowBlur = i < p.snowballs ? 7 : 0; ctx.shadowColor = "#88AAFF";
+    ctx.beginPath(); ctx.arc(110 + i * 20, 64, 7, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(140,180,240,0.4)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(110 + i * 20, 64, 7, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  const packing2 = K["ShiftLeft"] || K["ShiftRight"] || K["KeyE"];
+  if (p.snowballs < MAX_SB) {
+    ctx.fillStyle = "rgba(10,20,45,0.45)";
+    ctx.beginPath(); ctx.roundRect(10, 90, 185, 24, 6); ctx.fill();
+    ctx.fillStyle = packing2 ? "#80FF80" : "rgba(255,255,255,0.65)";
+    ctx.font = "bold 10px 'Courier New'";
+    ctx.fillText(packing2 ? "PACKING SNOW..." : "HOLD SHIFT = pack snow", 16, 106);
+  }
+
+  if (!p.inCover) {
+    const n2 = nearMound(p.x, p.y, 58);
+    if (n2) {
+      ctx.fillStyle = "rgba(10,20,45,0.45)";
+      ctx.beginPath(); ctx.roundRect(10, 118, 165, 24, 6); ctx.fill();
+      ctx.fillStyle = "rgba(120,210,255,0.85)"; ctx.font = "bold 10px 'Courier New'";
+      ctx.fillText("SPACE = take cover", 16, 134);
+    }
+  } else {
+    ctx.fillStyle = "rgba(10,20,45,0.55)";
+    ctx.beginPath(); ctx.roundRect(10, 118, 200, 24, 6); ctx.fill();
+    ctx.fillStyle = "#80CCFF"; ctx.font = "bold 10px 'Courier New'";
+    ctx.fillText(p.snowballs > 0 ? "SPACE = emerge & throw" : "Pack then emerge to throw", 16, 134);
+  }
+
+  if (!p.inCover && p.snowballs > 0) {
+    ctx.fillStyle = "rgba(10,20,45,0.45)";
+    ctx.beginPath(); ctx.roundRect(10, 146, 155, 24, 6); ctx.fill();
+    ctx.fillStyle = "rgba(255,220,100,0.85)"; ctx.font = "bold 10px 'Courier New'";
+    ctx.fillText("CLICK = throw snowball", 16, 162);
+  }
+
+  ctx.fillStyle = "rgba(10,20,45,0.50)";
+  ctx.beginPath(); ctx.roundRect(W - 178, 8, 166, 62, 8); ctx.fill();
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#FFD700"; ctx.font = "bold 13px 'Courier New'"; ctx.fillText(`WAVE   ${s.wave}`,  W - 15, 28);
+  ctx.fillStyle = "#FFFFFF";                                         ctx.fillText(`SCORE  ${s.score}`, W - 15, 46);
+  ctx.fillStyle = "#AADDFF";                                         ctx.fillText(`ENEMIES ${s.enemies.length}`, W - 15, 64);
+  ctx.textAlign = "left";
+
+  if (s.betweenWaves) {
+    const al = Math.min(s.betweenT / 22, 1) * Math.min((200 - s.betweenT) / 22, 1);
+    ctx.globalAlpha = al * 0.88; ctx.fillStyle = "#06101E";
+    ctx.beginPath(); ctx.roundRect(W / 2 - 162, H / 2 - 40, 324, 80, 12); ctx.fill();
+    ctx.globalAlpha = al; ctx.textAlign = "center";
+    ctx.fillStyle = "#FFD700"; ctx.font = "bold 24px 'Courier New'"; ctx.fillText(`WAVE ${s.wave} CLEARED!`, W / 2, H / 2 - 8);
+    const cd = Math.max(0, Math.ceil((200 - s.betweenT) / 60));
+    ctx.fillStyle = "#AAFFAA"; ctx.font = "bold 13px 'Courier New'";
+    ctx.fillText(cd > 0 ? `Next wave in ${cd}s  —  +1 HP!` : "Get ready!", W / 2, H / 2 + 22);
+    ctx.textAlign = "left"; ctx.globalAlpha = 1;
+  }
+
+  rafId = requestAnimationFrame(loop);
+}
+
+function endGame(s) {
+  el("go-score").textContent = s.score;
+  el("go-wave").textContent = s.wave;
+  showScreen("gameover");
+  rafId = null;
+}
+
+// ── WIRE UP + BOOT ──
+el("btn-start").addEventListener("click", start);
+el("btn-retry").addEventListener("click", start);
+el("btn-menu").addEventListener("click", () => showScreen("title"));
+showScreen("title");
+</script>
+</body>
+<!-- CHANGELOG
+  v1.0 (2026-07-11): Initial release. 8 snow mounds, Space to take cover / emerge, hold Shift to pack (max 3 snowballs), click to throw only when exposed. Enemy AI seeks cover, packs, peeks, throws, retreats.
+  v2.0 (2026-07-11): Ported from React JSX artifact to a single-file standalone HTML game (no build step, no server, no assets — runs by double-clicking). Strict feature parity with v1.0. React shell (useState screen machine, score/wave state, refs) replaced with a showScreen() div toggler and a top-level `game` object; the canvas HUD already read game state directly, and the final score/wave are written to the DOM on game over. All drawing, cover/packing/throw mechanics, enemy peek-and-throw AI, wave logic, and keyboard/mouse input ported verbatim. System monospace font (no external assets).
+-->
+</html>
