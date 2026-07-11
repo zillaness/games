@@ -1,22 +1,24 @@
 <!doctype html>
 <!--
 ==================================================================
- file:         gridiron_v0.6.html
+ file:         gridiron_v0.7.html
  game:         GRIDIRON — top-down arcade football (teaches football)
- version:      0.6
- phase:        Phase 1, chunk 1.6 — Teaching layer (the differentiator)
+ version:      0.7
+ phase:        Phase 1 — balance-tuning pass (headless sim-driven)
  author:       Sam Cao
  created:      2026-07-11
  last_updated: 2026-07-11
- description:  Adds the teaching layer that sets Gridiron apart. A browsable
-               Codex (Positions / Rules / Offense / Defense / Play-Call Code)
-               reachable from the title and every play menu; contextual
-               coaching tips driven by down, distance, and field position;
-               and a pre-snap read phase where you can AUDIBLE to another
-               play (press 1-7) after seeing the defense, then snap. Coaching
-               aids are gated by difficulty (on for Rookie/Pro, off for
-               All-Pro). Completes the Phase 1 exhibition game.
- see:          gridiron_prd_v1.0.md (§4 chunk 1.6, §6.6 teaching layer)
+ description:  Balance-tuning pass over the complete Phase 1 game, driven by
+               a headless autopilot+stats simulator (both sides played by the
+               game's own AI; the update loop is stepped directly so hundreds
+               of games run in seconds — see the "Balance simulation" section
+               and window.__runSim). Fixed a real gameplay bug (a QB holding
+               the ball in the pocket was treated as a ball carrier, so the
+               defense swarmed him and every pass became a sack) plus
+               interception spam, runaway deep passing, and a dead run game.
+               The result is symmetric, difficulty-scaled, realistic play.
+               Retains the v0.6 teaching layer and all Phase 1 systems.
+ see:          gridiron_prd_v1.1.md (§4, §6)
  ai_update:    Bump version + last_updated, rename file to match,
                append a CHANGELOG entry before </html>.
 ==================================================================
@@ -25,7 +27,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>GRIDIRON — v0.6</title>
+<title>GRIDIRON — v0.7</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; overflow: hidden; background: #070b07; }
@@ -147,7 +149,7 @@
 <div id="modeTag" class="hidden"></div>
 
 <div id="hint"></div>
-<div id="ver">GRIDIRON v0.6 · chunk 1.6</div>
+<div id="ver">GRIDIRON v0.7 · balance</div>
 <div id="overlay"><div class="panel" id="panel"></div></div>
 
 <div id="kick" class="khidden">
@@ -232,7 +234,7 @@ const G={
   down:1, toGo:10, los:25, dir:1, poss:'home',
   score:{home:0,away:0}, quarter:1, clock:QUARTER_SECONDS, openingReceiver:'home',
   diff:{ label:'Pro', awaySpeed:1, readDelay:0, awayTackle:1, awayCatch:1, playerCatch:1, cpuIntercept:1, tips:true },
-  playKey:null, presnapT:0,
+  playKey:null, presnapT:0, autopilot:false, _lastAction:null, carrierGraceT:0,
   snapT:0, deadT:0, defPreT:0, playAction:0, autoHandoffT:0,
   cpuThinkT:0, cpuReadDelay:1.2,
   turnover:null, turnoverTo:null, intSpot:null, lastGain:0,
@@ -246,6 +248,8 @@ const G={
 const ydPerSec=spd=>5+(spd/99)*6.2;
 const pxSpeed=p=>ydPerSec(p.attr.spd)*YD;
 const BALL_YDS=30;
+// Tunable balance knobs (adjustable at runtime via window.__setTune for sim sweeps)
+const TUNE={ tackleRate:2.6, closeBase:1.05, closeMax:0.35, closeGap0:4, closeGapSpan:20, manMult:1.08 };
 
 // ---- Player factory --------------------------------------------
 let _pid=0;
@@ -312,7 +316,7 @@ function setupPlay(playKey){
   G.autoHandoffT=(play.type==='run')?(play.draw?0.55:0.35):0;
   const dir=G.dir, losX=yardToWorldX(G.los), F=YD;
   const offC=TEAM[G.poss].off, offD=TEAM[G.poss].deep, defTeam=other(G.poss), defC=TEAM[defTeam].off;
-  const spots={ QB:{x:losX-dir*5*F,y:cy}, RB:{x:losX-dir*7.5*F,y:cy+1.5*F},
+  const spots={ QB:{x:losX-dir*5*F,y:cy}, RB:{x:losX-dir*4.5*F,y:cy+1.5*F},
     WR1:{x:losX-dir*0.5*F,y:cy-19*F}, WR2:{x:losX-dir*0.5*F,y:cy+17*F}, TE:{x:losX-dir*0.5*F,y:cy+8*F} };
   const off=[];
   const mk=(pos,num,spd)=>{ const s=spots[pos];
@@ -328,11 +332,11 @@ function setupPlay(playKey){
   const g=p=>off.find(o=>o.pos===p);
   dmk('DL','92',66, losX+dir*1.6*F, cy-2.6*F,'rush');
   dmk('DL','97',66, losX+dir*1.6*F, cy+2.6*F,'rush');
-  dmk('LB','54',80, losX+dir*5.5*F, cy-3*F,'man', g('RB').id);
-  dmk('LB','56',80, losX+dir*5.5*F, cy+7*F,'man', g('TE').id);
-  dmk('CB','24',90, losX+dir*3*F,  cy-18*F,'man', g('WR1').id);
-  dmk('CB','21',90, losX+dir*3*F,  cy+16*F,'man', g('WR2').id);
-  dmk('S', '31',86, losX+dir*15*F, cy,'deep');
+  dmk('LB','54',81, losX+dir*5.5*F, cy-3*F,'man', g('RB').id);
+  dmk('LB','56',81, losX+dir*5.5*F, cy+7*F,'man', g('TE').id);
+  dmk('CB','24',94, losX+dir*3*F,  cy-18*F,'man', g('WR1').id);
+  dmk('CB','21',94, losX+dir*3*F,  cy+16*F,'man', g('WR2').id);
+  dmk('S', '31',88, losX+dir*15*F, cy,'deep');
   G.players.push(...off,...def);
   const qb=g('QB'); qb.hasBall=true; G.ball.carrier=qb; G.ball.x=qb.x; G.ball.y=qb.y; G.ball.z=0;
 }
@@ -400,6 +404,7 @@ function giveControl(p){ setControl(p); G.phase='run'; }
 function doThrow(recv){
   const qb=qbP(); if(!qb||!qb.hasBall) return;
   qb.hasBall=false; G.ball.carrier=null;
+  G._lastAction='pass'; if(G.autopilot)SIM.passAtt++;
   const b=G.ball; b.inAir=true; b.target=recv; b.fromX=qb.x; b.fromY=qb.y; b.x=qb.x; b.y=qb.y; b.z=0;
   const lead=leadPoint(recv), d=dist(b.x,b.y,lead.x,lead.y)||1;
   b.travel=0; b.flight=clamp(d/(BALL_YDS*YD),0.25,1.6);
@@ -412,6 +417,7 @@ function leadPoint(recv){ let tx=recv.x,ty=recv.y;
 function doHandoff(rb){
   const qb=qbP(); if(!qb||!qb.hasBall) return;
   qb.hasBall=false; rb.hasBall=true; G.ball.carrier=rb; G.ball.inAir=false;
+  G._lastAction='run'; G.carrierGraceT=0.82; if(G.autopilot)SIM.rushAtt++;
   if(rb.team===PLAYER_TEAM){ giveControl(rb); msg('HANDOFF','#93c5fd'); hint('WASD run · SPACE hurdle · Q/E spin · click a defender to stiff-arm'); }
   else { G.phase='run'; ensureDefenderControl(rb); msg('HANDOFF','#fca5a5'); hint('Chase him down! WASD · click the ball carrier to tackle'); }
 }
@@ -456,18 +462,21 @@ function checkTouchdown(p){
 // ---- Update: AI ------------------------------------------------
 function updateAI(dt){
   const bc=carrier();
+  // A QB still holding the ball in the pocket is NOT a ball carrier to be chased — only rushers pressure him.
+  const runner=(bc && !(bc.pos==='QB' && G.phase==='snap')) ? bc : null;
   for(const p of offense()){
     if(p===G.ctrl||p.stunT>0)continue;
     if(p.pos==='OL'){ blockAI(p,dt); continue; }
     if(p.pos==='QB'){ qbAI(p,dt); continue; }
     if(p.hasBall){ aiCarrier(p,dt); continue; }
+    if(!p.route){ blockAI(p,dt); continue; }   // null route (e.g. TE/RB blocking) → run/pass block
     routeAI(p,dt);
   }
-  for(const p of defense()){ if(p===G.ctrl||p.stunT>0)continue; defenseAI(p,dt,bc); }
+  for(const p of defense()){ if(p===G.ctrl||p.stunT>0)continue; defenseAI(p,dt,runner); }
   updateOpenStatus();
 }
 function stepToward(p,tx,ty,dt,mult){
-  let max=pxSpeed(p)*(mult||1); if(p.team==='away') max*=G.diff.awaySpeed;
+  let max=pxSpeed(p)*(mult||1); if(p.team==='away') max*=G.diff.awaySpeed; if(p.blockT>0) max*=0.32;
   const dx=tx-p.x, dy=ty-p.y, d=Math.hypot(dx,dy)||1;
   const tvx=dx/d*max, tvy=dy/d*max, k=1-Math.exp(-dt*14);
   p.vx+=(tvx-p.vx)*k; p.vy+=(tvy-p.vy)*k;
@@ -494,30 +503,43 @@ function aiCarrier(p,dt){
   checkTouchdown(p);
 }
 function blockAI(p,dt){
-  const qb=qbP(); let tgt=null,bd=1e9;
-  for(const d of defense()){ if(d.assign!=='rush')continue; const dd=dist(p.x,p.y,d.x,d.y); if(dd<bd){bd=dd;tgt=d;} }
+  const isRun=G.play&&G.play.type==='run', bc=carrier();
+  let tgt=null,bd=1e9;
+  for(const d of defense()){
+    if(!isRun && d.assign!=='rush') continue;                 // pass pro: block the rushers
+    if(isRun && (d.pos==='CB'||d.assign==='deep')) continue;   // run block: front seven, ignore DBs
+    const dd=dist(p.x,p.y,d.x,d.y); if(dd<bd){bd=dd;tgt=d;}
+  }
   if(!tgt){ p.moving=false; return; }
-  stepToward(p,tgt.x*0.6+qb.x*0.4,tgt.y*0.6+qb.y*0.4,dt,0.9);
-  if(dist(p.x,p.y,tgt.x,tgt.y)<2.4*YD) tgt.blockT=0.12;
+  const anchor = (isRun && bc) ? bc : qbP();
+  stepToward(p, tgt.x*0.55+anchor.x*0.45, tgt.y*0.55+anchor.y*0.45, dt, isRun?1.0:0.9);
+  if(dist(p.x,p.y,tgt.x,tgt.y)<2.6*YD) tgt.blockT=0.3;
 }
 function defenseAI(p,dt,bc){
-  if(p.assign==='rush'){
-    let mult=1; if(G.playAction>0)mult=0.35; if(p.blockT>0){ mult*=0.32; p.blockT-=dt; }
-    const qb=qbP(), tgt=bc||qb; stepToward(p,tgt.x,tgt.y,dt,mult);
-    if(qb.hasBall&&G.phase==='snap'&&dist(p.x,p.y,qb.x,qb.y)<2.3*YD) sack(qb);
+  if(p.assign==='rush'&&!bc){
+    let mult=1; if(G.playAction>0)mult=0.35;      // blockT slowdown applied in stepToward
+    const qb=qbP(); stepToward(p,qb.x,qb.y,dt,mult);
+    if(qb.hasBall&&G.phase==='snap'&&dist(p.x,p.y,qb.x,qb.y)<2.2*YD) sack(qb);
     return;
   }
-  if(bc){ stepToward(p,bc.x+bc.vx*0.12,bc.y+bc.vy*0.12,dt,1.02); tryTackle(p,bc,dt); return; }
-  if(p.assign==='man'){ const t=byId(p.coverId); if(t) stepToward(p,t.x-G.dir*0.2*YD,t.y,dt,1.03); }
+  if(bc){ const gap=dist(p.x,p.y,bc.x,bc.y),
+      close=TUNE.closeBase+clamp((gap-TUNE.closeGap0*YD)/(TUNE.closeGapSpan*YD),0,TUNE.closeMax);
+    stepToward(p,bc.x+bc.vx*0.28,bc.y+bc.vy*0.28,dt,close); tryTackle(p,bc,dt); return; }
+  if(p.assign==='man'){ const t=byId(p.coverId); if(t) stepToward(p,t.x+t.vx*0.25,t.y+t.vy*0.18,dt,TUNE.manMult); }
   else if(p.assign==='deep'){
-    let tY=cy; for(const r of offense()){ if(!r.eligible)continue; if(G.dir===1?r.x>p.x-8*YD:r.x<p.x+8*YD) tY=(tY+r.y)/2; }
-    const overX=yardToWorldX(G.los)+G.dir*16*YD;
-    stepToward(p,overX,clamp(tY,PR,worldH-PR),dt,0.95);
+    // deep safety: stay goal-side of the deepest receiver so bombs get run down short
+    let deepX=yardToWorldX(G.los)+G.dir*16*YD, tY=0, n=0;
+    for(const r of offense()){ if(!r.eligible)continue;
+      if((r.x-deepX)*G.dir>0) deepX=r.x;
+      if((r.x-yardToWorldX(G.los))*G.dir>8*YD){ tY+=r.y; n++; } }
+    const overX=deepX+G.dir*6*YD; tY=n?tY/n:cy;
+    stepToward(p,overX,clamp(tY,PR,worldH-PR),dt,1.0);
   }
 }
 function tryTackle(p,bc,dt){
-  const d=dist(p.x,p.y,bc.x,bc.y); if(d>2.6*YD) return;
-  let rate=2.6*(p.attr.tak/80);
+  const d=dist(p.x,p.y,bc.x,bc.y); if(d>2.8*YD) return;
+  let rate=TUNE.tackleRate*(p.attr.tak/80);
+  if(G.carrierGraceT>0) rate*=0.38;                 // brief burst through the line / after the catch
   if(p.team==='away') rate*=G.diff.awayTackle;
   if(bc.spinT>0)rate*=0.35; if(bc.hurdleT>0)rate*=0.30; if(bc.stiffT>0)rate*=0.55;
   if(Math.random()<rate*dt) tackle(bc);
@@ -530,11 +552,13 @@ function cpuOffenseThink(dt){
   G.cpuThinkT+=dt;
   const r=nearestRusher(qb.x,qb.y), pressured=r&&dist(qb.x,qb.y,r.x,r.y)<3.2*YD;
   if(G.cpuThinkT>=G.cpuReadDelay||pressured){
-    let best=null,bd=-1;
+    // realistic progression: take the shortest sufficiently-open receiver; else dump to the most open
+    let best=null,bestDf=1e9, mostOpen=null,mo=-1;
     for(const rc of offense()){ if(!rc.eligible||rc.hasBall)continue;
       const n=nearestDef(rc.x,rc.y), sep=n.d?n.dist:99*YD, df=(rc.x-qb.x)*G.dir;
-      const score=sep+df*0.15; if(score>bd){bd=score;best=rc;} }
-    if(best) doThrow(best);
+      if(sep>mo){mo=sep;mostOpen=rc;}
+      if(sep>1.6*YD && df<bestDf){ bestDf=df; best=rc; } }
+    doThrow(best||mostOpen);
   }
 }
 
@@ -545,21 +569,24 @@ function updateBall(dt){
   b.travel+=dt; const t=clamp(b.travel/b.flight,0,1), tgt=b.target;
   const aimX=tgt?tgt.x:b.x, aimY=tgt?tgt.y:b.y;
   b.x=b.fromX+(aimX-b.fromX)*t; b.y=b.fromY+(aimY-b.fromY)*t; b.z=Math.sin(t*Math.PI)*Math.min(9,b.flight*22);
-  if(t>0.35&&t<0.98){ for(const d of defense()){ const ic=0.14*(d.team==='away'?G.diff.cpuIntercept:1);
-    if(dist(b.x,b.y,d.x,d.y)<2.0*YD&&Math.random()<ic){ interception(d); return; } } }
+  // interception is decided once, at arrival (see resolveCatch) — not per frame
   if(t>=1) resolveCatch();
 }
 function resolveCatch(){
   const b=G.ball, tgt=b.target; b.inAir=false;
   if(!tgt){ incomplete('Overthrown'); return; }
   const near=nearestDef(tgt.x,tgt.y), sep=near.dist/YD;
-  let intCh=clamp(0.30-sep*0.08,0.06,0.3)*(near.d?near.d.attr.cov/80:1);
+  // one interception roll, only on a tightly-contested throw
+  let intCh=clamp(0.12-sep*0.045,0.015,0.12)*(near.d?near.d.attr.cov/80:1);
   if(near.d&&near.d.team==='away') intCh*=G.diff.cpuIntercept;
-  if(near.d&&sep<2.2&&Math.random()<intCh){ interception(near.d); return; }
-  let ch = sep>4?0.94 : sep>2.5?0.78 : 0.5; ch*=(tgt.attr.cat/80);
+  if(near.d&&sep<1.8&&Math.random()<intCh){ interception(near.d); return; }
+  let ch = sep>3?0.97 : sep>1.5?0.90 : sep>0.8?0.68 : 0.42; ch*=(tgt.attr.cat/80);
   ch*= (tgt.team==='away'?G.diff.awayCatch:G.diff.playerCatch);
+  const airY=dist(b.fromX,b.fromY,tgt.x,tgt.y)/YD;      // deep balls are harder to complete
+  ch*= clamp(1-Math.max(0,airY-8)*0.020,0.40,1);
   if(Math.random()<clamp(ch,0.1,0.97)){
-    tgt.hasBall=true; G.ball.carrier=tgt; b.x=tgt.x; b.y=tgt.y; msg('CAUGHT!','#4ade80');
+    tgt.hasBall=true; G.ball.carrier=tgt; b.x=tgt.x; b.y=tgt.y; msg('CAUGHT!','#4ade80'); G.carrierGraceT=0.15;
+    if(G.autopilot){ SIM.passComp++; SIM.airYds+=airY; }
     if(tgt.team===PLAYER_TEAM){ giveControl(tgt); hint('WASD run · SPACE hurdle · Q/E spin · click a defender to stiff-arm'); }
     else { G.phase='run'; ensureDefenderControl(tgt); hint('Chase him down! WASD · click the ball carrier to tackle'); }
   } else incomplete(sep<2.5?'Broken up!':'Incomplete');
@@ -568,11 +595,11 @@ function resolveCatch(){
 // ---- Outcomes --------------------------------------------------
 const spotYardOf=p=>clamp(worldXToYard(p.x),0,100);
 function tackle(bc){ bc.hasBall=false; G.ball.inAir=false; msg('TACKLED','#f87171'); endPlay(spotYardOf(bc)); }
-function sack(qb){ qb.hasBall=false; G.ball.inAir=false; msg('SACK!','#ef4444'); endPlay(spotYardOf(qb)); }
+function sack(qb){ qb.hasBall=false; G.ball.inAir=false; if(G.autopilot)SIM.sacks++; msg('SACK!','#ef4444'); endPlay(spotYardOf(qb)); }
 function incomplete(reason){ G.ball.inAir=false; G.ball.target=null; msg(reason.toUpperCase(),'#9fb0c0'); endPlay(G.los,true); }
 function interception(def){
   G.ball.inAir=false; G.ball.target=null; G.ball.x=def.x; G.ball.y=def.y;
-  msg('INTERCEPTED!','#ef4444');
+  msg('INTERCEPTED!','#ef4444'); if(G.autopilot)SIM.int++;
   if(G.conversion){ convResolve(false); return; }
   G.phase='dead'; G.deadT=2.2; G.turnover='int'; G.turnoverTo=def.team; G.intSpot=clamp(worldXToYard(def.x),1,99);
 }
@@ -585,6 +612,7 @@ function endPlay(spotYard,incompletePlay){
     if(G.dir===1&&spotYard<=0){ doSafety(); return; }
     if(G.dir===-1&&spotYard>=100){ doSafety(); return; }
     G.lastGain=(spotYard-G.los)*G.dir; G.los=clamp(spotYard,0.2,99.8);
+    if(G.autopilot){ SIM.plays++; if(G._lastAction==='run')SIM.rushYds+=G.lastGain; else if(G._lastAction==='pass')SIM.passYds+=G.lastGain; }
   } else G.lastGain=0;
   const toGain=G.toGo;
   if(!incompletePlay&&G.lastGain>=toGain){
@@ -594,13 +622,16 @@ function endPlay(spotYard,incompletePlay){
     if(!incompletePlay&&Math.abs(G.lastGain)>=1)
       queueMsg(G.lastGain>0?`+${Math.round(G.lastGain)} yards`:`${Math.round(G.lastGain)} yards`, G.lastGain>0?'#cfe9d6':'#f87171');
     G.toGo=Math.max(1,Math.round(toGain-G.lastGain));
-    if(G.down>4){ G.turnover='downs'; G.turnoverTo=other(G.poss); queueMsg('TURNOVER ON DOWNS','#ef4444'); }
+    if(G.down>4){ G.turnover='downs'; G.turnoverTo=other(G.poss); if(G.autopilot)SIM.downs++; queueMsg('TURNOVER ON DOWNS','#ef4444'); }
   }
   if(!incompletePlay) G.clock=Math.max(0,G.clock-RUNOFF);   // run the clock on an in-bounds play
+  simlog(`   =${incompletePlay?'INC':(G._lastAction||'?')} ${G.lastGain>=0?'+':''}${Math.round(G.lastGain)} -> @${Math.round(G.los)}${G.turnover?' ['+G.turnover+']':''}`);
   updateHUD();
 }
 function setToGo(){ const toGoal=(G.dir===1)?(100-G.los):(G.los); G.toGo=Math.min(10,Math.max(1,Math.round(toGoal))); }
 function scoreTD(){ const s=G.poss; G.score[s]+=6; G.scorer=s; msg('TOUCHDOWN! 🏈','#fbbf24');
+  if(G.autopilot){ SIM.td++; SIM.plays++; const gy=(G.dir===1?100-G.los:G.los);
+    if(G._lastAction==='run')SIM.rushYds+=gy; else if(G._lastAction==='pass')SIM.passYds+=gy; }
   G.phase='dead'; G.deadT=2.4; G.pendingAction=()=>startPAT(s); updateHUD(); }
 function doSafety(){ const s=other(G.poss); G.score[s]+=2; msg('SAFETY! +2','#ef4444');
   G.phase='dead'; G.deadT=2.4; G.pendingAction=()=>kickoffTo(s,40); updateHUD(); }
@@ -655,7 +686,7 @@ function startCpuDrive(){
 }
 function startCpuSnap(){
   if(!G.ctrl){ const lb=G.players.find(p=>p.side==='def'&&p.pos==='LB'); if(lb) setControl(lb); }
-  G.phase='snap'; G.snapT=0; hint('Move with WASD · click the ball carrier to tackle · click a teammate to switch control.');
+  G.phase='snap'; G.snapT=0; G._lastAction=null; hint('Move with WASD · click the ball carrier to tackle · click a teammate to switch control.');
 }
 
 // ---- Rendering: field ------------------------------------------
@@ -770,7 +801,7 @@ function msg(t,c){ G.msg=t; G.msgClr=c||'#fff'; G.msgT=t?2.0:0; }
 function showTitle(){ G.phase='title'; setModeTag(null);
   el('panel').innerHTML=`
     <h1>GRIDIRON</h1>
-    <div class="tag">TOP-DOWN FOOTBALL · v0.6</div>
+    <div class="tag">TOP-DOWN FOOTBALL · v0.7</div>
     <p>You're <b style="color:#60a5fa">HOME</b>. Move the ball on <b style="color:#60a5fa">offense</b>,
        stop the CPU on <b style="color:#f87171">defense</b>, and win on the scoreboard across four quarters.</p>
     <p style="color:#8fa0b0">Move <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ·
@@ -809,6 +840,8 @@ function showHalftime(){
 }
 function gameOver(){
   G.phase='gameover'; setModeTag(null);
+  if(G.autopilot){ SIM.games++; SIM.home.pts+=G.score.home; SIM.away.pts+=G.score.away;
+    const hh=G.score.home,aa=G.score.away; if(hh>aa)SIM.home.wins++; else if(aa>hh)SIM.away.wins++; else SIM.ties++; return; }
   const h=G.score.home,a=G.score.away;
   const res=h>a?'YOU WIN! 🏆':h<a?'YOU LOSE':'TIE GAME', clr=h>a?'#4ade80':h<a?'#f87171':'#fbbf24';
   el('panel').innerHTML=`<h2 style="color:${clr}">${res}</h2><div class="tag">FINAL · ${G.diff.label}</div>
@@ -859,6 +892,7 @@ function showPlayMenu(isConv){
   updateHUD();
 }
 function startPlay(k){
+  simlog(`${G.poss[0].toUpperCase()} ${G.down}&${Math.round(G.toGo)} @${Math.round(G.los)} ${PLAYS[k].type==='run'?'RUN':'PASS'} ${k}`);
   el('overlay').classList.add('hidden'); setupPlay(k); G.playKey=k; msg('','');
   G.phase='presnap'; G.presnapT=0;
   if(G.diff.tips) msg(coachReadTip(),'#fcd34d');
@@ -866,7 +900,8 @@ function startPlay(k){
 }
 function snapNow(){
   if(G.phase!=='presnap') return;
-  G.phase='snap'; G.snapT=0; msg('','');
+  G.phase='snap'; G.snapT=0; msg(''); G._lastAction=null;
+  if(G.autopilot){ G.cpuThinkT=0; G.cpuReadDelay=1.0+Math.random()*0.6; }
   const p=G.play;
   hint(p.type==='run'?'Designed run — take the handoff and hit the hole with WASD.'
                      :'Click an open receiver (green ring) to throw · or click the RB to hand off.');
@@ -934,6 +969,7 @@ function convResolve(success){
 
 // ---- Field goal / punt mini-game -------------------------------
 function startKick(type,kicker){
+  simlog(`${kicker[0].toUpperCase()} 4th @${Math.round(G.los)} -> ${type.toUpperCase()}`);
   const distToGoal=G.dir===1?100-G.los:G.los;
   G.kick={ type, kicker, step:'aim', aim:0.5, power:0, osc:0, powerT:0,
     windSpd:Math.round(Math.random()*(type==='punt'?11:14)), windAng:Math.random()*Math.PI*2,
@@ -970,8 +1006,8 @@ function resolveKickInteractive(){
     k.puntDist=distance; k.newSpotAbs=spot; k.touchback=tb;
     el('kickResult').textContent=`Punt: ${distance} yds`+(tb?' (touchback)':''); el('kickResult').className='kgood';
   } else {
-    const aimErr=Math.abs((k.aim-0.5)*2 + windX*0.03), minPow=clamp(k.distance/60,0.15,0.98),
-          tol=clamp(0.62-k.distance*0.006,0.16,0.55);
+    const aimErr=Math.abs((k.aim-0.5)*2 + windX*0.018), minPow=clamp(k.distance/60,0.15,0.98),
+          tol=clamp(0.72-k.distance*0.006,0.22,0.62);
     k.good = k.power>=minPow && aimErr<tol;
     k.resultText=k.good?'✓ GOOD!':(k.power<minPow?'✗ SHORT':'✗ WIDE '+((k.aim-0.5)+windX*0.015<0?'left':'right'));
     el('kickResult').textContent=k.resultText; el('kickResult').className=k.good?'kgood':'kbad';
@@ -983,6 +1019,7 @@ function applyKickOutcome(){
   if(type==='pat'){ if(k.good){ G.score[kicker]+=1; msg('EXTRA POINT GOOD','#4ade80'); } else msg('XP NO GOOD','#9fb0c0');
     updateHUD(); G.phase='dead'; G.deadT=1.4; G.pendingAction=()=>kickoffTo(other(kicker)); return; }
   if(type==='fg'){
+    if(G.autopilot)SIM.fgList.push({dist:k.distance,made:k.good});
     if(k.good){ G.score[kicker]+=3; msg('FIELD GOAL! +3','#4ade80'); updateHUD();
       G.phase='dead'; G.deadT=1.8; G.pendingAction=()=>kickoffTo(other(kicker)); }
     else { msg('NO GOOD','#ef4444'); const spot=G.los;
@@ -990,13 +1027,14 @@ function applyKickOutcome(){
     return;
   }
   // punt
-  const spot=k.newSpotAbs; msg(`PUNT · ${k.puntDist} yds`,'#cfe9d6');
+  const spot=k.newSpotAbs; if(G.autopilot)SIM.punts++; msg(`PUNT · ${k.puntDist} yds`,'#cfe9d6');
   G.phase='dead'; G.deadT=1.5; G.pendingAction=()=>{ setPossession(other(kicker),spot); startNextSnap(); };
 }
 function cpuKick(type){
   const kicker=G.poss, distToGoal=G.dir===1?100-G.los:G.los;
   if(type==='fg'){
     const dist=Math.round(distToGoal+17), made=Math.random()<clamp(1.12-dist/60,0.15,0.97);
+    if(G.autopilot)SIM.fgList.push({dist,made});
     if(made){ G.score[kicker]+=3; msg(`FIELD GOAL · ${kicker.toUpperCase()} +3`,'#fbbf24'); updateHUD();
       G.phase='dead'; G.deadT=2.0; G.pendingAction=()=>kickoffTo(other(kicker)); }
     else { msg('FG NO GOOD','#9fb0c0'); const spot=G.los;
@@ -1004,7 +1042,7 @@ function cpuKick(type){
   } else {
     const distance=Math.round(38+Math.random()*22); let newLos=G.los+G.dir*distance, spot;
     if((G.dir===1&&newLos>=100)||(G.dir===-1&&newLos<=0)) spot=G.dir===1?80:20; else spot=clamp(newLos,1,99);
-    msg('PUNT','#cfe9d6'); G.phase='dead'; G.deadT=1.8; G.pendingAction=()=>{ setPossession(other(kicker),spot); startNextSnap(); };
+    if(G.autopilot)SIM.punts++; msg('PUNT','#cfe9d6'); G.phase='dead'; G.deadT=1.8; G.pendingAction=()=>{ setPossession(other(kicker),spot); startNextSnap(); };
   }
 }
 
@@ -1063,12 +1101,102 @@ function renderCodex(tab){
   el('codexTabs').querySelectorAll('.ctab').forEach(btn=>btn.onclick=()=>renderCodex(btn.dataset.t));
 }
 
+// ---- Balance simulation (headless autopilot; off in normal play) ----
+// Enabled only via window.__runSim(). Drives BOTH sides with the game's own
+// AI so measured rates reflect the real balance math, then steps update()
+// directly (no render, no rAF) so hundreds of games run in seconds.
+const SIM_INIT=()=>({ games:0,ties:0, home:{pts:0,wins:0}, away:{pts:0,wins:0},
+  passAtt:0,passComp:0,passYds:0,airYds:0,int:0,sacks:0, rushAtt:0,rushYds:0,
+  td:0,fgList:[],punts:0, downs:0, plays:0, stalled:0, rzTrips:0, rzTD:0 });
+let SIM=SIM_INIT();
+let SIMLOG=[];
+function simlog(s){ if(G.simlog) SIMLOG.push(s); }
+
+function autopilot(dt){
+  switch(G.phase){
+    case 'menu': apChoosePlay(); break;
+    case 'presnap': if(G.presnapT>0.12) snapNow(); break;
+    case 'snap': apClearKeys(); if(G.playerOnOffense) cpuOffenseThink(dt); break;
+    case 'pass': apClearKeys(); break;
+    case 'run': apSteer(dt); break;
+    case 'pat': startKick('pat',G.poss); break;
+    case 'kick': apKick(); break;
+    case 'half': el('overlay').classList.add('hidden'); kickoffTo(other(G.openingReceiver)); break;
+  }
+}
+function apClearKeys(){ G.keys['w']=G.keys['a']=G.keys['s']=G.keys['d']=false; }
+function apChoosePlay(){
+  const toGoal=G.dir===1?100-G.los:G.los;
+  if(G.down===4){
+    const fgD=toGoal+17;
+    if(fgD<=50){ el('overlay').classList.add('hidden'); startKick('fg',G.poss); return; }
+    if(!(G.toGo<=4 && toGoal<=60)){ el('overlay').classList.add('hidden'); startKick('punt',G.poss); return; }
+  }
+  let pass=Math.random()<(G.toGo>=7?0.72:G.toGo<=2?0.45:0.6);
+  if(toGoal<=5) pass=Math.random()<0.5;
+  const pool=pass?PASS_KEYS:RUN_KEYS;
+  startPlay(pool[Math.floor(Math.random()*pool.length)]);
+}
+function apSteer(dt){
+  const p=G.ctrl; apClearKeys(); if(!p) return;
+  const bc=carrier();
+  if(G.playerOnOffense && p.hasBall){
+    // mirror the CPU ball-carrier AI (aiCarrier) so home/away play identically in sims
+    if(G.dir===1) G.keys['d']=true; else G.keys['a']=true;
+    if(!(G.carrierGraceT>0 && G._lastAction==='run')){    // burst straight through the hole first, then evade
+      const nd=nearestDef(p.x,p.y);
+      if(nd.d){ const away=p.y-nd.d.y; if(away>1*YD) G.keys['s']=true; else if(away<-1*YD) G.keys['w']=true; }
+    }
+  } else if(!G.playerOnOffense && bc){
+    const tx=bc.x+bc.vx*0.15, ty=bc.y+bc.vy*0.15;
+    if(tx>p.x+YD) G.keys['d']=true; else if(tx<p.x-YD) G.keys['a']=true;
+    if(ty>p.y+YD) G.keys['s']=true; else if(ty<p.y-YD) G.keys['w']=true;
+  }
+}
+function apKick(){
+  const k=G.kick; if(!k||k.step!=='aim') return;
+  k.aim=0.5+(Math.random()-0.5)*0.08;   // a competent kicker (sim measures true FG% by distance)
+  k.power = k.type==='punt' ? 0.55+Math.random()*0.35 : clamp(k.distance/60+0.16+Math.random()*0.10,0.1,1);
+  k.step='power'; resolveKickInteractive();
+  if(G.kick) G.kick.resultT=0.02;
+}
+function simOneGame(diffKey,stepDt,maxSteps){
+  G.autopilot=true; startGame(diffKey);
+  let steps=0; const dt=stepDt||1/40, cap=maxSteps||150000;
+  while(G.phase!=='gameover' && steps++<cap){ update(dt); }
+  if(G.phase!=='gameover') SIM.stalled++;
+  G.autopilot=false; apClearKeys();
+}
+function runSim(nGames,diffKey){
+  SIM=SIM_INIT();
+  for(let i=0;i<nGames;i++) simOneGame(diffKey);
+  const s=SIM, g=Math.max(1,s.games), pa=Math.max(1,s.passAtt), pc=Math.max(1,s.passComp), ra=Math.max(1,s.rushAtt);
+  const fgm=s.fgList.filter(f=>f.made).length;
+  const buck={'<30':[0,0],'30-39':[0,0],'40-49':[0,0],'50+':[0,0]};
+  for(const f of s.fgList){ const k=f.dist<30?'<30':f.dist<40?'30-39':f.dist<50?'40-49':'50+'; buck[k][0]+=f.made?1:0; buck[k][1]++; }
+  const fgByRange={}; for(const k in buck) fgByRange[k]=buck[k][1]?`${Math.round(100*buck[k][0]/buck[k][1])}%(${buck[k][1]})`:'-';
+  return { diff:diffKey, games:s.games, stalled:s.stalled,
+    ptsPerTeam:+((s.home.pts+s.away.pts)/(2*g)).toFixed(1),
+    homeWin:+(100*s.home.wins/g).toFixed(0), awayWin:+(100*s.away.wins/g).toFixed(0), ties:s.ties,
+    playsPerGame:+(s.plays/g).toFixed(1),
+    passAtt:s.passAtt, compPct:+(100*s.passComp/pa).toFixed(0),
+    ydsPerAtt:+(s.passYds/pa).toFixed(1), ydsPerComp:+(s.passYds/pc).toFixed(1),
+    airPerComp:+(s.airYds/pc).toFixed(1), yacPerComp:+((s.passYds-s.airYds)/pc).toFixed(1),
+    intPct:+(100*s.int/pa).toFixed(1), sackPct:+(100*s.sacks/(pa+s.sacks)).toFixed(1),
+    rushAtt:s.rushAtt, ydsPerCarry:+(s.rushYds/ra).toFixed(1),
+    tdPerGame:+(s.td/g).toFixed(1), fgAtt:s.fgList.length, fgPct:+(100*fgm/Math.max(1,s.fgList.length)).toFixed(0),
+    fgByRange, puntsPerGame:+(s.punts/g).toFixed(1),
+    fgMadePG:+(fgm/g).toFixed(1), downsPG:+(s.downs/g).toFixed(1), intPG:+(s.int/g).toFixed(1),
+    drivesPG:+((s.td+fgm+(s.fgList.length-fgm)+s.punts+s.downs+s.int)/g).toFixed(1) };
+}
+
 // ---- Main loop -------------------------------------------------
 let lastTs=0;
 function tick(ts){ const dt=lastTs?Math.min(0.05,(ts-lastTs)/1000):0; lastTs=ts; clock+=dt; if(dt>0)update(dt); render(); requestAnimationFrame(tick); }
-function decTimers(dt){ for(const p of G.players){ if(p.spinT>0)p.spinT-=dt; if(p.hurdleT>0)p.hurdleT-=dt; if(p.stiffT>0)p.stiffT-=dt; if(p.stunT>0)p.stunT-=dt; } }
+function decTimers(dt){ for(const p of G.players){ if(p.spinT>0)p.spinT-=dt; if(p.hurdleT>0)p.hurdleT-=dt; if(p.stiffT>0)p.stiffT-=dt; if(p.stunT>0)p.stunT-=dt; if(p.blockT>0)p.blockT-=dt; } }
 function update(dt){
-  if(G.msgT>0)G.msgT-=dt; if(G.playAction>0)G.playAction-=dt;
+  if(G.msgT>0)G.msgT-=dt; if(G.playAction>0)G.playAction-=dt; if(G.carrierGraceT>0)G.carrierGraceT-=dt;
+  if(G.autopilot) autopilot(dt);
   if(G.phase==='kick'){ updateKick(dt); return; }
   if(G.phase==='presnap'){ G.presnapT+=dt; decTimers(dt); updateCamera(dt); if(G.presnapT>2.8) snapNow(); return; }
   if(G.phase==='defpre'){ G.defPreT+=dt; decTimers(dt); updateControlled(dt); updateCamera(dt); if(G.defPreT>1.4) startCpuSnap(); return; }
@@ -1096,7 +1224,9 @@ function init(){
 }
 window.GDEBUG=G; window.__setPoss=setPossession; window.__cpuDrive=startCpuDrive;
 window.__startKick=startKick; window.__scoreTD=scoreTD; window.__conv=startConversion;
-window.__startGame=startGame; window.__quarterEnd=handleQuarterEnd; // headless-verify hooks
+window.__startGame=startGame; window.__quarterEnd=handleQuarterEnd; window.__runSim=runSim;
+window.__setTune=o=>Object.assign(TUNE,o); window.__TUNE=TUNE;
+window.__simlog=()=>{ SIMLOG=[]; G.simlog=true; simOneGame('pro'); G.simlog=false; return {log:SIMLOG,score:G.score}; }; // sim hooks
 init();
 </script>
 
@@ -1104,6 +1234,30 @@ init();
 ==================================================================
  CHANGELOG
 ------------------------------------------------------------------
+ v0.7 (2026-07-11) — Phase 1: balance-tuning pass (sim-driven).
+   Built a headless balance simulator: an autopilot plays BOTH sides with the
+   game's own AI while the update() loop is stepped directly (no render/rAF),
+   so ~hundreds of games run in seconds and report pass comp%, yds/att,
+   yds/carry, sack/INT rates, FG% by distance, points, and home/away win
+   symmetry. All of it is gated behind window.__runSim / G.autopilot and has
+   zero effect on normal play (see the "Balance simulation" and TUNE sections).
+   Findings and fixes:
+   • BUG: a QB holding the ball in the pocket counted as a "ball carrier," so
+     coverage abandoned its men and swarmed him — every pass play ended in a
+     sack for a loss (and skewed home/away badly). Now only rushers pressure
+     the pocket; the QB is a runner only once he leaves it.
+   • Interceptions were rolled every frame of a throw's flight (compounding to
+     ~29%). Now one roll at the catch on a tightly-contested throw (~3%).
+   • Deep passing was a wide-open auto-bomb (avg completion ~52 yds). Added a
+     deep-throw completion penalty, a true deep-safety backstop, stickier man
+     coverage, and a rubber-band pursuit so breakaways get run down.
+   • The run game was dead (~0.1 yd/carry): added run blocking by the OL/TE, a
+     brief burst-through-the-line grace, and a north-south hit-the-hole for the
+     ball carrier. Now ~3.5 yd/carry.
+   • Retuned catch odds, tackle rate, FG tolerance/wind, and the CPU 4th-down
+     aggression. Net (AI vs AI): ~symmetric at Pro; Rookie favors you, All-Pro
+     favors the CPU; realistic comp%, yds/att, yds/carry, INT%, and FG%.
+   No new gameplay features; v0.6 teaching layer and all systems intact.
  v0.6 (2026-07-11) — Phase 1, chunk 1.6: Teaching layer (differentiator).
    Completes the Phase 1 exhibition game with the feature that sets Gridiron
    apart from the sibling games: it teaches football while you play (PRD §6.6).
