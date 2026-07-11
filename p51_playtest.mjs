@@ -14,7 +14,7 @@ import { createServer } from 'http';
 import { readFileSync } from 'fs';
 const { chromium } = pw;
 
-const FILE = process.argv[2] || '/home/user/games/p51_dogfight_v4.0.html';
+const FILE = process.argv[2] || '/home/user/games/p51_dogfight_v4.5.html';
 const RUN_SECONDS = Number(process.argv[3] || 70);
 const RUNS = Number(process.argv[4] || 3);
 const html = readFileSync(FILE.startsWith('/') ? FILE : '/home/user/games/' + FILE, 'utf8');
