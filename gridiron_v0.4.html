@@ -1,21 +1,21 @@
 <!doctype html>
 <!--
 ==================================================================
- file:         gridiron_v0.3.html
+ file:         gridiron_v0.4.html
  game:         GRIDIRON — top-down arcade football (teaches football)
- version:      0.3
- phase:        Phase 1, chunk 1.3 — Defense & CPU offense
+ version:      0.4
+ phase:        Phase 1, chunk 1.4 — Special teams
  author:       Sam Cao
  created:      2026-07-11
  last_updated: 2026-07-11
- description:  Full two-way game vs the CPU. When you have the ball you
-               run the offense (chunk 1.2); when the CPU has the ball you
-               play DEFENSE — click a defender to control, chase with WASD,
-               click the ball carrier to tackle while the rest cover and
-               pursue automatically. Real possession changes and direction
-               flips: touchdowns, turnover on downs, interceptions, and
-               safeties hand the ball over and switch which side you drive.
- see:          gridiron_prd_v1.0.md (§4 chunk 1.3, §6.1-6.2)
+ description:  Adds special teams on top of the two-way game. A field-goal /
+               punt mini-game (oscillating aim bar -> rising power bar, with
+               wind), a 4th-down decision menu (go for it / FG / punt),
+               automatic kickoffs, and the extra-point choice after a
+               touchdown (kick for +1 or go for 2 from the 2). The CPU makes
+               its own 4th-down and PAT decisions and auto-resolves kicks.
+               TDs are now 6 points + the try, scored through this flow.
+ see:          gridiron_prd_v1.0.md (§4 chunk 1.4, §6.3)
  ai_update:    Bump version + last_updated, rename file to match,
                append a CHANGELOG entry before </html>.
 ==================================================================
@@ -24,7 +24,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>GRIDIRON — v0.3</title>
+<title>GRIDIRON — v0.4</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; overflow: hidden; background: #070b07; }
@@ -84,6 +84,26 @@
   .coachtip{ margin-top:14px; font-size:12px; color:#fcd34d; background:rgba(120,90,0,.18);
     border:1px solid rgba(251,191,36,.35); border-radius:6px; padding:8px 12px; display:inline-block; }
   .coachtip b{ color:#fde68a; }
+
+  /* kick mini-game */
+  #kick{ position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:45; min-width:340px;
+    padding:22px 30px; border-radius:12px; background:rgba(4,10,6,.97); border:2px solid #16a34a;
+    box-shadow:0 0 60px rgba(22,163,74,.4); text-align:center; }
+  #kick.khidden{ display:none; }
+  #kickTitle{ font-size:18px; font-weight:900; letter-spacing:3px; color:#4ade80; text-transform:uppercase; }
+  #kickInfo{ font-size:12px; color:#9fb0c0; margin-top:3px; }
+  #kickWind{ font-size:13px; color:#fbbf24; margin:8px 0 14px; font-weight:700; }
+  .klabel{ font-size:10px; letter-spacing:1px; color:#6b7b88; text-transform:uppercase; margin:10px 0 5px; }
+  .kbar{ position:relative; width:280px; height:26px; margin:0 auto; background:#0f172a; border:1px solid #1e293b;
+    border-radius:5px; overflow:hidden; }
+  .kcenter{ position:absolute; left:50%; top:0; width:1px; height:100%; background:rgba(255,255,255,.28); }
+  .kmarker{ position:absolute; top:0; width:4px; height:100%; background:#fff; border-radius:2px;
+    box-shadow:0 0 6px rgba(255,255,255,.7); transform:translateX(-2px); }
+  .kfill{ height:100%; width:0%; background:linear-gradient(90deg,#15803d,#4ade80 55%,#fbbf24 78%,#ef4444); }
+  .kends{ display:flex; justify-content:space-between; font-size:9px; color:#475569; width:280px; margin:2px auto 0; }
+  #kickResult{ min-height:24px; font-size:19px; font-weight:800; margin-top:12px; }
+  #kickResult.kgood{ color:#4ade80; } #kickResult.kbad{ color:#f87171; }
+  #kickHint{ font-size:11px; color:#64748b; margin-top:6px; }
 </style>
 </head>
 <body>
@@ -107,8 +127,24 @@
 <div id="modeTag" class="hidden"></div>
 
 <div id="hint"></div>
-<div id="ver">GRIDIRON v0.3 · chunk 1.3</div>
+<div id="ver">GRIDIRON v0.4 · chunk 1.4</div>
 <div id="overlay"><div class="panel" id="panel"></div></div>
+
+<div id="kick" class="khidden">
+  <div id="kickTitle">FIELD GOAL</div>
+  <div id="kickInfo"></div>
+  <div id="kickWind"></div>
+  <div class="klabel">① Aim</div>
+  <div class="kbar" id="aimBar"><div class="kcenter"></div><div class="kmarker" id="aimMarker" style="left:50%"></div></div>
+  <div class="kends"><span>◄ LEFT</span><span>CENTER</span><span>RIGHT ►</span></div>
+  <div id="powerWrap" style="display:none">
+    <div class="klabel">② Power</div>
+    <div class="kbar"><div class="kfill" id="powerFill"></div></div>
+    <div class="kends"><span>0%</span><span>50%</span><span>100%</span></div>
+  </div>
+  <div id="kickResult"></div>
+  <div id="kickHint">Click to set AIM</div>
+</div>
 
 <script>
 'use strict';
@@ -160,6 +196,8 @@ const G={
   snapT:0, deadT:0, defPreT:0, playAction:0, autoHandoffT:0,
   cpuThinkT:0, cpuReadDelay:1.2,
   turnover:null, turnoverTo:null, intSpot:null, lastGain:0,
+  pendingAction:null, scorer:null, conversion:null,
+  kick:null,   // {type:'fg'|'punt'|'pat', kicker, step, aim, power, windSpd, windAng, distance}
   msg:'', msgClr:'#fff', msgT:0,
   keys:Object.create(null), mx:0, my:0, play:null, playName:'',
 };
@@ -284,6 +322,7 @@ function onClick(mx,my){
   else if(G.phase==='pass'){ if(!G.playerOnOffense) defSelectClick(mx,my); }
   else if(G.phase==='run'){ G.playerOnOffense?offenseRunClick(mx,my):defenseRunClick(mx,my); }
   else if(G.phase==='defpre'){ defSelectClick(mx,my); }
+  else if(G.phase==='kick'){ kickLock(); }
 }
 function snapClick(mx,my){
   const qb=qbP(); if(!qb||!qb.hasBall) return;
@@ -366,8 +405,8 @@ function updateControlled(dt){
 }
 function checkTouchdown(p){
   const yl=worldXToYard(p.x);
-  if(G.dir===1&&yl>=100){ scoreTD(); return true; }
-  if(G.dir===-1&&yl<=0){ scoreTD(); return true; }
+  const crossed=(G.dir===1&&yl>=100)||(G.dir===-1&&yl<=0);
+  if(crossed){ if(G.conversion) convResolve(true); else scoreTD(); return true; }
   return false;
 }
 
@@ -483,11 +522,13 @@ function tackle(bc){ bc.hasBall=false; G.ball.inAir=false; msg('TACKLED','#f8717
 function sack(qb){ qb.hasBall=false; G.ball.inAir=false; msg('SACK!','#ef4444'); endPlay(spotYardOf(qb)); }
 function incomplete(reason){ G.ball.inAir=false; G.ball.target=null; msg(reason.toUpperCase(),'#9fb0c0'); endPlay(G.los,true); }
 function interception(def){
-  G.ball.inAir=false; G.ball.target=null; def.hasBall=true; G.ball.carrier=def; G.ball.x=def.x; G.ball.y=def.y;
-  msg('INTERCEPTED!','#ef4444'); def.hasBall=false;
+  G.ball.inAir=false; G.ball.target=null; G.ball.x=def.x; G.ball.y=def.y;
+  msg('INTERCEPTED!','#ef4444');
+  if(G.conversion){ convResolve(false); return; }
   G.phase='dead'; G.deadT=2.2; G.turnover='int'; G.turnoverTo=def.team; G.intSpot=clamp(worldXToYard(def.x),1,99);
 }
 function endPlay(spotYard,incompletePlay){
+  if(G.conversion){ convResolve(false); return; }
   G.phase='dead'; G.deadT=1.5;
   if(!incompletePlay){
     if(G.dir===1&&spotYard>=100){ scoreTD(); return; }
@@ -509,10 +550,10 @@ function endPlay(spotYard,incompletePlay){
   updateHUD();
 }
 function setToGo(){ const toGoal=(G.dir===1)?(100-G.los):(G.los); G.toGo=Math.min(10,Math.max(1,Math.round(toGoal))); }
-function scoreTD(){ G.score[G.poss]+=7; msg('TOUCHDOWN! 🏈','#fbbf24'); G.phase='dead'; G.deadT=2.6;
-  G.turnover='td'; G.turnoverTo=other(G.poss); updateHUD(); }
-function doSafety(){ G.score[other(G.poss)]+=2; msg('SAFETY!','#ef4444'); G.phase='dead'; G.deadT=2.4;
-  G.turnover='safety'; G.turnoverTo=other(G.poss); updateHUD(); }
+function scoreTD(){ const s=G.poss; G.score[s]+=6; G.scorer=s; msg('TOUCHDOWN! 🏈','#fbbf24');
+  G.phase='dead'; G.deadT=2.4; G.pendingAction=()=>startPAT(s); updateHUD(); }
+function doSafety(){ const s=other(G.poss); G.score[s]+=2; msg('SAFETY! +2','#ef4444');
+  G.phase='dead'; G.deadT=2.4; G.pendingAction=()=>kickoffTo(s,40); updateHUD(); }
 
 // ---- Dead-ball → next snap -------------------------------------
 let _queuedMsg=null;
@@ -525,6 +566,7 @@ function setPossession(team,losYard){
 function resolveDead(dt){
   G.deadT-=dt; if(G.deadT>0) return;
   if(_queuedMsg){ if(_queuedMsg.t) msg(_queuedMsg.t,_queuedMsg.c); _queuedMsg=null; }
+  if(G.pendingAction){ const f=G.pendingAction; G.pendingAction=null; f(); return; }
   if(G.turnover){
     const t=G.turnover, to=G.turnoverTo; G.turnover=null; G.turnoverTo=null;
     if(t==='td') setPossession(to,ownStart(to,25));
@@ -538,6 +580,12 @@ function startNextSnap(){ if(G.playerOnOffense) showPlayMenu(); else startCpuDri
 
 // ---- CPU drive setup -------------------------------------------
 function startCpuDrive(){
+  if(G.down===4){
+    const distToGoal=G.dir===1?100-G.los:G.los, fgDist=distToGoal+17;
+    if(fgDist<=50){ cpuKick('fg'); return; }
+    if(!(G.toGo<=2 && distToGoal<=55)){ cpuKick('punt'); return; }
+    // else go for it on 4th-and-short near midfield
+  }
   const pool = Math.random()<0.62?PASS_KEYS:RUN_KEYS;
   setupPlay(pool[Math.floor(Math.random()*pool.length)]);
   G.phase='defpre'; G.defPreT=0; G.cpuThinkT=0; G.cpuReadDelay=1.0+Math.random()*0.9;
@@ -661,7 +709,7 @@ function msg(t,c){ G.msg=t; G.msgClr=c||'#fff'; G.msgT=t?2.0:0; }
 function showTitle(){ G.phase='title'; setModeTag(null);
   el('panel').innerHTML=`
     <h1>GRIDIRON</h1>
-    <div class="tag">TOP-DOWN FOOTBALL · v0.3 · TWO-WAY</div>
+    <div class="tag">TOP-DOWN FOOTBALL · v0.4 · SPECIAL TEAMS</div>
     <p>You're <b style="color:#60a5fa">HOME</b>. On <b style="color:#60a5fa">offense</b>, pick a play and
        click an open receiver to throw (or run a designed handoff). On <b style="color:#f87171">defense</b>,
        click a defender and chase the ball down.</p>
@@ -674,20 +722,35 @@ function showTitle(){ G.phase='title'; setModeTag(null);
 }
 const card=k=>{ const p=PLAYS[k];
   return `<div class="card" data-k="${k}"><div class="nm">${p.name}<span class="kind">${p.kind}</span></div><div class="cc">${p.tip}</div></div>`; };
-function showPlayMenu(){
+function showPlayMenu(isConv){
   G.phase='menu'; setControl(null); setModeTag('off');
   const toGoal=(G.dir===1)?(100-G.los):(G.los);
   const dd=(G.toGo>=toGoal-0.5)?`${ordinal(G.down)} & GOAL`:`${ordinal(G.down)} & ${Math.round(G.toGo)}`;
+  let stButtons='';
+  if(!isConv && G.down===4){
+    const distToGoal=G.dir===1?100-G.los:G.los, fgDist=Math.round(distToGoal+17);
+    const fgBtn=fgDist<=57?`<button class="btn" id="fgBtn" style="background:#b45309">Field Goal (${fgDist}yd)</button>`:'';
+    stButtons=`<div style="margin-top:12px">${fgBtn}<button class="btn" id="puntBtn" style="background:#374151">Punt</button></div>`;
+  }
+  const head=isConv?'2-Point Try':'Choose a Play';
+  const tag=isConv?'Reach the end zone for +2':`${fieldPosLabelFor(G.los,G.poss)} · ${dd}`;
+  const tip=isConv?'One play from the 2 — pick your best shot at the end zone.'
+    :(G.down===4?'4th down: convert, kick it, or punt. Short of the sticks and it goes to them.'
+                :'Read the card — each play tells you what it beats and when to call it.');
   el('panel').innerHTML=`
-    <h2>Choose a Play</h2>
-    <div class="tag">${fieldPosLabelFor(G.los,G.poss)} · ${dd}</div>
+    <h2>${head}</h2>
+    <div class="tag">${tag}</div>
     <div id="playrows">
       <div class="playcol"><div class="grp">Pass</div>${PASS_KEYS.map(card).join('')}</div>
       <div class="playcol"><div class="grp">Run</div>${RUN_KEYS.map(card).join('')}</div>
     </div>
-    <div class="coachtip">Tip: read the card — each play tells you what it beats and when to call it.</div>`;
+    ${stButtons}
+    <div class="coachtip">${tip}</div>`;
   el('overlay').classList.remove('hidden');
   el('panel').querySelectorAll('.card').forEach(c=>c.onclick=()=>startPlay(c.dataset.k));
+  const fg=el('fgBtn'), pu=el('puntBtn');
+  if(fg) fg.onclick=()=>{ el('overlay').classList.add('hidden'); startKick('fg','home'); };
+  if(pu) pu.onclick=()=>{ el('overlay').classList.add('hidden'); startKick('punt','home'); };
   updateHUD();
 }
 function startPlay(k){
@@ -697,12 +760,124 @@ function startPlay(k){
                      :'Click an open receiver (green ring) to throw · or click the RB to hand off.');
 }
 
+// ---- Special teams: kickoffs, PAT, 2-pt ------------------------
+function kickoffTo(team,yard){
+  const yl=yard!=null?ownStart(team,yard):ownStart(team,20+Math.floor(Math.random()*11));
+  setPossession(team,yl); msg('KICKOFF','#fbbf24');
+  G.phase='dead'; G.deadT=1.1; G.pendingAction=()=>startNextSnap();
+}
+function startPAT(team){ if(team===PLAYER_TEAM) showPATMenu(team); else autoPAT(team); }
+function showPATMenu(team){
+  G.phase='pat'; setModeTag('off');
+  el('panel').innerHTML=`<h2>Extra Point</h2><div class="tag">Touchdown! Choose your try</div>
+    <p>Kick for a near-automatic <b>+1</b>, or go for <b>+2</b> from the 2-yard line — riskier, worth double.</p>
+    <div style="margin-top:14px">
+      <button class="btn" id="patKick">Kick XP (+1)</button>
+      <button class="btn" id="patTwo" style="background:#b45309">Go for 2</button></div>
+    <div class="coachtip">Down late or chasing points? Go for 2. Otherwise take the easy point.</div>`;
+  el('overlay').classList.remove('hidden');
+  el('patKick').onclick=()=>{ el('overlay').classList.add('hidden'); startKick('pat',team); };
+  el('patTwo').onclick=()=>{ el('overlay').classList.add('hidden'); startConversion(team); };
+}
+function autoPAT(team){
+  const made=Math.random()<0.94;
+  if(made){ G.score[team]+=1; msg('EXTRA POINT GOOD','#4ade80'); } else msg('XP NO GOOD','#9fb0c0');
+  updateHUD(); G.phase='dead'; G.deadT=1.6; G.pendingAction=()=>kickoffTo(other(team));
+}
+function startConversion(team){
+  G.conversion={team}; G.poss=team; G.dir=team==='home'?1:-1; G.playerOnOffense=(team===PLAYER_TEAM);
+  G.los=G.dir===1?98:2; G.down=1; G.toGo=2; updateHUD();
+  showPlayMenu(true);
+}
+function convResolve(success){
+  const team=G.conversion?G.conversion.team:G.poss;
+  if(success){ G.score[team]+=2; msg('2-POINT GOOD! +2','#4ade80'); } else msg('NO GOOD','#9fb0c0');
+  G.conversion=null; updateHUD(); G.phase='dead'; G.deadT=1.8; G.pendingAction=()=>kickoffTo(other(team));
+}
+
+// ---- Field goal / punt mini-game -------------------------------
+function startKick(type,kicker){
+  const distToGoal=G.dir===1?100-G.los:G.los;
+  G.kick={ type, kicker, step:'aim', aim:0.5, power:0, osc:0, powerT:0,
+    windSpd:Math.round(Math.random()*(type==='punt'?11:14)), windAng:Math.random()*Math.PI*2,
+    distance: type==='pat'?33 : type==='fg'?Math.round(distToGoal+17):0 };
+  G.phase='kick'; showKickUI();
+}
+function showKickUI(){
+  const k=G.kick; el('overlay').classList.add('hidden');
+  el('kickTitle').textContent = k.type==='punt'?'PUNT':k.type==='pat'?'EXTRA POINT':'FIELD GOAL';
+  el('kickInfo').textContent = k.type==='punt'?`Punt from ${fieldPosLabelFor(G.los,G.poss)}`:`${k.distance}-yard attempt`;
+  const arrows=['→','↗','↑','↖','←','↙','↓','↘'], ai=((Math.round(k.windAng/(Math.PI/4))%8)+8)%8;
+  el('kickWind').textContent = k.windSpd===0?'No wind':`Wind ${k.windSpd} mph ${arrows[ai]}`;
+  el('powerWrap').style.display='none'; el('aimMarker').style.left='50%'; el('powerFill').style.width='0%';
+  el('kickResult').textContent=''; el('kickResult').className=''; el('kickHint').textContent='Click to set AIM';
+  el('kick').classList.remove('khidden');
+}
+function hideKickUI(){ el('kick').classList.add('khidden'); }
+function kickLock(){
+  const k=G.kick; if(!k) return;
+  if(k.step==='aim'){ k.step='power'; k.powerT=0; el('powerWrap').style.display='block'; el('kickHint').textContent='Click to set POWER'; }
+  else if(k.step==='power'){ resolveKickInteractive(); }
+}
+function updateKick(dt){
+  const k=G.kick; if(!k) return; k.osc+=dt;
+  if(k.step==='aim'){ k.aim=(Math.sin(k.osc*2.6)+1)/2; el('aimMarker').style.left=(k.aim*100).toFixed(1)+'%'; }
+  else if(k.step==='power'){ k.powerT+=dt; k.power=(k.powerT*0.8)%1; el('powerFill').style.width=(k.power*100).toFixed(1)+'%'; }
+  else if(k.step==='result'){ k.resultT-=dt; if(k.resultT<=0) applyKickOutcome(); }
+}
+function resolveKickInteractive(){
+  const k=G.kick, windX=Math.cos(k.windAng)*k.windSpd;
+  if(k.type==='punt'){
+    const distance=Math.round(k.power*55+15); let newLos=G.los+G.dir*distance, spot, tb=false;
+    if((G.dir===1&&newLos>=100)||(G.dir===-1&&newLos<=0)){ spot=G.dir===1?80:20; tb=true; } else spot=clamp(newLos,1,99);
+    k.puntDist=distance; k.newSpotAbs=spot; k.touchback=tb;
+    el('kickResult').textContent=`Punt: ${distance} yds`+(tb?' (touchback)':''); el('kickResult').className='kgood';
+  } else {
+    const aimErr=Math.abs((k.aim-0.5)*2 + windX*0.03), minPow=clamp(k.distance/60,0.15,0.98),
+          tol=clamp(0.62-k.distance*0.006,0.16,0.55);
+    k.good = k.power>=minPow && aimErr<tol;
+    k.resultText=k.good?'✓ GOOD!':(k.power<minPow?'✗ SHORT':'✗ WIDE '+((k.aim-0.5)+windX*0.015<0?'left':'right'));
+    el('kickResult').textContent=k.resultText; el('kickResult').className=k.good?'kgood':'kbad';
+  }
+  el('kickHint').textContent=''; k.step='result'; k.resultT=1.3;
+}
+function applyKickOutcome(){
+  const k=G.kick, kicker=k.kicker, type=k.type; hideKickUI(); G.kick=null;
+  if(type==='pat'){ if(k.good){ G.score[kicker]+=1; msg('EXTRA POINT GOOD','#4ade80'); } else msg('XP NO GOOD','#9fb0c0');
+    updateHUD(); G.phase='dead'; G.deadT=1.4; G.pendingAction=()=>kickoffTo(other(kicker)); return; }
+  if(type==='fg'){
+    if(k.good){ G.score[kicker]+=3; msg('FIELD GOAL! +3','#4ade80'); updateHUD();
+      G.phase='dead'; G.deadT=1.8; G.pendingAction=()=>kickoffTo(other(kicker)); }
+    else { msg('NO GOOD','#ef4444'); const spot=G.los;
+      G.phase='dead'; G.deadT=1.8; G.pendingAction=()=>{ setPossession(other(kicker),spot); startNextSnap(); }; }
+    return;
+  }
+  // punt
+  const spot=k.newSpotAbs; msg(`PUNT · ${k.puntDist} yds`,'#cfe9d6');
+  G.phase='dead'; G.deadT=1.5; G.pendingAction=()=>{ setPossession(other(kicker),spot); startNextSnap(); };
+}
+function cpuKick(type){
+  const kicker=G.poss, distToGoal=G.dir===1?100-G.los:G.los;
+  if(type==='fg'){
+    const dist=Math.round(distToGoal+17), made=Math.random()<clamp(1.12-dist/60,0.15,0.97);
+    if(made){ G.score[kicker]+=3; msg(`FIELD GOAL · ${kicker.toUpperCase()} +3`,'#fbbf24'); updateHUD();
+      G.phase='dead'; G.deadT=2.0; G.pendingAction=()=>kickoffTo(other(kicker)); }
+    else { msg('FG NO GOOD','#9fb0c0'); const spot=G.los;
+      G.phase='dead'; G.deadT=2.0; G.pendingAction=()=>{ setPossession(other(kicker),spot); startNextSnap(); }; }
+  } else {
+    const distance=Math.round(38+Math.random()*22); let newLos=G.los+G.dir*distance, spot;
+    if((G.dir===1&&newLos>=100)||(G.dir===-1&&newLos<=0)) spot=G.dir===1?80:20; else spot=clamp(newLos,1,99);
+    msg('PUNT','#cfe9d6'); G.phase='dead'; G.deadT=1.8; G.pendingAction=()=>{ setPossession(other(kicker),spot); startNextSnap(); };
+  }
+}
+
 // ---- Main loop -------------------------------------------------
 let lastTs=0;
 function tick(ts){ const dt=lastTs?Math.min(0.05,(ts-lastTs)/1000):0; lastTs=ts; clock+=dt; if(dt>0)update(dt); render(); requestAnimationFrame(tick); }
 function decTimers(dt){ for(const p of G.players){ if(p.spinT>0)p.spinT-=dt; if(p.hurdleT>0)p.hurdleT-=dt; if(p.stiffT>0)p.stiffT-=dt; if(p.stunT>0)p.stunT-=dt; } }
 function update(dt){
   if(G.msgT>0)G.msgT-=dt; if(G.playAction>0)G.playAction-=dt;
+  if(G.phase==='kick'){ updateKick(dt); return; }
   if(G.phase==='defpre'){ G.defPreT+=dt; decTimers(dt); updateControlled(dt); updateCamera(dt); if(G.defPreT>1.4) startCpuSnap(); return; }
   if(['snap','pass','run'].includes(G.phase)){
     if(G.phase==='snap')G.snapT+=dt;
@@ -724,7 +899,8 @@ function init(){
   setPossession('home',25); camX=clamp(yardToWorldX(G.los)-viewW*0.44,0,Math.max(0,worldW-viewW));
   showTitle(); requestAnimationFrame(tick);
 }
-window.GDEBUG=G; window.__setPoss=setPossession; window.__cpuDrive=startCpuDrive; // headless-verify hooks
+window.GDEBUG=G; window.__setPoss=setPossession; window.__cpuDrive=startCpuDrive;
+window.__startKick=startKick; window.__scoreTD=scoreTD; window.__conv=startConversion; // headless-verify hooks
 init();
 </script>
 
@@ -732,6 +908,24 @@ init();
 ==================================================================
  CHANGELOG
 ------------------------------------------------------------------
+ v0.4 (2026-07-11) — Phase 1, chunk 1.4: Special teams.
+   • Field-goal / punt mini-game: oscillating aim bar (click to lock) then
+     a rising power bar (click to lock), with a wind reading that nudges the
+     kick. FG good if power clears the distance and aim is within tolerance
+     (tolerance tightens with distance); miss hands the ball over at the spot.
+     Punt distance from power, with touchback handling.
+   • 4th-down decision menu on offense: go for it (playbook), Field Goal
+     (shown when in range), or Punt. The CPU makes the same call itself —
+     FG in range, punt otherwise, go on 4th-and-short near midfield — and
+     auto-resolves its kicks.
+   • Touchdowns are now 6 points + a try: after a TD you choose the extra-
+     point kick (+1 mini-game) or Go for 2 (one play from the 2, +2). The
+     CPU auto-kicks its PAT.
+   • Automatic kickoffs place the receiving team around its own 25; safeties
+     (+2) free-kick to the scoring team. Scoring/turnover flow unified through
+     a pending-action + kickoff pipeline.
+   • Interceptions still resolve dead-ball at the spot (live returns later).
+   • Next: the game clock, quarters, halftime, and win/loss (chunk 1.5).
  v0.3 (2026-07-11) — Phase 1, chunk 1.3: Defense & CPU offense.
    • Full two-way game vs the CPU. Possession + direction are now general:
      when HOME has the ball you run the offense; when AWAY has it you play
