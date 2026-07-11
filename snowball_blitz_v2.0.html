@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<!--
+  file: snowball_blitz_v2.0.html
+  version: 2.0
+  author: Sam
+  created: 2026-05-15
+  last_updated: 2026-07-11
+  description: Arcade snowball fight — player snowman vs 8 enemy snowmen, throw to knock them out, 3 lives, win by clearing them all. Ported from React JSX to a single-file standalone HTML game (no build step, no server, no assets — runs by double-clicking). Strict feature parity with the v1.0 JSX.
+  ai_update: Update last_updated to today and increment version. Rename file to match (snowball_blitz_vX.Y.html). Append a changelog comment entry at the bottom of this file (before </html>).
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Snowball Blitz</title>
+<style>
+  :root{ --round:'Trebuchet MS','Segoe UI',system-ui,sans-serif; }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    background:linear-gradient(135deg,#0a0e2e 0%,#0d1b4b 50%,#1a3a7c 100%);
+    color:#fff; overflow:hidden; user-select:none; -webkit-user-select:none;
+    font-family:var(--round);
+    display:flex; align-items:center; justify-content:center; min-height:100vh;
+  }
+  .screen{display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center}
+  .hidden{display:none!important}
+  canvas#game{ border-radius:16px; box-shadow:0 8px 48px rgba(0,0,0,.7); display:block; max-width:95vw; height:auto; cursor:crosshair; touch-action:none; }
+
+  .emoji-xl{font-size:64px; margin-bottom:8px}
+  h1.logo{font-size:48px; margin:0 0 8px; letter-spacing:2px; font-weight:800;
+    background:linear-gradient(180deg,#ffffff,#90caf9); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:#bfe0ff}
+  .tag{color:#90caf9; font-size:16px; margin-bottom:30px}
+  .howto{background:rgba(255,255,255,0.08); border-radius:16px; padding:16px 28px; margin-bottom:30px; color:#b3d9ff; font-size:14px; line-height:1.9; border:1px solid rgba(255,255,255,0.15); text-align:left}
+  .howto b{color:#fff}
+  .btn{border:none; cursor:pointer; border-radius:50px; color:#fff; font-family:var(--round); font-weight:700; transition:transform .1s}
+  .btn:hover{transform:scale(1.06)}
+  .btn-play{background:linear-gradient(135deg,#1565c0,#42a5f5); padding:14px 48px; font-size:22px; box-shadow:0 4px 24px rgba(66,165,245,0.5); letter-spacing:1px}
+
+  .emoji-lg{font-size:56px}
+  h2.over{font-size:44px; margin:8px 0}
+  h2.over.lose{color:#ef9a9a}
+  h2.over.won{color:#aed581}
+  .over-sub{color:#90caf9; font-size:18px; margin-bottom:8px}
+  .over-score{font-size:28px; color:#ffd54f; margin-bottom:30px}
+  .over-btns{display:flex; gap:12px; justify-content:center}
+  .btn-retry{padding:14px 44px; font-size:20px}
+  .btn-retry.lose{background:linear-gradient(135deg,#c62828,#ef5350); box-shadow:0 4px 20px rgba(239,83,80,0.5)}
+  .btn-retry.won{background:linear-gradient(135deg,#2e7d32,#66bb6a); box-shadow:0 4px 20px rgba(102,187,106,0.5)}
+  .btn-menu{background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.3); padding:14px 32px; font-size:20px}
+</style>
+</head>
+<body>
+
+<!-- ── TITLE ── -->
+<div id="screen-title" class="screen">
+  <div class="emoji-xl">❄️</div>
+  <h1 class="logo">SNOWBALL BLITZ</h1>
+  <p class="tag">Defeat all the enemy snowmen!</p>
+  <div class="howto">
+    <div>🎮 <b>A / D</b> or <b>← →</b> — Move</div>
+    <div>🎯 <b>Space</b> or <b>Tap</b> — Throw snowball</div>
+    <div>📱 <b>Touch &amp; drag</b> to move on mobile</div>
+  </div>
+  <button class="btn btn-play" id="btn-start">❄️ Play</button>
+</div>
+
+<!-- ── PLAYING ── -->
+<canvas id="game" width="480" height="600" class="screen hidden"></canvas>
+
+<!-- ── GAME OVER ── -->
+<div id="screen-gameover" class="screen hidden">
+  <div class="emoji-lg">💀</div>
+  <h2 class="over lose">Game Over</h2>
+  <p class="over-sub">You got knocked out by snowballs!</p>
+  <p class="over-score">Score: <span id="go-score">0</span></p>
+  <div class="over-btns">
+    <button class="btn btn-retry lose" id="btn-retry">Try Again</button>
+    <button class="btn btn-menu" id="btn-menu">Menu</button>
+  </div>
+</div>
+
+<!-- ── WIN ── -->
+<div id="screen-win" class="screen hidden">
+  <div class="emoji-lg">🏆</div>
+  <h2 class="over won">You Win!</h2>
+  <p class="over-sub">All snowmen defeated! ❄️</p>
+  <p class="over-score">Score: <span id="win-score">0</span></p>
+  <div class="over-btns">
+    <button class="btn btn-retry won" id="btn-again">Play Again</button>
+    <button class="btn btn-menu" id="btn-menu2">Menu</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ════════════════════════════════════════════════════════════════════════════
+//  SNOWBALL BLITZ — vanilla single-file engine (ported verbatim from
+//  snowball_blitz_v1.0.jsx; React shell rewritten to a showScreen() toggler).
+// ════════════════════════════════════════════════════════════════════════════
+const W = 480, H = 600;
+const PLAYER_W = 36, PLAYER_H = 44;
+const ENEMY_W = 34, ENEMY_H = 40;
+const BALL_R = 7;
+const PLAYER_SPEED = 4, ENEMY_SPEED = 1.5;
+const PLAYER_BALL_SPEED = 7, ENEMY_BALL_SPEED = 3.2;
+const ENEMY_FIRE_RATE = 110;
+const MAX_ENEMIES = 8;
+
+function initEnemies(count) {
+  const cols = 4;
+  return Array.from({ length: count }, (_, i) => ({
+    id: i,
+    x: 40 + (i % cols) * 100,
+    y: 60 + Math.floor(i / cols) * 70,
+    dir: i % 2 === 0 ? 1 : -1,
+    fireTimer: Math.floor(Math.random() * ENEMY_FIRE_RATE),
+    alive: true,
+  }));
+}
+
+function drawSnowman(ctx, x, y, w, h, isPlayer) {
+  ctx.fillStyle = isPlayer ? "#e0f4ff" : "#fce4ec";
+  ctx.beginPath(); ctx.ellipse(x + w / 2, y + h - 10, w / 2 - 2, 13, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + w / 2, y + h - 28, w / 2 - 6, 11, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = isPlayer ? "#f0faff" : "#fff8e1";
+  ctx.beginPath(); ctx.ellipse(x + w / 2, y + h - 44, 10, 10, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#1a237e";
+  ctx.beginPath(); ctx.arc(x + w / 2 - 3.5, y + h - 47, 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + w / 2 + 3.5, y + h - 47, 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ff7043";
+  ctx.beginPath(); ctx.moveTo(x + w / 2, y + h - 44); ctx.lineTo(x + w / 2 + 5, y + h - 43); ctx.lineTo(x + w / 2, y + h - 42); ctx.fill();
+  ctx.fillStyle = isPlayer ? "#0d47a1" : "#4a148c";
+  ctx.fillRect(x + w / 2 - 8, y + h - 56, 16, 3);
+  ctx.fillRect(x + w / 2 - 5, y + h - 64, 10, 10);
+  ctx.fillStyle = "#37474f";
+  [0, 1, 2].forEach((i) => { ctx.beginPath(); ctx.arc(x + w / 2, y + h - 28 + i * 6 - 6, 1.5, 0, Math.PI * 2); ctx.fill(); });
+}
+
+function drawBall(ctx, b, isPlayer) {
+  const grd = ctx.createRadialGradient(b.x - 2, b.y - 2, 1, b.x, b.y, BALL_R);
+  grd.addColorStop(0, isPlayer ? "#ffffff" : "#ffccbc");
+  grd.addColorStop(1, isPlayer ? "#90caf9" : "#ff5722");
+  ctx.fillStyle = grd;
+  ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = isPlayer ? "#42a5f5" : "#e64a19"; ctx.lineWidth = 1; ctx.stroke();
+}
+
+function drawBackground(ctx, snowflakes) {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#0d1b4b"); sky.addColorStop(0.6, "#1a3a7c"); sky.addColorStop(1, "#2a5298");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  const stars = [[30,20],[80,45],[150,15],[230,30],[310,10],[400,40],[450,20],[60,80],[190,65],[370,70]];
+  stars.forEach(([sx, sy]) => { ctx.beginPath(); ctx.arc(sx, sy, 1, 0, Math.PI * 2); ctx.fill(); });
+
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  snowflakes.forEach((sf) => { ctx.beginPath(); ctx.arc(sf.x, sf.y, sf.r, 0, Math.PI * 2); ctx.fill(); });
+
+  const ground = ctx.createLinearGradient(0, H - 50, 0, H);
+  ground.addColorStop(0, "#e3f2fd"); ground.addColorStop(1, "#ffffff");
+  ctx.fillStyle = ground;
+  ctx.beginPath(); ctx.moveTo(0, H - 40);
+  ctx.quadraticCurveTo(W / 4, H - 55, W / 2, H - 42);
+  ctx.quadraticCurveTo((3 * W) / 4, H - 30, W, H - 45);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+}
+
+// ── RUNTIME STATE + SCREEN MACHINE (was React) ──
+let game = null, animId = null, frame = 0, screen = "title";
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const el = id => document.getElementById(id);
+const SCREENS = { title:"screen-title", playing:"game", gameover:"screen-gameover", win:"screen-win" };
+function showScreen(name){ screen = name; for (const k in SCREENS) el(SCREENS[k]).classList.add("hidden"); el(SCREENS[name]).classList.remove("hidden"); }
+
+function initState() {
+  const snowflakes = Array.from({ length: 55 }, () => ({
+    x: Math.random() * W, y: Math.random() * H,
+    r: Math.random() * 2 + 0.5, speed: Math.random() * 0.8 + 0.3, drift: (Math.random() - 0.5) * 0.4,
+  }));
+  game = {
+    player: { x: W / 2 - PLAYER_W / 2, y: H - 95, vx: 0 },
+    enemies: initEnemies(MAX_ENEMIES),
+    playerBalls: [], enemyBalls: [], keys: {},
+    score: 0, lives: 3, snowflakes, invincible: 0, gameOver: false, won: false,
+  };
+}
+
+function startGame() {
+  initState();
+  showScreen("playing");
+  if (animId) cancelAnimationFrame(animId);
+  animId = requestAnimationFrame(loop);
+}
+
+function throwBall() {
+  const s = game; if (!s) return;
+  s.playerBalls.push({ x: s.player.x + PLAYER_W / 2, y: s.player.y, vy: -PLAYER_BALL_SPEED });
+}
+
+// ── INPUT (attached once) ──
+const onKey = (e) => {
+  if (!game || screen !== "playing") return;
+  game.keys[e.code] = e.type === "keydown";
+  if (e.type === "keydown" && (e.code === "Space" || e.code === "ArrowUp")) { e.preventDefault(); throwBall(); }
+};
+window.addEventListener("keydown", onKey);
+window.addEventListener("keyup", onKey);
+canvas.addEventListener("click", () => { if (game && screen === "playing") throwBall(); });
+canvas.addEventListener("touchstart", (e) => { e.preventDefault(); if (game && screen === "playing") throwBall(); }, { passive:false });
+canvas.addEventListener("touchmove", (e) => {
+  e.preventDefault();
+  const s = game; if (!s) return;
+  const rect = canvas.getBoundingClientRect(), scaleX = W / rect.width;
+  const tx = (e.touches[0].clientX - rect.left) * scaleX;
+  s.player.x = Math.max(0, Math.min(W - PLAYER_W, tx - PLAYER_W / 2));
+}, { passive:false });
+
+// ── MAIN LOOP (ported verbatim) ──
+function loop() {
+  frame++;
+  const s = game; if (!s) return;
+
+  if (s.keys["ArrowLeft"] || s.keys["KeyA"]) s.player.x -= PLAYER_SPEED;
+  if (s.keys["ArrowRight"] || s.keys["KeyD"]) s.player.x += PLAYER_SPEED;
+  s.player.x = Math.max(0, Math.min(W - PLAYER_W, s.player.x));
+
+  const alive = s.enemies.filter((e) => e.alive);
+  alive.forEach((enemy) => {
+    enemy.x += ENEMY_SPEED * enemy.dir;
+    if (enemy.x <= 10 || enemy.x >= W - ENEMY_W - 10) enemy.dir *= -1;
+    enemy.fireTimer++;
+    if (enemy.fireTimer >= ENEMY_FIRE_RATE) {
+      enemy.fireTimer = Math.floor(Math.random() * 30);
+      const tx = s.player.x + PLAYER_W / 2, ty = s.player.y + PLAYER_H / 2;
+      const dx = tx - (enemy.x + ENEMY_W / 2), dy = ty - (enemy.y + ENEMY_H / 2);
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      s.enemyBalls.push({ x: enemy.x + ENEMY_W / 2, y: enemy.y + ENEMY_H, vx: (dx / dist) * ENEMY_BALL_SPEED, vy: (dy / dist) * ENEMY_BALL_SPEED });
+    }
+  });
+
+  s.playerBalls.forEach((b) => { b.y += b.vy; });
+  s.enemyBalls.forEach((b) => { b.x += b.vx; b.y += b.vy; });
+  s.playerBalls = s.playerBalls.filter((b) => b.y > -20);
+  s.enemyBalls = s.enemyBalls.filter((b) => b.y < H + 20 && b.x > -20 && b.x < W + 20);
+
+  s.playerBalls = s.playerBalls.filter((b) => {
+    let hit = false;
+    s.enemies.forEach((enemy) => {
+      if (!enemy.alive) return;
+      if (b.x > enemy.x && b.x < enemy.x + ENEMY_W && b.y > enemy.y && b.y < enemy.y + ENEMY_H) { enemy.alive = false; s.score += 10; hit = true; }
+    });
+    return !hit;
+  });
+
+  if (s.invincible <= 0) {
+    s.enemyBalls = s.enemyBalls.filter((b) => {
+      const px = s.player.x, py = s.player.y;
+      if (b.x > px + 4 && b.x < px + PLAYER_W - 4 && b.y > py + 8 && b.y < py + PLAYER_H) { s.lives--; s.invincible = 90; return false; }
+      return true;
+    });
+  } else { s.invincible--; }
+
+  s.snowflakes.forEach((sf) => {
+    sf.y += sf.speed; sf.x += sf.drift;
+    if (sf.y > H) { sf.y = -5; sf.x = Math.random() * W; }
+    if (sf.x > W) sf.x = 0; if (sf.x < 0) sf.x = W;
+  });
+
+  if (s.lives <= 0) { el("go-score").textContent = s.score; showScreen("gameover"); animId = null; return; }
+  if (s.enemies.every((e) => !e.alive)) { el("win-score").textContent = s.score; showScreen("win"); animId = null; return; }
+
+  drawBackground(ctx, s.snowflakes);
+  s.enemies.forEach((enemy) => { if (enemy.alive) drawSnowman(ctx, enemy.x, enemy.y + ENEMY_H, ENEMY_W, ENEMY_H, false); });
+  if (s.invincible <= 0 || Math.floor(frame / 5) % 2 === 0) drawSnowman(ctx, s.player.x, s.player.y + PLAYER_H, PLAYER_W, PLAYER_H, true);
+  s.playerBalls.forEach((b) => drawBall(ctx, b, true));
+  s.enemyBalls.forEach((b) => drawBall(ctx, b, false));
+
+  ctx.font = "bold 16px sans-serif"; ctx.fillStyle = "#ffffff"; ctx.textAlign = "left";
+  ctx.fillText(`⭐ ${s.score}`, 12, 26);
+  ctx.fillText(`❤️ ${s.lives}`, W - 65, 26);
+
+  animId = requestAnimationFrame(loop);
+}
+
+// ── WIRE UP + BOOT ──
+el("btn-start").addEventListener("click", startGame);
+el("btn-retry").addEventListener("click", startGame);
+el("btn-again").addEventListener("click", startGame);
+el("btn-menu").addEventListener("click", () => showScreen("title"));
+el("btn-menu2").addEventListener("click", () => showScreen("title"));
+showScreen("title");
+</script>
+</body>
+<!-- CHANGELOG
+  v1.0 (2026-05-15): Initial release. A/D move, Space throw, 3 lives, invincibility flicker, falling snow, wave scoring. Touch/drag supported.
+  v2.0 (2026-07-11): Ported from React JSX artifact to a single-file standalone HTML game (no build step, no server, no assets — runs by double-clicking). Strict feature parity with v1.0. React shell (useState screen machine, score/lives/finalScore state, refs) replaced with a showScreen() div toggler and a top-level `game` object; the canvas HUD already read game state directly. Dropped the Google Fonts dependency (Fredoka One) for true offline use — system rounded sans-serif stack. All drawing, physics, enemy AI, and keyboard/click/touch input ported verbatim.
+-->
+</html>
