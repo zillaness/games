@@ -121,6 +121,11 @@
     <span class="pill" id="flightops">FLIGHT OPS</span>
     <div class="stat"><b id="sam">—</b><span>Escort SAM</span></div>
     <span class="pill" id="emcon" title="Toggle radar emissions">EMCON</span>
+    <div class="spd" id="helm">
+      <button id="hport" title="Turn carrier to port">◀</button>
+      <button id="hwind" title="Come into the wind — enables flight ops">⤒ Wind</button>
+      <button id="hstbd" title="Turn carrier to starboard">▶</button>
+    </div>
     <div id="obj"></div>
     <div class="spacer"></div>
     <div class="spd">
@@ -954,6 +959,9 @@ document.getElementById('sp0').onclick=()=>setSpeed(0);
 document.getElementById('sp1').onclick=()=>setSpeed(1);
 document.getElementById('sp2').onclick=()=>setSpeed(2);
 document.getElementById('emcon').onclick=()=>{ S.emcon=!S.emcon; alert('EMCON: '+(S.emcon?'radar silent (harder to be found)':'radiating (you see air, they see you)'),''); };
+document.getElementById('hport').onclick=()=>{ S.carrier.ordHeading=(S.carrier.ordHeading-10+360)%360; };
+document.getElementById('hstbd').onclick=()=>{ S.carrier.ordHeading=(S.carrier.ordHeading+10)%360; };
+document.getElementById('hwind').onclick=()=>{ S.carrier.ordHeading=windToHeading(); alert('Coming into the wind for flight ops',''); };
 document.addEventListener('keydown',e=>{
   if(e.code==='Space'){ e.preventDefault(); setSpeed(S.speed===0?1:0); }
   else if(e.key==='1') setSpeed(1); else if(e.key==='2') setSpeed(2);
