@@ -1,23 +1,23 @@
 <!doctype html>
 <!--
 ==================================================================
- file:         gridiron_v0.7.html
+ file:         gridiron_v0.8.html
  game:         GRIDIRON — top-down arcade football (teaches football)
- version:      0.7
- phase:        Phase 1 — balance-tuning pass (headless sim-driven)
+ version:      0.8
+ phase:        Phase 1 — field orientation (horizontal | vertical) + dynamic zoom
  author:       Sam Cao
  created:      2026-07-11
  last_updated: 2026-07-11
- description:  Balance-tuning pass over the complete Phase 1 game, driven by
-               a headless autopilot+stats simulator (both sides played by the
-               game's own AI; the update loop is stepped directly so hundreds
-               of games run in seconds — see the "Balance simulation" section
-               and window.__runSim). Fixed a real gameplay bug (a QB holding
-               the ball in the pocket was treated as a ball carrier, so the
-               defense swarmed him and every pass became a sack) plus
-               interception spam, runaway deep passing, and a dead run game.
-               The result is symmetric, difficulty-scaled, realistic play.
-               Retains the v0.6 teaching layer and all Phase 1 systems.
+ description:  Adds a runtime field-orientation setting on top of the balanced
+               v0.7 game. HORIZONTAL is the classic broadcast/Tecmo view (full
+               field width, scroll along the length). VERTICAL runs the field
+               top-to-bottom (you drive UP the screen, RetroBowl-ish read) with
+               DYNAMIC ZOOM that pulls out to keep the deepest downfield route
+               (or a ball in flight) in view, then eases back in for tight
+               plays. Toggle anytime with the O key or the title button; the
+               whole game runs in the same world coords — only rendering, the
+               camera, and input are remapped/inverted for the rotation+zoom.
+               Retains all Phase 1 systems, teaching, and balance from v0.7.
  see:          gridiron_prd_v1.1.md (§4, §6)
  ai_update:    Bump version + last_updated, rename file to match,
                append a CHANGELOG entry before </html>.
@@ -27,7 +27,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>GRIDIRON — Vertical Prototype</title>
+<title>GRIDIRON — v0.8</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; overflow: hidden; background: #070b07; }
@@ -149,7 +149,7 @@
 <div id="modeTag" class="hidden"></div>
 
 <div id="hint"></div>
-<div id="ver">GRIDIRON · VERTICAL PROTOTYPE</div>
+<div id="ver">GRIDIRON v0.8</div>
 <div id="overlay"><div class="panel" id="panel"></div></div>
 
 <div id="kick" class="khidden">
@@ -205,9 +205,9 @@ const DIFF={
 };
 
 // ---- Canvas / geometry -----------------------------------------
-// PROTOTYPE: ORIENT='vertical' renders the field length top-to-bottom (you drive UP the screen).
-// The whole game runs in the same world coords; only rendering + input are remapped for the rotation.
-const ORIENT='vertical';
+// ORIENT is a runtime setting: 'horizontal' (broadcast/Tecmo view) or 'vertical'
+// (drive UP the screen, RetroBowl-ish read). Toggle with the O key or the title button.
+let ORIENT='horizontal';
 const cv=document.getElementById('field'), ctx=cv.getContext('2d');
 let viewW=0,viewH=0,realVW=0,realVH=0,dpr=1,YD=10,worldW=0,worldH=0,fieldTop=HUD_H,camX=0,PR=12,cy=0;
 const clamp=(v,lo,hi)=>v<lo?lo:v>hi?hi:v;
@@ -217,25 +217,41 @@ const sx=wx=>wx-camX, sy=wy=>fieldTop+wy;
 const dist=(ax,ay,bx,by)=>Math.hypot(ax-bx,ay-by);
 const other=t=>t==='home'?'away':'home';
 
+let pivotX=0, pivotY=0, zoom=1;
 function computeGeometry(){
   realVW=window.innerWidth; realVH=window.innerHeight; dpr=window.devicePixelRatio||1;
-  // Pipeline (viewW/viewH) works in "length-horizontal" space; for vertical we swap so width
-  // fits the screen WIDTH and length scrolls along the screen HEIGHT.
+  // Pipeline (viewW/viewH) works in "length-horizontal" space; vertical swaps them so the field
+  // WIDTH fits the screen width and the LENGTH scrolls along the screen height.
   if(ORIENT==='vertical'){ viewW=realVH; viewH=realVW; } else { viewW=realVW; viewH=realVH; }
   const fitDim=(ORIENT==='vertical')?realVW:viewH, margin=Math.max(14,fitDim*0.05), oldYD=YD;
   YD=clamp((fitDim-HUD_H-margin*2)/FIELD_WID_YD, 5.5, ORIENT==='vertical'?20:16);
   worldW=FIELD_LEN_YD*YD; worldH=FIELD_WID_YD*YD; cy=worldH/2; fieldTop=HUD_H+(viewH-HUD_H-worldH)/2;
+  pivotX=viewW*0.44; pivotY=fieldTop+worldH/2;
   if(oldYD&&oldYD!==YD){ const r=YD/oldYD; for(const p of G.players){p.x*=r;p.y*=r;} }
   cv.width=Math.round(realVW*dpr); cv.height=Math.round(realVH*dpr);
   cv.style.width=realVW+'px'; cv.style.height=realVH+'px';
-  applyWorldTransform();
   PR=YD*1.25;
 }
-function applyWorldTransform(){
-  if(ORIENT==='vertical') ctx.setTransform(0,-dpr,dpr,0,0,realVH*dpr);   // rotate world into vertical layout
-  else ctx.setTransform(dpr,0,0,dpr,0,0);
-}
 function resetTransform(){ ctx.setTransform(dpr,0,0,dpr,0,0); }
+function applyWorldTransform(){
+  if(ORIENT==='vertical') ctx.setTransform(0,-dpr,dpr,0,0,realVH*dpr);  // rotate world into a vertical field
+  else ctx.setTransform(dpr,0,0,dpr,0,0);
+  // dynamic zoom around the focus pivot (pipeline space)
+  ctx.translate(pivotX,pivotY); ctx.scale(zoom,zoom); ctx.translate(-pivotX,-pivotY);
+}
+function screenToPipeline(cx,cy){                     // invert orientation + zoom for click hit-testing
+  let px,py;
+  if(ORIENT==='vertical'){ px=realVH-cy; py=cx; } else { px=cx; py=cy; }
+  px=pivotX+(px-pivotX)/zoom; py=pivotY+(py-pivotY)/zoom;
+  return {px,py};
+}
+function toggleOrient(){
+  ORIENT = ORIENT==='vertical' ? 'horizontal' : 'vertical';
+  zoom=1; computeGeometry(); updateOrientHint();
+  if(G.phase!=='title') msg(ORIENT==='vertical'?'VERTICAL':'HORIZONTAL','#22d3ee');
+  const t=el('titleOrient'); if(t) t.textContent='Field: '+(ORIENT==='vertical'?'Vertical ▲':'Horizontal ▶');
+}
+function updateOrientHint(){ const v=el('ver'); if(v) v.textContent='GRIDIRON v0.8 · '+(ORIENT==='vertical'?'VERTICAL':'HORIZONTAL')+' · press O to flip'; }
 
 // ---- Game state ------------------------------------------------
 const G={
@@ -366,6 +382,7 @@ function nearestRusher(x,y){ let best=null,bd=1e9; for(const d of defense()){ if
 // ---- Input -----------------------------------------------------
 const MOVE=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','q','e']);
 addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); if(MOVE.has(k))e.preventDefault();
+  if(k==='o'){ toggleOrient(); return; }
   if(G.keys[k])return; G.keys[k]=true;
   if(G.phase==='run'&&G.ctrl){ if(k===' ')doHurdle(); else if(k==='q')doSpin(-1); else if(k==='e')doSpin(1); }
   else if(G.phase==='presnap'){ if(k===' ') snapNow();
@@ -373,10 +390,7 @@ addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); if(MOVE.has(k))e.pr
 addEventListener('keyup',e=>{ G.keys[e.key.toLowerCase()]=false; });
 addEventListener('blur',()=>{ for(const k in G.keys)G.keys[k]=false; });
 addEventListener('mousemove',e=>{ G.mx=e.clientX; G.my=e.clientY; });
-addEventListener('click',e=>{
-  if(ORIENT==='vertical') onClick(realVH-e.clientY, e.clientX);   // inverse of the world transform
-  else onClick(e.clientX,e.clientY);
-});
+addEventListener('click',e=>{ const p=screenToPipeline(e.clientX,e.clientY); onClick(p.px,p.py); });
 
 function onClick(mx,my){
   if(G.phase==='presnap'){ if(G.presnapT>0.25) snapNow(); return; }  // ignore the click that started the play
@@ -459,11 +473,8 @@ function updateControlled(dt){
   let dx=0,dy=0;
   const U=G.keys['w']||G.keys['arrowup'], D=G.keys['s']||G.keys['arrowdown'],
         L=G.keys['a']||G.keys['arrowleft'], R=G.keys['d']||G.keys['arrowright'];
-  if(ORIENT==='vertical'){                 // up = downfield (world +x), right = world +y
-    dx=(U?1:0)-(D?1:0); dy=(R?1:0)-(L?1:0);
-  } else {
-    dx=(R?1:0)-(L?1:0); dy=(D?1:0)-(U?1:0);
-  }
+  if(ORIENT==='vertical'){ dx=(U?1:0)-(D?1:0); dy=(R?1:0)-(L?1:0); }   // up = downfield (+x), right = +y
+  else { dx=(R?1:0)-(L?1:0); dy=(D?1:0)-(U?1:0); }
   const boost=(p.spinT>0?1.15:1)*(p.hurdleT>0?1.1:1), max=pxSpeed(p)*boost;
   let tvx=0,tvy=0; if(dx||dy){ const l=Math.hypot(dx,dy); tvx=dx/l*max; tvy=dy/l*max; }
   const k=1-Math.exp(-dt*16); p.vx+=(tvx-p.vx)*k; p.vy+=(tvy-p.vy)*k;
@@ -798,6 +809,19 @@ function updateOpenStatus(){ for(const p of offense()){ if(!p.eligible){p.isOpen
 function updateCamera(dt){ const maxCam=worldW-viewW; if(maxCam<=0){ camX=maxCam/2; return; }
   const b=G.ball; const focus=b.inAir?b.x:(carrier()?carrier().x:yardToWorldX(G.los));
   const target=clamp(focus-viewW*0.44,0,maxCam); camX+=(target-camX)*(1-Math.exp(-dt*7)); camX=clamp(camX,0,maxCam); }
+function updateZoom(dt){
+  let target=1;
+  if(ORIENT==='vertical' && ['presnap','snap','pass','run','defpre','dead'].includes(G.phase)){
+    // zoom out to keep the deepest downfield receiver (or the ball in flight) in view
+    const c=carrier(); const ballX=G.ball.inAir?G.ball.x:(c?c.x:yardToWorldX(G.los));
+    let deepX=ballX;
+    for(const p of offense()){ if(!p.eligible)continue; if((p.x-ballX)*G.dir>0) deepX=G.dir>0?Math.max(deepX,p.x):Math.min(deepX,p.x); }
+    if(G.ball.inAir) deepX=G.dir>0?Math.max(deepX,G.ball.x):Math.min(deepX,G.ball.x);
+    const aheadYd=Math.abs(deepX-ballX)/YD+16, aheadRoomYd=realVH*0.52/YD;
+    target=clamp(aheadRoomYd/Math.max(aheadYd,20),0.62,1.0);
+  }
+  zoom+=(target-zoom)*(1-Math.exp(-dt*4));
+}
 
 // ---- HUD / menus -----------------------------------------------
 const el=id=>document.getElementById(id);
@@ -824,7 +848,7 @@ function msg(t,c){ G.msg=t; G.msgClr=c||'#fff'; G.msgT=t?2.0:0; }
 function showTitle(){ G.phase='title'; setModeTag(null);
   el('panel').innerHTML=`
     <h1>GRIDIRON</h1>
-    <div class="tag">VERTICAL PROTOTYPE · drive UP the field</div>
+    <div class="tag">TOP-DOWN FOOTBALL · v0.8</div>
     <p>You're <b style="color:#60a5fa">HOME</b>. Move the ball on <b style="color:#60a5fa">offense</b>,
        stop the CPU on <b style="color:#f87171">defense</b>, and win on the scoreboard across four quarters.</p>
     <p style="color:#8fa0b0">Move <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ·
@@ -834,13 +858,16 @@ function showTitle(){ G.phase='title'; setModeTag(null);
       ${Object.keys(DIFF).map(k=>`<button class="btn diffbtn" data-d="${k}"${k==='pro'?'':' style="background:#374151"'}>${DIFF[k].label}</button>`).join('')}
     </div>
     <div class="coachtip" id="diffBlurb">Rookie: ${DIFF.rookie.blurb}</div>
-    <div style="margin-top:14px"><button class="btn" id="learnBtn" style="background:#0e7490;font-size:12px;padding:8px 18px;letter-spacing:1px">📖 New to football? Learn the basics</button></div>`;
+    <div style="margin-top:14px"><button class="btn" id="learnBtn" style="background:#0e7490;font-size:12px;padding:8px 18px;letter-spacing:1px">📖 New to football? Learn the basics</button></div>
+    <div style="margin-top:8px"><button class="btn" id="titleOrient" style="background:#334155;font-size:11px;padding:7px 16px;letter-spacing:1px">Field: ${ORIENT==='vertical'?'Vertical ▲':'Horizontal ▶'}</button>
+      <span style="font-size:10px;color:#5b6b78;letter-spacing:1px"> · or press O anytime</span></div>`;
   el('overlay').classList.remove('hidden');
   el('panel').querySelectorAll('.diffbtn').forEach(btn=>{
     btn.onmouseenter=()=>{ el('diffBlurb').innerHTML=`<b>${DIFF[btn.dataset.d].label}</b>: ${DIFF[btn.dataset.d].blurb}`; };
     btn.onclick=()=>startGame(btn.dataset.d);
   });
   el('learnBtn').onclick=openCodex;
+  el('titleOrient').onclick=()=>toggleOrient();
 }
 function startGame(diffKey){
   G.diff=DIFF[diffKey];
@@ -1220,6 +1247,7 @@ function decTimers(dt){ for(const p of G.players){ if(p.spinT>0)p.spinT-=dt; if(
 function update(dt){
   if(G.msgT>0)G.msgT-=dt; if(G.playAction>0)G.playAction-=dt; if(G.carrierGraceT>0)G.carrierGraceT-=dt;
   if(G.autopilot) autopilot(dt);
+  updateZoom(dt);
   if(G.phase==='kick'){ updateKick(dt); return; }
   if(G.phase==='presnap'){ G.presnapT+=dt; decTimers(dt); updateCamera(dt); if(G.presnapT>2.8) snapNow(); return; }
   if(G.phase==='defpre'){ G.defPreT+=dt; decTimers(dt); updateControlled(dt); updateCamera(dt); if(G.defPreT>1.4) startCpuSnap(); return; }
@@ -1237,7 +1265,7 @@ function render(){
   ctx.fillStyle=COL.backdrop; ctx.fillRect(0,0,realVW,realVH);
   applyWorldTransform();
   drawField(); drawRoutes(); drawPlayers(); drawBall();
-  resetTransform();                 // draw the big status message upright
+  resetTransform();                 // status message drawn upright, screen-space
   drawMsg();
   const spotAbs=(G.phase==='run'&&carrier())?spotYardOf(carrier()):G.los;
   el('fieldPos').textContent=fieldPosLabelFor(spotAbs,G.poss);
@@ -1245,7 +1273,7 @@ function render(){
 
 // ---- Init ------------------------------------------------------
 function init(){
-  computeGeometry(); addEventListener('resize',computeGeometry);
+  computeGeometry(); addEventListener('resize',computeGeometry); updateOrientHint();
   setPossession('home',25); camX=clamp(yardToWorldX(G.los)-viewW*0.44,0,Math.max(0,worldW-viewW));
   showTitle(); requestAnimationFrame(tick);
 }
@@ -1261,6 +1289,21 @@ init();
 ==================================================================
  CHANGELOG
 ------------------------------------------------------------------
+ v0.8 (2026-07-11) — Phase 1: field orientation + dynamic zoom.
+   • Runtime ORIENT setting: 'horizontal' (broadcast/Tecmo view, unchanged
+     from v0.7) or 'vertical' (field runs top-to-bottom, you drive UP the
+     screen — the RetroBowl-ish left-right QB read). Toggle with the O key or
+     the title-screen button; switches live mid-game.
+   • Vertical DYNAMIC ZOOM: the camera pulls out to keep the deepest downfield
+     receiver (or a ball in flight) on screen — restoring downfield vision on
+     deep plays — then eases back in for short/run plays.
+   • Implementation keeps all game logic in the same world coordinates; only
+     the render transform (a canvas rotation + zoom-around-focus), the camera,
+     and input (mouse clicks inverted through the transform; WASD remapped so
+     W = downfield) change with orientation. Jersey numbers, position labels,
+     and the status message stay upright in both orientations.
+   • No gameplay/balance changes vs v0.7; the vertical prototype file is
+     superseded by this in-game toggle and removed.
  v0.7 (2026-07-11) — Phase 1: balance-tuning pass (sim-driven).
    Built a headless balance simulator: an autopilot plays BOTH sides with the
    game's own AI while the update() loop is stepped directly (no render/rAF),
