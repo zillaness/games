@@ -1,0 +1,2162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0f1216">
+<title>TEAMTEST — Swedish Armed Forces Team Test</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%;background:#0b0e11;overflow:hidden;
+    -webkit-tap-highlight-color:transparent;touch-action:none;overscroll-behavior:none}
+  body{display:flex;align-items:center;justify-content:center;
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+  canvas{display:block;touch-action:none;image-rendering:auto}
+  #stage{background:#0f1216}
+  /* The instrument panel is 3:2. On a phone held upright it would shrink to a
+     stamp, so ask for landscape instead of rendering something unplayable. */
+  #rotate{position:fixed;inset:0;display:none;flex-direction:column;gap:14px;
+    align-items:center;justify-content:center;background:#0b0e11;color:#8b98a5;
+    font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:2px;
+    text-align:center;padding:24px;z-index:10}
+  #rotate b{color:#ffcc00;font-size:15px;letter-spacing:3px}
+  #rotate svg{opacity:.7}
+  @media (orientation:portrait) and (max-width:820px){
+    #rotate{display:flex} #stage{display:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="stage" width="960" height="640"></canvas>
+<div id="rotate">
+  <svg width="54" height="54" viewBox="0 0 54 54" fill="none" stroke="#ffcc00" stroke-width="2">
+    <rect x="6" y="16" width="42" height="26" rx="3"/><path d="M17 10l5-5 5 5"/>
+  </svg>
+  <b>TURN THE DEVICE SIDEWAYS</b>
+  <div>THE TEAM TEST NEEDS A LANDSCAPE PANEL</div>
+</div>
+<script>
+"use strict";
+/* ============================================================================
+   TEAMTEST
+   A recreation of the Swedish Armed Forces (Försvarsmakten) "Team Test" —
+   the 2011 recruitment piece in which four strangers sat a battery of
+   cognitive tasks and discovered that none of the points they earned were
+   their own. Every point you win is credited to the teammate beside you.
+   Your own life is in somebody else's hands. When one of you runs out, all
+   four of you are finished.
+
+   Single file, no build step, no server. Canvas only.
+   ========================================================================= */
+
+/* ---- palette ------------------------------------------------------------ */
+const P = {
+  bg:'#0f1216', panel:'#161b21', panel2:'#1d242c', line:'#2a333d',
+  ink:'#e8edf2', dim:'#8b98a5', faint:'#5a6672',
+  accent:'#ffcc00', blue:'#4a90d9', good:'#4ade80', bad:'#ef4444',
+  swatch:['#ffcc00','#4a90d9','#4ade80','#ef4444','#c084fc','#fb923c']
+};
+
+/* ---- the minigame registry ---------------------------------------------- */
+const MINIGAMES = [];
+/* ---- mirror_drag --------------------------------------------------- */
+MINIGAMES.push({
+  id: 'mirror_drag',
+  name: 'MIRROR',
+  faculty: 'spatial',
+  blurb: 'Two bodies, one hand. Thread both through the gaps.',
+  create(api){
+    const W = api.W, H = api.H, P = api.P, d = api.difficulty;
+    const AXIS = W / 2;
+    const R = 22 - 6 * d;                       // disc radius
+    const nBars = d < 0.34 ? 1 : d < 0.70 ? 2 : 3;
+    const GAPW = 96 - 34 * d;                   // gap half-width
+    const TOL = 17;
+
+    // discs start low and wide; sockets sit above the topmost bar
+    const startY = H - 46;
+    let ax = 108 + api.rng() * 40, ay = startY;   // the left disc is authoritative
+    const sockX = 78 + api.rng() * 150;
+    const sockY = 52;
+
+    // Each bar's gap swings across the mirror axis. Because the discs are
+    // mirror images, the only x where both can pass the same gap is the axis
+    // itself — so the play is: bring them together, wait for the gap to cross,
+    // slip through as one, spread out again.
+    const rows = [H - 118, H - 214, H - 306];     // 302, 206, 114
+    const bars = [];
+    for (let i = 0; i < nBars; i++){
+      bars.push({
+        y: rows[i],
+        amp: 150 + 40 * d,
+        w: (1.45 + 0.95 * d) * (api.rng() < 0.5 ? -1 : 1),
+        ph: api.rng() * Math.PI * 2,
+        c: AXIS,
+        gw: GAPW * (i === 0 ? 1.12 : 1)
+      });
+    }
+    let clock = 0;
+
+    let grabbed = 0;         // 0 none, 1 left disc, 2 right disc
+    let over = null, overT = 0, breach = null, seatT = 0;
+    let trailL = [], trailR = [];
+
+    const mirrorX = x => W - x;
+    const clampX = x => Math.max(R + 3, Math.min(W - R - 3, x));
+    const clampY = y => Math.max(R + 3, Math.min(H - R - 3, y));
+
+    // is a disc centre safe against every bar?
+    function hit(x, y){
+      for (let i = 0; i < bars.length; i++){
+        const b = bars[i];
+        if (Math.abs(y - b.y) < 9 + R){
+          if (Math.abs(x - b.c) + R > b.gw) return b;
+        }
+      }
+      return null;
+    }
+
+    function seated(){
+      const dl = Math.hypot(ax - sockX, ay - sockY);
+      return dl <= TOL;
+    }
+
+    function place(nx, ny){
+      // walk toward the target so a fast flick cannot tunnel a bar
+      nx = clampX(nx); ny = clampY(ny);
+      const dx = nx - ax, dy = ny - ay;
+      const dist = Math.hypot(dx, dy);
+      const steps = Math.max(1, Math.ceil(dist / 4));
+      for (let s = 1; s <= steps; s++){
+        const px = ax + dx * s / steps, py = ay + dy * s / steps;
+        const b = hit(px, py) || hit(mirrorX(px), py);
+        if (b){
+          ax = px; ay = py;
+          breach = { x: hit(px, py) ? px : mirrorX(px), y: py };
+          if (!over){ over = 'fail'; overT = 0; api.beep('bad'); api.fail(); }
+          return;
+        }
+      }
+      ax = nx; ay = ny;
+    }
+
+    api.prompt('Drag either disc — the other mirrors it. Seat both, touch nothing.');
+
+    return {
+      update(dt){
+        if (over){ overT += dt; return; }
+        clock += dt;
+        // cubed sine: the gap lingers near the axis and snaps out to the
+        // flanks, so there is a real window rather than a knife edge
+        for (const b of bars){
+          const sN = Math.sin(clock * b.w + b.ph);
+          b.c = AXIS + sN * sN * sN * b.amp;
+        }
+        // a bar can sweep into a stationary disc
+        if (hit(ax, ay) || hit(mirrorX(ax), ay)){
+          breach = { x: hit(ax, ay) ? ax : mirrorX(ax), y: ay };
+          over = 'fail'; overT = 0; api.beep('bad'); api.fail(); return;
+        }
+        if (seated()){
+          seatT += dt;
+          if (seatT > 0.18){ over = 'win'; overT = 0; api.beep('good'); api.solve(); }
+        } else seatT = 0;
+
+        trailL.push({ x: ax, y: ay }); trailR.push({ x: mirrorX(ax), y: ay });
+        if (trailL.length > 22){ trailL.shift(); trailR.shift(); }
+      },
+
+      draw(ctx){
+        // mirror axis
+        ctx.save();
+        ctx.setLineDash([5, 7]); ctx.strokeStyle = P.line; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(AXIS, 0); ctx.lineTo(AXIS, H); ctx.stroke();
+        ctx.restore();
+        ctx.font = '9px ui-monospace,monospace'; ctx.fillStyle = P.faint || P.dim;
+        ctx.textAlign = 'center'; ctx.fillText('MIRROR', AXIS, 14); ctx.textAlign = 'left';
+
+        // bars
+        for (const b of bars){
+          const L = b.c - b.gw, Rr = b.c + b.gw;
+          const slabs = [[0, Math.max(0, L)], [Math.min(W, Rr), Math.max(0, W - Math.min(W, Rr))]];
+          for (const [sx, sw] of slabs){
+            if (sw <= 0) continue;
+            ctx.fillStyle = '#3b4450';
+            ctx.fillRect(sx, b.y - 10, sw, 20);
+            // hazard hatching so a wall never reads as background
+            ctx.save();
+            ctx.beginPath(); ctx.rect(sx, b.y - 10, sw, 20); ctx.clip();
+            ctx.strokeStyle = 'rgba(239,68,68,0.55)'; ctx.lineWidth = 3;
+            for (let hx = sx - 20; hx < sx + sw + 20; hx += 12){
+              ctx.beginPath(); ctx.moveTo(hx, b.y + 10); ctx.lineTo(hx + 20, b.y - 10); ctx.stroke();
+            }
+            ctx.restore();
+            ctx.strokeStyle = P.bad; ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(sx, b.y - 10.5); ctx.lineTo(sx + sw, b.y - 10.5);
+            ctx.moveTo(sx, b.y + 10.5); ctx.lineTo(sx + sw, b.y + 10.5);
+            ctx.stroke();
+          }
+          // the opening
+          ctx.strokeStyle = P.good; ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(L, b.y - 16); ctx.lineTo(L, b.y + 16);
+          ctx.moveTo(Rr, b.y - 16); ctx.lineTo(Rr, b.y + 16);
+          ctx.stroke();
+          ctx.globalAlpha = 0.10; ctx.fillStyle = P.good;
+          ctx.fillRect(L, b.y - 16, Math.max(0, Rr - L), 32); ctx.globalAlpha = 1;
+        }
+
+        // sockets
+        const socks = [[sockX, sockY], [mirrorX(sockX), sockY]];
+        const near = seated();
+        for (const [sx, sy] of socks){
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = near ? P.good : P.accent; ctx.lineWidth = near ? 2 : 1.5;
+          ctx.beginPath(); ctx.arc(sx, sy, R + 8, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          if (near){
+            ctx.globalAlpha = 0.20; ctx.fillStyle = P.good;
+            ctx.beginPath(); ctx.arc(sx, sy, R + 14, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+        }
+
+        // trails
+        for (let i = 0; i < trailL.length; i++){
+          const a = (i / trailL.length) * 0.18;
+          ctx.globalAlpha = a; ctx.fillStyle = P.blue;
+          ctx.beginPath(); ctx.arc(trailL[i].x, trailL[i].y, R * 0.7, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(trailR[i].x, trailR[i].y, R * 0.7, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // discs
+        const discs = [[ax, ay, P.blue, 'A'], [mirrorX(ax), ay, P.accent, 'B']];
+        for (const [x, y, col, tag] of discs){
+          ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2);
+          ctx.fillStyle = over === 'fail' ? P.bad : col; ctx.fill();
+          ctx.strokeStyle = '#0b0e11'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = '#0b0e11'; ctx.font = '600 12px ui-monospace,monospace';
+          ctx.textAlign = 'center'; ctx.fillText(tag, x, y + 4); ctx.textAlign = 'left';
+        }
+
+        if (breach){
+          ctx.strokeStyle = P.bad; ctx.lineWidth = 2;
+          const s = 12 + Math.sin(overT * 22) * 3;
+          ctx.beginPath();
+          ctx.moveTo(breach.x - s, breach.y - s); ctx.lineTo(breach.x + s, breach.y + s);
+          ctx.moveTo(breach.x + s, breach.y - s); ctx.lineTo(breach.x - s, breach.y + s);
+          ctx.stroke();
+          ctx.fillStyle = P.bad; ctx.font = '700 15px ui-monospace,monospace'; ctx.textAlign = 'center';
+          ctx.fillText('CONTACT', W / 2, H / 2); ctx.textAlign = 'left';
+        }
+      },
+
+      pointer(type, x, y){
+        if (over) return;
+        if (type === 'down'){
+          const dl = Math.hypot(x - ax, y - ay);
+          const dr = Math.hypot(x - mirrorX(ax), y - ay);
+          if (dl <= R + 20 && dl <= dr) grabbed = 1;
+          else if (dr <= R + 20) grabbed = 2;
+          return;
+        }
+        if (type === 'up'){ grabbed = 0; return; }
+        if (type === 'move' && grabbed){
+          if (grabbed === 1) place(x, y);
+          else place(mirrorX(x), y);
+        }
+      },
+
+      // test-only introspection; the shell never calls this
+      debug(){ return { ax, ay, R, sockX, sockY, W, H, over,
+        clock,
+        bars: bars.map(b => ({ y: b.y, c: b.c, gw: b.gw, amp: b.amp, w: b.w, ph: b.ph })) }; },
+
+      destroy(){ trailL = null; trailR = null; }
+    };
+  }
+});
+
+/* ---- num_memory ---------------------------------------------------- */
+MINIGAMES.push({
+  id: 'num_memory',
+  name: 'RECALL',
+  faculty: 'memory',
+  blurb: 'Hold the discs in your head. They will not wait.',
+  create(api){
+    const W = api.W, H = api.H, P = api.P, d = api.difficulty;
+    const NAMES = ['YELLOW','BLUE','GREEN','RED','VIOLET','ORANGE'];
+    const n = 3 + Math.round(2 * d);
+    const SHOW = 2.25 - 1.4 * d;
+    const BLANK = 0.34;
+
+    // unique colours, unique numbers
+    const ci = [0,1,2,3,4,5];
+    for (let i = ci.length-1; i>0; i--){ const j = Math.floor(api.rng()*(i+1)); const t=ci[i]; ci[i]=ci[j]; ci[j]=t; }
+    const nums = [];
+    while (nums.length < n){ const v = 1 + Math.floor(api.rng()*9); if (nums.indexOf(v) < 0) nums.push(v); }
+    const discs = [];
+    for (let i=0;i<n;i++) discs.push({ ci: ci[i], num: nums[i], name: NAMES[ci[i]], col: P.swatch[ci[i]] });
+
+    // ---- question -------------------------------------------------------
+    const forms = ['lookup','sum2','which','highest'];
+    const form = forms[Math.floor(api.rng() * (d < 0.3 ? 2 : forms.length))];
+    let question = '', correct = null, kind = 'num', opts = [];
+
+    function uniqPush(arr, v){ if (arr.indexOf(v) < 0 && v !== null && v !== undefined) arr.push(v); }
+
+    if (form === 'lookup'){
+      const a = discs[Math.floor(api.rng()*n)];
+      question = 'What number sat on the ' + a.name + ' disc?';
+      correct = a.num; kind = 'num';
+      const pool = [correct];
+      for (const x of discs) uniqPush(pool, x.num);
+      while (pool.length < 4) uniqPush(pool, 1 + Math.floor(api.rng()*9));
+      opts = pool.slice(0, 4);
+    } else if (form === 'sum2'){
+      let i = Math.floor(api.rng()*n), j = Math.floor(api.rng()*n);
+      while (j === i) j = Math.floor(api.rng()*n);
+      question = 'Sum of the ' + discs[i].name + ' and ' + discs[j].name + ' discs?';
+      correct = discs[i].num + discs[j].num; kind = 'num';
+      const pool = [correct];
+      uniqPush(pool, correct + 1); uniqPush(pool, correct - 1);
+      uniqPush(pool, correct + 2); uniqPush(pool, correct - 2);
+      uniqPush(pool, correct + 3);
+      opts = pool.filter(v => v > 0).slice(0, 4);
+    } else if (form === 'which'){
+      const a = discs[Math.floor(api.rng()*n)];
+      question = 'Which colour carried the ' + a.num + '?';
+      correct = a.ci; kind = 'col';
+      const pool = [correct];
+      for (const x of discs) uniqPush(pool, x.ci);
+      while (pool.length < 4) uniqPush(pool, Math.floor(api.rng()*6));
+      opts = pool.slice(0, 4);
+    } else {
+      let hi = discs[0];
+      for (const x of discs) if (x.num > hi.num) hi = x;
+      question = 'Highest number — which colour?';
+      correct = hi.ci; kind = 'col';
+      const pool = [correct];
+      for (const x of discs) uniqPush(pool, x.ci);
+      while (pool.length < 4) uniqPush(pool, Math.floor(api.rng()*6));
+      opts = pool.slice(0, 4);
+    }
+    // shuffle the options so the answer is never in a fixed slot
+    for (let i = opts.length-1; i>0; i--){ const j = Math.floor(api.rng()*(i+1)); const t=opts[i]; opts[i]=opts[j]; opts[j]=t; }
+
+    // ---- layout ---------------------------------------------------------
+    const RAD = n > 4 ? 40 : 46;
+    const gap = 20;
+    const totalW = n * RAD * 2 + (n-1) * gap;
+    const x0 = (W - totalW) / 2 + RAD;
+    const discY = 164;
+    const OB = { w: 268, h: 66, gx: 22, gy: 18, x: (W - (268*2 + 22))/2, y: 236 };
+    function optRect(i){
+      return { x: OB.x + (i % 2) * (OB.w + OB.gx), y: OB.y + ((i/2)|0) * (OB.h + OB.gy), w: OB.w, h: OB.h };
+    }
+
+    let phase = 'show', t = 0, picked = -1, over = null, overT = 0;
+
+    api.prompt('Memorise the discs.');
+
+    return {
+      update(dt){
+        t += dt;
+        if (phase === 'show' && t >= SHOW){ phase = 'blank'; t = 0; api.prompt('…'); }
+        else if (phase === 'blank' && t >= BLANK){ phase = 'ask'; t = 0; api.prompt(question); api.beep('blip'); }
+        if (over) overT += dt;
+      },
+
+      draw(ctx){
+        ctx.textAlign = 'center';
+
+        if (phase === 'show'){
+          ctx.font = '10px ui-monospace,monospace'; ctx.fillStyle = P.dim;
+          ctx.fillText('MEMORISE', W/2, 46);
+          // shrinking window bar
+          const f = Math.max(0, 1 - t / SHOW);
+          ctx.fillStyle = '#0c1014'; ctx.fillRect(W/2 - 150, 60, 300, 6);
+          ctx.fillStyle = f > 0.35 ? P.accent : P.bad;
+          ctx.fillRect(W/2 - 150, 60, 300 * f, 6);
+        }
+
+        if (phase === 'show' || (over && phase === 'ask')){
+          for (let i=0;i<n;i++){
+            const x = x0 + i * (RAD*2 + gap);
+            ctx.beginPath(); ctx.arc(x, discY, RAD, 0, Math.PI*2);
+            ctx.fillStyle = discs[i].col; ctx.fill();
+            ctx.strokeStyle = '#0b0e11'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = '#0b0e11'; ctx.font = '700 ' + (RAD - 8) + 'px ui-monospace,monospace';
+            ctx.fillText(String(discs[i].num), x, discY + RAD/2 - 6);
+            ctx.font = '9px ui-monospace,monospace'; ctx.fillStyle = P.dim;
+            ctx.fillText(discs[i].name, x, discY + RAD + 20);
+          }
+        } else if (phase === 'blank'){
+          ctx.fillStyle = P.line; ctx.font = '600 30px ui-monospace,monospace';
+          ctx.fillText('· · ·', W/2, discY + 10);
+        }
+
+        if (phase === 'ask'){
+          if (!over){
+            ctx.fillStyle = P.ink; ctx.font = '600 19px system-ui,sans-serif';
+            ctx.fillText(question, W/2, 120);
+            ctx.fillStyle = P.dim; ctx.font = '11px ui-monospace,monospace';
+            ctx.fillText('SELECT ONE', W/2, 152);
+          }
+          for (let i=0;i<opts.length;i++){
+            const r = optRect(i);
+            const isRight = opts[i] === correct;
+            const chosen = picked === i;
+            let bg = P.panel2, bd = P.line, fg = P.ink;
+            if (over){
+              if (isRight){ bg = '#14301f'; bd = P.good; fg = P.good; }
+              else if (chosen){ bg = '#2c1417'; bd = P.bad; fg = P.bad; }
+              else { bg = P.panel; bd = P.line; fg = P.dim; }
+            }
+            ctx.fillStyle = bg; ctx.strokeStyle = bd; ctx.lineWidth = chosen ? 2 : 1;
+            ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.fill(); ctx.stroke();
+            if (kind === 'num'){
+              ctx.fillStyle = fg; ctx.font = '700 26px ui-monospace,monospace';
+              ctx.fillText(String(opts[i]), r.x + r.w/2, r.y + r.h/2 + 10);
+            } else {
+              ctx.fillStyle = P.swatch[opts[i]];
+              ctx.beginPath(); ctx.rect(r.x + 22, r.y + r.h/2 - 15, 30, 30); ctx.fill();
+              ctx.fillStyle = fg; ctx.font = '600 17px system-ui,sans-serif';
+              ctx.textAlign = 'left';
+              ctx.fillText(NAMES[opts[i]], r.x + 66, r.y + r.h/2 + 6);
+              ctx.textAlign = 'center';
+            }
+          }
+          if (over){
+            ctx.fillStyle = over === 'win' ? P.good : P.bad;
+            ctx.font = '700 15px ui-monospace,monospace';
+            ctx.fillText(over === 'win' ? 'CORRECT' : 'INCORRECT — THE DISCS ARE SHOWN ABOVE', W/2, 400);
+          }
+        }
+        ctx.textAlign = 'left';
+      },
+
+      pointer(type, x, y){
+        if (type !== 'down' || phase !== 'ask' || over) return;
+        for (let i=0;i<opts.length;i++){
+          const r = optRect(i);
+          if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h){
+            picked = i;
+            if (opts[i] === correct){ over = 'win'; api.beep('good'); api.solve(); }
+            else { over = 'fail'; api.beep('bad'); api.fail(); }
+            return;
+          }
+        }
+      },
+
+      debug(){ return { phase, over, correct, kind,
+        opts: opts.slice(), rects: opts.map((_,i) => optRect(i)) }; }
+    };
+  }
+});
+
+/* ---- shape_memory -------------------------------------------------- */
+MINIGAMES.push({
+  id: 'shape_memory',
+  name: 'PAIRING',
+  faculty: 'memory',
+  blurb: 'Put every shape back in the cell it came from.',
+  create(api){
+    const W = api.W, H = api.H, P = api.P, d = api.difficulty;
+    const SHAPES = ['circle','square','triangle','diamond','hexagon','cross','star','chevron'];
+    const n = 4 + Math.round(2 * d);
+    const SHOW = 2.45 - 1.45 * d;
+    const decoys = d > 0.75 ? 2 : d > 0.40 ? 1 : 0;
+
+    function shuffled(arr, rng){
+      const a = arr.slice();
+      for (let i=a.length-1;i>0;i--){ const j = Math.floor(rng()*(i+1)); const t=a[i]; a[i]=a[j]; a[j]=t; }
+      return a;
+    }
+    const shapeBag = shuffled(SHAPES, api.rng);
+    const colBag = shuffled([0,1,2,3,4,5], api.rng);
+
+    const cells = [];
+    for (let i=0;i<n;i++) cells.push({ shape: shapeBag[i], col: P.swatch[colBag[i % 6]], filled: null });
+
+    // palette: the right shapes plus, higher up, shapes that were never there
+    const tokens = [];
+    for (let i=0;i<n;i++) tokens.push({ shape: shapeBag[i], col: cells[i].col, used: false });
+    for (let i=0;i<decoys;i++) tokens.push({ shape: shapeBag[n+i], col: P.swatch[colBag[(n+i) % 6]], used: false, decoy: true });
+    const pal = shuffled(tokens, api.rng);
+
+    const CW = 84, CG = 12;
+    const cellY = 78;
+    const rowW = n*CW + (n-1)*CG;
+    const cellX0 = (W - rowW)/2;
+    const cellRect = i => ({ x: cellX0 + i*(CW+CG), y: cellY, w: CW, h: CW });
+
+    const PW = 72, PG = 14;
+    const palW = pal.length*PW + (pal.length-1)*PG;
+    const palX0 = (W - palW)/2;
+    const palY = 262;
+    const palRect = i => ({ x: palX0 + i*(PW+PG), y: palY, w: PW, h: PW });
+
+    let phase = 'show', t = 0, sel = -1, over = null, overT = 0, placed = 0;
+
+    api.prompt('Memorise the row.');
+
+    function drawShape(ctx, kind, cx, cy, r, col){
+      ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 3;
+      ctx.beginPath();
+      switch(kind){
+        case 'circle': ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill(); break;
+        case 'square': ctx.rect(cx-r*0.88, cy-r*0.88, r*1.76, r*1.76); ctx.fill(); break;
+        case 'triangle':
+          ctx.moveTo(cx, cy-r); ctx.lineTo(cx+r*0.92, cy+r*0.72); ctx.lineTo(cx-r*0.92, cy+r*0.72);
+          ctx.closePath(); ctx.fill(); break;
+        case 'diamond':
+          ctx.moveTo(cx, cy-r); ctx.lineTo(cx+r*0.82, cy); ctx.lineTo(cx, cy+r); ctx.lineTo(cx-r*0.82, cy);
+          ctx.closePath(); ctx.fill(); break;
+        case 'hexagon':
+          for (let k=0;k<6;k++){ const a = Math.PI/6 + k*Math.PI/3;
+            const px = cx + Math.cos(a)*r, py = cy + Math.sin(a)*r; k?ctx.lineTo(px,py):ctx.moveTo(px,py); }
+          ctx.closePath(); ctx.fill(); break;
+        case 'cross':
+          { const s = r*0.40;
+            ctx.rect(cx-s, cy-r, s*2, r*2); ctx.rect(cx-r, cy-s, r*2, s*2); ctx.fill(); }
+          break;
+        case 'star':
+          for (let k=0;k<10;k++){ const a = -Math.PI/2 + k*Math.PI/5; const rr = k%2 ? r*0.46 : r;
+            const px = cx + Math.cos(a)*rr, py = cy + Math.sin(a)*rr; k?ctx.lineTo(px,py):ctx.moveTo(px,py); }
+          ctx.closePath(); ctx.fill(); break;
+        case 'chevron':
+          ctx.lineWidth = r*0.30; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+          ctx.moveTo(cx-r*0.62, cy-r*0.06); ctx.lineTo(cx, cy-r*0.58); ctx.lineTo(cx+r*0.62, cy-r*0.06);
+          ctx.moveTo(cx-r*0.62, cy+r*0.56); ctx.lineTo(cx, cy+r*0.04); ctx.lineTo(cx+r*0.62, cy+r*0.56);
+          ctx.stroke(); ctx.lineJoin = 'miter'; ctx.lineCap = 'butt'; break;
+      }
+    }
+
+    function evaluate(){
+      for (let i=0;i<n;i++) if (!cells[i].filled || cells[i].filled.shape !== cells[i].shape){
+        over = 'fail'; overT = 0; api.beep('bad'); api.fail(); return;
+      }
+      over = 'win'; overT = 0; api.beep('good'); api.solve();
+    }
+
+    return {
+      update(dt){
+        t += dt;
+        if (phase === 'show' && t >= SHOW){
+          phase = 'build'; t = 0;
+          api.prompt('Return each shape to its cell.' + (decoys ? ' Not every shape belongs.' : ''));
+          api.beep('blip');
+        }
+        if (over) overT += dt;
+      },
+
+      draw(ctx){
+        ctx.textAlign = 'center';
+        if (phase === 'show'){
+          ctx.font = '10px ui-monospace,monospace'; ctx.fillStyle = P.dim;
+          ctx.fillText('MEMORISE', W/2, 42);
+          const f = Math.max(0, 1 - t/SHOW);
+          ctx.fillStyle = '#0c1014'; ctx.fillRect(W/2-150, 54, 300, 6);
+          ctx.fillStyle = f > 0.35 ? P.accent : P.bad; ctx.fillRect(W/2-150, 54, 300*f, 6);
+        }
+
+        for (let i=0;i<n;i++){
+          const r = cellRect(i);
+          const c = cells[i];
+          const right = over && c.filled && c.filled.shape === c.shape;
+          const wrong = over && (!c.filled || c.filled.shape !== c.shape);
+          ctx.fillStyle = phase === 'show' ? P.panel2 : '#0f1419';
+          ctx.strokeStyle = over ? (right ? P.good : P.bad) : P.line;
+          ctx.lineWidth = over ? 2 : 1;
+          ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = P.faint || P.dim; ctx.font = '9px ui-monospace,monospace';
+          ctx.fillText(String(i+1), r.x + r.w/2, r.y + r.h - 8);
+
+          if (phase === 'show') drawShape(ctx, c.shape, r.x+r.w/2, r.y+r.h/2 - 4, 24, c.col);
+          else if (c.filled) drawShape(ctx, c.filled.shape, r.x+r.w/2, r.y+r.h/2 - 4, 24, c.filled.col);
+          else if (over && wrong){
+            ctx.globalAlpha = 0.32;
+            drawShape(ctx, c.shape, r.x+r.w/2, r.y+r.h/2 - 4, 24, c.col);
+            ctx.globalAlpha = 1;
+          }
+        }
+
+        if (phase === 'build'){
+          ctx.fillStyle = P.dim; ctx.font = '10px ui-monospace,monospace';
+          ctx.fillText(sel < 0 ? 'PICK A SHAPE, THEN A CELL' : 'NOW PICK ITS CELL', W/2, 232);
+          for (let i=0;i<pal.length;i++){
+            const r = palRect(i), tk = pal[i];
+            if (tk.used) {
+              ctx.strokeStyle = P.line; ctx.setLineDash([3,4]); ctx.lineWidth = 1;
+              ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.stroke(); ctx.setLineDash([]);
+              continue;
+            }
+            const on = sel === i;
+            ctx.fillStyle = on ? P.panel2 : P.panel;
+            ctx.strokeStyle = on ? P.accent : P.line; ctx.lineWidth = on ? 2 : 1;
+            ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.fill(); ctx.stroke();
+            drawShape(ctx, tk.shape, r.x+r.w/2, r.y+r.h/2, 21, on ? P.ink : '#7d8894');
+          }
+          ctx.fillStyle = P.faint || P.dim; ctx.font = '10px ui-monospace,monospace';
+          ctx.fillText('TAP A FILLED CELL TO TAKE THE SHAPE BACK', W/2, palY + PW + 26);
+        }
+
+        if (over){
+          ctx.fillStyle = over === 'win' ? P.good : P.bad;
+          ctx.font = '700 15px ui-monospace,monospace';
+          ctx.fillText(over === 'win' ? 'ROW RESTORED' : 'INCORRECT — THE TRUE ROW IS GHOSTED ABOVE', W/2, 396);
+        }
+        ctx.textAlign = 'left';
+      },
+
+      pointer(type, x, y){
+        if (type !== 'down' || phase !== 'build' || over) return;
+        for (let i=0;i<pal.length;i++){
+          const r = palRect(i);
+          if (!pal[i].used && x>=r.x && x<=r.x+r.w && y>=r.y && y<=r.y+r.h){
+            sel = sel === i ? -1 : i; api.beep('blip'); return;
+          }
+        }
+        for (let i=0;i<n;i++){
+          const r = cellRect(i);
+          if (x>=r.x && x<=r.x+r.w && y>=r.y && y<=r.y+r.h){
+            const c = cells[i];
+            if (c.filled){                       // take it back
+              c.filled.used = false; c.filled = null; placed--; sel = -1; api.beep('blip'); return;
+            }
+            if (sel >= 0){
+              c.filled = pal[sel]; pal[sel].used = true; sel = -1; placed++; api.beep('blip');
+              if (placed === n) evaluate();
+            }
+            return;
+          }
+        }
+      },
+
+      debug(){ return { phase, over, sel, placed,
+        cells: cells.map((c,i) => ({ shape: c.shape, filled: c.filled ? c.filled.shape : null, r: cellRect(i) })),
+        pal: pal.map((tk,i) => ({ shape: tk.shape, used: tk.used, r: palRect(i) })) }; }
+    };
+  }
+});
+
+/* ---- signal_count -------------------------------------------------- */
+MINIGAMES.push({
+  id: 'signal_count',
+  name: 'SIGNAL',
+  faculty: 'focus',
+  blurb: 'One target in the stream. Count it and nothing else.',
+  create(api){
+    const W = api.W, H = api.H, P = api.P, d = api.difficulty;
+    const SH = ['triangle','square','circle','diamond'];
+    const SHN = { triangle:'TRIANGLE', square:'SQUARE', circle:'CIRCLE', diamond:'DIAMOND' };
+    const CN = ['YELLOW','BLUE','GREEN','RED'];
+
+    const PREP = 1.05;
+    const L = 10 + Math.round(10 * d);
+    const BEAT = 0.60 - 0.34 * d;
+    const conj = d > 0.60;
+
+    const t1 = { s: Math.floor(api.rng()*4), c: Math.floor(api.rng()*4) };
+    let t2 = null;
+    if (conj){
+      t2 = { s: Math.floor(api.rng()*4), c: Math.floor(api.rng()*4) };
+      let guard = 0;
+      while (t2.s === t1.s && t2.c === t1.c && guard++ < 20){
+        t2 = { s: Math.floor(api.rng()*4), c: Math.floor(api.rng()*4) };
+      }
+    }
+    const isTarget = it => (it.s === t1.s && it.c === t1.c) || (t2 && it.s === t2.s && it.c === t2.c);
+
+    // build the stream: targets, near-misses, and plain noise
+    const stream = [];
+    for (let i=0;i<L;i++){
+      const r = api.rng();
+      if (r < 0.30){
+        const tt = (t2 && api.rng() < 0.5) ? t2 : t1;
+        stream.push({ s: tt.s, c: tt.c });
+      } else if (r < 0.66){
+        // near miss: one attribute of a target changed
+        const tt = (t2 && api.rng() < 0.5) ? t2 : t1;
+        if (api.rng() < 0.5) stream.push({ s: tt.s, c: (tt.c + 1 + Math.floor(api.rng()*3)) % 4 });
+        else stream.push({ s: (tt.s + 1 + Math.floor(api.rng()*3)) % 4, c: tt.c });
+      } else {
+        stream.push({ s: Math.floor(api.rng()*4), c: Math.floor(api.rng()*4) });
+      }
+    }
+    let count = stream.filter(isTarget).length;
+    // guarantee something worth counting
+    let guard = 0;
+    while (count < 2 && guard++ < 40){
+      const i = Math.floor(api.rng()*L);
+      if (!isTarget(stream[i])){ stream[i] = { s: t1.s, c: t1.c }; count++; }
+    }
+
+    const opts = [count];
+    const near = [count+1, count-1, count+2, count-2, count+3];
+    for (const v of near){ if (opts.length < 4 && v >= 0 && opts.indexOf(v) < 0) opts.push(v); }
+    while (opts.length < 4){ const v = Math.floor(api.rng()*(L+1)); if (opts.indexOf(v) < 0) opts.push(v); }
+    for (let i=opts.length-1;i>0;i--){ const j = Math.floor(api.rng()*(i+1)); const t=opts[i]; opts[i]=opts[j]; opts[j]=t; }
+
+    const OB = { w: 132, h: 76, g: 18 };
+    const obX0 = (W - (OB.w*4 + OB.g*3))/2;
+    const optRect = i => ({ x: obX0 + i*(OB.w+OB.g), y: 268, w: OB.w, h: OB.h });
+
+    const ruleText = conj
+      ? 'COUNT ' + CN[t1.c] + ' ' + SHN[SH[t1.s]] + 'S  +  ' + CN[t2.c] + ' ' + SHN[SH[t2.s]] + 'S'
+      : 'COUNT ' + CN[t1.c] + ' ' + SHN[SH[t1.s]] + 'S';
+
+    let phase = 'prep', t = 0, idx = 0, tally = 0, picked = -1, over = null, overT = 0, popT = 0;
+
+    api.prompt(ruleText);
+
+    function drawGlyph(ctx, it, cx, cy, r){
+      ctx.fillStyle = P.swatch[it.c];
+      ctx.beginPath();
+      switch (SH[it.s]){
+        case 'triangle': ctx.moveTo(cx, cy-r); ctx.lineTo(cx+r*0.92, cy+r*0.72); ctx.lineTo(cx-r*0.92, cy+r*0.72); ctx.closePath(); break;
+        case 'square':   ctx.rect(cx-r*0.86, cy-r*0.86, r*1.72, r*1.72); break;
+        case 'circle':   ctx.arc(cx, cy, r, 0, Math.PI*2); break;
+        case 'diamond':  ctx.moveTo(cx, cy-r); ctx.lineTo(cx+r*0.82, cy); ctx.lineTo(cx, cy+r); ctx.lineTo(cx-r*0.82, cy); ctx.closePath(); break;
+      }
+      ctx.fill();
+    }
+
+    return {
+      update(dt){
+        t += dt; if (popT > 0) popT -= dt;
+        if (phase === 'prep' && t >= PREP){ phase = 'run'; t = 0; idx = 0; api.beep('blip'); }
+        else if (phase === 'run'){
+          const want = Math.floor(t / BEAT);
+          if (want !== idx){ idx = want; if (idx < L) api.beep('tick'); }
+          if (idx >= L){ phase = 'ask'; t = 0; api.prompt('How many went past?'); api.beep('blip'); }
+        }
+        if (over) overT += dt;
+      },
+
+      draw(ctx){
+        ctx.textAlign = 'center';
+        // the rule stays on screen — this is a vigilance task, not a memory one
+        ctx.font = '11px ui-monospace,monospace'; ctx.fillStyle = P.accent;
+        ctx.fillText(ruleText, W/2, 32);
+        ctx.strokeStyle = P.line; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(60, 46); ctx.lineTo(W-60, 46); ctx.stroke();
+
+        if (phase === 'prep'){
+          ctx.fillStyle = P.dim; ctx.font = '13px system-ui,sans-serif';
+          ctx.fillText('These are the targets.', W/2, 150);
+          const xs = t2 ? [W/2 - 70, W/2 + 70] : [W/2];
+          const tg = t2 ? [t1, t2] : [t1];
+          for (let i=0;i<tg.length;i++) drawGlyph(ctx, tg[i], xs[i], 214, 34);
+          ctx.fillStyle = P.dim; ctx.font = '11px ui-monospace,monospace';
+          ctx.fillText('STARTING IN ' + Math.max(0, PREP - t).toFixed(1) + 's', W/2, 300);
+        }
+
+        if (phase === 'run'){
+          const it = stream[Math.min(idx, L-1)];
+          const local = t - idx * BEAT;
+          const vis = local < BEAT * 0.74;
+          if (idx < L && vis) drawGlyph(ctx, it, W/2, 176, 46);
+
+          // progress ticker
+          const bw = Math.min(430, L * 20), bx = (W - bw)/2;
+          ctx.fillStyle = '#0c1014'; ctx.fillRect(bx, 276, bw, 7);
+          ctx.fillStyle = P.blue; ctx.fillRect(bx, 276, bw * Math.min(1, idx / L), 7);
+          ctx.fillStyle = P.dim; ctx.font = '10px ui-monospace,monospace';
+          ctx.fillText((Math.min(idx, L)) + ' / ' + L, W/2, 300);
+
+          // optional tally
+          ctx.fillStyle = P.panel2; ctx.strokeStyle = popT > 0 ? P.accent : P.line; ctx.lineWidth = popT > 0 ? 2 : 1;
+          ctx.beginPath(); ctx.rect(W/2 - 76, 322, 152, 60); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = P.dim; ctx.font = '9px ui-monospace,monospace';
+          ctx.fillText('YOUR TALLY — TAP TO ADD', W/2, 340);
+          ctx.fillStyle = P.ink; ctx.font = '700 24px ui-monospace,monospace';
+          ctx.fillText(String(tally), W/2, 372);
+        }
+
+        if (phase === 'ask'){
+          if (!over){
+            ctx.fillStyle = P.ink; ctx.font = '600 20px system-ui,sans-serif';
+            ctx.fillText('How many went past?', W/2, 176);
+            ctx.fillStyle = P.dim; ctx.font = '11px ui-monospace,monospace';
+            ctx.fillText('YOUR TALLY READ ' + tally, W/2, 210);
+          }
+          for (let i=0;i<4;i++){
+            const r = optRect(i), right = opts[i] === count, chosen = picked === i;
+            let bg = P.panel2, bd = P.line, fg = P.ink;
+            if (over){
+              if (right){ bg = '#14301f'; bd = P.good; fg = P.good; }
+              else if (chosen){ bg = '#2c1417'; bd = P.bad; fg = P.bad; }
+              else { bg = P.panel; bd = P.line; fg = P.dim; }
+            }
+            ctx.fillStyle = bg; ctx.strokeStyle = bd; ctx.lineWidth = chosen ? 2 : 1;
+            ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = fg; ctx.font = '700 28px ui-monospace,monospace';
+            ctx.fillText(String(opts[i]), r.x + r.w/2, r.y + r.h/2 + 11);
+          }
+          if (over){
+            ctx.fillStyle = over === 'win' ? P.good : P.bad;
+            ctx.font = '700 15px ui-monospace,monospace';
+            ctx.fillText(over === 'win' ? 'CORRECT — ' + count + ' TARGETS' : 'INCORRECT — THERE WERE ' + count, W/2, 396);
+          }
+        }
+        ctx.textAlign = 'left';
+      },
+
+      pointer(type, x, y){
+        if (type !== 'down' || over) return;
+        if (phase === 'run'){ tally++; popT = 0.16; api.beep('blip'); return; }
+        if (phase !== 'ask') return;
+        for (let i=0;i<4;i++){
+          const r = optRect(i);
+          if (x>=r.x && x<=r.x+r.w && y>=r.y && y<=r.y+r.h){
+            picked = i;
+            if (opts[i] === count){ over = 'win'; api.beep('good'); api.solve(); }
+            else { over = 'fail'; api.beep('bad'); api.fail(); }
+            return;
+          }
+        }
+      },
+
+      debug(){ return { phase, over, count, opts: opts.slice(),
+        rects: opts.map((_,i) => optRect(i)) }; }
+    };
+  }
+});
+
+/* ---- dual_track ---------------------------------------------------- */
+MINIGAMES.push({
+  id: 'dual_track',
+  name: 'DUAL',
+  faculty: 'multitask',
+  blurb: 'Hold the needle. Answer anyway. Both, at once.',
+  create(api){
+    const W = api.W, H = api.H, P = api.P, d = api.difficulty;
+
+    // ---- track A: the needle -------------------------------------------
+    const BX = 56, BW = W - 112, BY = 66, BH = 52;
+    const SLY = 140, SLH = 30;                    // slider handle lane
+    const ZONE = 0.185 - 0.085 * d;               // half-width of the safe zone, 0..1
+    const DRIFT = 0.30 + 0.42 * d;
+    const PULL = 2.5;
+    let needle = 0.5, nv = 0, handle = 0.5, grab = false;
+    let wob = api.rng() * 6.283, wob2 = api.rng() * 6.283;
+
+    // ---- track B: the questions ----------------------------------------
+    const REQ = 3 + Math.round(2 * d);
+    const CAD = 3.0 - 1.35 * d;                   // seconds a question stays up
+    const QY = 210, QH = 176;
+    let q = null, qT = 0, correct = 0, asked = 0;
+
+    let stab = 100, over = null, overT = 0, clock = 0, flash = 0, flashCol = P.good;
+
+    function makeQ(){
+      const kind = api.rng() < 0.5 ? 'odd' : 'sum';
+      if (kind === 'odd'){
+        const shapes = ['▲','■','●','◆'];
+        const base = shapes[Math.floor(api.rng()*4)];
+        let other = shapes[Math.floor(api.rng()*4)];
+        let g = 0; while (other === base && g++ < 12) other = shapes[Math.floor(api.rng()*4)];
+        const n = 4, odd = Math.floor(api.rng()*n);
+        const items = [];
+        for (let i=0;i<n;i++) items.push(i === odd ? other : base);
+        return { kind:'odd', items, answer: odd, label: 'TAP THE ODD ONE OUT' };
+      }
+      const a = 2 + Math.floor(api.rng()*9), b = 2 + Math.floor(api.rng()*9);
+      const v = a + b;
+      const opts = [v];
+      while (opts.length < 3){
+        const cand = v + (api.rng() < 0.5 ? 1 : -1) * (1 + Math.floor(api.rng()*3));
+        if (cand > 0 && opts.indexOf(cand) < 0) opts.push(cand);
+      }
+      for (let i=opts.length-1;i>0;i--){ const j = Math.floor(api.rng()*(i+1)); const t=opts[i]; opts[i]=opts[j]; opts[j]=t; }
+      return { kind:'sum', a, b, opts, answer: opts.indexOf(v), label: a + '  +  ' + b };
+    }
+    function nextQ(){ q = makeQ(); qT = CAD; asked++; }
+    nextQ();
+
+    function qRect(i){
+      const n = q.kind === 'odd' ? 4 : 3;
+      const w = q.kind === 'odd' ? 104 : 132, g = 22;
+      const x0 = (W - (n*w + (n-1)*g))/2;
+      return { x: x0 + i*(w+g), y: QY + 74, w, h: 72 };
+    }
+    function hurt(v, col){ stab = Math.max(0, stab - v); flash = 0.4; flashCol = col || P.bad; }
+
+    api.prompt('Keep the needle centred. Answer every prompt. Neither waits for the other.');
+
+    return {
+      update(dt){
+        if (over){ overT += dt; return; }
+        clock += dt; if (flash > 0) flash -= dt;
+
+        // needle: pulled toward the handle, shoved by its own wander
+        wob += dt * (1.7 + 0.8*d); wob2 += dt * (0.83 + 0.5*d);
+        const push = (Math.sin(wob) * 0.62 + Math.sin(wob2 * 1.7) * 0.38) * DRIFT;
+        nv += (handle - needle) * PULL * dt + push * dt;
+        nv *= Math.pow(0.06, dt);
+        needle += nv * dt * 3.2;
+        if (needle < 0){ needle = 0; nv = Math.abs(nv) * 0.3; }
+        if (needle > 1){ needle = 1; nv = -Math.abs(nv) * 0.3; }
+
+        const off = Math.abs(needle - 0.5);
+        if (off > ZONE) hurt((16 + 16 * d) * dt, P.bad);
+
+        qT -= dt;
+        if (qT <= 0){ hurt(13 + 5*d); api.beep('bad'); nextQ(); }
+
+        if (stab <= 0){ over = 'fail'; overT = 0; api.beep('bad'); api.fail(); return; }
+        if (correct >= REQ){ over = 'win'; overT = 0; api.beep('good'); api.solve(); }
+      },
+
+      draw(ctx){
+        ctx.textAlign = 'center';
+
+        // ---- stability -------------------------------------------------
+        ctx.fillStyle = P.dim; ctx.font = '9px ui-monospace,monospace'; ctx.textAlign = 'left';
+        ctx.fillText('STABILITY', BX, 26);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = P.dim;
+        ctx.fillText('SOLVED ' + correct + ' / ' + REQ, BX + BW, 26);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#0c1014'; ctx.fillRect(BX, 32, BW, 9);
+        ctx.fillStyle = stab > 55 ? P.good : stab > 28 ? P.accent : P.bad;
+        ctx.fillRect(BX, 32, BW * (stab/100), 9);
+        if (flash > 0){
+          ctx.globalAlpha = Math.max(0, flash) * 1.6;
+          ctx.strokeStyle = flashCol; ctx.lineWidth = 2;
+          ctx.strokeRect(BX-2, 30, BW+4, 13); ctx.globalAlpha = 1;
+        }
+
+        // ---- needle band -----------------------------------------------
+        ctx.fillStyle = '#0f1419'; ctx.strokeStyle = P.line; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.rect(BX, BY, BW, BH); ctx.fill(); ctx.stroke();
+        const zx = BX + BW * (0.5 - ZONE), zw = BW * ZONE * 2;
+        ctx.fillStyle = 'rgba(74,222,128,0.13)'; ctx.fillRect(zx, BY+1, zw, BH-2);
+        ctx.strokeStyle = P.good; ctx.globalAlpha = 0.55;
+        ctx.beginPath(); ctx.moveTo(zx, BY); ctx.lineTo(zx, BY+BH);
+        ctx.moveTo(zx+zw, BY); ctx.lineTo(zx+zw, BY+BH); ctx.stroke(); ctx.globalAlpha = 1;
+        for (let i=1;i<10;i++){
+          ctx.strokeStyle = P.line; ctx.globalAlpha = 0.5;
+          const gx = BX + BW*i/10;
+          ctx.beginPath(); ctx.moveTo(gx, BY+BH-9); ctx.lineTo(gx, BY+BH); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        const nx = BX + BW * needle;
+        const inZone = Math.abs(needle - 0.5) <= ZONE;
+        ctx.strokeStyle = inZone ? P.good : P.bad; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(nx, BY-6); ctx.lineTo(nx, BY+BH+6); ctx.stroke();
+        ctx.fillStyle = inZone ? P.good : P.bad;
+        ctx.beginPath(); ctx.moveTo(nx, BY-8); ctx.lineTo(nx-7, BY-18); ctx.lineTo(nx+7, BY-18); ctx.closePath(); ctx.fill();
+
+        // ---- slider ----------------------------------------------------
+        ctx.fillStyle = '#0c1014'; ctx.fillRect(BX, SLY + SLH/2 - 3, BW, 6);
+        const hx = BX + BW * handle;
+        ctx.fillStyle = grab ? P.accent : P.blue; ctx.strokeStyle = '#0b0e11'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.rect(hx - 26, SLY, 52, SLH); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0b0e11'; ctx.font = '600 11px ui-monospace,monospace';
+        ctx.fillText('≡', hx, SLY + SLH/2 + 4);
+        ctx.fillStyle = P.faint || P.dim; ctx.font = '9px ui-monospace,monospace'; ctx.textAlign = 'left';
+        ctx.fillText('TRACK A — DRAG THE HANDLE, OR ← →', BX, SLY - 8); ctx.textAlign = 'center';
+
+        // ---- question panel --------------------------------------------
+        ctx.strokeStyle = P.line; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(BX, QY - 22); ctx.lineTo(BX+BW, QY - 22); ctx.stroke();
+        ctx.fillStyle = P.faint || P.dim; ctx.font = '9px ui-monospace,monospace';
+        ctx.textAlign = 'left'; ctx.fillText('TRACK B — THIS PROMPT EXPIRES', BX, QY - 10);
+        ctx.textAlign = 'center';
+        const f = Math.max(0, qT / CAD);
+        ctx.fillStyle = '#0c1014'; ctx.fillRect(BX, QY - 4, BW, 5);
+        ctx.fillStyle = f > 0.4 ? P.blue : f > 0.18 ? P.accent : P.bad;
+        ctx.fillRect(BX, QY - 4, BW * f, 5);
+
+        ctx.fillStyle = P.dim; ctx.font = '10px ui-monospace,monospace';
+        ctx.fillText(q.kind === 'odd' ? q.label : 'WHAT IS THE SUM?', W/2, QY + 24);
+        if (q.kind === 'sum'){
+          ctx.fillStyle = P.ink; ctx.font = '700 30px ui-monospace,monospace';
+          ctx.fillText(q.label, W/2, QY + 62);
+        }
+        const n = q.kind === 'odd' ? 4 : 3;
+        for (let i=0;i<n;i++){
+          const r = qRect(i);
+          ctx.fillStyle = P.panel2; ctx.strokeStyle = P.line; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = P.ink;
+          if (q.kind === 'odd'){
+            ctx.font = '30px system-ui,sans-serif';
+            ctx.fillText(q.items[i], r.x + r.w/2, r.y + r.h/2 + 11);
+          } else {
+            ctx.font = '700 24px ui-monospace,monospace';
+            ctx.fillText(String(q.opts[i]), r.x + r.w/2, r.y + r.h/2 + 9);
+          }
+        }
+
+        if (over){
+          ctx.fillStyle = over === 'win' ? P.good : P.bad;
+          ctx.font = '700 16px ui-monospace,monospace';
+          ctx.fillText(over === 'win' ? 'BOTH TRACKS HELD' : 'STABILITY LOST', W/2, H - 10);
+        }
+        ctx.textAlign = 'left';
+      },
+
+      pointer(type, x, y){
+        if (over) return;
+        if (type === 'down'){
+          if (y >= SLY - 22 && y <= SLY + SLH + 22){
+            grab = true; handle = Math.max(0, Math.min(1, (x - BX) / BW)); return;
+          }
+          const n = q.kind === 'odd' ? 4 : 3;
+          for (let i=0;i<n;i++){
+            const r = qRect(i);
+            if (x>=r.x && x<=r.x+r.w && y>=r.y && y<=r.y+r.h){
+              if (i === q.answer){ correct++; api.beep('good'); flash = 0.4; flashCol = P.good; }
+              else { hurt(13 + 5*d); api.beep('bad'); }
+              nextQ();
+              return;
+            }
+          }
+          return;
+        }
+        if (type === 'up'){ grab = false; return; }
+        if (type === 'move' && grab) handle = Math.max(0, Math.min(1, (x - BX) / BW));
+      },
+
+      key(type, code){
+        if (type !== 'down' || over) return;
+        if (code === 'ArrowLeft')  handle = Math.max(0, handle - 0.05);
+        if (code === 'ArrowRight') handle = Math.min(1, handle + 0.05);
+      },
+
+      debug(){
+        const n = q.kind === 'odd' ? 4 : 3;
+        return { needle, handle, ZONE, stab, correct, REQ, over, qT,
+          answerRect: qRect(q.answer), slider: { BX, BW, SLY, SLH },
+          rects: Array.from({length:n}, (_,i) => qRect(i)) };
+      }
+    };
+  }
+});
+
+/* ---- path_trace ---------------------------------------------------- */
+MINIGAMES.push({
+  id: 'path_trace',
+  name: 'TRACE',
+  faculty: 'spatial',
+  blurb: 'Press the pad, follow the channel, never touch a wall.',
+  create(api){
+    const W = api.W, H = api.H, P = api.P, d = api.difficulty;
+    const HW = 27 - 13 * d;                     // corridor half-width
+    const nRows = d > 0.55 ? 4 : 3;
+    const nGates = d > 0.80 ? 2 : d > 0.45 ? 1 : 0;
+
+    // A boustrophedon channel: rows joined by risers. Rows are spaced far
+    // wider than the corridor, so the channel can never touch itself and
+    // there is no shortcut to find.
+    const top = 66, bot = H - 66;
+    const rowY = [];
+    for (let i=0;i<nRows;i++) rowY.push(bot - i * (bot - top) / (nRows - 1));
+    const leftX = 64, rightX = W - 64;
+    const pts = [];
+    let goingRight = true;
+    for (let i=0;i<nRows;i++){
+      const y = rowY[i];
+      const turn = i === nRows-1 ? (goingRight ? rightX : leftX)
+        : (goingRight ? rightX - 40 - api.rng()*120 : leftX + 40 + api.rng()*120);
+      if (i === 0) pts.push({ x: goingRight ? leftX : rightX, y });
+      else pts.push({ x: pts[pts.length-1].x, y });
+      pts.push({ x: turn, y });
+      goingRight = !goingRight;
+    }
+    const START = pts[0], GOAL = pts[pts.length-1];
+
+    // cumulative length, for the progress readout
+    const segLen = [], cum = [0];
+    for (let i=1;i<pts.length;i++){
+      const L = Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y);
+      segLen.push(L); cum.push(cum[i-1] + L);
+    }
+    const TOTAL = cum[cum.length-1];
+
+    // shutters sit at a fixed point in a row and open and close on a beat
+    const CYCLE = 2.5 - 0.75 * d;
+    const gates = [];
+    const rowsUsed = [];
+    for (let g=0; g<nGates; g++){
+      let ri = 1 + Math.floor(api.rng() * Math.max(1, nRows - 1));
+      let guardR = 0;
+      while (rowsUsed.indexOf(ri) >= 0 && guardR++ < 8) ri = 1 + Math.floor(api.rng() * Math.max(1, nRows - 1));
+      rowsUsed.push(ri);
+      const i0 = ri*2, i1 = ri*2 + 1;
+      if (i1 >= pts.length) continue;
+      const a = pts[i0], b = pts[i1];
+      const f = 0.34 + api.rng() * 0.32;
+      gates.push({ x: a.x + (b.x - a.x) * f, y: a.y, ph: api.rng() });
+    }
+
+    function distToPath(px, py){
+      let best = 1e9, bestCum = 0;
+      for (let i=1;i<pts.length;i++){
+        const ax = pts[i-1].x, ay = pts[i-1].y, bx = pts[i].x, by = pts[i].y;
+        const dx = bx-ax, dy = by-ay, L2 = dx*dx + dy*dy || 1;
+        let t = ((px-ax)*dx + (py-ay)*dy) / L2;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const qx = ax + dx*t, qy = ay + dy*t;
+        const dd = Math.hypot(px-qx, py-qy);
+        if (dd < best){ best = dd; bestCum = cum[i-1] + Math.sqrt(L2)*t; }
+      }
+      return { d: best, along: bestCum };
+    }
+    // 0 = wide open, 1 = fully shut
+    function shutter(g, at){
+      const ph = ((at === undefined ? clock : at) / CYCLE + g.ph) % 1;
+      if (ph < 0.42) return 1;
+      if (ph < 0.50) return 1 - (ph - 0.42) / 0.08;
+      if (ph < 0.92) return 0;
+      return (ph - 0.92) / 0.08;
+    }
+    function inGate(px, py){
+      for (const g of gates){
+        if (shutter(g) > 0.15 && Math.abs(px - g.x) < 11 && Math.abs(py - g.y) < HW + 6) return g;
+      }
+      return null;
+    }
+
+    let clock = 0, tracing = false, over = null, overT = 0;
+    let trail = [], last = null, breach = null, progress = 0;
+
+    api.prompt('Press the green pad and drag to the goal. Do not lift, do not touch a wall.');
+
+    function breachAt(x, y){
+      breach = { x, y }; over = 'fail'; overT = 0; tracing = false;
+      api.beep('bad'); api.fail();
+    }
+
+    return {
+      update(dt){
+        clock += dt;
+        if (over){ overT += dt; return; }
+        if (tracing && last){
+          const g = inGate(last.x, last.y);
+          if (g){ breachAt(last.x, last.y); return; }
+        }
+      },
+
+      draw(ctx){
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        const trace = ctx => {
+          ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y);
+        };
+        // wall, then the lit channel laid inside it — the edge is the boundary
+        trace(ctx); ctx.strokeStyle = over === 'fail' ? P.bad : '#4a5866';
+        ctx.lineWidth = HW*2 + 5; ctx.stroke();
+        trace(ctx); ctx.strokeStyle = '#29333e'; ctx.lineWidth = HW*2; ctx.stroke();
+        // centre guide
+        ctx.save(); ctx.setLineDash([7, 10]);
+        trace(ctx); ctx.strokeStyle = tracing ? P.blue : P.dim;
+        ctx.lineWidth = 1.5; ctx.globalAlpha = 0.75; ctx.stroke();
+        ctx.restore(); ctx.globalAlpha = 1;
+
+        // trail
+        if (trail.length > 1){
+          ctx.strokeStyle = P.blue; ctx.lineWidth = 4; ctx.globalAlpha = 0.75;
+          ctx.beginPath(); ctx.moveTo(trail[0].x, trail[0].y);
+          for (let i=1;i<trail.length;i++) ctx.lineTo(trail[i].x, trail[i].y);
+          ctx.stroke(); ctx.globalAlpha = 1;
+        }
+
+        // shutters
+        for (const g of gates){
+          const a = shutter(g);
+          const reach = (HW + 5) * a;
+          const shut = a > 0.15;
+          ctx.fillStyle = shut ? P.bad : P.good;
+          ctx.globalAlpha = shut ? 0.95 : 0.5;
+          ctx.fillRect(g.x - 9, g.y - HW - 5, 18, reach);
+          ctx.fillRect(g.x - 9, g.y + HW + 5 - reach, 18, reach);
+          ctx.globalAlpha = 0.22;
+          ctx.fillRect(g.x - 13, g.y - HW - 6, 26, HW*2 + 12);
+          ctx.globalAlpha = 1;
+          // the rail the shutter runs on, so the beat is visible
+          ctx.strokeStyle = shut ? P.bad : P.good; ctx.lineWidth = 1; ctx.globalAlpha = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(g.x - 13, g.y - HW - 6); ctx.lineTo(g.x + 13, g.y - HW - 6);
+          ctx.moveTo(g.x - 13, g.y + HW + 6); ctx.lineTo(g.x + 13, g.y + HW + 6);
+          ctx.stroke(); ctx.globalAlpha = 1;
+        }
+
+        // pads
+        ctx.fillStyle = tracing ? '#1c3a28' : '#173021';
+        ctx.strokeStyle = P.good; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(START.x, START.y, HW + 9, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#33270a'; ctx.strokeStyle = P.accent;
+        ctx.beginPath(); ctx.arc(GOAL.x, GOAL.y, HW + 9, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.textAlign = 'center'; ctx.font = '9px ui-monospace,monospace';
+        ctx.fillStyle = P.good;   ctx.fillText('START', START.x, START.y - HW - 16);
+        ctx.fillStyle = P.accent; ctx.fillText('GOAL',  GOAL.x,  GOAL.y  + HW + 24);
+
+        // head
+        if (tracing && last){
+          ctx.fillStyle = P.ink;
+          ctx.beginPath(); ctx.arc(last.x, last.y, 5, 0, Math.PI*2); ctx.fill();
+        }
+
+        // progress, hard against the bottom edge so it never fouls the channel
+        ctx.fillStyle = '#0c1014'; ctx.fillRect(0, H - 5, W, 5);
+        ctx.fillStyle = P.blue; ctx.fillRect(0, H - 5, W * Math.min(1, progress/TOTAL), 5);
+        ctx.fillStyle = P.dim; ctx.font = '9px ui-monospace,monospace'; ctx.textAlign = 'left';
+        ctx.fillText(Math.round(100*Math.min(1,progress/TOTAL)) + '% OF CHANNEL', 10, 18);
+
+        if (breach){
+          ctx.strokeStyle = P.bad; ctx.lineWidth = 2;
+          const s = 13 + Math.sin(overT*22)*3;
+          ctx.beginPath();
+          ctx.moveTo(breach.x-s, breach.y-s); ctx.lineTo(breach.x+s, breach.y+s);
+          ctx.moveTo(breach.x+s, breach.y-s); ctx.lineTo(breach.x-s, breach.y+s);
+          ctx.stroke();
+          ctx.textAlign = 'center'; ctx.fillStyle = P.bad; ctx.font = '700 15px ui-monospace,monospace';
+          ctx.fillText('BREACH', W/2, 34);
+        }
+        if (over === 'win'){
+          ctx.textAlign = 'center'; ctx.fillStyle = P.good; ctx.font = '700 15px ui-monospace,monospace';
+          ctx.fillText('CHANNEL CLEARED', W/2, 34);
+        }
+        ctx.textAlign = 'left'; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+      },
+
+      pointer(type, x, y){
+        if (over) return;
+        if (type === 'down'){
+          if (Math.hypot(x-START.x, y-START.y) <= HW + 14){
+            tracing = true; last = { x, y }; trail = [{ x, y }]; progress = 0; api.beep('blip');
+          }
+          return;
+        }
+        if (type === 'up'){
+          if (tracing){
+            if (Math.hypot(x-GOAL.x, y-GOAL.y) <= HW + 12){ over = 'win'; overT = 0; api.beep('good'); api.solve(); }
+            else breachAt(x, y);
+          }
+          return;
+        }
+        if (type !== 'move' || !tracing || !last) return;
+
+        // walk the pointer delta so a fast swipe cannot skip over a wall
+        const dx = x - last.x, dy = y - last.y, L = Math.hypot(dx, dy);
+        const steps = Math.max(1, Math.ceil(L / 5));
+        for (let s=1; s<=steps; s++){
+          const px = last.x + dx*s/steps, py = last.y + dy*s/steps;
+          const g = inGate(px, py);
+          if (g){ breachAt(px, py); return; }
+          const r = distToPath(px, py);
+          if (r.d > HW && Math.hypot(px-START.x, py-START.y) > HW + 10){ breachAt(px, py); return; }
+          if (r.along > progress) progress = r.along;
+          if (Math.hypot(px-GOAL.x, py-GOAL.y) <= HW + 8 && progress > TOTAL * 0.82){
+            last = { x: px, y: py }; trail.push(last);
+            over = 'win'; overT = 0; tracing = false; api.beep('good'); api.solve(); return;
+          }
+        }
+        last = { x, y };
+        trail.push(last);
+        if (trail.length > 900) trail.shift();
+      },
+
+      debug(){ return { over, tracing, HW, TOTAL, progress,
+        START, GOAL, pts: pts.map(p => ({x:p.x,y:p.y})),
+        clock, CYCLE,
+        gates: gates.map(g => ({ x: g.x, y: g.y, ph: g.ph, shut: shutter(g) })) }; },
+
+      destroy(){ trail = null; }
+    };
+  }
+});
+
+/* ---- small utilities ---------------------------------------------------- */
+const clamp = (v,a,b) => v < a ? a : v > b ? b : v;
+const lerp  = (a,b,t) => a + (b-a)*t;
+const ease  = t => t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+
+function mulberry(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a>>>15, 1 | a);
+    t = t + Math.imul(t ^ t>>>7, 61 | t) ^ t;
+    return ((t ^ t>>>14) >>> 0) / 4294967296;
+  };
+}
+let SEED = (Date.now() ^ 0x5f3759df) >>> 0;
+let rnd = mulberry(SEED);
+
+function pad2(n){ return (n<10?'0':'') + n; }
+
+/* ---- audio -------------------------------------------------------------- */
+const Audio_ = (function(){
+  let ac = null, on = true;
+  function ctx(){
+    if (!ac) { try { ac = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){ ac = false; } }
+    if (ac && ac.state === 'suspended') ac.resume().catch(()=>{});
+    return ac || null;
+  }
+  function tone(f, dur, type, gain){
+    const a = ctx(); if (!a || !on) return;
+    try {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = type || 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, a.currentTime);
+      g.gain.linearRampToValueAtTime(gain === undefined ? 0.06 : gain, a.currentTime + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
+      o.connect(g); g.connect(a.destination);
+      o.start(); o.stop(a.currentTime + dur + 0.02);
+    } catch(e){}
+  }
+  return {
+    get on(){ return on; },
+    toggle(){ on = !on; if (on) tone(660,0.08,'square',0.05); return on; },
+    unlock(){ ctx(); },
+    play(kind){
+      switch(kind){
+        case 'tick':  tone(1100, 0.04, 'square', 0.028); break;
+        case 'blip':  tone(760,  0.06, 'triangle', 0.04); break;
+        case 'good':  tone(660,  0.10, 'sine', 0.06); setTimeout(()=>tone(990,0.14,'sine',0.05), 70); break;
+        case 'bad':   tone(180,  0.24, 'sawtooth', 0.05); break;
+        case 'ui':    tone(520,  0.05, 'square', 0.035); break;
+        case 'alarm': tone(240,  0.5,  'sawtooth', 0.05); setTimeout(()=>tone(200,0.5,'sawtooth',0.05), 260); break;
+        case 'down':  tone(150,  0.9,  'sawtooth', 0.07); break;
+      }
+    }
+  };
+})();
+
+/* ---- stage / scaling ---------------------------------------------------- */
+const SW = 960, SH = 640;
+const cv = document.getElementById('stage');
+const ctx = cv.getContext('2d');
+let scale = 1, offX = 0, offY = 0, dpr = 1;
+
+function resize(){
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const vw = window.innerWidth, vh = window.innerHeight;
+  scale = Math.min(vw / SW, vh / SH);
+  const w = Math.round(SW * scale), h = Math.round(SH * scale);
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const r = cv.getBoundingClientRect();
+  offX = r.left; offY = r.top;
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+  ctx.textBaseline = 'alphabetic';
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+
+/* ---- text helpers ------------------------------------------------------- */
+function F(px, mono, weight){
+  return (weight ? weight + ' ' : '') + px + 'px ' +
+    (mono ? 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' : 'system-ui,-apple-system,"Segoe UI",sans-serif');
+}
+function text(s, x, y, opt){
+  opt = opt || {};
+  ctx.font = opt.font || F(14);
+  ctx.fillStyle = opt.color || P.ink;
+  ctx.textAlign = opt.align || 'left';
+  if (opt.track) {
+    // letter-spaced small caps, drawn glyph by glyph
+    const str = String(s), tr = opt.track;
+    let total = 0;
+    for (let i=0;i<str.length;i++) total += ctx.measureText(str[i]).width + tr;
+    total -= tr;
+    let cx = opt.align === 'center' ? x - total/2 : opt.align === 'right' ? x - total : x;
+    ctx.textAlign = 'left';
+    for (let i=0;i<str.length;i++){ ctx.fillText(str[i], cx, y); cx += ctx.measureText(str[i]).width + tr; }
+    ctx.textAlign = 'left';
+    return total;
+  }
+  ctx.fillText(s, x, y);
+  const w = ctx.measureText(s).width;
+  ctx.textAlign = 'left';
+  return w;
+}
+function wrap(s, x, y, maxW, lh, opt){
+  opt = opt || {};
+  ctx.font = opt.font || F(14);
+  const words = String(s).split(' ');
+  let line = '', ly = y, n = 0;
+  for (let i=0;i<words.length;i++){
+    const t = line ? line + ' ' + words[i] : words[i];
+    if (ctx.measureText(t).width > maxW && line) { text(line, x, ly, opt); line = words[i]; ly += lh; n++; }
+    else line = t;
+  }
+  if (line) { text(line, x, ly, opt); n++; }
+  return n;
+}
+function roundRect(x, y, w, h, r){
+  r = Math.min(r, w/2, h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w, y,   x+w, y+h, r);
+  ctx.arcTo(x+w, y+h, x,   y+h, r);
+  ctx.arcTo(x,   y+h, x,   y,   r);
+  ctx.arcTo(x,   y,   x+w, y,   r);
+  ctx.closePath();
+}
+function panel(x, y, w, h, fill, stroke, r){
+  roundRect(x, y, w, h, r === undefined ? 4 : r);
+  if (fill !== null) { ctx.fillStyle = fill || P.panel; ctx.fill(); }
+  if (stroke !== null) { ctx.strokeStyle = stroke || P.line; ctx.lineWidth = 1; ctx.stroke(); }
+}
+
+/* ---- input -------------------------------------------------------------- */
+const Input = { x:0, y:0, down:false, keys:Object.create(null) };
+let buttons = [];                       // rebuilt every frame by the draw code
+let pendingClick = null;                // {x,y} consumed by the frame's hit test
+let pointerInPlay = false;
+
+function toStage(ev){
+  const r = cv.getBoundingClientRect();
+  return {
+    x: (ev.clientX - r.left) * SW / r.width,
+    y: (ev.clientY - r.top)  * SH / r.height
+  };
+}
+function btn(id, x, y, w, h, label, opt){
+  opt = opt || {};
+  buttons.push({ id, x, y, w, h });
+  const hot = Input.x >= x && Input.x <= x+w && Input.y >= y && Input.y <= y+h;
+  const prim = !!opt.primary, dis = !!opt.disabled;
+  const bg = dis ? P.panel : prim ? (hot ? '#ffd633' : P.accent) : (hot ? P.panel2 : P.panel);
+  const fg = dis ? P.faint : prim ? '#12161a' : (hot ? P.ink : P.dim);
+  const bd = dis ? P.line : prim ? P.accent : (hot ? P.dim : P.line);
+  panel(x, y, w, h, bg, bd, 3);
+  text(label, x + w/2, y + h/2 + 5, { font: F(opt.size || 14, true, '600'), color: fg, align:'center', track: opt.track === undefined ? 1.4 : opt.track });
+  return hot;
+}
+function clicked(id){
+  if (!pendingClick) return false;
+  for (let i=0;i<buttons.length;i++){
+    const b = buttons[i];
+    if (b.id === id && pendingClick.x >= b.x && pendingClick.x <= b.x+b.w &&
+        pendingClick.y >= b.y && pendingClick.y <= b.y+b.h) return true;
+  }
+  return false;
+}
+
+/* ---- layout constants --------------------------------------------------- */
+const PLAY = { x: 160, y: 196, w: 640, h: 420 };
+
+/* ---- roster ------------------------------------------------------------- */
+const SURNAMES = ['BJÖRK','LINDQVIST','HALLIN','SANDELL','EKLUND','NORÉN','VIKANDER','ÅBERG','MELIN','HOLMGREN','FORSELL','RYDÉN'];
+const FACULTY_LABEL = { memory:'MEMORY', spatial:'SPATIAL', focus:'CONCENTRATION', multitask:'MULTITASKING' };
+
+function makeMember(slot, name, isHuman){
+  return {
+    slot, name, isHuman,
+    hp: 100,
+    alive: true,
+    // AI only: baseline competence and per-faculty aptitude
+    comp: 0.62 + rnd()*0.22,
+    apt: { memory: 0.82+rnd()*0.36, spatial: 0.82+rnd()*0.36,
+           focus: 0.82+rnd()*0.36, multitask: 0.82+rnd()*0.36 },
+    lastOutcome: null,      // 'solved' | 'failed' | null
+    lastDelta: 0,           // hp the member received this round
+    given: 0, received: 0, solves: 0, failures: 0,
+    msg: '', msgT: 0,
+    flash: 0, flashCol: P.good
+  };
+}
+
+/* the ring: everyone feeds the next slot round the table */
+const donee  = i => (i + 1) & 3;
+const patron = i => (i + 3) & 3;
+
+/* ---- game state --------------------------------------------------------- */
+const G = {
+  screen: 'title',
+  mode: 'solo',            // 'solo' | 'squad'
+  humans: 1,
+  members: [],
+  round: 0,
+  turn: 0,                 // index into humanOrder within the round
+  humanOrder: [],
+  active: -1,              // member slot currently at the controls
+  task: null,              // live minigame instance
+  taskDef: null,
+  taskApi: null,
+  taskTime: 0,
+  taskLimit: 0,
+  taskOver: null,          // 'solved' | 'failed'
+  taskOverT: 0,
+  prompt: '',
+  roundLog: [],            // [{slot, outcome, to, amount}]
+  deadSlot: -1,
+  t: 0,                    // global clock
+  shake: 0,
+  best: 0,
+  transferred: 0,
+  drainRate: 0,
+  banner: null,            // {text, color, t}
+  dt: 1/60,                // last frame delta, for the non-play screens
+  debriefT: 0,
+  usedIds: []
+};
+
+try { G.best = parseInt(localStorage.getItem('teamtest.best') || '0', 10) || 0; } catch(e){ G.best = 0; }
+
+function difficultyOf(round){ return clamp((round - 1) / 13, 0, 1); }
+// Escalates hard to round 16, then keeps creeping — without the tail a
+// flawless player could sit at a stable equilibrium forever.
+function drainFor(round){
+  return 1.05 + Math.min(round, 16) * 0.135 + Math.max(0, round - 16) * 0.06;
+}
+
+function newSession(mode, humans){
+  SEED = (Date.now() ^ (Math.random()*0xffffffff)) >>> 0;
+  rnd = mulberry(SEED);
+  G.mode = mode; G.humans = clamp(humans, 1, 4);
+  const pool = SURNAMES.slice();
+  for (let i = pool.length - 1; i > 0; i--){ const j = Math.floor(rnd()*(i+1)); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+  G.members = [];
+  for (let i=0;i<4;i++){
+    const human = i < G.humans;
+    G.members.push(makeMember(i, human ? (G.humans === 1 ? 'YOU' : 'PLAYER ' + (i+1)) : pool[i], human));
+  }
+  G.humanOrder = G.members.filter(m => m.isHuman).map(m => m.slot);
+  G.round = 0; G.transferred = 0; G.deadSlot = -1; G.roundLog = [];
+  G.usedIds = [];
+  G.screen = 'brief';
+  G.banner = null;
+}
+
+/* ---- round flow --------------------------------------------------------- */
+function pickTask(){
+  // avoid repeating the same module twice running; cycle the faculties
+  const recent = G.usedIds.slice(-2);
+  let pool = MINIGAMES.filter(m => recent.indexOf(m.id) < 0);
+  if (!pool.length) pool = MINIGAMES.slice();
+  return pool[Math.floor(rnd() * pool.length)];
+}
+
+function startRound(){
+  G.round++;
+  G.turn = 0;
+  G.roundLog = [];
+  for (const m of G.members){ m.lastOutcome = null; m.lastDelta = 0; }
+  G.drainRate = drainFor(G.round);
+  beginTurn();
+}
+
+function beginTurn(){
+  if (G.turn >= G.humanOrder.length){ resolveRound(); return; }
+  G.active = G.humanOrder[G.turn];
+  const def = pickTask();
+  G.usedIds.push(def.id);
+  const d = difficultyOf(G.round);
+  const limit = Math.round((15 - 6 * d) * 10) / 10;
+  const api = {
+    W: PLAY.w, H: PLAY.h, difficulty: d, timeLimit: limit, P,
+    rng: mulberry(((SEED ^ (G.round * 7919) ^ (G.active * 104729)) >>> 0) + G.turn),
+    beep(k){ Audio_.play(k === 'good' ? 'good' : k === 'bad' ? 'bad' : k === 'tick' ? 'tick' : 'blip'); },
+    prompt(t){ G.prompt = String(t == null ? '' : t); },
+    solve(){ if (!G.taskOver){ G.taskOver = 'solved'; G.taskOverT = 0; Audio_.play('good'); } },
+    fail(){  if (!G.taskOver){ G.taskOver = 'failed'; G.taskOverT = 0; Audio_.play('bad'); G.shake = 0.35; } }
+  };
+  G.prompt = '';
+  G.taskDef = def; G.taskApi = api;
+  G.taskTime = 0; G.taskLimit = limit; G.taskOver = null; G.taskOverT = 0;
+  try { G.task = def.create(api); }
+  catch(e){ G.task = null; G.taskOver = 'failed'; }
+  G.screen = (G.mode === 'squad') ? 'handoff' : 'play';
+  if (G.screen === 'play') Audio_.play('blip');
+}
+
+/* transfer credit: outcome of member `from` lands on their donee */
+function applyOutcome(slot, outcome){
+  const to = donee(slot);
+  const m = G.members[slot], t = G.members[to];
+  const d = difficultyOf(G.round);
+  const gain = Math.round(17 + 5 * d);
+  const loss = Math.round(11 + 6 * d);
+  const amount = outcome === 'solved' ? gain : -loss;
+  m.lastOutcome = outcome;
+  if (outcome === 'solved'){ m.solves++; m.given += gain; G.transferred += gain; }
+  else m.failures++;
+  t.hp = clamp(t.hp + amount, 0, 100);
+  t.lastDelta += amount;
+  if (amount > 0) t.received += amount;
+  t.flash = 0.6; t.flashCol = amount > 0 ? P.good : P.bad;
+  G.roundLog.push({ from: slot, to, outcome, amount });
+}
+
+/* simulate the three (or fewer) members who are not at the controls */
+function simulateAI(){
+  const d = difficultyOf(G.round);
+  for (const m of G.members){
+    if (m.isHuman || !m.alive) continue;
+    const def = pickTask();
+    const fac = def.faculty;
+    // A struggling teammate performs worse. This is what carries your own
+    // competence around the ring: feed your neighbour well and they feed the
+    // next chair well, and three hops later it comes back to you.
+    const fatigue = 0.38 + 0.62 * Math.pow(Math.max(0, m.hp) / 100, 0.85);
+    let p = m.comp * (m.apt[fac] || 1) * fatigue * (1 - 0.42 * d);
+    p = clamp(p, 0.06, 0.965);
+    applyOutcome(m.slot, rnd() < p ? 'solved' : 'failed');
+  }
+}
+
+const CHATTER = {
+  low:   ['I am not going to last another round.', 'Somebody carry me, I am almost out.',
+          'I can feel it going. Keep the points coming.', 'Running on nothing here.'],
+  saved: ['Got it. Thank you.', 'That landed. I am back on my feet.', 'Felt that one. Keep going.',
+          'Appreciate it. Still standing.'],
+  hurt:  ['That one hurt.', 'I needed that point and it did not come.', 'We cannot afford that.',
+          'Losing ground.'],
+  good:  ['Clean. Passing it on.', 'That is yours, not mine.', 'Solved. It goes to the next chair.',
+          'Locked in.'],
+  crit:  ['We are one bad round from finished.', 'Watch the weakest chair, not your own.',
+          'Nobody is coming to save the four of us but the four of us.']
+};
+function chatter(m, key){
+  const list = CHATTER[key]; if (!list) return;
+  m.msg = list[Math.floor(rnd()*list.length)];
+  m.msgT = 3.4;
+}
+
+function resolveRound(){
+  simulateAI();
+  // pick the most dramatic line available
+  for (const m of G.members){
+    if (m.isHuman) continue;
+    if (m.hp <= 22) chatter(m, 'low');
+    else if (m.lastDelta > 0 && m.hp < 55) chatter(m, 'saved');
+    else if (m.lastDelta < 0) chatter(m, 'hurt');
+    else if (m.lastOutcome === 'solved' && rnd() < 0.35) chatter(m, 'good');
+  }
+  const min = Math.min.apply(null, G.members.map(m => m.hp));
+  if (min <= 0){
+    G.deadSlot = G.members.findIndex(m => m.hp <= 0);
+    G.members[G.deadSlot].alive = false;
+    Audio_.play('down');
+    G.shake = 0.9;
+    G.screen = 'over';
+    if (G.round > G.best){ G.best = G.round; try { localStorage.setItem('teamtest.best', String(G.best)); } catch(e){} }
+    return;
+  }
+  if (min <= 25 && rnd() < 0.5){
+    const weak = G.members.filter(m => !m.isHuman && m.hp > 40);
+    if (weak.length) chatter(weak[Math.floor(rnd()*weak.length)], 'crit');
+  }
+  G.debriefT = 0;
+  G.screen = 'debrief';
+}
+
+function endTask(){
+  applyOutcome(G.active, G.taskOver === 'solved' ? 'solved' : 'failed');
+  if (G.task && G.task.destroy) { try { G.task.destroy(); } catch(e){} }
+  G.task = null;
+  G.turn++;
+  const min = Math.min.apply(null, G.members.map(m => m.hp));
+  if (min <= 0){
+    G.deadSlot = G.members.findIndex(m => m.hp <= 0);
+    G.members[G.deadSlot].alive = false;
+    Audio_.play('down'); G.shake = 0.9; G.screen = 'over';
+    if (G.round > G.best){ G.best = G.round; try { localStorage.setItem('teamtest.best', String(G.best)); } catch(e){} }
+    return;
+  }
+  beginTurn();
+}
+
+/* ---- per-frame simulation ----------------------------------------------- */
+function tickPlay(dt){
+  G.taskTime += dt;
+
+  // everybody bleeds while the clock runs — your speed is their oxygen
+  if (!G.taskOver){
+    for (const m of G.members){
+      if (!m.alive) continue;
+      m.hp = clamp(m.hp - G.drainRate * dt, 0, 100);
+    }
+    const min = Math.min.apply(null, G.members.map(m => m.hp));
+    if (min <= 0){
+      G.taskOver = 'failed'; G.taskOverT = 0;
+      G.deadSlot = G.members.findIndex(m => m.hp <= 0);
+      G.members[G.deadSlot].alive = false;
+      if (G.task && G.task.destroy) { try { G.task.destroy(); } catch(e){} }
+      G.task = null; Audio_.play('down'); G.shake = 0.9; G.screen = 'over';
+      if (G.round > G.best){ G.best = G.round; try { localStorage.setItem('teamtest.best', String(G.best)); } catch(e){} }
+      return;
+    }
+  }
+
+  if (G.task){
+    try { G.task.update(dt); } catch(e){ if (!G.taskOver){ G.taskOver = 'failed'; G.taskOverT = 0; } }
+  }
+  if (!G.taskOver && G.taskTime >= G.taskLimit){
+    G.taskOver = 'failed'; G.taskOverT = 0; Audio_.play('bad'); G.shake = 0.3;
+  }
+  if (G.taskOver){
+    G.taskOverT += dt;
+    if (G.taskOverT > 0.85) endTask();
+  }
+}
+
+/* ---- shared chrome ------------------------------------------------------ */
+function healthBar(x, y, w, h, hp, flash, flashCol){
+  panel(x, y, w, h, '#0c1014', P.line, 2);
+  const f = clamp(hp/100, 0, 1);
+  const col = hp > 55 ? P.good : hp > 28 ? P.accent : P.bad;
+  if (f > 0){
+    roundRect(x+1, y+1, Math.max(2, (w-2)*f), h-2, 1);
+    ctx.fillStyle = col; ctx.fill();
+  }
+  if (hp <= 28 && hp > 0){
+    ctx.globalAlpha = 0.28 + 0.28 * Math.sin(G.t * 9);
+    roundRect(x+1, y+1, Math.max(2,(w-2)*f), h-2, 1); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  if (flash > 0){
+    ctx.globalAlpha = clamp(flash, 0, 1) * 0.5;
+    panel(x-1, y-1, w+2, h+2, null, flashCol, 2);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function header(){
+  panel(0, 0, SW, 70, P.panel, null, 0);
+  ctx.strokeStyle = P.line; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, 69.5); ctx.lineTo(SW, 69.5); ctx.stroke();
+
+  // crown-and-bars mark, abstracted
+  ctx.strokeStyle = P.accent; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(22, 44); ctx.lineTo(30, 26); ctx.lineTo(38, 44);
+  ctx.moveTo(26, 50); ctx.lineTo(42, 50);
+  ctx.stroke();
+
+  text('FÖRSVARSMAKTEN', 56, 30, { font: F(10, true), color: P.dim, track: 3 });
+  text('TEAMTEST', 56, 52, { font: F(20, false, '700'), color: P.ink, track: 4.5 });
+
+  if (G.screen === 'play' || G.screen === 'debrief' || G.screen === 'handoff'){
+    const deb = G.screen === 'debrief';
+    const fac = G.taskDef ? FACULTY_LABEL[G.taskDef.faculty] : '—';
+    text('ROUND', SW-24, 28, { font: F(10, true), color: P.dim, align:'right', track: 2.4 });
+    text(pad2(G.round), SW-24, 54, { font: F(22, true, '700'), color: P.accent, align:'right' });
+    text(deb ? 'PHASE' : fac, SW-96, 28, { font: F(10, true), color: P.dim, align:'right', track: 2.4 });
+    text(deb ? 'DEBRIEF' : (G.taskDef ? G.taskDef.name : '—'),
+         SW-96, 54, { font: F(16, true, '600'), color: P.ink, align:'right' });
+    text('TRANSFERRED', SW-310, 28, { font: F(10, true), color: P.dim, align:'right', track: 2.4 });
+    text(String(G.transferred), SW-310, 54, { font: F(16, true, '600'), color: P.blue, align:'right' });
+  } else {
+    text('BEST', SW-24, 28, { font: F(10, true), color: P.dim, align:'right', track: 2.4 });
+    text(G.best ? 'ROUND ' + pad2(G.best) : 'NONE YET', SW-24, 52,
+      { font: F(G.best ? 16 : 12, true, '600'), color: G.best ? P.accent : P.faint, align:'right' });
+  }
+}
+
+function soundToggle(){
+  btn('mute', 14, SH - 40, 40, 28, Audio_.on ? '♪ ON' : '♪ ×', { size: 10, track: 0.6 });
+  if (clicked('mute')) { Audio_.unlock(); Audio_.toggle(); }
+}
+
+function teamStrip(){
+  const n = 4, gap = 8, w = (SW - 32 - gap*(n-1)) / n, y = 78, h = 82;
+  for (let i=0;i<n;i++){
+    const m = G.members[i], x = 16 + i*(w+gap);
+    const isActive = (G.screen === 'play' || G.screen === 'handoff') && G.active === i;
+    panel(x, y, w, h, isActive ? P.panel2 : P.panel, isActive ? P.accent : P.line, 4);
+    if (m.flash > 0){
+      ctx.globalAlpha = clamp(m.flash,0,1) * 0.16;
+      panel(x, y, w, h, m.flashCol, null, 4);
+      ctx.globalAlpha = 1;
+    }
+    text(pad2(i+1), x+12, y+22, { font: F(10, true), color: isActive ? P.accent : P.faint, track: 2 });
+    text(m.name, x+34, y+22, { font: F(13, false, '600'), color: m.alive ? P.ink : P.bad });
+    if (m.isHuman) text('●', x + w - 14, y + 22, { font: F(9, true), color: P.blue, align:'right' });
+
+    healthBar(x+12, y+32, w-24, 9, m.hp, m.flash, m.flashCol);
+    text(Math.ceil(m.hp) + '%', x+12, y+58, { font: F(11, true, '600'),
+      color: m.hp > 55 ? P.dim : m.hp > 28 ? P.accent : P.bad });
+
+    // who this member keeps alive
+    const to = G.members[donee(i)];
+    text('▸ ' + to.name, x + w - 12, y + 58, { font: F(10, true), color: P.faint, align:'right' });
+
+    if (m.lastDelta !== 0 && (G.screen === 'play' || G.screen === 'debrief')){
+      const d = m.lastDelta;
+      text((d>0?'+':'') + d, x + w - 12, y + 74, { font: F(11, true, '700'),
+        color: d>0?P.good:P.bad, align:'right' });
+    }
+    if (m.lastOutcome && G.screen === 'debrief'){
+      text(m.lastOutcome === 'solved' ? 'SOLVED' : 'FAILED', x+12, y+74,
+        { font: F(10, true), color: m.lastOutcome === 'solved' ? P.good : P.bad, track: 1.6 });
+    }
+    m.flash = Math.max(0, m.flash - G.dt * 1.2);
+  }
+}
+
+/* ---- the ring: four chairs, each feeding the next ----------------------- */
+function ringDiagram(cx, cy, r, opts){
+  opts = opts || {};
+  const pos = i => ({ x: cx + Math.sin(i * Math.PI/2) * r, y: cy + Math.cos(i * Math.PI/2) * r });
+  const pulse = opts.pulse === undefined ? -1 : opts.pulse;   // 0..1 travel along arcs
+
+  // arcs, drawn counter-clockwise from each chair to the next
+  for (let i=0;i<4;i++){
+    const entry = G.roundLog.find(e => e.from === i);
+    const outcome = entry ? entry.outcome : null;
+    const col = outcome === 'solved' ? P.good : outcome === 'failed' ? P.bad : P.line;
+    const a0 = i * Math.PI/2, a1 = (i+1) * Math.PI/2;
+    const pad = 0.30, R = r * 0.70;
+    ctx.strokeStyle = col; ctx.lineWidth = outcome ? 2 : 1;
+    ctx.globalAlpha = outcome ? 0.85 : 0.45;
+    ctx.beginPath();
+    const steps = 24;
+    for (let s=0;s<=steps;s++){
+      const a = lerp(a0 + pad, a1 - pad, s/steps);
+      const px = cx + Math.sin(a) * R, py = cy + Math.cos(a) * R;
+      s ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.stroke();
+    // arrowhead at the receiving end
+    const ah = a1 - pad, ax = cx + Math.sin(ah)*R, ay = cy + Math.cos(ah)*R;
+    const ah2 = ah - 0.07, bx = cx + Math.sin(ah2)*R, by = cy + Math.cos(ah2)*R;
+    const dx = ax-bx, dy = ay-by, dl = Math.hypot(dx,dy) || 1;
+    const ux = dx/dl, uy = dy/dl, nx = -uy, ny = ux;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(ax + ux*7, ay + uy*7);
+    ctx.lineTo(ax - ux*4 + nx*5, ay - uy*4 + ny*5);
+    ctx.lineTo(ax - ux*4 - nx*5, ay - uy*4 - ny*5);
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1;
+
+    if (outcome && pulse >= 0 && pulse <= 1){
+      const a = lerp(a0 + pad, a1 - pad, ease(pulse));
+      const px = cx + Math.sin(a)*R, py = cy + Math.cos(a)*R;
+      ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI*2);
+      ctx.fillStyle = col; ctx.fill();
+      ctx.globalAlpha = 0.3; ctx.beginPath(); ctx.arc(px, py, 12, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
+    }
+  }
+
+  // chairs
+  for (let i=0;i<4;i++){
+    const p = pos(i), m = G.members[i];
+    const dead = !m.alive || m.hp <= 0;
+    const rad = 40;
+    ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI*2);
+    ctx.fillStyle = dead ? '#241216' : P.panel2; ctx.fill();
+    ctx.strokeStyle = dead ? P.bad : (m.isHuman ? P.accent : P.line); ctx.lineWidth = dead ? 2 : 1.5; ctx.stroke();
+
+    // health as a ring arc
+    const f = clamp(m.hp/100, 0, 1);
+    if (f > 0){
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, rad - 6, -Math.PI/2, -Math.PI/2 + Math.PI*2*f);
+      ctx.strokeStyle = m.hp > 55 ? P.good : m.hp > 28 ? P.accent : P.bad;
+      ctx.lineWidth = 4; ctx.stroke();
+    }
+    text(dead ? '—' : String(Math.ceil(m.hp)), p.x, p.y + 6,
+      { font: F(19, true, '700'), color: dead ? P.bad : P.ink, align:'center' });
+    const ly = i === 2 ? p.y - rad - 16 : p.y + rad + 22;
+    text(m.name, p.x, ly, { font: F(12, false, '700'), color: dead ? P.bad : P.ink, align:'center' });
+    if (m.isHuman) text('YOUR CHAIR', p.x, ly + 15, { font: F(9, true), color: P.blue, align:'center', track: 1.6 });
+  }
+}
+
+/* ---- screens ------------------------------------------------------------ */
+function screenTitle(){
+  header();
+  const cx = SW/2;
+  text('THE TEAM TEST', cx, 150, { font: F(46, false, '800'), color: P.ink, align:'center', track: 6 });
+  text('EVERY POINT YOU WIN IS CREDITED TO SOMEBODY ELSE', cx, 182,
+    { font: F(12, true), color: P.accent, align:'center', track: 3 });
+
+  panel(150, 214, 660, 168, P.panel, P.line, 5);
+  const bullets = [
+    ['01', 'Four of you sit the same battery of cognitive tests — memory, spatial reasoning, concentration, multitasking.'],
+    ['02', 'You cannot score for yourself. Every task you solve credits the chair beside you. Every task you drop takes points off them.'],
+    ['03', 'Your own life sits in the hands of the person on your other side. All four of you bleed while the clock runs.'],
+    ['04', 'When any single one of you reaches zero, the test is over for all four.']
+  ];
+  let by = 246;
+  for (const [n, s] of bullets){
+    text(n, 176, by, { font: F(11, true, '700'), color: P.accent, track: 1.6 });
+    const lines = wrap(s, 208, by, 578, 17, { font: F(13.5), color: P.dim });
+    by += Math.max(2, lines) * 17 + 8;
+  }
+
+  btn('solo', 210, 416, 250, 54, 'SIT THE TEST · SOLO', { primary: true, size: 14 });
+  btn('squad', 500, 416, 250, 54, 'SQUAD · 2–4 PLAYERS', { size: 14 });
+  text('Solo seats you with three simulated recruits. Squad passes one device around a real table.',
+    cx, 496, { font: F(12), color: P.faint, align:'center' });
+
+  text('A recreation of the Swedish Armed Forces recruitment test, 2011.',
+    cx, 556, { font: F(11.5), color: P.faint, align:'center' });
+  text('Drag, tap. Everything is playable with a finger.', cx, 576, { font: F(11.5), color: P.faint, align:'center' });
+  soundToggle();
+  if (clicked('solo'))  { Audio_.unlock(); Audio_.play('ui'); newSession('solo', 1); }
+  if (clicked('squad')) { Audio_.unlock(); Audio_.play('ui'); G.screen = 'squadsize'; }
+}
+
+function screenSquadSize(){
+  header();
+  text('HOW MANY AT THE TABLE?', SW/2, 190, { font: F(28, false, '700'), color: P.ink, align:'center', track: 3 });
+  text('One device, passed from chair to chair. Empty chairs are filled by simulated recruits —',
+    SW/2, 224, { font: F(13), color: P.dim, align:'center' });
+  text('they still bleed, and they still depend on you.', SW/2, 244, { font: F(13), color: P.dim, align:'center' });
+  for (let i=2;i<=4;i++){
+    const x = 260 + (i-2)*160;
+    btn('n'+i, x, 300, 120, 120, String(i), { size: 34, track: 0 });
+    text(i + ' HUMAN' + (i>1?'S':''), x + 60, 442, { font: F(10, true), color: P.faint, align:'center', track: 1.8 });
+  }
+  btn('back', 40, 560, 130, 44, '← BACK');
+  soundToggle();
+  for (let i=2;i<=4;i++) if (clicked('n'+i)) { Audio_.play('ui'); newSession('squad', i); }
+  if (clicked('back')) { Audio_.play('ui'); G.screen = 'title'; }
+}
+
+function screenBrief(){
+  header();
+  text('THE RING', SW/2, 116, { font: F(22, false, '700'), color: P.ink, align:'center', track: 4 });
+  text('You feed the chair the arrow points at. Someone else feeds you.',
+    SW/2, 142, { font: F(13), color: P.dim, align:'center' });
+  ringDiagram(SW/2, 350, 158, {});
+  const me = G.members[0], keeper = G.members[patron(0)], fed = G.members[donee(0)];
+  text('You keep ' + fed.name + ' alive.   ' + keeper.name + ' keeps you alive.',
+    SW/2, 552, { font: F(14, false, '600'), color: P.accent, align:'center' });
+  btn('go', SW/2 - 110, 574, 220, 48, 'BEGIN THE TEST', { primary: true });
+  soundToggle();
+  if (clicked('go')) { Audio_.play('ui'); startRound(); }
+}
+
+function screenHandoff(){
+  header(); teamStrip();
+  const m = G.members[G.active];
+  panel(PLAY.x, PLAY.y, PLAY.w, PLAY.h, P.panel, P.line, 4);
+  text('PASS THE DEVICE', SW/2, PLAY.y + 130, { font: F(13, true), color: P.dim, align:'center', track: 3.5 });
+  text(m.name, SW/2, PLAY.y + 186, { font: F(40, false, '800'), color: P.accent, align:'center', track: 3 });
+  text('You are playing for ' + G.members[donee(G.active)].name + '.',
+    SW/2, PLAY.y + 232, { font: F(15), color: P.ink, align:'center' });
+  text('Nothing you solve will land on your own bar.', SW/2, PLAY.y + 256, { font: F(13), color: P.dim, align:'center' });
+  text('Everyone is losing health while this screen is up.', SW/2, PLAY.y + 300, { font: F(12), color: P.faint, align:'center' });
+  btn('ready', SW/2 - 100, PLAY.y + 330, 200, 48, 'READY', { primary: true });
+  soundToggle();
+  if (clicked('ready')) { Audio_.play('ui'); G.screen = 'play'; }
+  // the clock still runs during a handoff, at half rate
+  for (const m2 of G.members) if (m2.alive) m2.hp = clamp(m2.hp - G.drainRate * 0.5 * G.dt, 0, 100);
+}
+
+function screenPlay(){
+  header(); teamStrip();
+
+  // prompt line
+  const fed = G.members[donee(G.active)];
+  text('FOR ' + fed.name, SW/2, 174, { font: F(10, true), color: P.faint, align:'center', track: 2.6 });
+  text(G.prompt || (G.taskDef ? G.taskDef.blurb : ''), SW/2, 192,
+    { font: F(15, false, '600'), color: P.ink, align:'center' });
+
+  // play area
+  panel(PLAY.x - 1, PLAY.y - 1, PLAY.w + 2, PLAY.h + 2, null, P.line, 4);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(PLAY.x, PLAY.y, PLAY.w, PLAY.h); ctx.clip();
+  ctx.translate(PLAY.x, PLAY.y);
+  ctx.fillStyle = P.panel; ctx.fillRect(0, 0, PLAY.w, PLAY.h);
+  if (G.task){ try { G.task.draw(ctx); } catch(e){} }
+  ctx.restore();
+
+  // resolution wash
+  if (G.taskOver){
+    const a = clamp(1 - G.taskOverT/0.85, 0, 1);
+    ctx.globalAlpha = 0.14 * a;
+    ctx.fillStyle = G.taskOver === 'solved' ? P.good : P.bad;
+    ctx.fillRect(PLAY.x, PLAY.y, PLAY.w, PLAY.h);
+    ctx.globalAlpha = 1;
+    const label = G.taskOver === 'solved' ? 'SOLVED · ' + fed.name + ' CREDITED' : 'FAILED · ' + fed.name + ' DEBITED';
+    const tw = 30 + label.length * 8.4;
+    panel(SW/2 - tw/2, PLAY.y + PLAY.h/2 - 24, tw, 48, '#0b0e11ee', G.taskOver === 'solved' ? P.good : P.bad, 3);
+    text(label, SW/2, PLAY.y + PLAY.h/2 + 6, { font: F(14, true, '700'),
+      color: G.taskOver === 'solved' ? P.good : P.bad, align:'center', track: 1.6 });
+  }
+
+  // clock
+  const f = clamp(1 - G.taskTime / G.taskLimit, 0, 1);
+  panel(PLAY.x, 622, PLAY.w, 8, '#0c1014', P.line, 2);
+  roundRect(PLAY.x+1, 623, Math.max(0, (PLAY.w-2)*f), 6, 1);
+  ctx.fillStyle = f > 0.4 ? P.blue : f > 0.18 ? P.accent : P.bad; ctx.fill();
+  text('BLEED ' + G.drainRate.toFixed(2) + '/s', PLAY.x - 12, 630, { font: F(9, true), color: P.faint, align:'right', track: 1.2 });
+  text(Math.max(0, G.taskLimit - G.taskTime).toFixed(1) + 's', PLAY.x + PLAY.w + 12, 630, { font: F(9, true), color: P.faint, track: 1.2 });
+  soundToggle();
+}
+
+function screenDebrief(){
+  header(); teamStrip();
+  G.debriefT += G.dt;
+  const pulse = clamp((G.debriefT - 0.25) / 1.1, 0, 1);
+  ringDiagram(330, 380, 138, { pulse: G.debriefT < 1.5 ? pulse : -1 });
+
+  panel(560, 186, 384, 366, P.panel, P.line, 4);
+  text('TRANSFER LOG', 580, 212, { font: F(10, true), color: P.dim, track: 2.6 });
+  let ly = 240;
+  for (const e of G.roundLog){
+    const from = G.members[e.from], to = G.members[e.to];
+    const col = e.amount > 0 ? P.good : P.bad;
+    text(from.name, 580, ly, { font: F(12, false, '600'), color: P.ink });
+    text('▸', 700, ly, { font: F(12, true), color: P.faint });
+    text(to.name, 720, ly, { font: F(12, false, '600'), color: P.ink });
+    text((e.amount>0?'+':'') + e.amount, 924, ly, { font: F(12, true, '700'), color: col, align:'right' });
+    ly += 22;
+  }
+  ly += 10;
+  ctx.strokeStyle = P.line; ctx.beginPath(); ctx.moveTo(580, ly-6); ctx.lineTo(924, ly-6); ctx.stroke();
+  ly += 14;
+  for (const m of G.members){
+    if (!m.msg || m.msgT <= 0) continue;
+    text(m.name, 580, ly, { font: F(10, true), color: P.accent, track: 1.4 });
+    ly += 16;
+    ly += wrap('"' + m.msg + '"', 580, ly, 344, 16, { font: F(12), color: P.dim }) * 16 + 10;
+    m.msgT -= G.dt;
+  }
+  const weakest = G.members.reduce((a,b) => a.hp <= b.hp ? a : b);
+  text('WEAKEST CHAIR', 580, 512, { font: F(10, true), color: P.dim, track: 2.2 });
+  text(weakest.name + ' · ' + Math.ceil(weakest.hp) + '%', 580, 534,
+    { font: F(15, false, '700'), color: weakest.hp > 40 ? P.ink : P.bad });
+
+  btn('next', 560, 572, 384, 48, 'ROUND ' + pad2(G.round+1) + ' →', { primary: true });
+  if (clicked('next')) { Audio_.play('ui'); startRound(); }
+  soundToggle();
+}
+
+function screenOver(){
+  header();
+  const dead = G.members[G.deadSlot < 0 ? 0 : G.deadSlot];
+  const keeper = G.members[patron(dead.slot)];
+  ctx.fillStyle = '#12080a'; ctx.fillRect(0, 70, SW, SH-70);
+
+  text('TEST TERMINATED', SW/2, 140, { font: F(38, false, '800'), color: P.bad, align:'center', track: 5 });
+  text(dead.name + ' REACHED ZERO', SW/2, 174, { font: F(13, true), color: P.ink, align:'center', track: 3 });
+
+  panel(180, 206, 600, 92, '#1a0e11', P.bad, 4);
+  wrap('Nobody scored a single point for themselves. ' + dead.name +
+       ' went down on points ' + keeper.name + ' never delivered, and all four of you '
+       + 'stopped at the same moment.', 204, 238, 552, 21, { font: F(15), color: P.ink, align:'left' });
+
+  const stats = [
+    ['ROUNDS SURVIVED', pad2(G.round)],
+    ['HEALTH TRANSFERRED', String(G.transferred)],
+    ['YOUR SOLVES', String(G.members[0].solves)],
+    ['YOUR DROPS', String(G.members[0].failures)],
+    ['GIVEN BY YOU', String(G.members[0].given)],
+    ['GIVEN TO YOU', String(G.members[0].received)]
+  ];
+  for (let i=0;i<stats.length;i++){
+    const col = i % 3, row = (i/3)|0;
+    const x = 180 + col*200, y = 340 + row*74;
+    panel(x, y, 190, 62, P.panel, P.line, 4);
+    text(stats[i][0], x+14, y+22, { font: F(9, true), color: P.dim, track: 1.6 });
+    text(stats[i][1], x+14, y+48, { font: F(20, true, '700'), color: P.accent });
+  }
+
+  text(G.round >= G.best ? 'NEW BEST — ROUND ' + pad2(G.best) : 'BEST — ROUND ' + pad2(G.best),
+    SW/2, 516, { font: F(11, true), color: G.round >= G.best ? P.good : P.faint, align:'center', track: 2.4 });
+
+  btn('again', SW/2 - 230, 542, 220, 50, 'SIT IT AGAIN', { primary: true });
+  btn('menu',  SW/2 +  10, 542, 220, 50, 'MAIN MENU');
+  soundToggle();
+  if (clicked('again')) { Audio_.play('ui'); newSession(G.mode, G.humans); }
+  if (clicked('menu'))  { Audio_.play('ui'); G.screen = 'title'; }
+}
+
+/* ---- main loop ---------------------------------------------------------- */
+let lastT = 0;
+function frame(t){
+  const dt = lastT ? Math.min(0.05, (t - lastT)/1000) : 1/60;
+  lastT = t; G.t += dt; G.dt = dt;
+
+  if (G.screen === 'play') tickPlay(dt);
+  if (G.shake > 0) G.shake = Math.max(0, G.shake - dt*1.6);
+
+  buttons = [];
+  ctx.save();
+  if (G.shake > 0){
+    const s = G.shake * 9;
+    ctx.translate((Math.random()-0.5)*s, (Math.random()-0.5)*s);
+  }
+  ctx.fillStyle = P.bg; ctx.fillRect(-20, -20, SW+40, SH+40);
+
+  switch (G.screen){
+    case 'title':     screenTitle(); break;
+    case 'squadsize': screenSquadSize(); break;
+    case 'brief':     screenBrief(); break;
+    case 'handoff':   screenHandoff(); break;
+    case 'play':      screenPlay(); break;
+    case 'debrief':   screenDebrief(); break;
+    case 'over':      screenOver(); break;
+  }
+  ctx.restore();
+  pendingClick = null;
+  requestAnimationFrame(frame);
+}
+
+/* ---- pointer wiring ----------------------------------------------------- */
+function inPlay(p){ return G.screen === 'play' && !G.taskOver &&
+  p.x >= PLAY.x && p.x <= PLAY.x + PLAY.w && p.y >= PLAY.y && p.y <= PLAY.y + PLAY.h; }
+
+cv.addEventListener('pointerdown', ev => {
+  ev.preventDefault(); Audio_.unlock();
+  const p = toStage(ev); Input.x = p.x; Input.y = p.y; Input.down = true;
+  try { cv.setPointerCapture(ev.pointerId); } catch(e){}
+  if (inPlay(p)){ pointerInPlay = true;
+    if (G.task) try { G.task.pointer('down', p.x - PLAY.x, p.y - PLAY.y); } catch(e){} }
+}, { passive:false });
+
+cv.addEventListener('pointermove', ev => {
+  const p = toStage(ev); Input.x = p.x; Input.y = p.y;
+  if (pointerInPlay && G.task) try { G.task.pointer('move', p.x - PLAY.x, p.y - PLAY.y); } catch(e){}
+}, { passive:false });
+
+function pointerUp(ev){
+  const p = toStage(ev); Input.x = p.x; Input.y = p.y; Input.down = false;
+  if (pointerInPlay){
+    if (G.task) try { G.task.pointer('up', p.x - PLAY.x, p.y - PLAY.y); } catch(e){}
+    pointerInPlay = false;
+  }
+  pendingClick = { x: p.x, y: p.y };
+}
+cv.addEventListener('pointerup', ev => { ev.preventDefault(); pointerUp(ev); }, { passive:false });
+cv.addEventListener('pointercancel', ev => { pointerUp(ev); }, { passive:false });
+
+window.addEventListener('keydown', ev => {
+  Input.keys[ev.code] = true;
+  if (ev.code === 'Space' || ev.code === 'Enter'){
+    if (G.screen === 'brief'){ ev.preventDefault(); startRound(); return; }
+    if (G.screen === 'debrief'){ ev.preventDefault(); startRound(); return; }
+    if (G.screen === 'handoff'){ ev.preventDefault(); G.screen = 'play'; return; }
+  }
+  if (ev.code === 'KeyM'){ Audio_.toggle(); }
+  if (G.screen === 'play' && G.task && G.task.key){ try { G.task.key('down', ev.code); } catch(e){} }
+  if (['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].indexOf(ev.code) >= 0) ev.preventDefault();
+});
+window.addEventListener('keyup', ev => {
+  Input.keys[ev.code] = false;
+  if (G.screen === 'play' && G.task && G.task.key){ try { G.task.key('up', ev.code); } catch(e){} }
+});
+
+/* ---- headless / test surface ------------------------------------------- */
+window.__TEAMTEST = {
+  G, MINIGAMES, P,
+  screen(){ return G.screen; },
+  start(mode, humans){ newSession(mode || 'solo', humans || 1); },
+  begin(){ startRound(); },
+  hp(){ return G.members.map(m => Math.round(m.hp)); },
+  force(outcome){ if (G.screen === 'play' && !G.taskOver){ G.taskOver = outcome; G.taskOverT = 0; } },
+  click(x, y){ pendingClick = { x, y }; Input.x = x; Input.y = y; },
+  buttons(){ return buttons.map(b => ({ id: b.id, x: b.x + b.w/2, y: b.y + b.h/2 })); }
+};
+
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

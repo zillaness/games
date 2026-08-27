@@ -3,7 +3,28 @@
 Single-file browser games — each one is a self-contained HTML file with no
 build step and no server. Download, double-click, play.
 
-## Naval Commander (this branch)
+## TEAMTEST (this branch)
+
+A recreation of the Swedish Armed Forces (Försvarsmakten) **Team Test**, the
+2011 recruitment piece where four strangers sat the same cognitive battery and
+found that none of the points they earned were their own. Every task you solve
+credits the chair beside you; every one you drop debits them; everybody bleeds
+while the clock runs; and when any single one of you hits zero, the test is over
+for all four.
+
+Six tasks across the four faculties the original named — memory, spatial
+reasoning, concentration, multitasking — plus a **squad mode** that passes one
+device around a real table, which is as close as a serverless file gets to the
+original's live matchmaking. `teamtest_prd_v1.0.md` is the design document;
+`build/` holds the module contract and the verification harness
+(`./build/verify.sh`).
+
+| | |
+| --- | --- |
+| ![Title — the rules of the ring](docs/screenshots/teamtest_title_v1.0.png) | ![MIRROR at round 9 — the paired discs converged on the axis, waiting for an opening](docs/screenshots/teamtest_mirror_v1.0.png) |
+| ![Debrief — who fed whom, and what it cost](docs/screenshots/teamtest_debrief_v1.0.png) | ![Test terminated — one chair reached zero, so all four stopped](docs/screenshots/teamtest_terminated_v1.0.png) |
+
+## Naval Commander
 
 Age-of-sail combat and trading at **v3.0** (~166 KB): wind-aware sailing,
 broadside gunnery with powder charges and shot types (ball / chain / grape),
@@ -38,4 +59,4 @@ Touch controls (joystick + fire) ship in the same file.
 | `claude/2d-flock-prd-058wh6` | 2D flock |
 | `claude/aircraft-carrier-game-prd-i92tja` | Aircraft carrier game |
 
-Screenshots captured 2026-07-31 by driving the games headless in Chromium.
+Screenshots captured by driving the games headless in Chromium.

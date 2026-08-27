@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0f1216">
+<title>TEAMTEST — Swedish Armed Forces Team Test</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%;background:#0b0e11;overflow:hidden;
+    -webkit-tap-highlight-color:transparent;touch-action:none;overscroll-behavior:none}
+  body{display:flex;align-items:center;justify-content:center;
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+  canvas{display:block;touch-action:none;image-rendering:auto}
+  #stage{background:#0f1216}
+  /* The instrument panel is 3:2. On a phone held upright it would shrink to a
+     stamp, so ask for landscape instead of rendering something unplayable. */
+  #rotate{position:fixed;inset:0;display:none;flex-direction:column;gap:14px;
+    align-items:center;justify-content:center;background:#0b0e11;color:#8b98a5;
+    font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:2px;
+    text-align:center;padding:24px;z-index:10}
+  #rotate b{color:#ffcc00;font-size:15px;letter-spacing:3px}
+  #rotate svg{opacity:.7}
+  @media (orientation:portrait) and (max-width:820px){
+    #rotate{display:flex} #stage{display:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="stage" width="960" height="640"></canvas>
+<div id="rotate">
+  <svg width="54" height="54" viewBox="0 0 54 54" fill="none" stroke="#ffcc00" stroke-width="2">
+    <rect x="6" y="16" width="42" height="26" rx="3"/><path d="M17 10l5-5 5 5"/>
+  </svg>
+  <b>TURN THE DEVICE SIDEWAYS</b>
+  <div>THE TEAM TEST NEEDS A LANDSCAPE PANEL</div>
+</div>
+<script>
+"use strict";
+/* ============================================================================
+   TEAMTEST
+   A recreation of the Swedish Armed Forces (Försvarsmakten) "Team Test" —
+   the 2011 recruitment piece in which four strangers sat a battery of
+   cognitive tasks and discovered that none of the points they earned were
+   their own. Every point you win is credited to the teammate beside you.
+   Your own life is in somebody else's hands. When one of you runs out, all
+   four of you are finished.
+
+   Single file, no build step, no server. Canvas only.
+   ========================================================================= */
+
+/* ---- palette ------------------------------------------------------------ */
+const P = {
+  bg:'#0f1216', panel:'#161b21', panel2:'#1d242c', line:'#2a333d',
+  ink:'#e8edf2', dim:'#8b98a5', faint:'#5a6672',
+  accent:'#ffcc00', blue:'#4a90d9', good:'#4ade80', bad:'#ef4444',
+  swatch:['#ffcc00','#4a90d9','#4ade80','#ef4444','#c084fc','#fb923c']
+};
+
+/* ---- the minigame registry ---------------------------------------------- */
+const MINIGAMES = [];
+/*__MINIGAMES__*/
+
+/* ---- small utilities ---------------------------------------------------- */
+const clamp = (v,a,b) => v < a ? a : v > b ? b : v;
+const lerp  = (a,b,t) => a + (b-a)*t;
+const ease  = t => t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+
+function mulberry(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a>>>15, 1 | a);
+    t = t + Math.imul(t ^ t>>>7, 61 | t) ^ t;
+    return ((t ^ t>>>14) >>> 0) / 4294967296;
+  };
+}
+let SEED = (Date.now() ^ 0x5f3759df) >>> 0;
+let rnd = mulberry(SEED);
+
+function pad2(n){ return (n<10?'0':'') + n; }
+
+/* ---- audio -------------------------------------------------------------- */
+const Audio_ = (function(){
+  let ac = null, on = true;
+  function ctx(){
+    if (!ac) { try { ac = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){ ac = false; } }
+    if (ac && ac.state === 'suspended') ac.resume().catch(()=>{});
+    return ac || null;
+  }
+  function tone(f, dur, type, gain){
+    const a = ctx(); if (!a || !on) return;
+    try {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = type || 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, a.currentTime);
+      g.gain.linearRampToValueAtTime(gain === undefined ? 0.06 : gain, a.currentTime + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
+      o.connect(g); g.connect(a.destination);
+      o.start(); o.stop(a.currentTime + dur + 0.02);
+    } catch(e){}
+  }
+  return {
+    get on(){ return on; },
+    toggle(){ on = !on; if (on) tone(660,0.08,'square',0.05); return on; },
+    unlock(){ ctx(); },
+    play(kind){
+      switch(kind){
+        case 'tick':  tone(1100, 0.04, 'square', 0.028); break;
+        case 'blip':  tone(760,  0.06, 'triangle', 0.04); break;
+        case 'good':  tone(660,  0.10, 'sine', 0.06); setTimeout(()=>tone(990,0.14,'sine',0.05), 70); break;
+        case 'bad':   tone(180,  0.24, 'sawtooth', 0.05); break;
+        case 'ui':    tone(520,  0.05, 'square', 0.035); break;
+        case 'alarm': tone(240,  0.5,  'sawtooth', 0.05); setTimeout(()=>tone(200,0.5,'sawtooth',0.05), 260); break;
+        case 'down':  tone(150,  0.9,  'sawtooth', 0.07); break;
+      }
+    }
+  };
+})();
+
+/* ---- stage / scaling ---------------------------------------------------- */
+const SW = 960, SH = 640;
+const cv = document.getElementById('stage');
+const ctx = cv.getContext('2d');
+let scale = 1, offX = 0, offY = 0, dpr = 1;
+
+function resize(){
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const vw = window.innerWidth, vh = window.innerHeight;
+  scale = Math.min(vw / SW, vh / SH);
+  const w = Math.round(SW * scale), h = Math.round(SH * scale);
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const r = cv.getBoundingClientRect();
+  offX = r.left; offY = r.top;
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+  ctx.textBaseline = 'alphabetic';
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+
+/* ---- text helpers ------------------------------------------------------- */
+function F(px, mono, weight){
+  return (weight ? weight + ' ' : '') + px + 'px ' +
+    (mono ? 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' : 'system-ui,-apple-system,"Segoe UI",sans-serif');
+}
+function text(s, x, y, opt){
+  opt = opt || {};
+  ctx.font = opt.font || F(14);
+  ctx.fillStyle = opt.color || P.ink;
+  ctx.textAlign = opt.align || 'left';
+  if (opt.track) {
+    // letter-spaced small caps, drawn glyph by glyph
+    const str = String(s), tr = opt.track;
+    let total = 0;
+    for (let i=0;i<str.length;i++) total += ctx.measureText(str[i]).width + tr;
+    total -= tr;
+    let cx = opt.align === 'center' ? x - total/2 : opt.align === 'right' ? x - total : x;
+    ctx.textAlign = 'left';
+    for (let i=0;i<str.length;i++){ ctx.fillText(str[i], cx, y); cx += ctx.measureText(str[i]).width + tr; }
+    ctx.textAlign = 'left';
+    return total;
+  }
+  ctx.fillText(s, x, y);
+  const w = ctx.measureText(s).width;
+  ctx.textAlign = 'left';
+  return w;
+}
+function wrap(s, x, y, maxW, lh, opt){
+  opt = opt || {};
+  ctx.font = opt.font || F(14);
+  const words = String(s).split(' ');
+  let line = '', ly = y, n = 0;
+  for (let i=0;i<words.length;i++){
+    const t = line ? line + ' ' + words[i] : words[i];
+    if (ctx.measureText(t).width > maxW && line) { text(line, x, ly, opt); line = words[i]; ly += lh; n++; }
+    else line = t;
+  }
+  if (line) { text(line, x, ly, opt); n++; }
+  return n;
+}
+function roundRect(x, y, w, h, r){
+  r = Math.min(r, w/2, h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w, y,   x+w, y+h, r);
+  ctx.arcTo(x+w, y+h, x,   y+h, r);
+  ctx.arcTo(x,   y+h, x,   y,   r);
+  ctx.arcTo(x,   y,   x+w, y,   r);
+  ctx.closePath();
+}
+function panel(x, y, w, h, fill, stroke, r){
+  roundRect(x, y, w, h, r === undefined ? 4 : r);
+  if (fill !== null) { ctx.fillStyle = fill || P.panel; ctx.fill(); }
+  if (stroke !== null) { ctx.strokeStyle = stroke || P.line; ctx.lineWidth = 1; ctx.stroke(); }
+}
+
+/* ---- input -------------------------------------------------------------- */
+const Input = { x:0, y:0, down:false, keys:Object.create(null) };
+let buttons = [];                       // rebuilt every frame by the draw code
+let pendingClick = null;                // {x,y} consumed by the frame's hit test
+let pointerInPlay = false;
+
+function toStage(ev){
+  const r = cv.getBoundingClientRect();
+  return {
+    x: (ev.clientX - r.left) * SW / r.width,
+    y: (ev.clientY - r.top)  * SH / r.height
+  };
+}
+function btn(id, x, y, w, h, label, opt){
+  opt = opt || {};
+  buttons.push({ id, x, y, w, h });
+  const hot = Input.x >= x && Input.x <= x+w && Input.y >= y && Input.y <= y+h;
+  const prim = !!opt.primary, dis = !!opt.disabled;
+  const bg = dis ? P.panel : prim ? (hot ? '#ffd633' : P.accent) : (hot ? P.panel2 : P.panel);
+  const fg = dis ? P.faint : prim ? '#12161a' : (hot ? P.ink : P.dim);
+  const bd = dis ? P.line : prim ? P.accent : (hot ? P.dim : P.line);
+  panel(x, y, w, h, bg, bd, 3);
+  text(label, x + w/2, y + h/2 + 5, { font: F(opt.size || 14, true, '600'), color: fg, align:'center', track: opt.track === undefined ? 1.4 : opt.track });
+  return hot;
+}
+function clicked(id){
+  if (!pendingClick) return false;
+  for (let i=0;i<buttons.length;i++){
+    const b = buttons[i];
+    if (b.id === id && pendingClick.x >= b.x && pendingClick.x <= b.x+b.w &&
+        pendingClick.y >= b.y && pendingClick.y <= b.y+b.h) return true;
+  }
+  return false;
+}
+
+/* ---- layout constants --------------------------------------------------- */
+const PLAY = { x: 160, y: 196, w: 640, h: 420 };
+
+/* ---- roster ------------------------------------------------------------- */
+const SURNAMES = ['BJÖRK','LINDQVIST','HALLIN','SANDELL','EKLUND','NORÉN','VIKANDER','ÅBERG','MELIN','HOLMGREN','FORSELL','RYDÉN'];
+const FACULTY_LABEL = { memory:'MEMORY', spatial:'SPATIAL', focus:'CONCENTRATION', multitask:'MULTITASKING' };
+
+function makeMember(slot, name, isHuman){
+  return {
+    slot, name, isHuman,
+    hp: 100,
+    alive: true,
+    // AI only: baseline competence and per-faculty aptitude
+    comp: 0.62 + rnd()*0.22,
+    apt: { memory: 0.82+rnd()*0.36, spatial: 0.82+rnd()*0.36,
+           focus: 0.82+rnd()*0.36, multitask: 0.82+rnd()*0.36 },
+    lastOutcome: null,      // 'solved' | 'failed' | null
+    lastDelta: 0,           // hp the member received this round
+    given: 0, received: 0, solves: 0, failures: 0,
+    msg: '', msgT: 0,
+    flash: 0, flashCol: P.good
+  };
+}
+
+/* the ring: everyone feeds the next slot round the table */
+const donee  = i => (i + 1) & 3;
+const patron = i => (i + 3) & 3;
+
+/* ---- game state --------------------------------------------------------- */
+const G = {
+  screen: 'title',
+  mode: 'solo',            // 'solo' | 'squad'
+  humans: 1,
+  members: [],
+  round: 0,
+  turn: 0,                 // index into humanOrder within the round
+  humanOrder: [],
+  active: -1,              // member slot currently at the controls
+  task: null,              // live minigame instance
+  taskDef: null,
+  taskApi: null,
+  taskTime: 0,
+  taskLimit: 0,
+  taskOver: null,          // 'solved' | 'failed'
+  taskOverT: 0,
+  prompt: '',
+  roundLog: [],            // [{slot, outcome, to, amount}]
+  deadSlot: -1,
+  t: 0,                    // global clock
+  shake: 0,
+  best: 0,
+  transferred: 0,
+  drainRate: 0,
+  banner: null,            // {text, color, t}
+  dt: 1/60,                // last frame delta, for the non-play screens
+  debriefT: 0,
+  usedIds: []
+};
+
+try { G.best = parseInt(localStorage.getItem('teamtest.best') || '0', 10) || 0; } catch(e){ G.best = 0; }
+
+function difficultyOf(round){ return clamp((round - 1) / 13, 0, 1); }
+// Escalates hard to round 16, then keeps creeping — without the tail a
+// flawless player could sit at a stable equilibrium forever.
+function drainFor(round){
+  return 1.05 + Math.min(round, 16) * 0.135 + Math.max(0, round - 16) * 0.06;
+}
+
+function newSession(mode, humans){
+  SEED = (Date.now() ^ (Math.random()*0xffffffff)) >>> 0;
+  rnd = mulberry(SEED);
+  G.mode = mode; G.humans = clamp(humans, 1, 4);
+  const pool = SURNAMES.slice();
+  for (let i = pool.length - 1; i > 0; i--){ const j = Math.floor(rnd()*(i+1)); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+  G.members = [];
+  for (let i=0;i<4;i++){
+    const human = i < G.humans;
+    G.members.push(makeMember(i, human ? (G.humans === 1 ? 'YOU' : 'PLAYER ' + (i+1)) : pool[i], human));
+  }
+  G.humanOrder = G.members.filter(m => m.isHuman).map(m => m.slot);
+  G.round = 0; G.transferred = 0; G.deadSlot = -1; G.roundLog = [];
+  G.usedIds = [];
+  G.screen = 'brief';
+  G.banner = null;
+}
+
+/* ---- round flow --------------------------------------------------------- */
+function pickTask(){
+  // avoid repeating the same module twice running; cycle the faculties
+  const recent = G.usedIds.slice(-2);
+  let pool = MINIGAMES.filter(m => recent.indexOf(m.id) < 0);
+  if (!pool.length) pool = MINIGAMES.slice();
+  return pool[Math.floor(rnd() * pool.length)];
+}
+
+function startRound(){
+  G.round++;
+  G.turn = 0;
+  G.roundLog = [];
+  for (const m of G.members){ m.lastOutcome = null; m.lastDelta = 0; }
+  G.drainRate = drainFor(G.round);
+  beginTurn();
+}
+
+function beginTurn(){
+  if (G.turn >= G.humanOrder.length){ resolveRound(); return; }
+  G.active = G.humanOrder[G.turn];
+  const def = pickTask();
+  G.usedIds.push(def.id);
+  const d = difficultyOf(G.round);
+  const limit = Math.round((15 - 6 * d) * 10) / 10;
+  const api = {
+    W: PLAY.w, H: PLAY.h, difficulty: d, timeLimit: limit, P,
+    rng: mulberry(((SEED ^ (G.round * 7919) ^ (G.active * 104729)) >>> 0) + G.turn),
+    beep(k){ Audio_.play(k === 'good' ? 'good' : k === 'bad' ? 'bad' : k === 'tick' ? 'tick' : 'blip'); },
+    prompt(t){ G.prompt = String(t == null ? '' : t); },
+    solve(){ if (!G.taskOver){ G.taskOver = 'solved'; G.taskOverT = 0; Audio_.play('good'); } },
+    fail(){  if (!G.taskOver){ G.taskOver = 'failed'; G.taskOverT = 0; Audio_.play('bad'); G.shake = 0.35; } }
+  };
+  G.prompt = '';
+  G.taskDef = def; G.taskApi = api;
+  G.taskTime = 0; G.taskLimit = limit; G.taskOver = null; G.taskOverT = 0;
+  try { G.task = def.create(api); }
+  catch(e){ G.task = null; G.taskOver = 'failed'; }
+  G.screen = (G.mode === 'squad') ? 'handoff' : 'play';
+  if (G.screen === 'play') Audio_.play('blip');
+}
+
+/* transfer credit: outcome of member `from` lands on their donee */
+function applyOutcome(slot, outcome){
+  const to = donee(slot);
+  const m = G.members[slot], t = G.members[to];
+  const d = difficultyOf(G.round);
+  const gain = Math.round(17 + 5 * d);
+  const loss = Math.round(11 + 6 * d);
+  const amount = outcome === 'solved' ? gain : -loss;
+  m.lastOutcome = outcome;
+  if (outcome === 'solved'){ m.solves++; m.given += gain; G.transferred += gain; }
+  else m.failures++;
+  t.hp = clamp(t.hp + amount, 0, 100);
+  t.lastDelta += amount;
+  if (amount > 0) t.received += amount;
+  t.flash = 0.6; t.flashCol = amount > 0 ? P.good : P.bad;
+  G.roundLog.push({ from: slot, to, outcome, amount });
+}
+
+/* simulate the three (or fewer) members who are not at the controls */
+function simulateAI(){
+  const d = difficultyOf(G.round);
+  for (const m of G.members){
+    if (m.isHuman || !m.alive) continue;
+    const def = pickTask();
+    const fac = def.faculty;
+    // A struggling teammate performs worse. This is what carries your own
+    // competence around the ring: feed your neighbour well and they feed the
+    // next chair well, and three hops later it comes back to you.
+    const fatigue = 0.38 + 0.62 * Math.pow(Math.max(0, m.hp) / 100, 0.85);
+    let p = m.comp * (m.apt[fac] || 1) * fatigue * (1 - 0.42 * d);
+    p = clamp(p, 0.06, 0.965);
+    applyOutcome(m.slot, rnd() < p ? 'solved' : 'failed');
+  }
+}
+
+const CHATTER = {
+  low:   ['I am not going to last another round.', 'Somebody carry me, I am almost out.',
+          'I can feel it going. Keep the points coming.', 'Running on nothing here.'],
+  saved: ['Got it. Thank you.', 'That landed. I am back on my feet.', 'Felt that one. Keep going.',
+          'Appreciate it. Still standing.'],
+  hurt:  ['That one hurt.', 'I needed that point and it did not come.', 'We cannot afford that.',
+          'Losing ground.'],
+  good:  ['Clean. Passing it on.', 'That is yours, not mine.', 'Solved. It goes to the next chair.',
+          'Locked in.'],
+  crit:  ['We are one bad round from finished.', 'Watch the weakest chair, not your own.',
+          'Nobody is coming to save the four of us but the four of us.']
+};
+function chatter(m, key){
+  const list = CHATTER[key]; if (!list) return;
+  m.msg = list[Math.floor(rnd()*list.length)];
+  m.msgT = 3.4;
+}
+
+function resolveRound(){
+  simulateAI();
+  // pick the most dramatic line available
+  for (const m of G.members){
+    if (m.isHuman) continue;
+    if (m.hp <= 22) chatter(m, 'low');
+    else if (m.lastDelta > 0 && m.hp < 55) chatter(m, 'saved');
+    else if (m.lastDelta < 0) chatter(m, 'hurt');
+    else if (m.lastOutcome === 'solved' && rnd() < 0.35) chatter(m, 'good');
+  }
+  const min = Math.min.apply(null, G.members.map(m => m.hp));
+  if (min <= 0){
+    G.deadSlot = G.members.findIndex(m => m.hp <= 0);
+    G.members[G.deadSlot].alive = false;
+    Audio_.play('down');
+    G.shake = 0.9;
+    G.screen = 'over';
+    if (G.round > G.best){ G.best = G.round; try { localStorage.setItem('teamtest.best', String(G.best)); } catch(e){} }
+    return;
+  }
+  if (min <= 25 && rnd() < 0.5){
+    const weak = G.members.filter(m => !m.isHuman && m.hp > 40);
+    if (weak.length) chatter(weak[Math.floor(rnd()*weak.length)], 'crit');
+  }
+  G.debriefT = 0;
+  G.screen = 'debrief';
+}
+
+function endTask(){
+  applyOutcome(G.active, G.taskOver === 'solved' ? 'solved' : 'failed');
+  if (G.task && G.task.destroy) { try { G.task.destroy(); } catch(e){} }
+  G.task = null;
+  G.turn++;
+  const min = Math.min.apply(null, G.members.map(m => m.hp));
+  if (min <= 0){
+    G.deadSlot = G.members.findIndex(m => m.hp <= 0);
+    G.members[G.deadSlot].alive = false;
+    Audio_.play('down'); G.shake = 0.9; G.screen = 'over';
+    if (G.round > G.best){ G.best = G.round; try { localStorage.setItem('teamtest.best', String(G.best)); } catch(e){} }
+    return;
+  }
+  beginTurn();
+}
+
+/* ---- per-frame simulation ----------------------------------------------- */
+function tickPlay(dt){
+  G.taskTime += dt;
+
+  // everybody bleeds while the clock runs — your speed is their oxygen
+  if (!G.taskOver){
+    for (const m of G.members){
+      if (!m.alive) continue;
+      m.hp = clamp(m.hp - G.drainRate * dt, 0, 100);
+    }
+    const min = Math.min.apply(null, G.members.map(m => m.hp));
+    if (min <= 0){
+      G.taskOver = 'failed'; G.taskOverT = 0;
+      G.deadSlot = G.members.findIndex(m => m.hp <= 0);
+      G.members[G.deadSlot].alive = false;
+      if (G.task && G.task.destroy) { try { G.task.destroy(); } catch(e){} }
+      G.task = null; Audio_.play('down'); G.shake = 0.9; G.screen = 'over';
+      if (G.round > G.best){ G.best = G.round; try { localStorage.setItem('teamtest.best', String(G.best)); } catch(e){} }
+      return;
+    }
+  }
+
+  if (G.task){
+    try { G.task.update(dt); } catch(e){ if (!G.taskOver){ G.taskOver = 'failed'; G.taskOverT = 0; } }
+  }
+  if (!G.taskOver && G.taskTime >= G.taskLimit){
+    G.taskOver = 'failed'; G.taskOverT = 0; Audio_.play('bad'); G.shake = 0.3;
+  }
+  if (G.taskOver){
+    G.taskOverT += dt;
+    if (G.taskOverT > 0.85) endTask();
+  }
+}
+
+/* ---- shared chrome ------------------------------------------------------ */
+function healthBar(x, y, w, h, hp, flash, flashCol){
+  panel(x, y, w, h, '#0c1014', P.line, 2);
+  const f = clamp(hp/100, 0, 1);
+  const col = hp > 55 ? P.good : hp > 28 ? P.accent : P.bad;
+  if (f > 0){
+    roundRect(x+1, y+1, Math.max(2, (w-2)*f), h-2, 1);
+    ctx.fillStyle = col; ctx.fill();
+  }
+  if (hp <= 28 && hp > 0){
+    ctx.globalAlpha = 0.28 + 0.28 * Math.sin(G.t * 9);
+    roundRect(x+1, y+1, Math.max(2,(w-2)*f), h-2, 1); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  if (flash > 0){
+    ctx.globalAlpha = clamp(flash, 0, 1) * 0.5;
+    panel(x-1, y-1, w+2, h+2, null, flashCol, 2);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function header(){
+  panel(0, 0, SW, 70, P.panel, null, 0);
+  ctx.strokeStyle = P.line; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, 69.5); ctx.lineTo(SW, 69.5); ctx.stroke();
+
+  // crown-and-bars mark, abstracted
+  ctx.strokeStyle = P.accent; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(22, 44); ctx.lineTo(30, 26); ctx.lineTo(38, 44);
+  ctx.moveTo(26, 50); ctx.lineTo(42, 50);
+  ctx.stroke();
+
+  text('FÖRSVARSMAKTEN', 56, 30, { font: F(10, true), color: P.dim, track: 3 });
+  text('TEAMTEST', 56, 52, { font: F(20, false, '700'), color: P.ink, track: 4.5 });
+
+  if (G.screen === 'play' || G.screen === 'debrief' || G.screen === 'handoff'){
+    const deb = G.screen === 'debrief';
+    const fac = G.taskDef ? FACULTY_LABEL[G.taskDef.faculty] : '—';
+    text('ROUND', SW-24, 28, { font: F(10, true), color: P.dim, align:'right', track: 2.4 });
+    text(pad2(G.round), SW-24, 54, { font: F(22, true, '700'), color: P.accent, align:'right' });
+    text(deb ? 'PHASE' : fac, SW-96, 28, { font: F(10, true), color: P.dim, align:'right', track: 2.4 });
+    text(deb ? 'DEBRIEF' : (G.taskDef ? G.taskDef.name : '—'),
+         SW-96, 54, { font: F(16, true, '600'), color: P.ink, align:'right' });
+    text('TRANSFERRED', SW-310, 28, { font: F(10, true), color: P.dim, align:'right', track: 2.4 });
+    text(String(G.transferred), SW-310, 54, { font: F(16, true, '600'), color: P.blue, align:'right' });
+  } else {
+    text('BEST', SW-24, 28, { font: F(10, true), color: P.dim, align:'right', track: 2.4 });
+    text(G.best ? 'ROUND ' + pad2(G.best) : 'NONE YET', SW-24, 52,
+      { font: F(G.best ? 16 : 12, true, '600'), color: G.best ? P.accent : P.faint, align:'right' });
+  }
+}
+
+function soundToggle(){
+  btn('mute', 14, SH - 40, 40, 28, Audio_.on ? '♪ ON' : '♪ ×', { size: 10, track: 0.6 });
+  if (clicked('mute')) { Audio_.unlock(); Audio_.toggle(); }
+}
+
+function teamStrip(){
+  const n = 4, gap = 8, w = (SW - 32 - gap*(n-1)) / n, y = 78, h = 82;
+  for (let i=0;i<n;i++){
+    const m = G.members[i], x = 16 + i*(w+gap);
+    const isActive = (G.screen === 'play' || G.screen === 'handoff') && G.active === i;
+    panel(x, y, w, h, isActive ? P.panel2 : P.panel, isActive ? P.accent : P.line, 4);
+    if (m.flash > 0){
+      ctx.globalAlpha = clamp(m.flash,0,1) * 0.16;
+      panel(x, y, w, h, m.flashCol, null, 4);
+      ctx.globalAlpha = 1;
+    }
+    text(pad2(i+1), x+12, y+22, { font: F(10, true), color: isActive ? P.accent : P.faint, track: 2 });
+    text(m.name, x+34, y+22, { font: F(13, false, '600'), color: m.alive ? P.ink : P.bad });
+    if (m.isHuman) text('●', x + w - 14, y + 22, { font: F(9, true), color: P.blue, align:'right' });
+
+    healthBar(x+12, y+32, w-24, 9, m.hp, m.flash, m.flashCol);
+    text(Math.ceil(m.hp) + '%', x+12, y+58, { font: F(11, true, '600'),
+      color: m.hp > 55 ? P.dim : m.hp > 28 ? P.accent : P.bad });
+
+    // who this member keeps alive
+    const to = G.members[donee(i)];
+    text('▸ ' + to.name, x + w - 12, y + 58, { font: F(10, true), color: P.faint, align:'right' });
+
+    if (m.lastDelta !== 0 && (G.screen === 'play' || G.screen === 'debrief')){
+      const d = m.lastDelta;
+      text((d>0?'+':'') + d, x + w - 12, y + 74, { font: F(11, true, '700'),
+        color: d>0?P.good:P.bad, align:'right' });
+    }
+    if (m.lastOutcome && G.screen === 'debrief'){
+      text(m.lastOutcome === 'solved' ? 'SOLVED' : 'FAILED', x+12, y+74,
+        { font: F(10, true), color: m.lastOutcome === 'solved' ? P.good : P.bad, track: 1.6 });
+    }
+    m.flash = Math.max(0, m.flash - G.dt * 1.2);
+  }
+}
+
+/* ---- the ring: four chairs, each feeding the next ----------------------- */
+function ringDiagram(cx, cy, r, opts){
+  opts = opts || {};
+  const pos = i => ({ x: cx + Math.sin(i * Math.PI/2) * r, y: cy + Math.cos(i * Math.PI/2) * r });
+  const pulse = opts.pulse === undefined ? -1 : opts.pulse;   // 0..1 travel along arcs
+
+  // arcs, drawn counter-clockwise from each chair to the next
+  for (let i=0;i<4;i++){
+    const entry = G.roundLog.find(e => e.from === i);
+    const outcome = entry ? entry.outcome : null;
+    const col = outcome === 'solved' ? P.good : outcome === 'failed' ? P.bad : P.line;
+    const a0 = i * Math.PI/2, a1 = (i+1) * Math.PI/2;
+    const pad = 0.30, R = r * 0.70;
+    ctx.strokeStyle = col; ctx.lineWidth = outcome ? 2 : 1;
+    ctx.globalAlpha = outcome ? 0.85 : 0.45;
+    ctx.beginPath();
+    const steps = 24;
+    for (let s=0;s<=steps;s++){
+      const a = lerp(a0 + pad, a1 - pad, s/steps);
+      const px = cx + Math.sin(a) * R, py = cy + Math.cos(a) * R;
+      s ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.stroke();
+    // arrowhead at the receiving end
+    const ah = a1 - pad, ax = cx + Math.sin(ah)*R, ay = cy + Math.cos(ah)*R;
+    const ah2 = ah - 0.07, bx = cx + Math.sin(ah2)*R, by = cy + Math.cos(ah2)*R;
+    const dx = ax-bx, dy = ay-by, dl = Math.hypot(dx,dy) || 1;
+    const ux = dx/dl, uy = dy/dl, nx = -uy, ny = ux;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(ax + ux*7, ay + uy*7);
+    ctx.lineTo(ax - ux*4 + nx*5, ay - uy*4 + ny*5);
+    ctx.lineTo(ax - ux*4 - nx*5, ay - uy*4 - ny*5);
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1;
+
+    if (outcome && pulse >= 0 && pulse <= 1){
+      const a = lerp(a0 + pad, a1 - pad, ease(pulse));
+      const px = cx + Math.sin(a)*R, py = cy + Math.cos(a)*R;
+      ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI*2);
+      ctx.fillStyle = col; ctx.fill();
+      ctx.globalAlpha = 0.3; ctx.beginPath(); ctx.arc(px, py, 12, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
+    }
+  }
+
+  // chairs
+  for (let i=0;i<4;i++){
+    const p = pos(i), m = G.members[i];
+    const dead = !m.alive || m.hp <= 0;
+    const rad = 40;
+    ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI*2);
+    ctx.fillStyle = dead ? '#241216' : P.panel2; ctx.fill();
+    ctx.strokeStyle = dead ? P.bad : (m.isHuman ? P.accent : P.line); ctx.lineWidth = dead ? 2 : 1.5; ctx.stroke();
+
+    // health as a ring arc
+    const f = clamp(m.hp/100, 0, 1);
+    if (f > 0){
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, rad - 6, -Math.PI/2, -Math.PI/2 + Math.PI*2*f);
+      ctx.strokeStyle = m.hp > 55 ? P.good : m.hp > 28 ? P.accent : P.bad;
+      ctx.lineWidth = 4; ctx.stroke();
+    }
+    text(dead ? '—' : String(Math.ceil(m.hp)), p.x, p.y + 6,
+      { font: F(19, true, '700'), color: dead ? P.bad : P.ink, align:'center' });
+    const ly = i === 2 ? p.y - rad - 16 : p.y + rad + 22;
+    text(m.name, p.x, ly, { font: F(12, false, '700'), color: dead ? P.bad : P.ink, align:'center' });
+    if (m.isHuman) text('YOUR CHAIR', p.x, ly + 15, { font: F(9, true), color: P.blue, align:'center', track: 1.6 });
+  }
+}
+
+/* ---- screens ------------------------------------------------------------ */
+function screenTitle(){
+  header();
+  const cx = SW/2;
+  text('THE TEAM TEST', cx, 150, { font: F(46, false, '800'), color: P.ink, align:'center', track: 6 });
+  text('EVERY POINT YOU WIN IS CREDITED TO SOMEBODY ELSE', cx, 182,
+    { font: F(12, true), color: P.accent, align:'center', track: 3 });
+
+  panel(150, 214, 660, 168, P.panel, P.line, 5);
+  const bullets = [
+    ['01', 'Four of you sit the same battery of cognitive tests — memory, spatial reasoning, concentration, multitasking.'],
+    ['02', 'You cannot score for yourself. Every task you solve credits the chair beside you. Every task you drop takes points off them.'],
+    ['03', 'Your own life sits in the hands of the person on your other side. All four of you bleed while the clock runs.'],
+    ['04', 'When any single one of you reaches zero, the test is over for all four.']
+  ];
+  let by = 246;
+  for (const [n, s] of bullets){
+    text(n, 176, by, { font: F(11, true, '700'), color: P.accent, track: 1.6 });
+    const lines = wrap(s, 208, by, 578, 17, { font: F(13.5), color: P.dim });
+    by += Math.max(2, lines) * 17 + 8;
+  }
+
+  btn('solo', 210, 416, 250, 54, 'SIT THE TEST · SOLO', { primary: true, size: 14 });
+  btn('squad', 500, 416, 250, 54, 'SQUAD · 2–4 PLAYERS', { size: 14 });
+  text('Solo seats you with three simulated recruits. Squad passes one device around a real table.',
+    cx, 496, { font: F(12), color: P.faint, align:'center' });
+
+  text('A recreation of the Swedish Armed Forces recruitment test, 2011.',
+    cx, 556, { font: F(11.5), color: P.faint, align:'center' });
+  text('Drag, tap. Everything is playable with a finger.', cx, 576, { font: F(11.5), color: P.faint, align:'center' });
+  soundToggle();
+  if (clicked('solo'))  { Audio_.unlock(); Audio_.play('ui'); newSession('solo', 1); }
+  if (clicked('squad')) { Audio_.unlock(); Audio_.play('ui'); G.screen = 'squadsize'; }
+}
+
+function screenSquadSize(){
+  header();
+  text('HOW MANY AT THE TABLE?', SW/2, 190, { font: F(28, false, '700'), color: P.ink, align:'center', track: 3 });
+  text('One device, passed from chair to chair. Empty chairs are filled by simulated recruits —',
+    SW/2, 224, { font: F(13), color: P.dim, align:'center' });
+  text('they still bleed, and they still depend on you.', SW/2, 244, { font: F(13), color: P.dim, align:'center' });
+  for (let i=2;i<=4;i++){
+    const x = 260 + (i-2)*160;
+    btn('n'+i, x, 300, 120, 120, String(i), { size: 34, track: 0 });
+    text(i + ' HUMAN' + (i>1?'S':''), x + 60, 442, { font: F(10, true), color: P.faint, align:'center', track: 1.8 });
+  }
+  btn('back', 40, 560, 130, 44, '← BACK');
+  soundToggle();
+  for (let i=2;i<=4;i++) if (clicked('n'+i)) { Audio_.play('ui'); newSession('squad', i); }
+  if (clicked('back')) { Audio_.play('ui'); G.screen = 'title'; }
+}
+
+function screenBrief(){
+  header();
+  text('THE RING', SW/2, 116, { font: F(22, false, '700'), color: P.ink, align:'center', track: 4 });
+  text('You feed the chair the arrow points at. Someone else feeds you.',
+    SW/2, 142, { font: F(13), color: P.dim, align:'center' });
+  ringDiagram(SW/2, 350, 158, {});
+  const me = G.members[0], keeper = G.members[patron(0)], fed = G.members[donee(0)];
+  text('You keep ' + fed.name + ' alive.   ' + keeper.name + ' keeps you alive.',
+    SW/2, 552, { font: F(14, false, '600'), color: P.accent, align:'center' });
+  btn('go', SW/2 - 110, 574, 220, 48, 'BEGIN THE TEST', { primary: true });
+  soundToggle();
+  if (clicked('go')) { Audio_.play('ui'); startRound(); }
+}
+
+function screenHandoff(){
+  header(); teamStrip();
+  const m = G.members[G.active];
+  panel(PLAY.x, PLAY.y, PLAY.w, PLAY.h, P.panel, P.line, 4);
+  text('PASS THE DEVICE', SW/2, PLAY.y + 130, { font: F(13, true), color: P.dim, align:'center', track: 3.5 });
+  text(m.name, SW/2, PLAY.y + 186, { font: F(40, false, '800'), color: P.accent, align:'center', track: 3 });
+  text('You are playing for ' + G.members[donee(G.active)].name + '.',
+    SW/2, PLAY.y + 232, { font: F(15), color: P.ink, align:'center' });
+  text('Nothing you solve will land on your own bar.', SW/2, PLAY.y + 256, { font: F(13), color: P.dim, align:'center' });
+  text('Everyone is losing health while this screen is up.', SW/2, PLAY.y + 300, { font: F(12), color: P.faint, align:'center' });
+  btn('ready', SW/2 - 100, PLAY.y + 330, 200, 48, 'READY', { primary: true });
+  soundToggle();
+  if (clicked('ready')) { Audio_.play('ui'); G.screen = 'play'; }
+  // the clock still runs during a handoff, at half rate
+  for (const m2 of G.members) if (m2.alive) m2.hp = clamp(m2.hp - G.drainRate * 0.5 * G.dt, 0, 100);
+}
+
+function screenPlay(){
+  header(); teamStrip();
+
+  // prompt line
+  const fed = G.members[donee(G.active)];
+  text('FOR ' + fed.name, SW/2, 174, { font: F(10, true), color: P.faint, align:'center', track: 2.6 });
+  text(G.prompt || (G.taskDef ? G.taskDef.blurb : ''), SW/2, 192,
+    { font: F(15, false, '600'), color: P.ink, align:'center' });
+
+  // play area
+  panel(PLAY.x - 1, PLAY.y - 1, PLAY.w + 2, PLAY.h + 2, null, P.line, 4);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(PLAY.x, PLAY.y, PLAY.w, PLAY.h); ctx.clip();
+  ctx.translate(PLAY.x, PLAY.y);
+  ctx.fillStyle = P.panel; ctx.fillRect(0, 0, PLAY.w, PLAY.h);
+  if (G.task){ try { G.task.draw(ctx); } catch(e){} }
+  ctx.restore();
+
+  // resolution wash
+  if (G.taskOver){
+    const a = clamp(1 - G.taskOverT/0.85, 0, 1);
+    ctx.globalAlpha = 0.14 * a;
+    ctx.fillStyle = G.taskOver === 'solved' ? P.good : P.bad;
+    ctx.fillRect(PLAY.x, PLAY.y, PLAY.w, PLAY.h);
+    ctx.globalAlpha = 1;
+    const label = G.taskOver === 'solved' ? 'SOLVED · ' + fed.name + ' CREDITED' : 'FAILED · ' + fed.name + ' DEBITED';
+    const tw = 30 + label.length * 8.4;
+    panel(SW/2 - tw/2, PLAY.y + PLAY.h/2 - 24, tw, 48, '#0b0e11ee', G.taskOver === 'solved' ? P.good : P.bad, 3);
+    text(label, SW/2, PLAY.y + PLAY.h/2 + 6, { font: F(14, true, '700'),
+      color: G.taskOver === 'solved' ? P.good : P.bad, align:'center', track: 1.6 });
+  }
+
+  // clock
+  const f = clamp(1 - G.taskTime / G.taskLimit, 0, 1);
+  panel(PLAY.x, 622, PLAY.w, 8, '#0c1014', P.line, 2);
+  roundRect(PLAY.x+1, 623, Math.max(0, (PLAY.w-2)*f), 6, 1);
+  ctx.fillStyle = f > 0.4 ? P.blue : f > 0.18 ? P.accent : P.bad; ctx.fill();
+  text('BLEED ' + G.drainRate.toFixed(2) + '/s', PLAY.x - 12, 630, { font: F(9, true), color: P.faint, align:'right', track: 1.2 });
+  text(Math.max(0, G.taskLimit - G.taskTime).toFixed(1) + 's', PLAY.x + PLAY.w + 12, 630, { font: F(9, true), color: P.faint, track: 1.2 });
+  soundToggle();
+}
+
+function screenDebrief(){
+  header(); teamStrip();
+  G.debriefT += G.dt;
+  const pulse = clamp((G.debriefT - 0.25) / 1.1, 0, 1);
+  ringDiagram(330, 380, 138, { pulse: G.debriefT < 1.5 ? pulse : -1 });
+
+  panel(560, 186, 384, 366, P.panel, P.line, 4);
+  text('TRANSFER LOG', 580, 212, { font: F(10, true), color: P.dim, track: 2.6 });
+  let ly = 240;
+  for (const e of G.roundLog){
+    const from = G.members[e.from], to = G.members[e.to];
+    const col = e.amount > 0 ? P.good : P.bad;
+    text(from.name, 580, ly, { font: F(12, false, '600'), color: P.ink });
+    text('▸', 700, ly, { font: F(12, true), color: P.faint });
+    text(to.name, 720, ly, { font: F(12, false, '600'), color: P.ink });
+    text((e.amount>0?'+':'') + e.amount, 924, ly, { font: F(12, true, '700'), color: col, align:'right' });
+    ly += 22;
+  }
+  ly += 10;
+  ctx.strokeStyle = P.line; ctx.beginPath(); ctx.moveTo(580, ly-6); ctx.lineTo(924, ly-6); ctx.stroke();
+  ly += 14;
+  for (const m of G.members){
+    if (!m.msg || m.msgT <= 0) continue;
+    text(m.name, 580, ly, { font: F(10, true), color: P.accent, track: 1.4 });
+    ly += 16;
+    ly += wrap('"' + m.msg + '"', 580, ly, 344, 16, { font: F(12), color: P.dim }) * 16 + 10;
+    m.msgT -= G.dt;
+  }
+  const weakest = G.members.reduce((a,b) => a.hp <= b.hp ? a : b);
+  text('WEAKEST CHAIR', 580, 512, { font: F(10, true), color: P.dim, track: 2.2 });
+  text(weakest.name + ' · ' + Math.ceil(weakest.hp) + '%', 580, 534,
+    { font: F(15, false, '700'), color: weakest.hp > 40 ? P.ink : P.bad });
+
+  btn('next', 560, 572, 384, 48, 'ROUND ' + pad2(G.round+1) + ' →', { primary: true });
+  if (clicked('next')) { Audio_.play('ui'); startRound(); }
+  soundToggle();
+}
+
+function screenOver(){
+  header();
+  const dead = G.members[G.deadSlot < 0 ? 0 : G.deadSlot];
+  const keeper = G.members[patron(dead.slot)];
+  ctx.fillStyle = '#12080a'; ctx.fillRect(0, 70, SW, SH-70);
+
+  text('TEST TERMINATED', SW/2, 140, { font: F(38, false, '800'), color: P.bad, align:'center', track: 5 });
+  text(dead.name + ' REACHED ZERO', SW/2, 174, { font: F(13, true), color: P.ink, align:'center', track: 3 });
+
+  panel(180, 206, 600, 92, '#1a0e11', P.bad, 4);
+  wrap('Nobody scored a single point for themselves. ' + dead.name +
+       ' went down on points ' + keeper.name + ' never delivered, and all four of you '
+       + 'stopped at the same moment.', 204, 238, 552, 21, { font: F(15), color: P.ink, align:'left' });
+
+  const stats = [
+    ['ROUNDS SURVIVED', pad2(G.round)],
+    ['HEALTH TRANSFERRED', String(G.transferred)],
+    ['YOUR SOLVES', String(G.members[0].solves)],
+    ['YOUR DROPS', String(G.members[0].failures)],
+    ['GIVEN BY YOU', String(G.members[0].given)],
+    ['GIVEN TO YOU', String(G.members[0].received)]
+  ];
+  for (let i=0;i<stats.length;i++){
+    const col = i % 3, row = (i/3)|0;
+    const x = 180 + col*200, y = 340 + row*74;
+    panel(x, y, 190, 62, P.panel, P.line, 4);
+    text(stats[i][0], x+14, y+22, { font: F(9, true), color: P.dim, track: 1.6 });
+    text(stats[i][1], x+14, y+48, { font: F(20, true, '700'), color: P.accent });
+  }
+
+  text(G.round >= G.best ? 'NEW BEST — ROUND ' + pad2(G.best) : 'BEST — ROUND ' + pad2(G.best),
+    SW/2, 516, { font: F(11, true), color: G.round >= G.best ? P.good : P.faint, align:'center', track: 2.4 });
+
+  btn('again', SW/2 - 230, 542, 220, 50, 'SIT IT AGAIN', { primary: true });
+  btn('menu',  SW/2 +  10, 542, 220, 50, 'MAIN MENU');
+  soundToggle();
+  if (clicked('again')) { Audio_.play('ui'); newSession(G.mode, G.humans); }
+  if (clicked('menu'))  { Audio_.play('ui'); G.screen = 'title'; }
+}
+
+/* ---- main loop ---------------------------------------------------------- */
+let lastT = 0;
+function frame(t){
+  const dt = lastT ? Math.min(0.05, (t - lastT)/1000) : 1/60;
+  lastT = t; G.t += dt; G.dt = dt;
+
+  if (G.screen === 'play') tickPlay(dt);
+  if (G.shake > 0) G.shake = Math.max(0, G.shake - dt*1.6);
+
+  buttons = [];
+  ctx.save();
+  if (G.shake > 0){
+    const s = G.shake * 9;
+    ctx.translate((Math.random()-0.5)*s, (Math.random()-0.5)*s);
+  }
+  ctx.fillStyle = P.bg; ctx.fillRect(-20, -20, SW+40, SH+40);
+
+  switch (G.screen){
+    case 'title':     screenTitle(); break;
+    case 'squadsize': screenSquadSize(); break;
+    case 'brief':     screenBrief(); break;
+    case 'handoff':   screenHandoff(); break;
+    case 'play':      screenPlay(); break;
+    case 'debrief':   screenDebrief(); break;
+    case 'over':      screenOver(); break;
+  }
+  ctx.restore();
+  pendingClick = null;
+  requestAnimationFrame(frame);
+}
+
+/* ---- pointer wiring ----------------------------------------------------- */
+function inPlay(p){ return G.screen === 'play' && !G.taskOver &&
+  p.x >= PLAY.x && p.x <= PLAY.x + PLAY.w && p.y >= PLAY.y && p.y <= PLAY.y + PLAY.h; }
+
+cv.addEventListener('pointerdown', ev => {
+  ev.preventDefault(); Audio_.unlock();
+  const p = toStage(ev); Input.x = p.x; Input.y = p.y; Input.down = true;
+  try { cv.setPointerCapture(ev.pointerId); } catch(e){}
+  if (inPlay(p)){ pointerInPlay = true;
+    if (G.task) try { G.task.pointer('down', p.x - PLAY.x, p.y - PLAY.y); } catch(e){} }
+}, { passive:false });
+
+cv.addEventListener('pointermove', ev => {
+  const p = toStage(ev); Input.x = p.x; Input.y = p.y;
+  if (pointerInPlay && G.task) try { G.task.pointer('move', p.x - PLAY.x, p.y - PLAY.y); } catch(e){}
+}, { passive:false });
+
+function pointerUp(ev){
+  const p = toStage(ev); Input.x = p.x; Input.y = p.y; Input.down = false;
+  if (pointerInPlay){
+    if (G.task) try { G.task.pointer('up', p.x - PLAY.x, p.y - PLAY.y); } catch(e){}
+    pointerInPlay = false;
+  }
+  pendingClick = { x: p.x, y: p.y };
+}
+cv.addEventListener('pointerup', ev => { ev.preventDefault(); pointerUp(ev); }, { passive:false });
+cv.addEventListener('pointercancel', ev => { pointerUp(ev); }, { passive:false });
+
+window.addEventListener('keydown', ev => {
+  Input.keys[ev.code] = true;
+  if (ev.code === 'Space' || ev.code === 'Enter'){
+    if (G.screen === 'brief'){ ev.preventDefault(); startRound(); return; }
+    if (G.screen === 'debrief'){ ev.preventDefault(); startRound(); return; }
+    if (G.screen === 'handoff'){ ev.preventDefault(); G.screen = 'play'; return; }
+  }
+  if (ev.code === 'KeyM'){ Audio_.toggle(); }
+  if (G.screen === 'play' && G.task && G.task.key){ try { G.task.key('down', ev.code); } catch(e){} }
+  if (['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].indexOf(ev.code) >= 0) ev.preventDefault();
+});
+window.addEventListener('keyup', ev => {
+  Input.keys[ev.code] = false;
+  if (G.screen === 'play' && G.task && G.task.key){ try { G.task.key('up', ev.code); } catch(e){} }
+});
+
+/* ---- headless / test surface ------------------------------------------- */
+window.__TEAMTEST = {
+  G, MINIGAMES, P,
+  screen(){ return G.screen; },
+  start(mode, humans){ newSession(mode || 'solo', humans || 1); },
+  begin(){ startRound(); },
+  hp(){ return G.members.map(m => Math.round(m.hp)); },
+  force(outcome){ if (G.screen === 'play' && !G.taskOver){ G.taskOver = outcome; G.taskOverT = 0; } },
+  click(x, y){ pendingClick = { x, y }; Input.x = x; Input.y = y; },
+  buttons(){ return buttons.map(b => ({ id: b.id, x: b.x + b.w/2, y: b.y + b.h/2 })); }
+};
+
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
