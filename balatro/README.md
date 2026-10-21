@@ -1,3 +1,5 @@
+> **Moved.** This calculator now lives in [zillaness/balatro](https://github.com/zillaness/balatro) (site: https://zillaness.github.io/balatro/). This folder is the history up to v1.2 and is no longer updated.
+
 # Balatro Calculator (source)
 
 Source for [`../balatro_calculator_v1.2.html`](../balatro_calculator_v1.2.html). Build it with `node balatro/build.js`; edit these sources, never the built file. Plan and decisions:
