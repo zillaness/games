@@ -1,0 +1,956 @@
+/**
+ * @file app.js
+ * @version 1.0
+ * @author Sam Cao
+ * @created 2026-10-21
+ * @lastUpdated 2026-10-21
+ * @description Calculator UI: state, rendering, card entry, joker and card editors, picker, hand levels, drag and drop, worker calls.
+ * @aiUpdate Update @lastUpdated and @version. Append changelog at bottom.
+ */
+'use strict';
+
+(() => {
+  const A = BalatroAdapter;
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const canHover = matchMedia('(hover: hover)').matches;
+
+  const SUIT_SYMBOL = { h: '♥', c: '♣', d: '♦', s: '♠' };
+  const RANK_KEYS = ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2'];
+  const ENHANCEMENTS = ['bonus', 'mult', 'wild', 'glass', 'steel', 'stone', 'gold', 'lucky'];
+  const EDITIONS = ['foil', 'holo', 'poly', 'negative'];
+  const SEALS = ['gold', 'red', 'blue', 'purple'];
+  const MAX_HAND = 16;
+  // Starting counters that differ from 0 (Loyalty Card at 0 would mean "X4 now").
+  const DEFAULT_COUNTER = { 24: 5 };
+  // Jokers that read "times played" / "played this round" from hand levels.
+  const USES_PLAYED = [42, 116, 129];
+
+  // ---------- catalog ----------
+
+  const catalog = JokerCatalog.build();
+  const byId = Object.fromEntries(catalog.map(j => [j.id, j]));
+  const searchIndex = JokerCatalog.makeIndex(catalog);
+
+  // ---------- state ----------
+
+  const STORE_KEY = 'balatro-calc-v1';
+
+  function freshState() {
+    return {
+      jokers: [],
+      hand: [],
+      levels: A.defaultLevels(),
+      flags: { theFlint: false, theEye: false, plasma: false, observatory: false },
+      tierOverrides: {}
+    };
+  }
+
+  function loadState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (saved && Array.isArray(saved.jokers) && Array.isArray(saved.hand) && saved.levels?.length === 12) {
+        return { ...freshState(), ...saved };
+      }
+    } catch (e) { /* private mode or bad data: start fresh */ }
+    return freshState();
+  }
+
+  let state = loadState();
+
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+  }
+
+  const tierOf = id => state.tierOverrides[id] || byId[id].tier;
+
+  function changed({ plays = true } = {}) {
+    save();
+    renderJokers();
+    renderHand();
+    renderLevels();
+    if (plays) schedulePlays();
+  }
+
+  // ---------- worker ----------
+
+  let worker = null;
+  let reqId = 0;
+  let lastPlays = [];
+  let playsError = null;
+  let playsTimer = null;
+
+  function startWorker() {
+    const src = $('#worker-src').textContent;
+    worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    worker.onmessage = e => {
+      const msg = e.data;
+      if (msg.type === 'plays' && msg.reqId === reqId) {
+        lastPlays = msg.plays;
+        playsError = msg.error || null;
+        renderPlays();
+      }
+    };
+    worker.onerror = e => {
+      playsError = e.message || 'Calculation failed';
+      renderPlays();
+    };
+  }
+
+  function engineState() {
+    return A.encodeState({
+      hand: state.hand,
+      jokers: state.jokers.map(j => ({ id: j.id, value: j.value, edition: j.edition, sell: j.sell, debuffed: j.debuffed })),
+      levels: state.levels,
+      flags: state.flags
+    });
+  }
+
+  function schedulePlays() {
+    clearTimeout(playsTimer);
+    playsTimer = setTimeout(() => {
+      reqId++;
+      if (!state.hand.length) { lastPlays = []; playsError = null; renderPlays(); return; }
+      $('#plays').classList.add('busy');
+      worker.postMessage({ type: 'plays', reqId, enc: engineState() });
+    }, 60);
+  }
+
+  // ---------- formatting ----------
+
+  function fmtNum(n) {
+    if (!isFinite(n)) return '∞';
+    if (Math.abs(n) < 1e11) return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    return n.toExponential(3).replace('e+', 'e');
+  }
+
+  function fmtBig(big) {
+    if (big[1] >= 11) return `${(Math.floor(big[0] * 1000) / 1000)}e${big[1]}`;
+    return fmtNum(big[0] * 10 ** big[1]);
+  }
+
+  // Plasma Deck returns chips as a big number too.
+  const fmtAny = x => Array.isArray(x) ? fmtBig(x) : fmtNum(x);
+  const sameBig = (a, b) => a[0] === b[0] && a[1] === b[1];
+
+  function counterText(j) {
+    const meta = byId[j.id];
+    const c = meta.c;
+    if (!c) return '';
+    const v = j.value || 0;
+    if (c[0] === 'toggle') return v ? 'active' : 'inactive';
+    if (c[0] === 'count') return `${meta.counterLabel || 'Count'}: ${v}`;
+    if (c[0] === 'select') return selectName(c[1], v);
+    const shown = counterToDisplay(c, v);
+    if (c[0] === '+Mult') return `+${shown} Mult`;
+    if (c[0] === '+Chips') return `+${shown} Chips`;
+    if (c[0] === 'XMult') return `X${shown} Mult`;
+    return `${shown} ${c[0]}`;
+  }
+
+  function selectName(what, v) {
+    v = Math.abs(v);
+    if (what === 'suit') return A.SUIT_NAMES[v % 4];
+    if (what === 'rank') return A.RANK_NAMES[v % 13];
+    if (what === 'hand') return A.HAND_NAMES[11 - (v % 12)];
+    if (what === 'card') return `${A.RANK_NAMES[Math.floor(v / 4) % 13]} of ${A.SUIT_NAMES[v % 4]}`;
+    return String(v);
+  }
+
+  function selectOptions(what) {
+    if (what === 'suit') return A.SUIT_NAMES.map((n, i) => [i, n]);
+    if (what === 'rank') return A.RANK_NAMES.map((n, i) => [i, n]);
+    if (what === 'hand') return A.HAND_NAMES.map((n, i) => [11 - i, n]);
+    const out = [];
+    for (let r = 12; r >= 0; r--) for (let s = 0; s < 4; s++) out.push([r * 4 + s, `${A.RANK_NAMES[r]} of ${A.SUIT_NAMES[s]}`]);
+    return out;
+  }
+
+  function cardText(c) {
+    const mods = [c.enhancement, c.edition, c.seal && c.seal + ' seal', c.debuffed && 'debuffed'].filter(Boolean);
+    return `${A.normalizeRank(c.rank)}${SUIT_SYMBOL[c.suit]}${mods.length ? ' ' + mods.join(', ') : ''}`;
+  }
+
+  // ---------- joker row ----------
+
+  function renderJokers() {
+    const row = $('#joker-row');
+    $('#joker-count').textContent = state.jokers.length ? `${state.jokers.length}` : '';
+    if (!state.jokers.length) {
+      row.innerHTML = `<div class="empty-hint">No jokers yet. <button data-act="open-picker">+ Add joker</button> or press <kbd>/</kbd></div>`;
+      return;
+    }
+    row.innerHTML = state.jokers.map((j, i) => {
+      const ct = counterText(j);
+      return `<div class="slot" data-i="${i}" data-uid="${j.uid}" title="">
+        <span class="tier" data-t="${tierOf(j.id)}">${tierOf(j.id)}</span>
+        ${Sprites.joker(j)}
+        ${ct ? `<span class="tag counter" data-act="edit-counter">${esc(ct)}</span>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  function addJoker(id, at = state.jokers.length) {
+    const j = { uid: uid(), id, edition: null, value: DEFAULT_COUNTER[id] || 0, debuffed: false };
+    j.sell = A.defaultSellValue(id, null, jokerPrice);
+    state.jokers.splice(at, 0, j);
+    changed();
+    toast(`Added ${byId[id].name}`);
+    return j;
+  }
+
+  // ---------- hand row ----------
+
+  let highlight = [];
+
+  function renderHand() {
+    const row = $('#hand-row');
+    $('#hand-count').textContent = state.hand.length ? `${state.hand.length}` : '';
+    if (!state.hand.length) {
+      row.innerHTML = `<div class="empty-hint">Type a card, e.g. <kbd>K</kbd> <kbd>h</kbd> <kbd>Enter</kbd>, or use the buttons below.</div>`;
+      return;
+    }
+    row.innerHTML = state.hand.map((c, i) => `<div class="slot${highlight.includes(i) ? ' hl' : ''}" data-i="${i}" data-uid="${c.uid}" title="${esc(cardText(c))}">${Sprites.card(c)}</div>`).join('');
+  }
+
+  // ---------- card entry ----------
+
+  const MOD_WORDS = [
+    ['glass', 'enhancement', 'glass'], ['gold', 'enhancement', 'gold'], ['steel', 'enhancement', 'steel'],
+    ['stone', 'enhancement', 'stone'], ['bonus', 'enhancement', 'bonus'], ['mult', 'enhancement', 'mult'],
+    ['wild', 'enhancement', 'wild'], ['lucky', 'enhancement', 'lucky'],
+    ['foil', 'edition', 'foil'], ['holo', 'edition', 'holo'], ['poly', 'edition', 'poly'], ['negative', 'edition', 'negative'],
+    ['red', 'seal', 'red'], ['blue', 'seal', 'blue'], ['purple', 'seal', 'purple'], ['goldseal', 'seal', 'gold'],
+    ['debuffed', 'debuffed', true]
+  ];
+  const MOD_ALIASES = { gs: 'goldseal', rs: 'red', bs: 'blue', ps: 'purple', polychrome: 'poly', holographic: 'holo' };
+
+  function resolveWord(word) {
+    if (!word) return null;
+    const w = MOD_ALIASES[word] || word;
+    return MOD_WORDS.find(([k]) => k.startsWith(w)) || null;
+  }
+
+  const pending = { rank: null, suit: null, mods: {}, word: '', tenStarted: false };
+
+  function pendingMods() {
+    const mods = { ...pending.mods };
+    const r = resolveWord(pending.word);
+    if (r) mods[r[1]] = r[2];
+    return mods;
+  }
+
+  function applyWord() {
+    const r = resolveWord(pending.word);
+    if (r) pending.mods[r[1]] = r[2];
+    pending.word = '';
+  }
+
+  function resetPending() {
+    pending.rank = null; pending.suit = null; pending.mods = {}; pending.word = ''; pending.tenStarted = false;
+  }
+
+  function commitPending() {
+    if (!pending.rank || !pending.suit) return false;
+    if (state.hand.length >= MAX_HAND) { toast(`Hand is full (${MAX_HAND} cards)`); return false; }
+    applyWord();
+    const m = pending.mods;
+    state.hand.push({
+      uid: uid(), rank: pending.rank, suit: pending.suit,
+      enhancement: m.enhancement || null, edition: m.edition || null, seal: m.seal || null, debuffed: !!m.debuffed
+    });
+    resetPending();
+    changed();
+    renderEntry();
+    return true;
+  }
+
+  function setRank(rank) {
+    if (pending.rank && pending.suit) commitPending();
+    pending.rank = rank; pending.suit = null; pending.mods = {}; pending.word = '';
+    pending.tenStarted = rank === '10';
+    renderEntry();
+  }
+
+  function setSuit(suit) {
+    if (!pending.rank) { toast('Pick a rank first'); return; }
+    pending.suit = suit;
+    pending.tenStarted = false;
+    renderEntry();
+  }
+
+  function toggleMod(group, value) {
+    applyWord();
+    pending.mods[group] = pending.mods[group] === value ? null : value;
+    renderEntry();
+  }
+
+  // Returns true when the key was used for card entry.
+  function entryKey(key) {
+    const k = key.length === 1 ? key.toLowerCase() : key;
+    const suitSet = pending.rank && pending.suit;
+
+    if (k === 'Enter') { if (suitSet) commitPending(); else if (pending.rank) toast('Pick a suit: s h d c'); return true; }
+    if (k === 'Backspace') {
+      if (pending.word) pending.word = pending.word.slice(0, -1);
+      else if (Object.values(pending.mods).some(Boolean)) pending.mods = {};
+      else if (pending.suit) pending.suit = null;
+      else if (pending.rank) pending.rank = null;
+      else if (state.hand.length) { state.hand.pop(); changed(); }
+      renderEntry();
+      return true;
+    }
+    if (k === ' ') { if (suitSet) { applyWord(); renderEntry(); return true; } return false; }
+
+    if (k === '0' && pending.tenStarted) { pending.tenStarted = false; return true; }
+    const rank = { a: 'A', k: 'K', q: 'Q', j: 'J', t: '10', '1': '10', '0': '10' }[k] || (/^[2-9]$/.test(k) ? k : null);
+    // A rank key starts the next card, unless it continues a modifier word ("gla" + "s"... "luc" + "k").
+    const continuesWord = suitSet && pending.word && /^[a-z]$/.test(k) && resolveWord(pending.word + k);
+    if (rank && !continuesWord) { applyWord(); setRank(rank); return true; }
+
+    if (pending.rank && !pending.suit && 'shdc'.includes(k) && k.length === 1) { setSuit(k); return true; }
+
+    if (suitSet && /^[a-z]$/.test(k)) {
+      const next = pending.word + k;
+      if (resolveWord(next)) pending.word = next;
+      else if (k === 'c' && !pending.word) pending.suit = k;
+      else pending.word = next;
+      renderEntry();
+      return true;
+    }
+    return false;
+  }
+
+  function renderEntry() {
+    const mods = pendingMods();
+    const btn = (act, val, label, on, cls = '') => `<button data-act="${act}" data-v="${val}" class="${on ? 'on ' : ''}${cls}">${label}</button>`;
+    const box = $('#entry');
+    box.innerHTML = `
+      <div class="btn-row"><span class="label">Rank</span>${RANK_KEYS.map(r => btn('rank', r, r, pending.rank === r)).join('')}</div>
+      <div class="btn-row"><span class="label">Suit</span>${A.SUITS.map(s => btn('suit', s, SUIT_SYMBOL[s] + ' ' + A.SUIT_NAMES[A.SUITS.indexOf(s)], pending.suit === s, 'suit-' + s)).join('')}</div>
+      <div class="btn-row"><span class="label">Enhance</span>${ENHANCEMENTS.map(e => btn('mod', 'enhancement:' + e, e, mods.enhancement === e)).join('')}</div>
+      <div class="btn-row"><span class="label">Edition</span>${EDITIONS.map(e => btn('mod', 'edition:' + e, e, mods.edition === e)).join('')}</div>
+      <div class="btn-row"><span class="label">Seal</span>${SEALS.map(e => btn('mod', 'seal:' + e, e, mods.seal === e)).join('')}${btn('mod', 'debuffed:true', 'debuffed', mods.debuffed)}</div>
+      <div id="entry-preview">
+        ${pending.rank && pending.suit ? Sprites.card({ rank: pending.rank, suit: pending.suit, ...mods }) : ''}
+        <span id="entry-text">${pending.rank ? esc(pending.rank + (pending.suit ? SUIT_SYMBOL[pending.suit] : ' …pick a suit')) : '<span class="muted">Rank, then suit, then modifiers</span>'}
+          ${pending.word ? ` <span class="${resolveWord(pending.word) ? 'money-c' : 'mult-c'}">${esc(pending.word)}${resolveWord(pending.word) ? ' → ' + esc(resolveWord(pending.word)[0]) : ' ?'}</span>` : ''}
+        </span>
+        <button class="primary" data-act="add-card" ${pending.rank && pending.suit ? '' : 'disabled'}>Add to hand <kbd>Enter</kbd></button>
+      </div>
+      <div class="muted keys-hint" style="font-size:15px">Keys: rank <kbd>A</kbd> <kbd>2</kbd>-<kbd>9</kbd> <kbd>T</kbd> <kbd>J</kbd> <kbd>Q</kbd> <kbd>K</kbd>, suit <kbd>s</kbd> <kbd>h</kbd> <kbd>d</kbd> <kbd>c</kbd>, then type a modifier (<kbd>g</kbd> glass, <kbd>r</kbd> red seal, <kbd>p</kbd> poly…), <kbd>Space</kbd> for another, <kbd>Enter</kbd> to add. <kbd>Backspace</kbd> undoes.</div>`;
+  }
+
+  // ---------- plays ----------
+
+  function renderPlays() {
+    const box = $('#plays');
+    box.classList.remove('busy');
+    if (playsError) { box.innerHTML = `<div class="mult-c">Couldn't calculate: ${esc(playsError)}</div>`; return; }
+    if (!state.hand.length) { box.innerHTML = `<div class="empty-hint">Add cards to your hand to see the best plays.</div>`; return; }
+    if (!lastPlays.length) { box.innerHTML = `<div class="empty-hint">Calculating…</div>`; return; }
+    box.innerHTML = lastPlays.map((p, n) => {
+      const lvl = state.levels[p.handType].level;
+      const ranged = !sameBig(p.high, p.low);
+      const cards = p.order.map(i => state.hand[i]).filter(Boolean);
+      return `<div class="play" data-n="${n}">
+        <div class="rank-n">${n + 1}</div>
+        <div>
+          <div><span class="name">${A.HAND_NAMES[p.handType]}</span> <span class="lvl">lvl ${lvl}</span></div>
+          <div class="mini">${cards.map(c => Sprites.card(c)).join('')}</div>
+        </div>
+        <div class="score">
+          <div class="big">${fmtBig(p.low)}</div>
+          ${ranged ? `<div class="range">up to ${fmtBig(p.high)} · avg ${fmtBig(p.mean)}</div>` : ''}
+          <div class="cxm"><span class="c">${fmtAny(p.chips)}</span>×<span class="m">${fmtAny(p.mult)}</span></div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // ---------- hand levels ----------
+
+  function renderLevels() {
+    const showPlayed = state.flags.theEye || state.jokers.some(j => USES_PLAYED.includes(j.id));
+    $('#levels').innerHTML = state.levels.map((h, i) => {
+      const base = A.handBase(i, h.level);
+      return `<div class="lv${h.level > 1 ? ' up' : ''}" data-h="${i}">
+        <div class="hn">${A.HAND_NAMES[i]}<div class="pl">${A.PLANETS[i]}</div></div>
+        <div class="lvl-ctl">
+          <button data-act="lvl-down" title="Undo a level">−</button>
+          <span class="lvl-n" data-act="lvl-edit" title="Click to type a level">lvl ${h.level}</span>
+          <button data-act="lvl-up" class="blue" title="Used ${A.PLANETS[i]}: +1 level">+1</button>
+        </div>
+        <div class="cxm"><span class="c">${base.chips}</span>×<span class="m">${base.mult}</span></div>
+        ${showPlayed ? `<div class="extra">
+          <label>played <input type="number" min="0" data-act="played" value="${h.played || 0}"></label>
+          <label><input type="checkbox" data-act="played-round" ${h.playedThisRound ? 'checked' : ''}> this round</label>
+          ${state.flags.observatory ? `<label>${A.PLANETS[i]} held <input type="number" min="0" data-act="planets" value="${h.planets || 0}"></label>` : ''}
+        </div>` : state.flags.observatory ? `<div class="extra"><label>${A.PLANETS[i]} held <input type="number" min="0" data-act="planets" value="${h.planets || 0}"></label></div>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  function onLevels(e) {
+    const row = e.target.closest('.lv');
+    if (!row) return;
+    const h = state.levels[+row.dataset.h];
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'lvl-up') { h.level++; changed(); }
+    else if (act === 'lvl-down') { if (h.level > 1) { h.level--; changed(); } }
+    else if (act === 'lvl-edit') {
+      const span = e.target.closest('.lvl-n');
+      span.innerHTML = `<input type="number" min="1" value="${h.level}">`;
+      const input = span.firstChild;
+      input.focus();
+      input.select();
+      const done = () => { const v = Math.max(1, Math.round(+input.value || 1)); h.level = v; changed(); };
+      input.addEventListener('blur', done, { once: true });
+      input.addEventListener('keydown', ev => { if (ev.key === 'Enter') input.blur(); });
+    }
+  }
+
+  function onLevelInput(e) {
+    const row = e.target.closest('.lv');
+    if (!row) return;
+    const h = state.levels[+row.dataset.h];
+    const act = e.target.dataset.act;
+    if (act === 'played') h.played = Math.max(0, Math.round(+e.target.value || 0));
+    if (act === 'planets') h.planets = Math.max(0, Math.round(+e.target.value || 0));
+    if (act === 'played-round') h.playedThisRound = e.target.checked ? 1 : 0;
+    save();
+    schedulePlays();
+  }
+
+  // ---------- info card (hover) ----------
+
+  const info = () => $('#info');
+
+  function infoHtml(id, value = 0) {
+    const j = byId[id];
+    const t = tierOf(id);
+    return `<div class="t"><span>${esc(j.name)}</span><span class="tier" data-t="${t}" style="position:static">${t}</span></div>
+      <div class="rules rules-text">${JokerCatalog.rulesHtml(id, value)}</div>
+      <div class="look">Looks like: ${esc(j.look)}</div>
+      <div class="ord">${esc(j.note || ORDER_NOTES[j.order])}</div>
+      <div class="meta"><span>${j.rarity}</span><span>$${j.cost}</span></div>`;
+  }
+
+  function showInfo(id, anchor, value) {
+    const el = info();
+    el.innerHTML = infoHtml(id, value);
+    el.hidden = false;
+    const r = anchor.getBoundingClientRect();
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    let x = r.right + 10;
+    if (x + w > innerWidth - 8) x = r.left - w - 10;
+    if (x < 8) x = Math.min(innerWidth - w - 8, Math.max(8, r.left));
+    let y = Math.min(r.top, innerHeight - h - 8);
+    if (x === Math.max(8, r.left) || x === innerWidth - w - 8) y = r.bottom + 8 + h > innerHeight ? r.top - h - 8 : r.bottom + 8;
+    el.style.left = x + 'px';
+    el.style.top = Math.max(8, y) + 'px';
+  }
+
+  const hideInfo = () => { info().hidden = true; };
+
+  // ---------- popover editors ----------
+
+  let popFor = null;
+
+  function openPopover(html, anchor) {
+    hideInfo();
+    const pop = $('#popover');
+    pop.innerHTML = html;
+    pop.hidden = false;
+    $('#scrim').hidden = false;
+    const r = anchor ? anchor.getBoundingClientRect() : { left: innerWidth / 2 - 210, bottom: 80, top: 80 };
+    const w = pop.offsetWidth;
+    const h = pop.offsetHeight;
+    let x = Math.min(Math.max(16, r.left), innerWidth - w - 16);
+    let y = r.bottom + 8;
+    if (y + h > innerHeight - 16) y = Math.max(16, r.top - h - 8);
+    if (y + h > innerHeight - 16) y = Math.max(16, innerHeight - h - 16);
+    pop.style.left = x + 'px';
+    pop.style.top = y + 'px';
+  }
+
+  function closePopover() {
+    // Focus left in a hidden input would swallow the next shortcut key.
+    if ($('#popover').contains(document.activeElement)) document.activeElement.blur();
+    $('#popover').hidden = true;
+    $('#scrim').hidden = $('#picker').hidden && $('#settings').hidden;
+    popFor = null;
+  }
+
+  const chip = (act, val, label, on) => `<button data-act="${act}" data-v="${val}" class="${on ? 'on' : ''}">${label}</button>`;
+
+  function jokerEditorHtml(j) {
+    const meta = byId[j.id];
+    const c = meta.c;
+    let counter = '';
+    if (c) {
+      if (c[0] === 'toggle') {
+        counter = `<div class="field"><span class="label">State</span>${chip('j-toggle', 0, 'inactive', !j.value)}${chip('j-toggle', 1, 'active', !!j.value)}</div>`;
+      } else if (c[0] === 'select') {
+        counter = `<div class="field"><span class="label">${esc(meta.counterLabel || 'Pick')}</span><select data-act="j-select">${selectOptions(c[1]).map(([v, n]) => `<option value="${v}" ${Math.abs(j.value) === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`;
+      } else {
+        const unit = c[0] === 'count' ? null : c[0];
+        counter = (unit ? `<div class="field"><span class="label">${esc(unit === 'XMult' ? 'X Mult' : unit)}</span><input type="number" step="${Math.abs(c[2])}" data-act="j-shown" value="${counterToDisplay(c, j.value || 0)}"></div>` : '') +
+          `<div class="field"><span class="label">${esc(meta.counterLabel || 'Count')}</span><input type="number" step="1" data-act="j-count" value="${j.value || 0}"></div>`;
+      }
+    }
+    return `<div class="pop-head">${Sprites.joker(j)}<div>
+        <h2>${esc(meta.name)}</h2>
+        <div class="muted">${meta.rarity} · $${meta.cost} · tier
+          <select data-act="j-tier">${JOKER_TIERS.map(t => `<option ${tierOf(j.id) === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
+          ${state.tierOverrides[j.id] ? '<span class="badge money-c">edited</span>' : ''}</div>
+      </div></div>
+      <div class="info" style="position:static;width:auto;pointer-events:auto;box-shadow:none"><div class="rules rules-text" id="pop-rules">${JokerCatalog.rulesHtml(j.id, j.value || 0)}</div>
+        <div class="ord">${esc(meta.note || ORDER_NOTES[meta.order])}</div></div>
+      ${counter}
+      <div class="field"><span class="label">Edition</span>${chip('j-ed', '', 'none', !j.edition)}${EDITIONS.map(e => chip('j-ed', e, e, j.edition === e)).join('')}</div>
+      <div class="field"><span class="label">Sell value</span><input type="number" min="0" data-act="j-sell" value="${j.sell}"><label><input type="checkbox" data-act="j-debuff" ${j.debuffed ? 'checked' : ''}> debuffed</label></div>
+      <div class="actions">
+        <button data-act="j-left">◀ Move</button><button data-act="j-right">Move ▶</button>
+        <span class="spacer"></span>
+        <button class="primary" data-act="j-remove">Remove</button><button class="blue" data-act="close">Done</button>
+      </div>`;
+  }
+
+  function openJokerEditor(uidv, anchor, focusCounter) {
+    const j = state.jokers.find(x => x.uid === uidv);
+    if (!j) return;
+    popFor = { kind: 'joker', uid: uidv };
+    openPopover(jokerEditorHtml(j), anchor);
+    if (focusCounter) ($('[data-act=j-shown]') || $('[data-act=j-count]') || $('[data-act=j-select]'))?.focus();
+  }
+
+  function refreshJokerEditor(j) {
+    const pop = $('#popover');
+    const focused = document.activeElement?.dataset?.act;
+    // Keep typing smooth: update dependent fields in place instead of re-rendering the input being edited.
+    if (focused === 'j-shown' || focused === 'j-count') {
+      $('#pop-rules').innerHTML = JokerCatalog.rulesHtml(j.id, j.value || 0);
+      const other = focused === 'j-shown' ? $('[data-act=j-count]', pop) : $('[data-act=j-shown]', pop);
+      if (other) other.value = focused === 'j-shown' ? j.value : counterToDisplay(byId[j.id].c, j.value);
+      return;
+    }
+    const scroll = pop.scrollTop;
+    pop.innerHTML = jokerEditorHtml(j);
+    pop.scrollTop = scroll;
+  }
+
+  function onJokerEditor(e, type) {
+    const j = state.jokers.find(x => x.uid === popFor.uid);
+    if (!j) return closePopover();
+    const t = e.target.closest('[data-act]');
+    if (!t) return;
+    const act = t.dataset.act;
+    const meta = byId[j.id];
+    if (type === 'click') {
+      if (act === 'j-ed') {
+        j.edition = t.dataset.v || null;
+        if (!j.sellEdited) j.sell = A.defaultSellValue(j.id, j.edition, jokerPrice);
+      } else if (act === 'j-toggle') j.value = +t.dataset.v;
+      else if (act === 'j-left' || act === 'j-right') {
+        const i = state.jokers.indexOf(j);
+        const to = act === 'j-left' ? i - 1 : i + 1;
+        if (to < 0 || to >= state.jokers.length) return;
+        state.jokers.splice(i, 1);
+        state.jokers.splice(to, 0, j);
+      } else if (act === 'j-remove') { state.jokers.splice(state.jokers.indexOf(j), 1); closePopover(); changed(); return; }
+      else if (act === 'close') { closePopover(); return; }
+      else return;
+    } else {
+      if (act === 'j-shown') { const v = parseFloat(t.value); if (isNaN(v)) return; j.value = counterFromDisplay(meta.c, v); }
+      else if (act === 'j-count') { const v = parseFloat(t.value); if (isNaN(v)) return; j.value = Math.round(v); }
+      else if (act === 'j-select') j.value = +t.value;
+      else if (act === 'j-sell') { j.sell = Math.max(0, Math.round(+t.value || 0)); j.sellEdited = true; }
+      else if (act === 'j-debuff') j.debuffed = t.checked;
+      else if (act === 'j-tier') {
+        if (t.value === meta.tier) delete state.tierOverrides[j.id];
+        else state.tierOverrides[j.id] = t.value;
+      } else return;
+    }
+    changed();
+    refreshJokerEditor(j);
+  }
+
+  function cardEditorHtml(c) {
+    return `<div class="pop-head">${Sprites.card(c)}<div><h2>${esc(cardText(c))}</h2><div class="muted">Change it the way a Tarot or Spectral would.</div></div></div>
+      <div class="field"><span class="label">Rank</span>${RANK_KEYS.map(r => chip('c-rank', r, r, A.normalizeRank(c.rank) === r)).join('')}</div>
+      <div class="field"><span class="label">Suit</span>${A.SUITS.map(s => chip('c-suit', s, SUIT_SYMBOL[s], c.suit === s)).join('')}</div>
+      <div class="field"><span class="label">Enhance</span>${chip('c-mod', 'enhancement:', 'none', !c.enhancement)}${ENHANCEMENTS.map(x => chip('c-mod', 'enhancement:' + x, x, c.enhancement === x)).join('')}</div>
+      <div class="field"><span class="label">Edition</span>${chip('c-mod', 'edition:', 'none', !c.edition)}${EDITIONS.map(x => chip('c-mod', 'edition:' + x, x, c.edition === x)).join('')}</div>
+      <div class="field"><span class="label">Seal</span>${chip('c-mod', 'seal:', 'none', !c.seal)}${SEALS.map(x => chip('c-mod', 'seal:' + x, x, c.seal === x)).join('')}</div>
+      <div class="field"><span class="label">Debuffed</span>${chip('c-debuff', '', c.debuffed ? 'yes' : 'no', c.debuffed)}</div>
+      <div class="actions">
+        <button data-act="c-left">◀ Move</button><button data-act="c-right">Move ▶</button><button data-act="c-dup">Duplicate</button>
+        <span class="spacer"></span>
+        <button class="primary" data-act="c-remove">Remove</button><button class="blue" data-act="close">Done</button>
+      </div>`;
+  }
+
+  function openCardEditor(uidv, anchor) {
+    const c = state.hand.find(x => x.uid === uidv);
+    if (!c) return;
+    popFor = { kind: 'card', uid: uidv };
+    openPopover(cardEditorHtml(c), anchor);
+  }
+
+  function onCardEditor(e) {
+    const c = state.hand.find(x => x.uid === popFor.uid);
+    if (!c) return closePopover();
+    const t = e.target.closest('[data-act]');
+    if (!t) return;
+    const act = t.dataset.act;
+    const i = state.hand.indexOf(c);
+    if (act === 'c-rank') c.rank = t.dataset.v;
+    else if (act === 'c-suit') c.suit = t.dataset.v;
+    else if (act === 'c-mod') { const [g, v] = t.dataset.v.split(':'); c[g] = v || null; }
+    else if (act === 'c-debuff') c.debuffed = !c.debuffed;
+    else if (act === 'c-left' || act === 'c-right') {
+      const to = act === 'c-left' ? i - 1 : i + 1;
+      if (to < 0 || to >= state.hand.length) return;
+      state.hand.splice(i, 1);
+      state.hand.splice(to, 0, c);
+    } else if (act === 'c-dup') {
+      if (state.hand.length >= MAX_HAND) { toast('Hand is full'); return; }
+      state.hand.splice(i + 1, 0, { ...c, uid: uid() });
+    } else if (act === 'c-remove') { state.hand.splice(i, 1); closePopover(); changed(); return; }
+    else if (act === 'close') { closePopover(); return; }
+    else return;
+    changed();
+    $('#popover').innerHTML = cardEditorHtml(c);
+  }
+
+  // ---------- joker picker ----------
+
+  const picker = { query: '', tiers: new Set(), kb: 0, results: [] };
+
+  function openPicker() {
+    closePopover();
+    $('#picker').hidden = false;
+    $('#scrim').hidden = false;
+    const input = $('#picker-search');
+    input.value = picker.query;
+    renderPicker();
+    input.focus();
+    input.select();
+  }
+
+  function closePicker() {
+    if ($('#picker').contains(document.activeElement)) document.activeElement.blur();
+    $('#picker').hidden = true;
+    $('#scrim').hidden = $('#popover').hidden && $('#settings').hidden;
+    hideInfo();
+  }
+
+  function renderPicker() {
+    let list = picker.query.trim() ? JokerCatalog.search(searchIndex, picker.query) : catalog.slice();
+    if (picker.tiers.size) list = list.filter(j => picker.tiers.has(tierOf(j.id)));
+    picker.results = list;
+    picker.kb = Math.min(picker.kb, Math.max(0, list.length - 1));
+    $('#picker-tiers').innerHTML = JOKER_TIERS.map(t => `<button data-t="${t}" class="${picker.tiers.has(t) ? 'on' : ''}" data-act="tier-filter">${t}</button>`).join('') +
+      `<span class="muted" style="align-self:center">${list.length} jokers · tiers are an opinion, editable per joker</span>`;
+    $('#picker-grid').innerHTML = list.map((j, n) => `<div class="pick${n === picker.kb && picker.query ? ' kb' : ''}" data-id="${j.id}">
+        <span class="tier" data-t="${tierOf(j.id)}">${tierOf(j.id)}</span>
+        ${Sprites.joker({ id: j.id })}
+        <span class="nm">${esc(j.name)}</span>
+      </div>`).join('') || `<div class="empty-hint">No joker matches "${esc(picker.query)}".</div>`;
+  }
+
+  function pickerTapInfo(id, anchor) {
+    openPopover(`<div class="pop-head">${Sprites.joker({ id })}<div><h2>${esc(byId[id].name)}</h2></div></div>
+      <div class="info" style="position:static;width:auto;pointer-events:auto;box-shadow:none">${infoHtml(id).replace(/<div class="t">[\s\S]*?<\/div>/, '')}</div>
+      <div class="actions"><span class="spacer"></span><button data-act="close">Close</button><button class="primary" data-act="pick-add" data-id="${id}">Add joker</button></div>`, anchor);
+    popFor = { kind: 'pick' };
+  }
+
+  // ---------- drag and drop (pointer events: mouse drags at once, touch needs a short hold) ----------
+
+  const drag = { active: null, suppressClick: false };
+
+  function rowSlots(row) { return $$('.slot', row); }
+
+  function dropIndex(row, x, y) {
+    const slots = rowSlots(row).filter(s => !s.classList.contains('dragging-src'));
+    for (let i = 0; i < slots.length; i++) {
+      const r = slots[i].getBoundingClientRect();
+      if (y < r.top - 4) return i;
+      if (y <= r.bottom + 4 && x < r.left + r.width / 2) return i;
+    }
+    return slots.length;
+  }
+
+  function placeMarker(row, idx) {
+    $$('.drop-marker').forEach(m => m.remove());
+    if (!row) return;
+    const slots = rowSlots(row).filter(s => !s.classList.contains('dragging-src'));
+    const m = document.createElement('div');
+    m.className = 'drop-marker';
+    if (idx < slots.length) row.insertBefore(m, slots[idx]);
+    else row.appendChild(m);
+  }
+
+  function beginDrag(src, kind, payload, x, y) {
+    const ghost = document.createElement('div');
+    ghost.className = 'drag-ghost';
+    ghost.innerHTML = (src.querySelector('.joker, .card') || src).outerHTML;
+    document.body.appendChild(ghost);
+    src.classList.add('dragging-src');
+    drag.active = { src, kind, payload, ghost, target: null, idx: 0, overTrash: false };
+    if (kind !== 'pick') $('#trash').hidden = false;
+    if (kind === 'pick') { $('#picker').style.transform = 'translateX(85%)'; $('#scrim').hidden = true; }
+    hideInfo();
+    moveDrag(x, y);
+  }
+
+  function moveDrag(x, y) {
+    const d = drag.active;
+    d.ghost.style.left = x + 'px';
+    d.ghost.style.top = y + 'px';
+    const under = document.elementFromPoint(x, y);
+    const trash = $('#trash');
+    d.overTrash = !trash.hidden && !!under?.closest('#trash');
+    trash.classList.toggle('over', d.overTrash);
+    const wantRow = d.kind === 'card' ? '#hand-row' : '#joker-row';
+    const row = under?.closest(wantRow);
+    $$('.row').forEach(r => r.classList.toggle('drop-target', r === row));
+    d.target = row || null;
+    if (row) { d.idx = dropIndex(row, x, y); placeMarker(row, d.idx); } else placeMarker(null);
+  }
+
+  function endDrag() {
+    const d = drag.active;
+    drag.active = null;
+    d.ghost.remove();
+    d.src.classList.remove('dragging-src');
+    $$('.drop-marker').forEach(m => m.remove());
+    $$('.row').forEach(r => r.classList.remove('drop-target'));
+    $('#trash').hidden = true;
+    $('#trash').classList.remove('over');
+    if (d.kind === 'pick') { $('#picker').style.transform = ''; }
+    drag.suppressClick = true;
+    setTimeout(() => { drag.suppressClick = false; }, 0);
+
+    const list = d.kind === 'card' ? state.hand : state.jokers;
+    if (d.kind === 'pick') {
+      if (d.target) { addJoker(d.payload, d.idx); closePicker(); }
+      else $('#scrim').hidden = false;
+      return;
+    }
+    const from = list.findIndex(x => x.uid === d.payload);
+    if (from < 0) return;
+    if (d.overTrash) { const [gone] = list.splice(from, 1); changed(); toast(`Removed ${d.kind === 'card' ? cardText(gone) : byId[gone.id].name}`); return; }
+    if (d.target) {
+      const [item] = list.splice(from, 1);
+      list.splice(Math.min(d.idx, list.length), 0, item);
+      changed();
+    }
+  }
+
+  function armDrag(container, selector, kind, payloadOf) {
+    container.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      const src = e.target.closest(selector);
+      if (!src || e.target.closest('button, input, select')) return;
+      const sx = e.clientX;
+      const sy = e.clientY;
+      const touch = e.pointerType !== 'mouse';
+      let started = false;
+      let holdOk = !touch;
+      const holdTimer = touch ? setTimeout(() => { holdOk = true; navigator.vibrate?.(15); start(sx, sy); }, 280) : null;
+      const start = (x, y) => {
+        if (started) return;
+        started = true;
+        try { src.setPointerCapture(e.pointerId); } catch (err) { /* element re-rendered */ }
+        beginDrag(src, kind, payloadOf(src), x, y);
+      };
+      const move = ev => {
+        const dist = Math.hypot(ev.clientX - sx, ev.clientY - sy);
+        if (!started) {
+          if (!holdOk) { if (dist > 8) cleanup(); return; }
+          if (dist > 5) start(ev.clientX, ev.clientY);
+          return;
+        }
+        ev.preventDefault();
+        moveDrag(ev.clientX, ev.clientY);
+      };
+      const up = () => { cleanup(); if (started && drag.active) endDrag(); };
+      const cleanup = () => {
+        clearTimeout(holdTimer);
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+      };
+      window.addEventListener('pointermove', move, { passive: false });
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    });
+    // A held touch shouldn't open the browser's context menu.
+    container.addEventListener('contextmenu', e => { if (e.target.closest(selector)) e.preventDefault(); });
+  }
+
+  // ---------- settings ----------
+
+  const FLAGS = [
+    ['theFlint', 'The Flint', 'Boss blind: base chips and mult halved'],
+    ['theEye', 'The Eye', 'Boss blind: no repeat hand types this round (uses "played this round")'],
+    ['plasma', 'Plasma Deck', 'Chips and mult are balanced before scoring'],
+    ['observatory', 'Observatory', 'Voucher: X1.5 Mult per held Planet card of the played hand']
+  ];
+
+  function renderSettings() {
+    $('#settings-body').innerHTML = FLAGS.map(([k, name, desc]) => `<div class="field" style="margin:10px 0">
+        <button data-act="flag" data-v="${k}" class="${state.flags[k] ? 'on' : ''}" style="min-width:150px">${name}: ${state.flags[k] ? 'on' : 'off'}</button>
+        <span class="muted">${desc}</span></div>`).join('') +
+      `<hr style="border-color:var(--line)"><div class="field" style="margin:10px 0"><button data-act="reset-levels">Reset hand levels</button>
+        <button data-act="reset-tiers">Reset tier edits</button><button class="primary" data-act="new-run">New run (clear everything)</button></div>`;
+  }
+
+  // ---------- toast ----------
+
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 1800);
+  }
+
+  // ---------- events ----------
+
+  function wire() {
+    document.addEventListener('click', e => {
+      if (drag.suppressClick) { e.stopPropagation(); return; }
+      const actEl = e.target.closest('[data-act]');
+      const act = actEl?.dataset.act;
+
+      if (e.target.closest('#popover')) {
+        if (popFor?.kind === 'joker') onJokerEditor(e, 'click');
+        else if (popFor?.kind === 'card') onCardEditor(e);
+        else if (act === 'pick-add') { addJoker(+actEl.dataset.id); closePopover(); closePicker(); }
+        else if (act === 'close') closePopover();
+        return;
+      }
+      if (act === 'open-picker') return openPicker();
+      if (act === 'close-picker') return closePicker();
+      if (act === 'open-settings') { renderSettings(); $('#settings').hidden = false; $('#scrim').hidden = false; return; }
+      if (act === 'close-settings') { $('#settings').hidden = true; $('#scrim').hidden = $('#picker').hidden && $('#popover').hidden; return; }
+      if (e.target.id === 'scrim') { closePopover(); closePicker(); $('#settings').hidden = true; $('#scrim').hidden = true; return; }
+
+      if (e.target.closest('#settings')) {
+        if (act === 'flag') { state.flags[actEl.dataset.v] = !state.flags[actEl.dataset.v]; changed(); renderSettings(); }
+        if (act === 'reset-levels') { state.levels = A.defaultLevels(); changed(); toast('Hand levels reset'); }
+        if (act === 'reset-tiers') { state.tierOverrides = {}; changed(); toast('Tier edits cleared'); }
+        if (act === 'new-run' && confirm('Clear all jokers, cards, and hand levels?')) { state = { ...freshState(), tierOverrides: state.tierOverrides }; resetPending(); renderEntry(); changed(); renderSettings(); }
+        return;
+      }
+
+      if (e.target.closest('#picker')) {
+        if (act === 'tier-filter') {
+          const t = actEl.dataset.t;
+          picker.tiers.has(t) ? picker.tiers.delete(t) : picker.tiers.add(t);
+          renderPicker();
+          return;
+        }
+        const pick = e.target.closest('.pick');
+        if (pick) {
+          const id = +pick.dataset.id;
+          if (canHover) { addJoker(id); closePicker(); } else pickerTapInfo(id, pick);
+        }
+        return;
+      }
+
+      if (e.target.closest('#entry')) {
+        if (act === 'rank') setRank(actEl.dataset.v);
+        else if (act === 'suit') setSuit(actEl.dataset.v);
+        else if (act === 'mod') { const [g, v] = actEl.dataset.v.split(':'); toggleMod(g, g === 'debuffed' ? true : v); }
+        else if (act === 'add-card') commitPending();
+        return;
+      }
+
+      const jslot = e.target.closest('#joker-row .slot');
+      if (jslot) return openJokerEditor(jslot.dataset.uid, jslot, act === 'edit-counter');
+      const cslot = e.target.closest('#hand-row .slot');
+      if (cslot) return openCardEditor(cslot.dataset.uid, cslot);
+      if (act === 'clear-hand' && state.hand.length) { state.hand = []; changed(); return; }
+      if (act === 'black-hole') { state.levels.forEach(h => h.level++); changed(); toast('Black Hole: every hand +1 level'); return; }
+      if (e.target.closest('#levels')) return onLevels(e);
+    });
+
+    document.addEventListener('input', e => {
+      if (e.target.closest('#popover') && popFor?.kind === 'joker') return onJokerEditor(e, 'input');
+      if (e.target.id === 'picker-search') { picker.query = e.target.value; picker.kb = 0; renderPicker(); return; }
+    });
+    document.addEventListener('change', e => {
+      if (e.target.closest('#popover') && popFor?.kind === 'joker') return onJokerEditor(e, 'input');
+      if (e.target.closest('#levels')) return onLevelInput(e);
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        if (!$('#popover').hidden) return closePopover();
+        if (!$('#picker').hidden) return closePicker();
+        if (!$('#settings').hidden) { $('#settings').hidden = true; $('#scrim').hidden = true; return; }
+        resetPending(); renderEntry(); return;
+      }
+      if (e.target.id === 'picker-search') {
+        if (e.key === 'Enter' && picker.results.length) { addJoker(picker.results[picker.kb].id); closePicker(); e.preventDefault(); }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { picker.kb = Math.min(picker.kb + 1, picker.results.length - 1); renderPicker(); e.preventDefault(); }
+        if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { picker.kb = Math.max(0, picker.kb - 1); renderPicker(); e.preventDefault(); }
+        return;
+      }
+      if (e.target.matches('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!$('#popover').hidden || !$('#picker').hidden || !$('#settings').hidden) return;
+      if (e.key === '/') { e.preventDefault(); openPicker(); return; }
+      if (entryKey(e.key)) e.preventDefault();
+    });
+
+    // Hover info for picker and placed jokers; highlight cards for a hovered play.
+    if (canHover) {
+      document.addEventListener('mouseover', e => {
+        if (drag.active || !$('#popover').hidden) return;
+        const pick = e.target.closest('.pick');
+        if (pick) return showInfo(+pick.dataset.id, pick);
+        const slot = e.target.closest('#joker-row .slot');
+        if (slot) { const j = state.jokers.find(x => x.uid === slot.dataset.uid); if (j) return showInfo(j.id, slot, j.value || 0); }
+        if (!e.target.closest('.info')) hideInfo();
+      });
+    }
+    document.addEventListener('mouseover', e => {
+      if (drag.active) return;
+      const play = e.target.closest('.play');
+      const next = play ? lastPlays[+play.dataset.n]?.order || [] : [];
+      if (next.join() !== highlight.join()) { highlight = next; renderHand(); }
+    });
+
+    // Once a touch drag has started, stop the page from scrolling under it.
+    document.addEventListener('touchmove', e => { if (drag.active) e.preventDefault(); }, { passive: false });
+    armDrag($('#joker-row'), '.slot', 'joker', s => s.dataset.uid);
+    armDrag($('#hand-row'), '.slot', 'card', s => s.dataset.uid);
+    armDrag($('#picker-grid'), '.pick', 'pick', s => +s.dataset.id);
+  }
+
+  // ---------- boot ----------
+
+  function boot() {
+    startWorker();
+    wire();
+    renderEntry();
+    renderPlays();
+    changed();
+  }
+
+  boot();
+})();
+
+/** CHANGELOG
+ * v1.0 (2026-10-21): Main screen: joker row, hand, card entry (keys and buttons), best plays, inline hand levels, joker picker with
+ *   appearance search and tiers, joker and card editors (editions, counters in display units, seals), drag and drop, settings, persistence.
+ */

@@ -1,0 +1,79 @@
+/**
+ * @file build.js
+ * @version 1.0
+ * @author Sam Cao
+ * @created 2026-10-21
+ * @lastUpdated 2026-10-21
+ * @description Inlines styles, scripts, worker source, sprites, and font into one self-contained balatro_calculator HTML file.
+ * @aiUpdate Update @lastUpdated and @version. Append changelog at bottom.
+ */
+'use strict';
+
+// Usage: node balatro/build.js   ->   balatro_calculator_v<VERSION>.html at the repo root
+const fs = require('fs');
+const path = require('path');
+
+const VERSION = '1.0';
+const CREATED = '2026-10-21';
+const UPDATED = '2026-10-21';
+const CHANGELOG = [
+  ['1.0', '2026-10-21', 'First build: main screen, card entry, joker picker with appearance search and tiers, editors, drag and drop, best plays, hand levels.']
+];
+
+const ROOT = __dirname;
+const OUT = path.join(ROOT, '..', `balatro_calculator_v${VERSION}.html`);
+const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+
+const PAGE_SCRIPTS = ['vendor/cards.js', 'src/adapter.js', 'src/joker_meta.js', 'src/joker_catalog.js', 'src/sprites.js', 'src/app.js'];
+const WORKER_SCRIPTS = ['vendor/balatro-sim.js', 'src/adapter.js', 'src/search.js', 'src/worker_main.js'];
+const ASSETS = {
+  'Jokers.png': 'image/png', '8BitDeck.png': 'image/png', 'Enhancers.png': 'image/png',
+  'Editions.png': 'image/png', 'm6x11plus.ttf': 'font/ttf'
+};
+
+// Text that would end or confuse an inline <script> element.
+function scriptSafe(js, name) {
+  if (/<!--/.test(js)) throw new Error(`${name} contains "<!--", which breaks inline scripts`);
+  return js.replace(/<\/script/gi, '<\\/script');
+}
+
+function dataUri(file) {
+  const bytes = fs.readFileSync(path.join(ROOT, 'vendor/assets', file));
+  return `data:${ASSETS[file]};base64,${bytes.toString('base64')}`;
+}
+
+function build() {
+  let css = read('src/style.css');
+  for (const file of Object.keys(ASSETS)) css = css.split(`url(assets/${file})`).join(`url("${dataUri(file)}")`);
+  if (/url\(assets\//.test(css)) throw new Error('style.css references an asset the build does not inline');
+
+  const pageJs = PAGE_SCRIPTS.map(f => `<script>/* ${f} */\n${scriptSafe(read(f), f)}\n</script>`).join('\n');
+  const workerJs = WORKER_SCRIPTS.map(f => `/* ${f} */\n${read(f)}`).join('\n;\n');
+
+  const meta = `<!--
+  file: balatro_calculator_v${VERSION}.html
+  version: ${VERSION}
+  author: Sam Cao
+  created: ${CREATED}
+  last_updated: ${UPDATED}
+  description: Balatro score calculator: best plays, joker search by look, tiers, joker and card editors, hand levels. Built from balatro/ by build.js; edit the sources, not this file.
+  ai_update: Edit balatro/src, bump VERSION, UPDATED, and CHANGELOG in balatro/build.js, then run node balatro/build.js.
+-->`;
+  const changelog = `<!-- CHANGELOG\n${CHANGELOG.map(([v, d, n]) => `  v${v} (${d}): ${n}`).join('\n')}\n-->`;
+
+  const html = read('src/index.html')
+    .replace('<!--METADATA-->', () => meta)
+    .replace('/*STYLE*/', () => css)
+    .replace('<!--WORKER-->', () => `<script type="text/plain" id="worker-src">\n${scriptSafe(workerJs, 'worker')}\n</script>`)
+    .replace('<!--SCRIPTS-->', () => pageJs)
+    .replace('<!--CHANGELOG-->', () => changelog);
+
+  fs.writeFileSync(OUT, html);
+  console.log(`wrote ${path.relative(path.join(ROOT, '..'), OUT)} (${(html.length / 1024).toFixed(0)} KB)`);
+}
+
+build();
+
+/** CHANGELOG
+ * v1.0 (2026-10-21): Inline CSS with data-URI sprites and font, page scripts, and worker source as text/plain for a Blob worker.
+ */

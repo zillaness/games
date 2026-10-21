@@ -1,6 +1,6 @@
 ---
-file: balatro_calculator_prd_v1.2.md
-version: 1.2
+file: balatro_calculator_prd_v1.3.md
+version: 1.3
 author: Sam Cao
 created: 2026-10-20
 last_updated: 2026-10-21
@@ -14,7 +14,7 @@ ai_update: Update last_updated and version. Rename file to match. Append changel
 **Rules reference:** https://balatrowiki.org/
 **Branch:** `claude/jolly-heisenberg-qp9tux`
 **Target build:** `balatro_calculator_v1.0.html`
-**Status:** Signed off 2026-10-20 ("proceed"). Step 1 done. v1.2 adds save-file import and counter editing.
+**Status:** Signed off 2026-10-20 ("proceed"). Steps 1 to 4 done (3 and 4 landed together). v1.3 adds drag and drop.
 
 ---
 
@@ -65,6 +65,7 @@ The reference calculator computes the right score but makes you work to ask the 
 | D13 | **Joker counters are editable** in the units the card shows ("+12 Mult", "+75 Chips", "X2.5 Mult"), not the engine's internal count. (Added 2026-10-20.) |
 | D14 | **Save-file import is in v1** (read-only). (Added 2026-10-21.) |
 | D15 | **Platforms:** you play on Windows, Mac, and phone/tablet/console. Import covers PC and Mac; manual entry stays first-class, touch included, for the rest. |
+| D16 | **Drag and drop** for jokers and cards. (Added 2026-10-21.) |
 
 ## 4. Success criteria
 
@@ -99,6 +100,7 @@ The reference calculator computes the right score but makes you work to ask the 
 - **R14. Boss blind and deck toggles** the engine supports (The Flint, The Eye, Plasma, Observatory) in a settings drawer, not a tab.
 - **R15. Run persistence.** Jokers, levels, deck, and settings saved in the browser across reloads. *Assumption: you didn't flag reloads as a pain point, but this is cheap and a run spans hours. Say so if you'd rather not have it.*
 - **R16. Save-file import.** Pick `save.jkr` from the game's profile folder (`%AppData%\Balatro\<profile>\` on Windows, `~/Library/Application Support/Balatro/<profile>/` on Mac). It fills jokers, levels, deck, chips needed, hands and discards left, and your current hand if the game saved mid-round. In Chrome or Edge, "Watch" re-reads the file when it changes. Other browsers: drag the file in. Read-only: the calculator never writes to your save.
+- **R17. Drag and drop.** Reorder jokers and hand cards by dragging; drag a joker from the picker straight into a slot; drag anything onto the trash zone to remove it. Mouse drags at once; touch needs a short hold so lists still scroll.
 
 ### Out (v1)
 
@@ -136,8 +138,8 @@ Each step lands as its own commit, testable on its own.
 
 1. **Vendor and adapt.** *Done 2026-10-20.* Engine, data, sprites, and MIT notice into `balatro/vendor/`. `adapter.js` and `search.js`. Regression test against upstream: 23/23 match. Hand-checked 4 scores to confirm the encoding. Measured order search, one thread: 4 jokers 0.45 s, 5 jokers 2.2 s, 6 jokers 11.7 s; criterion 5 needs step 5's speedups.
 2. **Joker data layer.** Author appearance tags (from viewing each sprite), tiers, and ordering notes for every joker. Build the search index and test set.
-3. **Main screen.** One screen for the core loop: joker row, hand, results, level strip. Settings drawer. Desktop layout, then phone and tablet.
-4. **Entry and editing.** Keyboard and click card entry. Edit-in-place for cards (R8) and jokers (R4). Info cards (R3).
+3. **Main screen.** *Done 2026-10-21.* One screen: joker row, hand, best plays, level strip; settings drawer; phone layout with no sideways scroll. `build.js` emits `balatro_calculator_v1.0.html` (1.1 MB). `tests/ui_smoke.js` drives it headless (15 checks).
+4. **Entry and editing.** *Done 2026-10-21, with step 3.* Keyboard and click card entry (`K` `h` `g` `Enter` = King of Hearts, Glass). Edit-in-place for cards (R8) and jokers (R4), counters in display units. Hover info cards (R3); tap info on touch. Drag and drop (R17).
 5. **Results.** Top-5 plays. Best order panel with Apply. Standalone order mode. Speed: spread work across workers, and skip played-card orders and joker orders that can't change the score (checked against brute force).
 6. **Deck, rounds, and import.** Presets, deck edits, Play/Discard/New round flow. `save.jkr` parser and Watch. Needs one real mid-round save to build against.
 7. **Discard advisor.** Candidate pruning, rollouts in workers, discard-joker effects, ranked display. Exact-calculation tests on small cases.
@@ -162,3 +164,4 @@ Steps 1 to 5 replace the reference with a better interface. Steps 6 and 7 are th
 - v1.0 (2026-10-20): Initial draft from workflow mapping of the reference calculator.
 - v1.1 (2026-10-20): Folded in interview decisions D1 to D12. Added discard advisor (R13, section 7), deck tracker and round flow (R11, R12), standalone joker ordering (R6), edit-in-place for jokers and cards (R4, R8). Moved hand levels onto the main screen. Added risks.
 - v1.2 (2026-10-21): Signed off. Step 1 done with measured order-search timings. Added D13 (counters in display units), D14 and R16 (save-file import), D15 (platforms), criterion 10, save-format constraint, and two import risks.
+- v1.3 (2026-10-21): Added D16 and R17 (drag and drop). Steps 3 and 4 done.
