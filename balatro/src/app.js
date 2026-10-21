@@ -848,7 +848,17 @@
         if (act === 'flag') { state.flags[actEl.dataset.v] = !state.flags[actEl.dataset.v]; changed(); renderSettings(); }
         if (act === 'reset-levels') { state.levels = A.defaultLevels(); changed(); toast('Hand levels reset'); }
         if (act === 'reset-tiers') { state.tierOverrides = {}; changed(); toast('Tier edits cleared'); }
-        if (act === 'new-run' && confirm('Clear all jokers, cards, and hand levels?')) { state = { ...freshState(), tierOverrides: state.tierOverrides }; resetPending(); renderEntry(); changed(); renderSettings(); }
+        if (act === 'new-run') {
+          // Two clicks instead of confirm(), which some embeds (claude.ai artifacts) always answer "no".
+          if (actEl.dataset.armed !== '1') {
+            actEl.dataset.armed = '1';
+            actEl.textContent = 'Click again to clear everything';
+            setTimeout(() => { if (actEl.isConnected) { actEl.dataset.armed = ''; actEl.textContent = 'New run (clear everything)'; } }, 3000);
+            return;
+          }
+          state = { ...freshState(), tierOverrides: state.tierOverrides };
+          resetPending(); renderEntry(); changed(); renderSettings(); toast('Cleared. New run.');
+        }
         return;
       }
 

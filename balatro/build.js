@@ -70,6 +70,17 @@ function build() {
 
   fs.writeFileSync(OUT, html);
   console.log(`wrote ${path.relative(path.join(ROOT, '..'), OUT)} (${(html.length / 1024).toFixed(0)} KB)`);
+
+  // --artifact <file>: same page without doctype/html/head/body, for hosts that wrap pages in their own skeleton.
+  const i = process.argv.indexOf('--artifact');
+  if (i > 0 && process.argv[i + 1]) {
+    const body = html
+      .replace(/^<!doctype html>\n/i, '')
+      .replace(/<html[^>]*>\n|<\/html>\n?|<head>\n|<\/head>\n|<body>\n|<\/body>\n/g, '')
+      .replace(/<meta charset="utf-8">\n|<meta name="viewport"[^>]*>\n/g, '');
+    fs.writeFileSync(process.argv[i + 1], body);
+    console.log(`wrote ${process.argv[i + 1]} (artifact form)`);
+  }
 }
 
 build();
