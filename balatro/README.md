@@ -1,4 +1,4 @@
-> **Moved.** This calculator now lives in [zillaness/balatro](https://github.com/zillaness/balatro) (site: https://zillaness.github.io/balatro/). This folder is the history up to v1.2 and is no longer updated.
+> **Moved.** This calculator now lives in [zillaness/balatro](https://github.com/zillaness/balatro) (site: https://zillaness.github.io/Balatro/). This folder is the history up to v1.2 and is no longer updated.
 
 # Balatro Calculator (source)
 
