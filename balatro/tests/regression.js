@@ -151,7 +151,38 @@ function main() {
     if (!ok) console.log(`        upstream ${fmt(up[1])}, ours ${fmt(mine.play.worst)}`);
   }
 
-  console.log(`\n${CASES.length + ORDER_CASES.length - failures}/${CASES.length + ORDER_CASES.length} passed in ${Date.now() - t0} ms`);
+  // The card-order shortcut must not change any subset's score. Compare it with the full search on
+  // every case above plus random hands that mix Glass, Polychrome, and order-sensitive jokers.
+  const POOL = ['Joker', 'Cavendish', 'Photograph', 'Hanging Chad', 'Bloodstone', 'Triboulet', 'The Idol', 'Ancient Joker',
+    'Smiley Face', 'Scary Face', 'Lusty Joker', 'Baron', 'Mime', 'Sock and Buskin', 'Blueprint', 'Brainstorm', 'Hiker',
+    'Walkie Talkie', 'Fibonacci', 'Onyx Agate', 'Arrowhead', 'Wee Joker', 'Pareidolia', 'Splash', 'Seltzer', 'Dusk'];
+  const MODS = ['', '', '', ':glass', ':poly', ':mult', ':bonus', ':red-seal', ':holo', ':foil', ':steel', ':lucky', ':stone', ':wild'];
+  let rnd = 12345;
+  const rand = n => { rnd = (rnd * 1103515245 + 12345) % 2147483648; return rnd % n; };
+  const randomCase = () => ({
+    hand: Array.from({ length: 8 }, () => 'A23456789TJQK'[rand(13)] + 'hcds'[rand(4)] + MODS[rand(MODS.length)]),
+    jokers: Array.from({ length: 1 + rand(5) }, () => ({ name: POOL[rand(POOL.length)], value: rand(4) }))
+  });
+  const shortcutCases = [...CASES, ...Array.from({ length: 60 }, randomCase)];
+  let subsetsChecked = 0;
+  let shortcutBad = 0;
+  for (const c of shortcutCases) {
+    const enc = buildState(c, ours, ids, prices);
+    const quick = S.evaluateSubsets(enc, enc.jokers);
+    const full = S.evaluateSubsets(enc, enc.jokers, { allPerms: true });
+    for (let i = 0; i < full.length; i++) {
+      subsetsChecked++;
+      if (!sameBig(quick[i].worst, full[i].worst) || !sameBig(quick[i].best, full[i].best)) {
+        shortcutBad++;
+        if (shortcutBad <= 5) console.log(`FAIL  card-order shortcut changed ${c.hand.join(' ')} subset ${full[i].subset}: ${fmt(quick[i].worst)} vs ${fmt(full[i].worst)}`);
+      }
+    }
+  }
+  console.log(`${shortcutBad ? 'FAIL' : 'ok  '}  card-order shortcut matches full search on ${subsetsChecked} plays (${shortcutCases.length} hands)`);
+  failures += shortcutBad ? 1 : 0;
+
+  const total = CASES.length + ORDER_CASES.length + 1;
+  console.log(`\n${total - failures}/${total} passed in ${Date.now() - t0} ms`);
   process.exit(failures ? 1 : 0);
 }
 

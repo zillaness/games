@@ -1,6 +1,6 @@
 /**
  * @file search.js
- * @version 1.0
+ * @version 1.1
  * @author Sam Cao
  * @created 2026-10-20
  * @lastUpdated 2026-10-20
@@ -32,6 +32,17 @@ const BalatroSearch = (() => {
   }
 
   const PERMS = [0, 1, 2, 3, 4, 5].map(n => permutations([...Array(n).keys()]));
+  const IDENTITY = PERMS.map(p => [p[0]]);
+
+  // Played-card order only changes the score when something multiplies Mult per card (Glass, Polychrome,
+  // per-card xMult jokers) or a joker cares which card comes first. Otherwise every per-card effect is
+  // additive and one order is enough. Checked against the full search in tests/regression.js.
+  const CARD_ORDER_JOKERS = new Set([69, 76, 80, 84, 132, 157]); // Hanging Chad, Idol, Bloodstone, Triboulet, Photograph, Ancient
+  function cardOrderMatters(played, jokers) {
+    for (const j of jokers) if (CARD_ORDER_JOKERS.has(j[JOKER])) return true;
+    for (const c of played) if (c[ENHANCEMENT] === GLASS || c[EDITION] === POLYCHROME) return true;
+    return false;
+  }
 
   // Engine scores are [mantissa, exponent, ...]; compare exponent first, as upstream does.
   function cmpBig(a, b) {
@@ -65,7 +76,7 @@ const BalatroSearch = (() => {
 
   // Every subset of 1..5 cards, each in its best play order, for one fixed joker order.
   // Mirrors the inner loop of upstream worker.js run() so results match it exactly.
-  function evaluateSubsets(enc, jokers) {
+  function evaluateSubsets(enc, jokers, { allPerms = false } = {}) {
     const hand = newHand(enc);
     hand.jokers = jokers.map(a => a.slice());
     hand.compileJokers();
@@ -90,7 +101,8 @@ const BalatroSearch = (() => {
         const kept = keptCardScore(inHand);
 
         let top = null;
-        for (const perm of PERMS[played.length]) {
+        const perms = allPerms || cardOrderMatters(played, jokers) ? PERMS[played.length] : IDENTITY[played.length];
+        for (const perm of perms) {
           hand.cards = perm.map(p => played[p]);
           hand.cardsInHand = inHand.slice();
           const worst = hand.simulateWorstHand();
@@ -172,16 +184,114 @@ const BalatroSearch = (() => {
   function bestJokerOrder(enc, orders) {
     let top = null;
     for (const order of orders) {
-      const jokers = order.map(i => enc.jokers[i]);
-      const plays = evaluateSubsets(enc, jokers);
-      let best = plays[0];
-      for (const p of plays) if (cmpPlay(p, best) > 0) best = p;
-      if (!top || cmpPlay(best, top.play) > 0) top = { order, play: best };
+      const play = bestPlayFor(enc, order);
+      if (!top || cmpPlay(play, top.play) > 0) top = { order, play };
     }
     return top;
   }
 
-  return { choose, permutations, cmpBig, cmpPlay, evaluateSubsets, detailPlay, bestPlays, bestJokerOrder };
+  function bestPlayFor(enc, order) {
+    const plays = evaluateSubsets(enc, order.map(i => enc.jokers[i]));
+    let best = plays[0];
+    for (const p of plays) if (cmpPlay(p, best) > 0) best = p;
+    return best;
+  }
+
+  // ---- order search over one real hand, or several sample hands ----
+
+  const log10Big = b => (b[0] > 0 ? Math.log10(b[0]) : -400) + b[1];
+
+  // One hand: an order's value is its best play. Sample hands: the sum of log10 guaranteed scores,
+  // so a big hand can't drown out the others.
+  function makeEvaluator(encs) {
+    if (encs.length === 1) {
+      return { value: order => ({ play: bestPlayFor(encs[0], order) }), cmp: (a, b) => cmpPlay(a.play, b.play) };
+    }
+    return {
+      value: order => {
+        const per = encs.map(e => log10Big(bestPlayFor(e, order).worst));
+        return { per, log: per.reduce((x, y) => x + y, 0) };
+      },
+      cmp: (a, b) => (Math.abs(a.log - b.log) < 1e-9 ? 0 : a.log - b.log)
+    };
+  }
+
+  // Identical jokers (same id, value, edition, sell, debuff) are interchangeable, so only orders that
+  // keep copies in their original relative order are distinct. The current order always comes first.
+  function jokerKey(j) { return [j[JOKER], j[VALUE], j[EDITION], j[JOKER_DISABLED] ? 1 : 0, j[SELL_VALUE]].join(','); }
+  function distinctOrders(jokers) {
+    const first = jokers.map((j, i) => jokers.findIndex(k => jokerKey(k) === jokerKey(j)));
+    return permutations([...jokers.keys()]).filter(p => {
+      const seen = {};
+      for (const i of p) {
+        const t = first[i];
+        if (seen[t] !== undefined && seen[t] > i) return false;
+        seen[t] = i;
+      }
+      return true;
+    });
+  }
+
+  function countDistinctOrders(jokers) {
+    const f = n => (n <= 1 ? 1 : n * f(n - 1));
+    const counts = {};
+    for (const j of jokers) counts[jokerKey(j)] = (counts[jokerKey(j)] || 0) + 1;
+    return Object.values(counts).reduce((acc, c) => acc / f(c), f(jokers.length));
+  }
+
+  // Every order in orders[start, end). Returns the best, the current order's value when it is in range,
+  // and, for sample hands, each sample's best log score (to report how consistent the winner is).
+  function scanOrders(encs, start, end, onProgress) {
+    const ev = makeEvaluator(encs);
+    const orders = distinctOrders(encs[0].jokers);
+    let best = null;
+    let current = null;
+    const perMax = encs.map(() => -Infinity);
+    for (let k = start; k < Math.min(end, orders.length); k++) {
+      const v = ev.value(orders[k]);
+      if (k === 0) current = v;
+      if (v.per) v.per.forEach((x, i) => { if (x > perMax[i]) perMax[i] = x; });
+      if (!best || ev.cmp(v, best.value) > 0) best = { order: orders[k], value: v, index: k };
+      if (onProgress && (k - start) % 40 === 39) onProgress(k - start + 1);
+    }
+    return { best, current, perMax, evaluated: Math.max(0, Math.min(end, orders.length) - start) };
+  }
+
+  // Hill climbing for when there are too many orders to try: from each start, take any single move of
+  // one joker that improves the value, until none does.
+  function climbOrders(encs, starts, { maxEvals = 4000 } = {}) {
+    const ev = makeEvaluator(encs);
+    const seen = new Map();
+    const value = o => { const k = o.join(); if (!seen.has(k)) seen.set(k, ev.value(o)); return seen.get(k); };
+    let best = null;
+    let current = null;
+    for (const start of starts) {
+      let cur = start.slice();
+      let curV = value(cur);
+      if (!current) current = curV;
+      let improved = true;
+      while (improved && seen.size < maxEvals) {
+        improved = false;
+        for (let i = 0; i < cur.length && !improved; i++) {
+          for (let j = 0; j < cur.length && !improved; j++) {
+            if (i === j) continue;
+            const cand = cur.slice();
+            const [x] = cand.splice(i, 1);
+            cand.splice(j, 0, x);
+            const v = value(cand);
+            if (ev.cmp(v, curV) > 0) { cur = cand; curV = v; improved = true; }
+          }
+        }
+      }
+      if (!best || ev.cmp(curV, best.value) > 0) best = { order: cur, value: curV };
+    }
+    return { best, current, evaluated: seen.size };
+  }
+
+  return {
+    choose, permutations, cmpBig, cmpPlay, evaluateSubsets, detailPlay, bestPlays, bestJokerOrder, bestPlayFor,
+    distinctOrders, countDistinctOrders, scanOrders, climbOrders, log10Big
+  };
 })();
 
 if (typeof module !== 'undefined') module.exports = BalatroSearch;

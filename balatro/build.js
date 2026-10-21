@@ -13,11 +13,12 @@
 const fs = require('fs');
 const path = require('path');
 
-const VERSION = '1.0';
+const VERSION = '1.1';
 const CREATED = '2026-10-21';
 const UPDATED = '2026-10-21';
 const CHANGELOG = [
-  ['1.0', '2026-10-21', 'First build: main screen, card entry, joker picker with appearance search and tiers, editors, drag and drop, best plays, hand levels.']
+  ['1.0', '2026-10-21', 'First build: main screen, card entry, joker picker with appearance search and tiers, editors, drag and drop, best plays, hand levels.'],
+  ['1.1', '2026-10-21', 'Optimize order button: exact search up to 7 jokers across background workers, hill climbing for 8+, sample hands when no hand is entered. Click a play to outline its cards.']
 ];
 
 const ROOT = __dirname;

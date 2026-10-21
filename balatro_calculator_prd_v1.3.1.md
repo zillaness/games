@@ -1,6 +1,6 @@
 ---
-file: balatro_calculator_prd_v1.3.md
-version: 1.3
+file: balatro_calculator_prd_v1.3.1.md
+version: 1.3.1
 author: Sam Cao
 created: 2026-10-20
 last_updated: 2026-10-21
@@ -13,8 +13,8 @@ ai_update: Update last_updated and version. Rename file to match. Append changel
 **Reference:** https://efhiii.github.io/balatro-calculator/ (source: github.com/EFHIII/balatro-calculator, MIT, last upstream commit 2026-07-09)
 **Rules reference:** https://balatrowiki.org/
 **Branch:** `claude/jolly-heisenberg-qp9tux`
-**Target build:** `balatro_calculator_v1.0.html`
-**Status:** Signed off 2026-10-20 ("proceed"). Steps 1 to 4 done (3 and 4 landed together). v1.3 adds drag and drop.
+**Target build:** `balatro_calculator_v1.1.html` (current)
+**Status:** Signed off 2026-10-20 ("proceed"). Steps 1 to 5 done (3 and 4 landed together). Next: step 6, deck and save import.
 
 ---
 
@@ -140,7 +140,7 @@ Each step lands as its own commit, testable on its own.
 2. **Joker data layer.** Author appearance tags (from viewing each sprite), tiers, and ordering notes for every joker. Build the search index and test set.
 3. **Main screen.** *Done 2026-10-21.* One screen: joker row, hand, best plays, level strip; settings drawer; phone layout with no sideways scroll. `build.js` emits `balatro_calculator_v1.0.html` (1.1 MB). `tests/ui_smoke.js` drives it headless (15 checks).
 4. **Entry and editing.** *Done 2026-10-21, with step 3.* Keyboard and click card entry (`K` `h` `g` `Enter` = King of Hearts, Glass). Edit-in-place for cards (R8) and jokers (R4), counters in display units. Hover info cards (R3); tap info on touch. Drag and drop (R17).
-5. **Results.** Top-5 plays. Best order panel with Apply. Standalone order mode. Speed: spread work across workers, and skip played-card orders and joker orders that can't change the score (checked against brute force).
+5. **Results.** *Done 2026-10-21.* Top-5 plays; click one to outline its cards. Optimize order button with Apply; with no hand, it ranks orders on 3 sample hands of a chosen type. Speed: played-card orders that can't change the score are skipped (matches full search on 17,440 plays), duplicate jokers collapse, work splits across workers. Measured headless: 6 jokers and 8 cards 0.87 s, 7 jokers 1.1 s (all 5,040 orders), 8+ jokers by hill climbing, labelled approximate. Criterion 5 met; the exact limit moved from 6 to 7 jokers.
 6. **Deck, rounds, and import.** Presets, deck edits, Play/Discard/New round flow. `save.jkr` parser and Watch. Needs one real mid-round save to build against.
 7. **Discard advisor.** Candidate pruning, rollouts in workers, discard-joker effects, ranked display. Exact-calculation tests on small cases.
 8. **Persist and package.** localStorage save. Build script emits `balatro_calculator_v1.0.html`. Headless screenshot pass, README entry.
@@ -165,3 +165,4 @@ Steps 1 to 5 replace the reference with a better interface. Steps 6 and 7 are th
 - v1.1 (2026-10-20): Folded in interview decisions D1 to D12. Added discard advisor (R13, section 7), deck tracker and round flow (R11, R12), standalone joker ordering (R6), edit-in-place for jokers and cards (R4, R8). Moved hand levels onto the main screen. Added risks.
 - v1.2 (2026-10-21): Signed off. Step 1 done with measured order-search timings. Added D13 (counters in display units), D14 and R16 (save-file import), D15 (platforms), criterion 10, save-format constraint, and two import risks.
 - v1.3 (2026-10-21): Added D16 and R17 (drag and drop). Steps 3 and 4 done.
+- v1.3.1 (2026-10-21): Step 5 done with measured timings; exact order search now covers 7 jokers.

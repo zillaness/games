@@ -9,7 +9,7 @@
  */
 'use strict';
 
-// Usage: node balatro/build.js && node balatro/tests/ui_smoke.js
+// Usage: node balatro/build.js && node balatro/tests/ui_smoke.js   (tests the version named in build.js)
 // Needs Playwright (global install is fine) and a Chromium it can launch.
 const path = require('path');
 const { execSync } = require('child_process');
@@ -19,7 +19,9 @@ try { playwright = require('playwright'); } catch (e) {
   playwright = require(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
 }
 
-const FILE = 'file://' + path.join(__dirname, '..', '..', 'balatro_calculator_v1.0.html');
+const fs = require('fs');
+const VERSION = fs.readFileSync(path.join(__dirname, '..', 'build.js'), 'utf8').match(/const VERSION = '([\d.]+)'/)[1];
+const FILE = 'file://' + path.join(__dirname, '..', '..', `balatro_calculator_v${VERSION}.html`);
 let failures = 0;
 const check = (ok, what, got) => { if (!ok) failures++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}${got !== undefined ? ` (${got})` : ''}`); };
 
@@ -105,9 +107,51 @@ const check = (ok, what, got) => { if (!ok) failures++; console.log(`${ok ? 'ok 
   await page.click('.lv[data-h="11"] [data-act=lvl-up]');
   check((await page.$eval('.lv[data-h="11"] .lvl-n', e => e.innerText)) === 'lvl 2', 'planet +1 levels the hand');
 
+  // Optimize order with a real hand: Baron, Joker, Zany, Cavendish, Constellation on K K K steel... Apply must not lose score.
+  const before = await topScore();
+  await page.click('[data-act=optimize]');
+  await page.waitForSelector('#order-result .opt-head', { timeout: 20000 });
+  const verdict = await page.$eval('#order-result', e => e.innerText);
+  check(/checked all 120 orders/.test(verdict), 'optimize checks all 120 orders for 5 jokers', verdict.split('\n')[0]);
+  if (await page.$('[data-act=apply-order]')) {
+    await page.click('[data-act=apply-order]');
+    const after = await topScore();
+    check(parseFloat(after.replace(/,/g, '')) >= parseFloat(before.replace(/,/g, '')), 'applying the best order never lowers the score', `${before} -> ${after}`);
+  } else {
+    check(/already the best/.test(verdict), 'optimizer says the order is already best', verdict);
+  }
+
+  // Selected play: clicking the second play outlines its cards.
+  await page.click('.play[data-n="1"]');
+  check((await page.$$('#hand-row .slot.hl')).length > 0 && await page.$eval('.play[data-n="1"]', e => e.classList.contains('sel')), 'clicking a play selects it and outlines its cards');
+
   // Survives a reload.
   await page.reload();
   check((await page.$$('#joker-row .slot')).length === 5 && (await page.$$('#hand-row .slot')).length === 4, 'state persists across reload');
+
+  // Optimize with no hand uses sample hands of a chosen type.
+  await page.click('[data-act=clear-hand]');
+  await page.click('[data-act=optimize]');
+  await page.waitForSelector('#order-result [data-act=opt-hand]', { timeout: 20000 });
+  check(/sample/.test(await page.$eval('#order-result', e => e.innerText)), 'optimize without a hand uses sample hands');
+
+  // Speed: 6 jokers and an 8-card hand, exact search.
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  for (const q of ['joker', 'glowing banana', 'zany', 'crown', 'blueprint', 'smiley']) await addJoker(q);
+  await page.keyboard.type('KhKdKsQhQcJh4c9h'); await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  const t0 = Date.now();
+  await page.click('[data-act=optimize]');
+  await page.waitForSelector('#order-result .opt-head', { timeout: 60000 });
+  const secs = (Date.now() - t0) / 1000;
+  check(secs < 2.5, '6 jokers, 8 cards: exact order search under 2.5 s headless', `${secs.toFixed(2)} s`);
+
+  // 8 jokers: approximate search finishes and says so.
+  for (const q of ['cavendish', 'photograph']) await addJoker(q);
+  await page.click('[data-act=optimize]');
+  await page.waitForSelector('#order-result .opt-head', { timeout: 60000 });
+  check(/not guaranteed/.test(await page.$eval('#order-result', e => e.innerText)), '8 jokers: approximate search labelled');
 
   // Phone width: no sideways scroll.
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

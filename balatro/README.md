@@ -1,7 +1,7 @@
 # Balatro Calculator (source)
 
-Source for [`../balatro_calculator_v1.0.html`](../balatro_calculator_v1.0.html). Build it with `node balatro/build.js`; edit these sources, never the built file. Plan and decisions:
-[`../balatro_calculator_prd_v1.3.md`](../balatro_calculator_prd_v1.3.md).
+Source for [`../balatro_calculator_v1.1.html`](../balatro_calculator_v1.1.html). Build it with `node balatro/build.js`; edit these sources, never the built file. Plan and decisions:
+[`../balatro_calculator_prd_v1.3.1.md`](../balatro_calculator_prd_v1.3.1.md).
 
 | Folder | What's in it |
 | --- | --- |

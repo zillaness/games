@@ -27,6 +27,28 @@
   const DEFAULT_COUNTER = { 24: 5 };
   // Jokers that read "times played" / "played this round" from hand levels.
   const USES_PLAYED = [42, 116, 129];
+  // Exact order search tries every distinct order up to this many; beyond it, hill climbing.
+  const EXACT_ORDER_LIMIT = 5040;
+
+  // Played cards used to rank joker orders when no hand is entered (engine hand-type order).
+  const SAMPLE_HANDS = [
+    ['7h 7h 7h 7h 7h', 'Ks Ks Ks Ks Ks', 'Ad Ad Ad Ad Ad'],
+    ['Kh Kh Kh 7h 7h', '9s 9s 9s Qs Qs', '5d 5d 5d Ad Ad'],
+    ['7h 7d 7c 7s 7h', 'Ks Kh Kd Kc Ks', 'Ah Ad Ac As Ad'],
+    ['9h Th Jh Qh Kh', '5s 6s 7s 8s 9s', 'Tc Jc Qc Kc Ac'],
+    ['Jh Jd Jc Js', '6h 6d 6c 6s', 'Ah Ad Ac As'],
+    ['Kh Kd Ks 7c 7h', '9s 9h 9d Qc Qd', '5c 5d 5h As Ah'],
+    ['Ah Jh 9h 6h 3h', 'Ks Ts 8s 5s 2s', 'Qd 9d 7d 4d 2d'],
+    ['9h Ts Jd Qc Kh', '5c 6d 7h 8s 9c', 'Ah 2s 3d 4c 5h'],
+    ['7h 7d 7s', 'Qh Qc Qs', 'Ad Ac As'],
+    ['Kh Ks 5d 5c', 'Qd Qs 9h 9c', 'Ah Ac 3s 3d'],
+    ['Kh Ks', '8d 8c', 'Ah As'],
+    ['As', 'Kh', 'Qd']
+  ];
+  // Jokers that point at a hand type, used to guess which sample hands to use.
+  const JOKER_HAND = { 2: 10, 140: 10, 45: 10, 3: 8, 141: 8, 46: 8, 4: 9, 142: 9, 5: 7, 143: 7, 48: 7, 123: 7, 6: 6, 144: 6, 49: 6, 64: 6, 47: 4 };
+  // Position-free classes go first, then +Chips, +Mult, Blueprint, xMult: a starting point for hill climbing.
+  const ORDER_RANK = { 'copy-left': 0, none: 1, held: 1, retrigger: 1, 'card-chips': 1, 'card-mult': 1, 'card-xmult': 1, chips: 2, mult: 3, 'copy-right': 4, xmult: 5 };
 
   // ---------- catalog ----------
 
@@ -71,6 +93,8 @@
     renderJokers();
     renderHand();
     renderLevels();
+    if (opt.result && !opt.result.applied && !opt.running) renderOrderResult();
+    else if (opt.result?.applied) { opt.result = null; renderOrderResult(); }
     if (plays) schedulePlays();
   }
 
@@ -82,15 +106,19 @@
   let playsError = null;
   let playsTimer = null;
 
+  let workerUrl = null;
   function startWorker() {
-    const src = $('#worker-src').textContent;
-    worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    workerUrl = URL.createObjectURL(new Blob([$('#worker-src').textContent], { type: 'text/javascript' }));
+    worker = new Worker(workerUrl);
     worker.onmessage = e => {
       const msg = e.data;
       if (msg.type === 'plays' && msg.reqId === reqId) {
         lastPlays = msg.plays;
         playsError = msg.error || null;
+        selectedPlay = 0;
+        highlight = lastPlays[0]?.order || [];
         renderPlays();
+        renderHand();
       }
     };
     worker.onerror = e => {
@@ -110,12 +138,200 @@
 
   function schedulePlays() {
     clearTimeout(playsTimer);
+    highlight = [];
     playsTimer = setTimeout(() => {
       reqId++;
       if (!state.hand.length) { lastPlays = []; playsError = null; renderPlays(); return; }
       $('#plays').classList.add('busy');
       worker.postMessage({ type: 'plays', reqId, enc: engineState() });
     }, 60);
+  }
+
+  // ---------- joker order optimizer ----------
+
+  let pool = [];
+  const opt = { reqId: 0, running: null, result: null, handType: null };
+
+  function killPool() { pool.forEach(w => w.terminate()); pool = []; }
+  function getPool() {
+    if (!pool.length) {
+      const n = Math.min(8, Math.max(2, (navigator.hardwareConcurrency || 4) - 1));
+      for (let i = 0; i < n; i++) pool.push(new Worker(workerUrl));
+    }
+    return pool;
+  }
+
+  const jokerKey = j => [j.id, j.value || 0, j.edition || '', j.debuffed ? 1 : 0, j.sell].join(',');
+  function countOrders(jokers) {
+    const f = n => (n <= 1 ? 1 : n * f(n - 1));
+    const counts = {};
+    for (const j of jokers) counts[jokerKey(j)] = (counts[jokerKey(j)] || 0) + 1;
+    return Object.values(counts).reduce((acc, c) => acc / f(c), f(jokers.length));
+  }
+
+  function parseSample(spec) {
+    return spec.split(' ').map(t => ({ rank: t.slice(0, -1), suit: t.slice(-1) }));
+  }
+
+  function defaultHandType() {
+    let best = -1;
+    state.levels.forEach((h, i) => { if (h.level > 1 && (best < 0 || h.level > state.levels[best].level)) best = i; });
+    if (best >= 0) return best;
+    const votes = {};
+    for (const j of state.jokers) if (JOKER_HAND[j.id] !== undefined) votes[JOKER_HAND[j.id]] = (votes[JOKER_HAND[j.id]] || 0) + 1;
+    const top = Object.entries(votes).sort((a, b) => b[1] - a[1])[0];
+    return top ? +top[0] : 10;
+  }
+
+  function orderSignature(useHand) {
+    return JSON.stringify([state.jokers.map(jokerKey), state.jokers.map(j => j.uid), useHand ? state.hand : null, state.levels, state.flags]);
+  }
+
+  function ruleOrder(jokers) {
+    const rank = j => {
+      let cls = byId[j.id].order;
+      if (j.edition === 'poly') cls = 'xmult';
+      else if ((j.edition === 'holo' || j.edition === 'foil') && ORDER_RANK[cls] === 1) cls = 'mult';
+      return ORDER_RANK[cls] ?? 1;
+    };
+    return [...jokers.keys()].sort((a, b) => rank(jokers[a]) - rank(jokers[b]) || a - b);
+  }
+
+  const cmpBig = (a, b) => (a[1] !== b[1] ? a[1] - b[1] : a[0] - b[0]);
+  const cmpPlayMain = (a, b) => cmpBig(a.worst, b.worst) || (a.kept - b.kept) || cmpBig(a.best, b.best);
+  const cmpValue = (a, b) => (a.play ? cmpPlayMain(a.play, b.play) : Math.abs(a.log - b.log) < 1e-9 ? 0 : a.log - b.log);
+  const log10Big = b => (b[0] > 0 ? Math.log10(b[0]) : -400) + b[1];
+
+  function optimize() {
+    if (state.jokers.length < 2) { toast('Add at least two jokers to compare orders'); return; }
+    killPool();
+    const id = ++opt.reqId;
+    const useHand = state.hand.length > 0;
+    const handType = opt.handType ?? defaultHandType();
+    const base = engineState();
+    const encs = useHand ? [base] : SAMPLE_HANDS[handType].map(h => ({ ...base, cards: parseSample(h).map(A.encodeCard) }));
+    const total = countOrders(state.jokers);
+    const exact = total <= EXACT_ORDER_LIMIT;
+    const run = { id, useHand, handType, total, exact, uids: state.jokers.map(j => j.uid), sig: orderSignature(useHand), started: performance.now(), progress: {}, results: [] };
+    opt.running = run;
+    opt.result = null;
+    const workers = getPool();
+
+    const finish = () => {
+      if (opt.reqId !== id) return;
+      run.results.sort((a, b) => (a.start || 0) - (b.start || 0));
+      let best = null;
+      let current = null;
+      let evaluated = 0;
+      const perMax = encs.map(() => -Infinity);
+      for (const r of run.results) {
+        evaluated += r.evaluated;
+        if (r.current && !current) current = r.current;
+        (r.perMax || []).forEach((x, i) => { if (x > perMax[i]) perMax[i] = x; });
+        if (r.best && (!best || cmpValue(r.best.value, best.value) > 0)) best = r.best;
+      }
+      const same = !best || cmpValue(best.value, current) <= 0 || best.order.every((v, i) => v === i);
+      const consistent = best?.value.per ? best.value.per.filter((x, i) => x >= perMax[i] - 1e-9).length : null;
+      opt.result = { ...run, best, current, evaluated, same, consistent, ms: performance.now() - run.started };
+      opt.running = null;
+      renderOrderResult();
+    };
+
+    const onMsg = (w, startKey) => e => {
+      const m = e.data;
+      if (m.reqId !== id) return;
+      if (m.error) { opt.running = null; opt.result = { error: m.error }; renderOrderResult(); return; }
+      if (m.type === 'order-progress') { run.progress[m.start] = m.done; renderOrderResult(); return; }
+      run.results.push({ ...m.result, start: m.start ?? startKey });
+      if (run.results.length === run.expected) finish();
+    };
+
+    if (exact) {
+      const chunk = Math.ceil(total / workers.length);
+      run.expected = Math.ceil(total / chunk);
+      for (let k = 0; k < run.expected; k++) {
+        const w = workers[k];
+        w.onmessage = onMsg(w, k * chunk);
+        w.postMessage({ type: 'order-scan', reqId: id, encs, start: k * chunk, end: (k + 1) * chunk });
+      }
+    } else {
+      const identity = [...state.jokers.keys()];
+      const rule = ruleOrder(state.jokers);
+      const starts = [identity, rule, [rule[rule.length - 1], ...rule.slice(0, -1)]];
+      run.expected = starts.length;
+      starts.forEach((st, k) => {
+        const w = workers[k % workers.length];
+        w.onmessage = onMsg(w, k);
+        w.postMessage({ type: 'order-climb', reqId: id, encs, starts: [st], maxEvals: 1500 });
+      });
+    }
+    renderOrderResult();
+  }
+
+  function applyOrder() {
+    const r = opt.result;
+    if (!r?.best) return;
+    if (r.uids.join() !== state.jokers.map(j => j.uid).join()) { toast('Jokers changed since the search. Optimize again.'); return; }
+    const byUid = Object.fromEntries(state.jokers.map(j => [j.uid, j]));
+    state.jokers = r.best.order.map(i => byUid[r.uids[i]]);
+    opt.result = null;
+    changed();
+    // Set after changed(), which clears an "applied" note on the next edit.
+    opt.result = { applied: true, score: r.useHand ? r.best.value.play.worst : null };
+    renderOrderResult();
+    toast('Applied the best order');
+  }
+
+  function renderOrderResult() {
+    const box = $('#order-result');
+    const run = opt.running;
+    if (run) {
+      const done = Object.values(run.progress).reduce((a, b) => a + b, 0);
+      const pct = run.exact ? Math.min(99, Math.round(100 * done / run.total)) : null;
+      box.innerHTML = `<div class="opt"><span class="muted">${run.exact ? `Checking all ${run.total.toLocaleString()} orders… ${pct}%` : `Searching ${state.jokers.length} jokers (too many to try every order)…`}</span>
+        ${run.exact ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>`;
+      return;
+    }
+    const r = opt.result;
+    if (!r) { box.innerHTML = ''; return; }
+    if (r.error) { box.innerHTML = `<div class="opt mult-c">Couldn't search orders: ${esc(r.error)}</div>`; return; }
+    if (r.applied) { box.innerHTML = `<div class="opt"><span class="money-c">Best order applied.</span> ${r.score ? `Best play now scores ${fmtBig(r.score)}.` : ''}</div>`; return; }
+
+    const stale = orderSignature(r.useHand) !== r.sig;
+    const how = r.exact ? `checked all ${r.total.toLocaleString()} orders` : `searched ${r.evaluated.toLocaleString()} of ${r.total.toLocaleString()} orders; very likely best, not guaranteed`;
+    const sampleCtl = r.useHand ? '' : `<div class="field">No hand entered, so this uses 3 sample
+        <select data-act="opt-hand">${A.HAND_NAMES.map((n, i) => `<option value="${i}" ${i === r.handType ? 'selected' : ''}>${n}</option>`).join('')}</select> hands.
+        Enter your hand for an exact answer.</div>`;
+    const heldNote = !r.useHand && state.jokers.some(j => ['held'].includes(byId[j.id].order) || j.id === 14)
+      ? `<div class="muted">Baron, Mime, and other held-in-hand jokers need held cards, which sample hands don't have.</div>` : '';
+    let verdict;
+    if (r.useHand) {
+      const b = r.best.value.play;
+      const c = r.current.play;
+      const gain = 10 ** (log10Big(b.worst) - log10Big(c.worst)) - 1;
+      verdict = r.same
+        ? `Your order is already the best: <b>${fmtBig(c.worst)}</b> with ${A.HAND_NAMES[c.handType]}.`
+        : `Scores <b>${fmtBig(b.worst)}</b> with ${A.HAND_NAMES[b.handType]} · your order ${fmtBig(c.worst)} · <span class="money-c">+${fmtNum(Math.round(gain * 1000) / 10)}%</span>`;
+    } else {
+      const gain = 10 ** ((r.best.value.log - r.current.log) / r.best.value.per.length) - 1;
+      verdict = r.same
+        ? `Your order is already the best for ${A.HAND_NAMES[r.handType]} hands.`
+        : `<span class="money-c">+${fmtNum(Math.round(gain * 1000) / 10)}%</span> on average over your order · best on ${r.consistent} of ${r.best.value.per.length} sample hands`;
+    }
+    const jokersNow = Object.fromEntries(state.jokers.map(j => [j.uid, j]));
+    const strip = r.best.order.map((i, slot) => {
+      const j = jokersNow[r.uids[i]];
+      if (!j) return '';
+      return `<div class="opt-j">${Sprites.joker(j)}<span class="muted">${i === slot ? '' : `was ${i + 1}`}</span></div>`;
+    }).join('');
+    box.innerHTML = `<div class="opt">
+      <div class="opt-head"><b>${r.same ? 'Joker order' : 'Best order'}</b> <span class="muted">${how} in ${(r.ms / 1000).toFixed(1)}s</span></div>
+      ${stale ? `<div class="mult-c">Jokers or cards changed since this search. <button data-act="optimize">Optimize again</button></div>` : ''}
+      ${r.same ? '' : `<div class="opt-row">${strip}</div>`}
+      <div>${verdict}</div>
+      ${sampleCtl}${heldNote}
+      <div class="actions">${r.same || stale ? '' : '<button class="primary" data-act="apply-order">Apply this order</button>'}<button data-act="dismiss-order">Dismiss</button></div>
+    </div>`;
   }
 
   // ---------- formatting ----------
@@ -203,7 +419,9 @@
 
   // ---------- hand row ----------
 
+  // Cards of the selected play (the best one unless you click another) are outlined in the hand.
   let highlight = [];
+  let selectedPlay = 0;
 
   function renderHand() {
     const row = $('#hand-row');
@@ -352,10 +570,11 @@
     if (!state.hand.length) { box.innerHTML = `<div class="empty-hint">Add cards to your hand to see the best plays.</div>`; return; }
     if (!lastPlays.length) { box.innerHTML = `<div class="empty-hint">Calculating…</div>`; return; }
     box.innerHTML = lastPlays.map((p, n) => {
+      const sel = n === selectedPlay ? ' sel' : '';
       const lvl = state.levels[p.handType].level;
       const ranged = !sameBig(p.high, p.low);
       const cards = p.order.map(i => state.hand[i]).filter(Boolean);
-      return `<div class="play" data-n="${n}">
+      return `<div class="play${sel}" data-n="${n}" title="Click to outline these cards in your hand">
         <div class="rank-n">${n + 1}</div>
         <div>
           <div><span class="name">${A.HAND_NAMES[p.handType]}</span> <span class="lvl">lvl ${lvl}</span></div>
@@ -890,6 +1109,11 @@
       const cslot = e.target.closest('#hand-row .slot');
       if (cslot) return openCardEditor(cslot.dataset.uid, cslot);
       if (act === 'clear-hand' && state.hand.length) { state.hand = []; changed(); return; }
+      if (act === 'optimize') return optimize();
+      if (act === 'apply-order') return applyOrder();
+      if (act === 'dismiss-order') { opt.result = null; renderOrderResult(); return; }
+      const playRow = e.target.closest('.play');
+      if (playRow) { selectedPlay = +playRow.dataset.n; highlight = lastPlays[selectedPlay]?.order || []; renderPlays(); renderHand(); return; }
       if (act === 'black-hole') { state.levels.forEach(h => h.level++); changed(); toast('Black Hole: every hand +1 level'); return; }
       if (e.target.closest('#levels')) return onLevels(e);
     });
@@ -901,6 +1125,7 @@
     document.addEventListener('change', e => {
       if (e.target.closest('#popover') && popFor?.kind === 'joker') return onJokerEditor(e, 'input');
       if (e.target.closest('#levels')) return onLevelInput(e);
+      if (e.target.dataset.act === 'opt-hand') { opt.handType = +e.target.value; optimize(); }
     });
 
     document.addEventListener('keydown', e => {
@@ -936,7 +1161,7 @@
     document.addEventListener('mouseover', e => {
       if (drag.active) return;
       const play = e.target.closest('.play');
-      const next = play ? lastPlays[+play.dataset.n]?.order || [] : [];
+      const next = (play ? lastPlays[+play.dataset.n] : lastPlays[selectedPlay])?.order || [];
       if (next.join() !== highlight.join()) { highlight = next; renderHand(); }
     });
 

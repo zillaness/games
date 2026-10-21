@@ -320,6 +320,26 @@ main {
 }
 .play:first-child { background: rgba(254, 95, 85, .16); }
 #plays.busy { opacity: .55; transition: opacity .15s; }
+.play { cursor: pointer; }
+.play.sel { box-shadow: inset 0 0 0 2px var(--money); }
+
+/* ---------- order optimizer ---------- */
+
+.opt {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-deep);
+  display: grid;
+  gap: 8px;
+}
+.opt .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.opt-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.opt-j { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 14px; min-height: 0; }
+.opt-j .joker { --s: .7; }
+.opt .field { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--chips); transition: width .2s; }
 .play .rank-n { font-size: 24px; color: var(--muted); text-align: center; }
 .play .mini { display: flex; gap: 3px; flex-wrap: wrap; }
 .play .mini .card { --s: .55; }
