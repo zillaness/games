@@ -153,6 +153,19 @@ const check = (ok, what, got) => { if (!ok) failures++; console.log(`${ok ? 'ok 
   await page.waitForSelector('#order-result .opt-head', { timeout: 60000 });
   check(/not guaranteed/.test(await page.$eval('#order-result', e => e.innerText)), '8 jokers: approximate search labelled');
 
+  // Save import: choose a save.jkr (same path as drag and drop).
+  const os = require('os');
+  const { saveBytes } = require('./save_fixture');
+  const tmp = path.join(os.tmpdir(), `save-${process.pid}.jkr`);
+  require('fs').writeFileSync(tmp, saveBytes());
+  await page.setInputFiles('#save-file', tmp);
+  await page.waitForTimeout(800);
+  check((await jokerCells()).join(' ') === '0,3 9,10 1,6 4,10 3,8', 'save import loads jokers in order', (await jokerCells()).join(' '));
+  check((await page.$$eval('#hand-row .slot', els => els.map(e => e.title))).join(' | ') === 'K♥ glass, red seal | 10♠ poly | A♦ debuffed | 7♣ steel | 2♥ stone', 'save import loads the hand', await page.$$eval('#hand-row .slot', els => els.map(e => e.title).join(' | ')));
+  check(/The Flint/.test(await page.$eval('#run-strip', e => e.innerText)) && /300 of 1,200/.test(await page.$eval('#run-strip', e => e.innerText)), 'run strip shows blind and chips', await page.$eval('#run-strip', e => e.innerText.replace(/\s+/g, ' ')));
+  check((await page.$eval('.lv[data-h="10"] .lvl-n', e => e.innerText)) === 'lvl 3', 'save import sets Pair to level 3');
+  require('fs').unlinkSync(tmp);
+
   // Phone width: no sideways scroll.
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   phone.on('pageerror', e => errors.push('phone: ' + e.message));

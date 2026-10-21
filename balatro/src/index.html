@@ -15,10 +15,14 @@
   <h1>Balatro Calculator</h1>
   <span class="muted">best plays, joker order, hand levels</span>
   <div class="actions">
+    <button class="blue" data-act="load-save" title="Load jokers, hand, levels, and deck from Balatro's save.jkr">Load save</button>
+    <button data-act="save-help" title="Where to find save.jkr">?</button>
     <button data-act="open-picker">+ Add joker <kbd>/</kbd></button>
     <button data-act="open-settings">Settings</button>
   </div>
+  <input type="file" id="save-file" accept=".jkr" hidden>
 </header>
+<div id="run-strip" hidden></div>
 
 <main>
   <section id="jokers-panel" class="panel">
@@ -80,6 +84,7 @@
 <div id="info" class="info" hidden></div>
 <div id="trash" hidden>Drop here to remove</div>
 <div id="toast" hidden></div>
+<div id="drop-overlay" hidden><div>Drop <b>save.jkr</b> to load your run</div></div>
 
 <!--WORKER-->
 <!--SCRIPTS-->

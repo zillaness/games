@@ -93,6 +93,37 @@ h2 { font-size: 22px; }
 .mult-c { color: var(--mult); }
 .money-c { color: var(--money); }
 
+/* ---------- save import ---------- */
+
+#run-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 auto 12px;
+  max-width: 1500px;
+  padding-block: 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--bg-deep);
+}
+#run-strip .spacer { flex: 1; }
+#run-strip button { padding: 3px 10px; }
+#drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 30, 33, .82);
+  border: 4px dashed var(--money);
+  font-size: 30px;
+  pointer-events: none;
+}
+#drop-overlay[hidden] { display: none; }
+#popover p { margin: 8px 0; line-height: 1.35; }
+#popover code { background: rgba(0, 0, 0, .35); padding: 0 4px; border-radius: 4px; overflow-wrap: anywhere; }
+
 /* ---------- layout ---------- */
 
 header {

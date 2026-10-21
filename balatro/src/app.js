@@ -66,7 +66,8 @@
       hand: [],
       levels: A.defaultLevels(),
       flags: { theFlint: false, theEye: false, plasma: false, observatory: false },
-      tierOverrides: {}
+      tierOverrides: {},
+      run: null
     };
   }
 
@@ -334,6 +335,72 @@
     </div>`;
   }
 
+  // ---------- save import (drag and drop, or choose the file) ----------
+
+  async function importSave(file) {
+    if (!file) return;
+    if (!/\.jkr$/i.test(file.name)) { toast(`That's ${file.name}. Drop save.jkr from your Balatro profile folder.`); return; }
+    try {
+      const r = await SaveImport.read(new Uint8Array(await file.arrayBuffer()));
+      state.jokers = r.jokers.map(j => ({ ...j, uid: uid() }));
+      state.hand = r.hand.slice(0, MAX_HAND).map(c => ({ ...c, uid: uid() }));
+      state.levels = r.levels;
+      state.flags = r.flags;
+      state.run = { ...r.run, file: file.name, loadedAt: Date.now(), fileTime: file.lastModified || null, warnings: r.warnings };
+      opt.result = null;
+      resetPending();
+      renderEntry();
+      renderOrderResult();
+      changed();
+      renderRun();
+      toast(`Loaded ${state.jokers.length} jokers and ${state.hand.length} cards from ${file.name}`);
+    } catch (e) {
+      toast(`Couldn't read ${file.name}: ${e.message}`);
+      state.run = { error: e.message, file: file.name, loadedAt: Date.now() };
+      renderRun();
+    }
+  }
+
+  function ago(t) {
+    const s = Math.round((Date.now() - t) / 1000);
+    if (s < 60) return 'just now';
+    if (s < 3600) return `${Math.round(s / 60)} min ago`;
+    return `${Math.round(s / 3600)} h ago`;
+  }
+
+  function renderRun() {
+    const box = $('#run-strip');
+    const r = state.run;
+    if (!r) { box.hidden = true; return; }
+    box.hidden = false;
+    if (r.error) {
+      box.innerHTML = `<span class="mult-c">Couldn't read ${esc(r.file)}: ${esc(r.error)}</span> <button data-act="save-help">Where is save.jkr?</button> <button data-act="run-close">Dismiss</button>`;
+      return;
+    }
+    const bits = [
+      r.blind && `<b>${esc(r.blind)}</b>${r.ante ? ` · Ante ${r.ante}` : ''}`,
+      r.chipsNeeded != null && `<span class="chips-c">${fmtNum(r.chipsScored || 0)}</span> of ${fmtNum(r.chipsNeeded)} chips`,
+      r.handsLeft != null && `${r.handsLeft} hands, ${r.discardsLeft} discards left`,
+      r.dollars != null && `<span class="money-c">$${r.dollars}</span>`,
+      `deck ${r.deckLeft} of ${r.deckSize}`
+    ].filter(Boolean);
+    box.innerHTML = `<span class="muted">${esc(r.file)} · loaded ${ago(r.loadedAt)}</span> ${bits.map(b => `<span>${b}</span>`).join('<span class="muted">·</span>')}
+      ${r.warnings?.length ? `<span class="mult-c">${r.warnings.map(esc).join('; ')}</span>` : ''}
+      <span class="spacer"></span><button data-act="load-save">Load again</button><button data-act="run-close" title="Hide">✕</button>`;
+  }
+
+  function saveHelpHtml() {
+    return `<h2>Load your run from save.jkr</h2>
+      <p>Balatro saves your current run as <b>save.jkr</b> in your profile folder. The calculator only reads it.</p>
+      <p><b>Windows:</b> in File Explorer, paste <code>%AppData%\\Balatro\\1</code> into the address bar and press Enter.
+        (<code>1</code> is your profile; use 2 or 3 if you play on another.)</p>
+      <p><b>Mac:</b> in Finder choose Go, Go to Folder, and paste <code>~/Library/Application Support/Balatro/1</code>.</p>
+      <p>Drag <b>save.jkr</b> onto this page, or choose it below. Pin the folder in Quick Access (Windows) or the Finder sidebar (Mac) so it's one click next time.
+        Load it again after each hand to pick up new cards.</p>
+      <p class="muted">Phone, Switch, and console saves can't be opened from a browser.</p>
+      <div class="actions"><span class="spacer"></span><button data-act="close">Close</button><button class="primary" data-act="load-save">Choose save.jkr</button></div>`;
+  }
+
   // ---------- formatting ----------
 
   function fmtNum(n) {
@@ -395,7 +462,7 @@
     const row = $('#joker-row');
     $('#joker-count').textContent = state.jokers.length ? `${state.jokers.length}` : '';
     if (!state.jokers.length) {
-      row.innerHTML = `<div class="empty-hint">No jokers yet. <button data-act="open-picker">+ Add joker</button> or press <kbd>/</kbd></div>`;
+      row.innerHTML = `<div class="empty-hint">No jokers yet. <button data-act="open-picker">+ Add joker</button>, press <kbd>/</kbd>, or drop your <b>save.jkr</b> here to load your run (<button data-act="save-help">where is it?</button>)</div>`;
       return;
     }
     row.innerHTML = state.jokers.map((j, i) => {
@@ -1054,9 +1121,13 @@
         if (popFor?.kind === 'joker') onJokerEditor(e, 'click');
         else if (popFor?.kind === 'card') onCardEditor(e);
         else if (act === 'pick-add') { addJoker(+actEl.dataset.id); closePopover(); closePicker(); }
+        else if (act === 'load-save') { closePopover(); $('#save-file').click(); }
         else if (act === 'close') closePopover();
         return;
       }
+      if (act === 'load-save') { closePopover(); $('#save-file').click(); return; }
+      if (act === 'save-help') { openPopover(saveHelpHtml(), actEl); popFor = { kind: 'help' }; return; }
+      if (act === 'run-close') { state.run = null; save(); renderRun(); return; }
       if (act === 'open-picker') return openPicker();
       if (act === 'close-picker') return closePicker();
       if (act === 'open-settings') { renderSettings(); $('#settings').hidden = false; $('#scrim').hidden = false; return; }
@@ -1167,6 +1238,22 @@
 
     // Once a touch drag has started, stop the page from scrolling under it.
     document.addEventListener('touchmove', e => { if (drag.active) e.preventDefault(); }, { passive: false });
+    // Files dropped anywhere on the page: a save.jkr loads the run.
+    let dragDepth = 0;
+    const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+    document.addEventListener('dragenter', e => { if (!hasFiles(e)) return; dragDepth++; $('#drop-overlay').hidden = false; });
+    document.addEventListener('dragleave', e => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; $('#drop-overlay').hidden = true; } });
+    document.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+    document.addEventListener('drop', e => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth = 0;
+      $('#drop-overlay').hidden = true;
+      importSave(e.dataTransfer.files[0]);
+    });
+    $('#save-file').addEventListener('change', e => { importSave(e.target.files[0]); e.target.value = ''; });
+    setInterval(() => { if (state.run && !state.run.error) renderRun(); }, 30000);
+
     armDrag($('#joker-row'), '.slot', 'joker', s => s.dataset.uid);
     armDrag($('#hand-row'), '.slot', 'card', s => s.dataset.uid);
     armDrag($('#picker-grid'), '.pick', 'pick', s => +s.dataset.id);
@@ -1179,6 +1266,7 @@
     wire();
     renderEntry();
     renderPlays();
+    renderRun();
     changed();
   }
 

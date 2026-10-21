@@ -13,19 +13,20 @@
 const fs = require('fs');
 const path = require('path');
 
-const VERSION = '1.1';
+const VERSION = '1.2';
 const CREATED = '2026-10-21';
 const UPDATED = '2026-10-21';
 const CHANGELOG = [
   ['1.0', '2026-10-21', 'First build: main screen, card entry, joker picker with appearance search and tiers, editors, drag and drop, best plays, hand levels.'],
-  ['1.1', '2026-10-21', 'Optimize order button: exact search up to 7 jokers across background workers, hill climbing for 8+, sample hands when no hand is entered. Click a play to outline its cards.']
+  ['1.1', '2026-10-21', 'Optimize order button: exact search up to 7 jokers across background workers, hill climbing for 8+, sample hands when no hand is entered. Click a play to outline its cards.'],
+  ['1.2', '2026-10-21', 'Load save: drag save.jkr onto the page or choose it to load jokers (editions, counters, sell values), hand, hand levels, deck, blind, and boss flags. Read-only.']
 ];
 
 const ROOT = __dirname;
 const OUT = path.join(ROOT, '..', `balatro_calculator_v${VERSION}.html`);
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-const PAGE_SCRIPTS = ['vendor/cards.js', 'src/adapter.js', 'src/joker_meta.js', 'src/joker_catalog.js', 'src/sprites.js', 'src/app.js'];
+const PAGE_SCRIPTS = ['vendor/cards.js', 'src/adapter.js', 'src/joker_meta.js', 'src/joker_catalog.js', 'src/save_import.js', 'src/sprites.js', 'src/app.js'];
 const WORKER_SCRIPTS = ['vendor/balatro-sim.js', 'src/adapter.js', 'src/search.js', 'src/worker_main.js'];
 const ASSETS = {
   'Jokers.png': 'image/png', '8BitDeck.png': 'image/png', 'Enhancers.png': 'image/png',
