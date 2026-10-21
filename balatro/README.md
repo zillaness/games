@@ -1,7 +1,7 @@
 # Balatro Calculator (source)
 
 Source for `balatro_calculator_v1.0.html` (not built yet). Plan and decisions:
-[`../balatro_calculator_prd_v1.1.md`](../balatro_calculator_prd_v1.1.md).
+[`../balatro_calculator_prd_v1.2.md`](../balatro_calculator_prd_v1.2.md).
 
 | Folder | What's in it |
 | --- | --- |
