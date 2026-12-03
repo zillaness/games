@@ -1,6 +1,6 @@
 ---
-file: drift_gymkhana_backlog_v1.3.md
-version: 1.3
+file: drift_gymkhana_backlog_v1.3.1.md
+version: 1.3.1
 author: Sam Cao
 created: 2026-12-03
 last_updated: 2026-12-03
@@ -14,6 +14,7 @@ Current build: v1.10 (in the repo; artifact still shows v1.9 until the publish i
 
 ## Where builds live
 - Every build is committed to `zillaness/games`, branch `claude/drift-gymkhana`, as `drift_gymkhana_vX.Y.html`, side by side (Sam, 2026-12-03). The artifact always shows the latest; the repo keeps the history. No file backups in chat.
+- GitHub Pages (Sam, 2026-12-03): the repo is public and the `gh-pages` branch is only for the site: `index.html` is the games menu and `drift-gymkhana/index.html` is the latest build. Every new build is also copied there. Site: https://zillaness.github.io/games/ once Pages is set to deploy from gh-pages, root.
 - Test harness (headless Playwright, drives the real build): `/home/claude/harness` in the build workspace (run.py, h.js, cmp.sh, ui_smoke.py). Not in the repo yet.
 
 ## Standing decisions
@@ -80,3 +81,4 @@ Current build: v1.10 (in the repo; artifact still shows v1.9 until the publish i
 - v1.1 (2026-12-03): v1.8 shipped (CPU racing, two-tier keyboard steering).
 - v1.2 (2026-12-03): v1.9 shipped (cones, cut rules, drafting, 150 mph, evolved CPUs); new standing decisions and next candidates.
 - v1.3 (2026-12-03): v1.10 built (Turn 1 fix, rolling start). Repo is now the build history. Sam's queue order, future items (derby, flags, pit lanes for penalties, slot cars), new standing decisions on racecraft, contact and starts.
+- v1.3.1 (2026-12-03): GitHub Pages branch and the copy-each-build rule.
