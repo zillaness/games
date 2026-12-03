@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: games_index_v1.1.html
-  version: 1.1
+  file: games_index_v1.2.html
+  version: 1.2
   author: Sam Cao
   created: 2026-12-03
   last_updated: 2026-12-03
@@ -44,7 +44,7 @@ footer a{color:var(--ink)}
 <body>
 <main>
   <h1>SAM'S <span>GAMES</span></h1>
-  <p class="sub">Single-file browser games. Each one runs right here with nothing to install. Play with a keyboard or a gamepad; saves stay in your browser.</p>
+  <p class="sub">Single-file browser games. Each one runs right here with nothing to install. Play with a mouse, keyboard, touch or a gamepad, depending on the game; saves stay in your browser.</p>
   <div class="shelf" id="shelf"></div>
   <footer>Source and every past build: <a href="https://github.com/zillaness/games">github.com/zillaness/games</a> (one branch per game).</footer>
 </main>
@@ -59,7 +59,10 @@ footer a{color:var(--ink)}
       tags: ['Keyboard', 'Gamepad'] },
     { href: 'p51-dogfight/', img: 'shots/p51-dogfight.jpg', name: 'P-51 Mustang: Dogfight', ver: 'v5.1',
       blurb: 'Wave-based aerial combat: mouse aim with auto-throttle, kill-chain combos, elite aces and heavy-bomber bosses.',
-      tags: ['Mouse', 'Keyboard', 'Touch'] }
+      tags: ['Mouse', 'Keyboard', 'Touch'] },
+    { href: 'cluck-storm/', img: 'shots/cluck-storm.jpg', name: 'Cluck Storm', ver: 'v4.1.1',
+      blurb: 'Chicken Invaders-style roguelike shooter: a galaxy of egg-spitting chickens, a red spread gun that grows to 360, and stackable chicken dishes.',
+      tags: ['Mouse', 'Touch', 'Keyboard'] }
   ];
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   document.getElementById('shelf').innerHTML = games.map(g =>
@@ -72,4 +75,5 @@ footer a{color:var(--ink)}
 <!-- CHANGELOG
   v1.0 (2026-12-03): Initial games menu with Drift Gymkhana v1.10.
   v1.1 (2026-12-03): Added Naval Commander v3.0 and P-51 Mustang: Dogfight v5.1; cards use screenshots.
+  v1.2 (2026-12-03): Added Cluck Storm v4.1.1.
 -->
