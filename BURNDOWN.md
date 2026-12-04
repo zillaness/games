@@ -1,6 +1,6 @@
 ---
 file: BURNDOWN.md
-version: 1.1
+version: 1.2
 author: Sam Cao
 created: 2026-12-03
 last_updated: 2026-12-04
@@ -51,6 +51,22 @@ Queue (Sam: "do all of it"): 1 v1.14 drawn Roval layouts; 2 Rally your-lap Figur
 - In flight: nothing. ga3p state for Rally is in the cloud workspace only (/home/claude/work), not the repo.
 - Next: Sam tries RX Crossover (shortcut balance, crossover feel); ga3p for Hybrid, Momentum and Tire Turn 1; PRD sign-offs (Rallycross race should now cover RX Crossover and CPU jumps).
 
+## Session 3 (2026-12-04 02:26 to 04:00, Sam: "burn down Next", then "rallycross racing first", "sign off")
+- 02:48 ▶ ga3p Hybrid, 14 gens x 12 (background)
+- 02:53 ✅ Sam signed off the Rallycross race PRD with answers: RX Crossover races too, wider roads that vary, +10 s, show who has jokered, 5 laps; then records fresh, shortcut by personality. PRD v1.1 to repo and project
+- 03:05 ✅ varied road widths (per-sample width, ribbon rendering, on-road test per road)
+- 03:15 ✅ race mode on both rally maps: joker and shortcut as alternative routes, CPU air time and jump planning, crossover ramps, joker/shortcut choices, joker tower
+- 03:25 ✅ kDirt sweep (0.6 to 0.9) on solo laps, squaring up before lips, decision window, difficulty fit fallback
+- 03:35 ✅ Hybrid ga3p: screened 25 at 100 starts, top 3 at 400: no gain, not shipped
+- 03:45 ✅ regression battery v1.15 vs v1.16: same within noise; 16 rally races, Medium check on Rallycross
+- 03:55 ✅ v1.16 published (repo, gh-pages, artifact); backlog v1.10
+
+## Handoff (session 3)
+- Done: v1.16 (rallycross racing, varied widths, records fresh); Hybrid ga3p tried, not shipped.
+- In flight: nothing. ga3p_hybrid state is in the cloud workspace only.
+- Next: Sam plays Rallycross / RX Crossover races (widths, joker tower, shortcut takers); joker balance (Rallycross joker costs nothing, RX Crossover about 7 s); ga3p for Momentum and Tire Turn 1; track editor PRD sign-off.
+
 ## CHANGELOG
 - v1.0 (2026-12-03): Ledger opened.
 - v1.1 (2026-12-04): Session 2 ledger and handoff.
+- v1.2 (2026-12-04): Session 3 ledger and handoff.

@@ -1,19 +1,26 @@
 // Set window.T2ARGS (ghost: no contact, alone: you ignore traffic) before this script; prepend lib.js.
-// Success check: a scripted player at a fixed pace vs a 5-CPU field, 5 laps on the Roval.
+// Success check: a scripted player at a fixed pace vs a 5-CPU field, 5 laps on the Roval (or ARGS.map; on the rally
+// maps the scripted player takes the joker mid-race, v1.16).
 const ARGS = window.T2ARGS || { models: ['momentum', 'hybrid', 'tire', 'rally'], pps: [0.95, 0.98], diffs: ['med'], seeds: 3, starts: ['back', 'pole'], lay: 'roval', opp: 5, laps: 5 };
 function prep(model, lay) {
   paused = true;
-  if (MAP !== 'roval') setMap('roval'); if (MODE !== 'race') setMode('race'); if (P.key !== model) setModel(model);
+  const mp = ARGS.map || 'roval'; if (MAP !== mp) setMap(mp); if (MODE !== 'race') setMode('race'); if (P.key !== model) setModel(model);
   Object.assign(store.race, { layout: lay, qual: false, opp: 0, line: 'auto', you: 'off', start: 'standing', pen: 'time', forgive: 'back' });
 }
 function drivePlayer(ai, stop, maxT) {
   const R = RACE.R; let t = 0;
   while (t < maxT) {
     const field = ARGS.alone ? [car] : RACE.order && RACE.order.length ? RACE.order : [car];
-    const inp = car.fin != null ? { steer: 0, throttle: 0, brake: 0.5 } : cpuInput(car, ai, R, RACE.line, RACE.plan, field, RACE.T, TRK.half, STEP);
+    // v1.16 rally maps: the scripted player takes the joker like a Steady CPU (mid-race), by the variant line
+    if (RACE.alts && RACE.phase === 'race' && car.fin == null) { car.ai = ai; car.pers = car.pers || 'steady'; car.jkLap = car.jkLap || Math.ceil(RACE.laps / 2); car.jokers = trk.jokers; altDecide(car); }
+    let inp;
+    if (car.fin != null) inp = { steer: 0, throttle: 0, brake: 0.5 };
+    else if (car.alt) { const A = car.alt.A, v = car.alt.rt, srt = ai.rt; ai.rt = { i: v.i, prog: srt.prog, d: v.d, lost: false }; inp = cpuInput(car, ai, A.V, A.line, A.plan, field, RACE.T, TRK.half, STEP); ai.rt = srt; }
+    else inp = cpuInput(car, ai, R, RACE.line, RACE.plan, field, RACE.T, TRK.half, STEP);
     input.steer = inp.steer; input.throttle = inp.throttle; input.brake = inp.brake; input.handbrake = false;
     simStep(STEP); t += STEP;
     routeTrack(R, ai.rt, car.x, car.y, TRK.half, car.speed * STEP);
+    if (car.alt) { routeTrack(car.alt.A.V, car.alt.rt, car.x, car.y, TRK.half, car.speed * STEP); if (car.alt.rt.lost) car.alt = null; }
     if (stop(t)) break;
   }
   input.steer = 0; input.throttle = 0; input.brake = 0;

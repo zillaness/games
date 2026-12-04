@@ -1,6 +1,6 @@
 ---
 file: README.md
-version: 1.3
+version: 1.4
 author: Sam Cao
 created: 2026-12-03
 last_updated: 2026-12-04
@@ -18,6 +18,8 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - `tests/` (v1.14, prepend `lib.js`): `drawn_builtins.js` (redraw the five built-in layouts in the editor and compare routes), `drawn_race.js` (sloppy drawing, then a 7-CPU race and cut search on a drawn Figure-8), `drawn_cut.js` (infield-skip cut, built-in vs drawn Roval), `drawn_laps.js` (autopilot laps, built-in vs drawn); `ui_editor.py build.html shotprefix` (real-mouse draw, save, reload, rename, delete).
 - `ga/ga3p.py build.html model gens pop state.json [full starts]` (v1.15): stage 3 plus a scripted player stand-in (shipped tune, pace 0.97) starting last; contact on it in the first 15 s of many short starts is its own fitness term. Screen candidates with `tests/turn1.js` at 100+ starts and confirm at 400: 40 starts can't separate a 10-point change.
 - `tests/rx_crossover.js` (v1.15, standalone): RX Crossover laps on the main route and via the shortcut gap jump, turning at the crossing (must be blocked), a slow crossover, and Rallycross laps with the moved jumps.
+- `tests/rx_race.js` (v1.16): full races on Rallycross and RX Crossover per physics model (window.RRARGS: maps, models, opp, laps, diff, detail): CPUs without exactly one joker, respawns, cuts, worst landing, shortcut uses. `tests/rx_laps.js`: solo CPU laps on each route and alt variant (window.RLARGS, T overrides such as kDirt). `tests/ui_rx.py build.html prefix [rx|rxc]`: menu, race HUD screenshots and a joker lap by you. `tests/medium_check.js` takes `map` (rally maps: the scripted player jokers mid-race).
+- `ga/screen.py build.html model state.json n [ranks|all] [out.json]` (v1.16): screens ga3p candidates (the union of each generation's top 3, best fit first) with tests/turn1.js.
 - Chromium: set `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers` in the cloud workspace (ev.py does this).
 
 ## CHANGELOG
@@ -25,3 +27,4 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - v1.1 (2026-12-03): GA tuner and v1.13 tests.
 - v1.2 (2026-12-03): v1.14 editor tests.
 - v1.3 (2026-12-04): ga3p tuner and the RX Crossover test.
+- v1.4 (2026-12-04): rally race tests (rx_race, rx_laps, ui_rx), medium_check map option, ga/screen.py.
