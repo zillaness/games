@@ -15,7 +15,10 @@ Queue (Sam: "do all of it"): 1 v1.14 drawn Roval layouts; 2 Rally your-lap Figur
 
 ## Ledger
 - 23:58 ✅ v1.14 drawn Roval layouts: all 5 built-ins redraw within 0.54 m; drawn Figure-8 race (7 CPUs, 4 laps, 0 respawns, 115 cones = built-in); cut priced on drawn Roval (7.8 s vs 7.2 s); real-mouse UI test clean
-- 23:58 ▶ NEXT: gh-pages copy + artifact publish for v1.14, then item 2 (Rally your-lap Figure-8)
+- 00:02 ✅ v1.14 pushed, gh-pages, artifact published
+- 00:20 ✅ item 2: Rally Figure-8 your-lap already within 0.5% (v1.13 fixed it); v1.14.1 caps replay speeds by the follower line's speed plan (Hybrid Short 21.5% to 1.6-2.9%, Rally Infield 10.4% to 2-3%); Momentum Short still erratic (2.5 to 13%)
+- 00:20 ✅ PRD draft: Rallycross race
+- 00:20 ▶ NEXT: item 3 Drafter personality; then PRDs track editor, flags+pit lanes, derby+slot cars
 
 ## Handoff
 (filled at soft-stop or limit)

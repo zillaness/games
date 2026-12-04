@@ -1,0 +1,57 @@
+---
+file: drift_gymkhana_rallycross_race_prd_v1.0.md
+version: 1.0
+author: Sam Cao
+created: 2026-12-03
+last_updated: 2026-12-03
+description: PRD for Race mode on Rallycross (queue item 4): CPU jumps, the joker lap and dirt handling. Draft for Sam's sign-off; not built.
+ai_update: Update last_updated and version. Rename file to match. Append changelog at bottom.
+---
+
+# Race mode on Rallycross (draft, not approved)
+
+## Current workflow and where it breaks
+Rallycross (v1.5) is a 1.4 km mix of asphalt and dirt with two jumps and a joker loop over the top. Today it only runs as a timed run (4 laps on this map) and **Free laps**, alone. The joker is a gate on road 1: take it once per run or get +10 s. Race mode exists only on the Roval and the Drift Track (`raceMap`).
+
+What blocks a race here:
+- **Routes are one loop.** Race progress, cut pricing, sectors, cones and the racing line all assume one closed route. The joker is a second way round, so a car taking it would look like it skipped part of the main route (a cut).
+- **CPUs don't know about jumps.** In the air there's no steering, and landing crossed up costs speed. The CPU speed plan and steering controller assume the wheels are always on the ground.
+- **CPUs don't know about dirt.** Grip is lower on dirt, but the CPU speed plan has one cornering limit (`T.aLat`) per model, tuned on asphalt.
+- **No joker strategy.** Each CPU has to pick a lap to take the joker. Real rallycross makes this tactical (take it in clear air, or to jump a car that's ahead).
+
+## Proposal
+- **Race on Rallycross**, same menu as the Roval race (opponents, difficulty, laps, qualifying, start, your drivers), default 5 opponents and 4 laps (Claude's default; real rallycross heats are 4 to 6 laps).
+- **Two routes, one race.** The race keeps the main loop as the route. The joker is a declared alternative between its two junctions: driving it is never a cut, and progress jumps from the joker's entry to its exit. Each car's `jokers` count is tracked; finishing without one adds +10 s (the current rule) or a drive-through (open question).
+- **Joker strategy for CPUs:** each CPU picks its joker lap at the start (spread across laps 1 to N-1), and moves it earlier if it is stuck behind a car on the lap before (the "joker pass"). Personalities shift it: Charger jokers early to find clear air, Steady jokers mid-race, Drafter jokers when the car ahead does.
+- **Jumps:** the CPU straightens the car before the lip (steering target to zero heading error over the last 10 m) and plans speed so it lands straight. Air time gets no steering and no throttle effect, as for the player.
+- **Dirt:** the speed plan uses a per-surface cornering limit (asphalt `aLat`, dirt `aLat * k_dirt` per model, measured headless), so CPUs brake earlier for dirt corners.
+- **Re-evolve** the CPU driver on Rallycross with the existing GA (stage 1 with jumps and dirt, stage 2 racecraft), per physics model.
+
+## Success criteria
+- 8-car races on Rallycross under all four models finish with no stuck cars and no more than 1 respawn per race on average.
+- Every CPU takes the joker exactly once per race; no CPU is charged a cut for the joker.
+- Medium lands within 3 s of a scripted player over 4 laps (same check as the Roval).
+- No CPU lands crossed up by more than 25 deg off either jump in 20 headless races per model.
+
+## Scope
+- **In:** race on the existing Rallycross map; joker as an alternative route; CPU joker choice, jump and dirt handling; GA retune; results show joker lap per car.
+- **Out:** new rallycross layouts, heats or finals format, a second joker, damage. A track editor for rallycross (see the track editor PRD).
+
+## Constraints
+- Single HTML file, no libraries; 60 fps with 8 cars.
+- The route machinery is shared with the Roval: the alternative-route support has to keep every Roval and Drift Track test passing.
+
+## Plan
+1. Alternative route support (joker) in route tracking, cut pricing and sectors; headless joker-not-a-cut test.
+2. Surface-aware speed plan and jump-straightening in the CPU driver.
+3. Joker strategy and personalities.
+4. GA retune per model on Rallycross; difficulty tables for the new layout.
+5. Menu, results and HUD (joker done marker per car).
+
+## Open questions
+- Missed joker: keep +10 s, or a drive-through as in real rallycross? (**Default**: +10 s, as today.)
+- Should the player be told which lap each CPU will joker (a marker on the standings), or keep it hidden?
+- 4 laps or 5 by default? (**Default**: 4, matching today's 3-lap mode.)
+
+## CHANGELOG
+- v1.0 (2026-12-03): Draft written in the burndown session from backlog queue item 4. Not approved.
