@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.10.html
-  version: 1.10
+  file: drift_gymkhana_v1.11.html
+  version: 1.11
   author: Sam Cao
   created: 2026-12-01
   last_updated: 2026-12-03
@@ -12,7 +12,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drift Gymkhana v1.10</title>
+<title>Drift Gymkhana v1.11</title>
 <style>
 html,body{margin:0;height:100%;background:#121316;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eee}
 canvas{display:block;width:100vw;height:100vh;outline:none}
@@ -786,9 +786,11 @@ function speedPlan(line, T) {
 function makeRouteState(i, lap) { return { i, lap, prog: lap * 1e6 + i, d: 0, dist: 0, lost: false, lostT: 0 }; }
 // Progress along a route. Normally a short window ahead is searched. Off by more than 12 m the car is "lost":
 // it rejoins at the route point nearest where it comes back (preferring the one closest ahead of where it left).
-// Skipping no more track than it drove off-course (plus 30 m) is free; a bigger skip is a cut and adds
-// 3 s plus twice the time gained (skipped distance at 35 m/s) to rt.pen.
-const CUT = { free: 30, base: 3, k: 2, refV: 35 };
+// Skipping no more track than it drove off-course (plus 30 m) is free; a bigger skip is a cut, reported in rt.cut
+// (leave index, rejoin index, skipped distance). handleCut prices it (v1.11).
+// v1.11 cut price: gain = racing-line time over the skipped route minus time spent off course. Under 0.5 s: free.
+// Otherwise 3 s + gain; forgiven cuts (bumped off, or avoiding a stopped or spinning car) cost the gain or nothing.
+const CUT = { free: 30, base: 3, tiny: 0.5, refV: 35, bumpT: 1.5, blockT: 1.5, blockD: 30, blockW: 3.5 };
 function routeTrack(R, rt, x, y, half, moved) {
   const N = R.N;
   let crossed = 0, bj = -1;
@@ -811,7 +813,7 @@ function routeTrack(R, rt, x, y, half, moved) {
     if (bj >= 0) {
       rt.lost = false;
       const f = ((bj - rt.i) % N + N) % N;
-      if (f < N / 2 && f > rt.lostRun + CUT.free) { const p = Math.round(CUT.base + CUT.k * (f - rt.lostRun) / CUT.refV); rt.pen = (rt.pen || 0) + p; rt.lastCut = p; }
+      if (f < N / 2 && f > rt.lostRun + CUT.free) rt.cut = { a: rt.i, b: bj, f, offRun: rt.lostRun, offT: rt.lostTime || 0, ctx: rt.lostCtx || null };
     }
   }
   if (bj >= 0) {
@@ -1080,7 +1082,7 @@ function objTarget(o) {
 // ---------------------------------------------------------------- storage
 const SAVE_KEY = 'driftGymkhana.v1';
 const store = { rumble: true, model: 'momentum', map: 'gym', mode: 'laps', car: 'fd', units: 'mph', b: {},
-  race: { layout: 'roval', opp: 5, diff: 'med', laps: 5, qual: true, line: 'auto', start: 'standing' }, lines: {} };
+  race: { layout: 'roval', opp: 5, diff: 'med', laps: 5, qual: true, line: 'auto', start: 'standing', pen: 'time', forgive: 'back' }, lines: {} };
 function loadStore() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -1099,6 +1101,8 @@ function loadStore() {
         if (typeof r.qual === 'boolean') d.qual = r.qual;
         if (r.line === 'auto' || r.line === 'mine') d.line = r.line;
         if (r.start === 'standing' || r.start === 'rolling') d.start = r.start;
+        if (r.pen === 'time' || r.pen === 'detour') d.pen = r.pen;
+        if (r.forgive === 'back' || r.forgive === 'free') d.forgive = r.forgive;
       }
       if (s.lines && typeof s.lines === 'object') store.lines = s.lines;
       if (CARS[s.car]) store.car = s.car;
@@ -1554,6 +1558,7 @@ function beginRaceSession() {
     const lk = looks[k % looks.length], base = CARS[lk[0]];
     RACE.drivers.push({ name: CPU_NAMES[k], def: Object.assign({}, base, { color: lk[1], dark: lk[2], stripe: lk[3] }), pace: RACE.diff.pace * (1 - 0.035 * k / Math.max(1, n - 1)) * (0.995 + 0.01 * Math.random()), qt: null });
   }
+  cutTables();
   if (store.race.qual) startQualifying();
   else {
     const g = RACE.drivers.map(d => ({ d, name: d.name, t: null })).sort(() => Math.random() - 0.5);
@@ -1638,7 +1643,8 @@ function startRace() {
     placeOnRoute(c, i, off);
     c.rt = makeRouteState(i, 0); if (!g.player) c.ai = newAI(g.d.pace, c.rt);
     c.laps = []; c.lapT0 = 0; c.fin = null; c.best = null; c.ghost = 0; c.skidPrev = null; c.maxLap = 0; c.prog0 = c.rt.prog;
-    c.line = null; c.plan = null;
+    c.line = null; c.plan = null; c.hitT = null; c.blockT = null; c.cutStats = { cuts: 0, forgiven: 0, served: 0, missed: 0, added: 0 };
+    if (g.player) c.det = newDetourState();
     if (RACE.rolling) {
       c.vx = Math.cos(c.th) * RACE.vPace; c.vy = Math.sin(c.th) * RACE.vPace;
       if (!g.player) { c.line = RACE.lanes[k % 2]; c.plan = new Float64Array(R.N).fill(RACE.vPace / c.ai.pace); }
@@ -1669,7 +1675,7 @@ function cpuStep(c, h, field) {
   stepCar(c, inp, h, c.P);
   withCar(c, () => { collideWorld(c); if (!c.sim && cones.length) collideCones(c); });
   surfStep(c, h);
-  c.lastCross = routeTrack(R, ai.rt, c.x, c.y, TRK.half, c.speed * h);
+  c.lastCross = trackCar(c, ai.rt, h);
   const parked = c.fin != null && RACE.t - c.fin > 4;
   if (!parked && (c.speed < 1.5 || ai.rt.lost)) ai.stuck += h; else ai.stuck = Math.max(0, ai.stuck - 2 * h);
   if (c.speed > 8) ai.backs = 0;
@@ -1685,6 +1691,181 @@ function respawn(c) {
   ai.rt.i = i; ai.rt.lost = false; ai.rt.prog = ai.rt.lap * R.N + i; ai.stuck = 0; ai.rev = 0; ai.backs = 0; ai.side = 0; c.ghost = 2.5;
   c.respawns = (c.respawns || 0) + 1;
 }
+// ---- cut pricing (v1.11): measured gain, forgiveness, and the small-oval detour
+// Route tracking with the time spent off course and why the car left (bumped, or avoiding a blocked line).
+function trackCar(c, rt, h) {
+  const was = rt.lost, det = c.det;
+  // Driving an owed detour, the route isn't rejoined until the loop is done: on the Figure-8 the small oval
+  // touches the other diagonal halfway round, and rejoining there would read as a cut.
+  if (was && det && det.owe.length && det.cov > 0 && det.cov < 0.85 * RACE.det.nEx && det.od2 < (TRK.half + 2) ** 2) {
+    rt.lostTime += h; rt.lostRun = (rt.lostRun || 0) + c.speed * h; return 0;
+  }
+  const x = routeTrack(RACE.R, rt, c.x, c.y, TRK.half, c.speed * h);
+  if (rt.lost) {
+    if (!was) { rt.lostTime = 0; rt.lostCtx = c.sim || RACE.phase !== 'race' ? null : { bumped: RACE.t - (c.hitT == null ? -99 : c.hitT) <= CUT.bumpT, needed: RACE.t - (c.blockT == null ? -99 : c.blockT) <= CUT.blockT }; }
+    rt.lostTime += h;
+  }
+  return x;
+}
+// A car up to 30 m ahead and roughly in my lane that's stopped, spinning or far slower than me blocks my line.
+function blockScan(field) {
+  for (const c of field) {
+    if (c.ghost > 0 || c.rt.lost) continue;
+    for (const o of field) {
+      if (o === c || o.ghost > 0 || o.rt.lost) continue;
+      const dp = o.rt.prog - c.rt.prog;
+      if (dp <= 0 || dp > CUT.blockD || Math.abs(o.rt.d - c.rt.d) > CUT.blockW) continue;
+      if (o.speed < 6 || Math.abs(o.w) > 2 || (c.speed > 15 && o.speed < 0.5 * c.speed)) { c.blockT = RACE.t; break; }
+    }
+  }
+}
+// One flying lap by a full-pace, full-power CPU on a route's Auto line, timed at every route point.
+// Swaps RACE.R/line for the run so cpuStep and respawn follow this route. Falls back to the speed plan.
+function lapTable(ro, T) {
+  const R = ro.R, N = R.N, line = ro.auto || (ro.auto = buildLine(R, TRK.half, 2.5)), plan = speedPlan(line, T);
+  const sR = RACE.R, sL = RACE.line, sPh = RACE.phase, sT = RACE.t;
+  const tt = new Float64Array(N).fill(NaN);
+  let lap = null;
+  try {
+    RACE.R = R; RACE.line = line; RACE.phase = 'sim';
+    const c = makeCar(0, 0, 0), i0 = R.idx(N - 150);
+    c.def = CAR; c.P = Object.assign({}, RACE.phys); c.ghost = 0; c.sim = true; c.line = line; c.plan = plan; c.T = T;
+    placeOnRoute(c, i0, line.O[i0]);
+    const v0 = Math.min(25, plan[i0]); c.vx = Math.cos(c.th) * v0; c.vy = Math.sin(c.th) * v0;
+    c.rt = makeRouteState(i0, 0); c.ai = newAI(1, c.rt);
+    let t = 0, t0 = null;
+    while (t < 400) {
+      cpuStep(c, STEP, [c]); t += STEP;
+      if (c.lastCross === 1) { if (t0 == null) t0 = t; else { lap = t - t0; break; } }
+      if (t0 != null && !c.rt.lost && tt[c.rt.i] !== tt[c.rt.i]) tt[c.rt.i] = t - t0;
+      if ((c.respawns || 0) > 0) break;
+    }
+  } finally { RACE.R = sR; RACE.line = sL; RACE.phase = sPh; RACE.t = sT; }
+  let have = 0; for (let i = 0; i < N; i++) if (tt[i] === tt[i]) have++;
+  if (lap == null || have < N * 0.8) {               // fallback: the speed plan (optimistic, no acceleration limit)
+    let t = 0; for (let i = 0; i < N; i++) { tt[i] = t; t += line.S[i] / Math.max(5, plan[i]); }
+    return { tt, lap: t, sim: false };
+  }
+  tt[0] = 0;
+  for (let i = 1; i < N; i++) if (tt[i] !== tt[i]) {     // fill gaps by distance between known neighbours
+    let j = i; while (j < N && tt[j] !== tt[j]) j++;
+    const a = tt[i - 1], b = j < N ? tt[j] : lap;
+    for (let q = i; q < j; q++) tt[q] = a + (b - a) * (q - i + 1) / (j - i + 1);
+    i = j;
+  }
+  return { tt, lap, sim: true };
+}
+function cutTables() {
+  const ro = routeFor(RACE.L), key = RACE.phys.key;
+  ro.tt = ro.tt || {};
+  if (!ro.tt[key]) ro.tt[key] = lapTable(ro, RACE.T);
+  RACE.tt = ro.tt[key];
+  RACE.det = null;
+  const di = detourInfo(RACE.L, ro);
+  if (di && store.race.pen === 'detour') {
+    const so = routeFor(RACE_LAYOUTS.roval.find(l => l.key === 'short'));
+    so.tt = so.tt || {};
+    if (!so.tt[key]) so.tt[key] = lapTable(so, RACE.T);
+    RACE.det = Object.assign({ value: so.tt[key].lap }, di);
+  }
+}
+// Racing-line time from route point a forward to b.
+function lineGain(a, b) {
+  const T = RACE.tt; if (!T) return 0;
+  const d = T.tt[b] - T.tt[a];
+  return d >= 0 ? d : d + T.lap;
+}
+const r1 = v => Math.round(v * 10) / 10;
+function cutPopup(c, txt, col) { if (c === car) popup(txt, col, true); }
+function handleCut(c) {
+  const k = c.rt.cut; c.rt.cut = null;
+  if (c.sim) return;
+  if (c === car) RACE.cutLap = true;
+  if (RACE.phase !== 'race') return;                 // qualifying: the lap just doesn't count
+  const st = c.cutStats || (c.cutStats = { cuts: 0, forgiven: 0, served: 0, missed: 0, added: 0 });
+  const gain = lineGain(k.a, k.b) - k.offT;
+  if (gain < CUT.tiny) { cutPopup(c, 'OFF COURSE: NO GAIN, NO PENALTY', '#9aa0a8'); return; }
+  st.cuts++;
+  const why = k.ctx && (k.ctx.bumped ? 'BUMPED OFF' : k.ctx.needed ? 'AVOIDING A CAR' : null);
+  if (why) {
+    st.forgiven++;
+    if (store.race.forgive === 'free') { cutPopup(c, why + ': FORGIVEN', '#9aa0a8'); return; }
+    addPen(c, r1(gain)); cutPopup(c, why + ': GAIN GIVEN BACK +' + r1(gain).toFixed(1) + 's', '#ffd166'); return;
+  }
+  const p = r1(CUT.base + gain), D = RACE.det;
+  if (c === car && D && p >= D.value / 2) {
+    const det = car.det;
+    det.owe.push(Math.min(p, r1(D.value)));
+    const extra = r1(Math.max(0, p - D.value));
+    if (extra > 0) addPen(c, extra);
+    cutPopup(c, 'CUT: TAKE THE DETOUR' + (extra > 0 ? ' +' + extra.toFixed(1) + 's' : ''), '#ff9f43');
+    return;
+  }
+  addPen(c, p); cutPopup(c, 'CUT +' + p.toFixed(1) + 's', '#ff9f43');
+}
+function addPen(c, s) { c.rt.pen = r1((c.rt.pen || 0) + s); (c.cutStats || (c.cutStats = { cuts: 0, forgiven: 0, served: 0, missed: 0, added: 0 })).added = r1(c.cutStats.added + s); }
+// Small-oval detour geometry for a layout: the small oval's points that are off the route (the loop to drive),
+// and the route points where you can turn into it going forward. Null where it doesn't meet the route.
+function detourInfo(L, ro) {
+  if (MAP !== 'roval') return null;
+  if (ro.detInfo !== undefined) return ro.detInfo;
+  const R = ro.R, o = TRK.roads[1], N1 = o.N, half = TRK.half, d = new Float64Array(N1), near = new Int32Array(N1);
+  let mn = 1e9;
+  for (let i = 0; i < N1; i++) { let b = 1e18, bj = 0; for (let j = 0; j < R.N; j++) { const dd = (o.X[i] - R.X[j]) ** 2 + (o.Y[i] - R.Y[j]) ** 2; if (dd < b) { b = dd; bj = j; } } d[i] = Math.sqrt(b); near[i] = bj; mn = Math.min(mn, d[i]); }
+  const ex = new Uint8Array(N1); let nEx = 0;
+  for (let i = 0; i < N1; i++) if (d[i] > half + 3) { ex[i] = 1; nEx++; }
+  if (mn > half || nEx === 0 || nEx === N1) return (ro.detInfo = null);
+  const entries = [], gates = [];
+  for (let i = 0; i < N1; i++) {
+    const p = o.idx(i - 1);
+    if (ex[i] === ex[p]) continue;
+    const into = ex[i] ? 1 : -1, s = ex[i] ? i : p, b = ex[i] ? p : i, j = near[b];
+    if (into * (o.TX[s] * R.TX[j] + o.TY[s] * R.TY[j]) > 0.3) entries.push(j);
+    let g = s; for (let q = 0; q < 200 && d[g] < 2 * half + 3; q++) g = o.idx(g + into);   // gate where the asphalt has split
+    gates.push(g);
+  }
+  return (ro.detInfo = { ex, nEx, entries, gates });
+}
+// Each step while you owe a detour: mark the small-oval points you drive over; 85% of the loop with you back on the
+// route serves it. Passing an entry without taking it counts a pass; after 2 the detour turns into time.
+function detourStep(c, cutNow) {
+  const det = c.det, D = RACE.det;
+  if (!det || !D) return;
+  const i = c.rt.i, N = RACE.R.N;
+  if (det.owe.length && !cutNow) {
+    const o = TRK.roads[1];
+    let b = 1e18, bi = 0;
+    for (let q = 0; q < o.N; q++) { const dd = (c.x - o.X[q]) ** 2 + (c.y - o.Y[q]) ** 2; if (dd < b) { b = dd; bi = q; } }
+    det.oi = bi; det.od2 = b;
+    if (b < (TRK.half + 1) ** 2 && D.ex[bi] && !det.seen[bi]) { det.seen[bi] = 1; det.cov++; }
+    if (det.cov >= 0.85 * D.nEx && !c.rt.lost) {
+      det.owe.shift(); c.cutStats.served++; det.seen.fill(0); det.cov = 0; det.passes = 0;
+      cutPopup(c, 'DETOUR SERVED', '#5ef08a');
+    } else if (det.cov < 0.2 * D.nEx && !c.rt.lost && det.lastI != null) {
+      const d2 = (i - det.lastI + N) % N;
+      if (d2 > 0 && d2 < 200) for (const e of D.entries) {
+        const d1 = (RACE.R.idx(e + 40) - det.lastI + N) % N;
+        if (d1 > 0 && d1 <= d2) {
+          det.passes++; det.seen.fill(0); det.cov = 0;
+          if (det.passes >= 2) missDetour(c, 'window');
+          else cutPopup(c, 'DETOUR MISSED ONCE: LAST CHANCE NEXT TIME', '#ff9f43');
+          break;
+        }
+      }
+    }
+  }
+  det.lastI = i;
+}
+function missDetour(c, why) {
+  const det = c.det, owed = det.owe.shift(), s = r1(owed + RACE.det.value);
+  addPen(c, s); c.cutStats.missed++; det.passes = 0; det.seen.fill(0); det.cov = 0;
+  if (why !== 'flag') cutPopup(c, 'DETOUR NOT TAKEN +' + s.toFixed(1) + 's', '#ff5b5b');
+}
+function newDetourState() { return RACE.det ? { owe: [], passes: 0, seen: new Uint8Array(TRK.roads[1].N), cov: 0, lastI: null, oi: 0, od2: 1e18 } : null; }
+function cutSummary(c) {
+  const s = c.cutStats; if (!s || (!s.cuts && !s.added)) return '';
+  return 'Cuts ' + s.cuts + (s.forgiven ? ' (' + s.forgiven + ' forgiven)' : '') + (RACE.det ? ' · detours served ' + s.served + (s.missed ? ', not taken ' + s.missed : '') : '') + ' · time added +' + s.added.toFixed(1) + 's';
+}
 const cc0 = { x: 0, y: 0, nx: 0, ny: 0 };
 function raceStep(h) {
   const R = RACE.R;
@@ -1697,7 +1878,7 @@ function raceStep(h) {
   const field = RACE.phase === 'qual' ? [car] : [car].concat(cpus);
   if (RACE.phase !== 'qual') {
     RACE.t += h;
-    for (const c of cpus) { cpuStep(c, h, field); if (c.lastCross === 1) onCross(c); if (c.rt.lastCut) c.rt.lastCut = 0; }
+    for (const c of cpus) { cpuStep(c, h, field); if (c.rt.cut) handleCut(c); if (c.lastCross === 1) onCross(c); }
     draftStep(field, h);
     if (RACE.phase === 'formation' && RACE.leadCar.rt.prog >= RACE.greenAt) {
       RACE.phase = 'race'; started = true; RACE.t = 0;
@@ -1705,19 +1886,22 @@ function raceStep(h) {
       popup('GREEN FLAG', '#5ef08a', true); Rumble.pulse(0, 0.5, 120);
     }
   }
-  const x = routeTrack(R, car.rt, car.x, car.y, TRK.half, car.speed * h);
+  const x = trackCar(car, car.rt, h);
   if (started && !car.rt.lost) RACE.rec[car.rt.i] = car.rt.d;
-  if (car.rt.lastCut && started) RACE.cutLap = true;
-  if (car.rt.lastCut) { if (RACE.phase !== 'qual') popup('CUT +' + car.rt.lastCut + 's', '#ff9f43', true); car.rt.lastCut = 0; }
+  const cutNow = !!car.rt.cut;
+  if (car.rt.cut) handleCut(car);
+  if (RACE.phase !== 'qual') detourStep(car, cutNow);
   if (x === 1) onCross(car);
   const i = car.rt.i;
-  RACE.wrongT = car.vx * R.TX[i] + car.vy * R.TY[i] < -3 ? RACE.wrongT + h : 0;
+  RACE.wrongT = !car.rt.lost && car.vx * R.TX[i] + car.vy * R.TY[i] < -3 ? RACE.wrongT + h : 0;
   for (let a = 0; a < field.length; a++) for (let b = a + 1; b < field.length; b++) {
     const A = field[a], B = field[b];
     if (A.ghost > 0 || B.ghost > 0 || Math.abs(A.x - B.x) > 6 || Math.abs(A.y - B.y) > 6) continue;
     const v = carContact(A, B, cc0);
+    if (v > 1.2) A.hitT = B.hitT = RACE.t;
     if (v > 1.2 && (A === car || B === car)) { lastContact = { x: cc0.x, y: cc0.y, nx: A === car ? cc0.nx : -cc0.nx, ny: A === car ? cc0.ny : -cc0.ny }; onImpact(v); }
   }
+  if (RACE.phase === 'race') blockScan(field);
   if (RACE.phase !== 'qual') RACE.order = field.slice().sort((p, q) => (p.fin != null) !== (q.fin != null) ? (p.fin != null ? -1 : 1) : p.fin != null ? p.fin - q.fin : q.rt.prog - p.rt.prog);
 }
 // A forward crossing of the start line. lap = laps started; only new laps count (backing over the line gains nothing).
@@ -1747,7 +1931,7 @@ function onCross(c) {
   const done = lap - 1;
   if (done >= RACE.laps) {
     c.fin = RACE.t; RACE.finishOrder.push(c);
-    if (c === car) { RACE.phase = 'done'; finishRun(); }
+    if (c === car) { while (car.det && car.det.owe.length) missDetour(car, 'flag'); RACE.phase = 'done'; finishRun(); }
     else if (RACE.finishOrder.length === 1) popup(c.name.toUpperCase() + ' WINS', '#ffd166');
   } else if (c === car) popup(done === RACE.laps - 1 ? 'FINAL LAP' : 'LAP ' + (done + 1) + '/' + RACE.laps, '#5ef08a', true);
 }
@@ -1808,10 +1992,13 @@ function drawCpus() {
     ctx.textBaseline = 'alphabetic';
   }
 }
+function detouring() { return !!(RACE && RACE.det && car.det && car.det.owe.length && car.rt.lost && car.det.cov > 0); }
 function drawRaceArrow(now) {
   if (!RACE || state !== 'run' || finished || !(car.rt.lost || RACE.wrongT > 1)) return;
   const R = RACE.R, t = R.idx(car.rt.i + (car.rt.lost ? Math.round((car.rt.lostRun || 0) + CUT.free) : 12)), dx = R.X[t] - car.x, dy = R.Y[t] - car.y;
-  const a = car.rt.lost ? Math.atan2(dy, dx) : Math.atan2(R.TY[t], R.TX[t]), r = 5.5 + 0.4 * Math.sin(now / 150);
+  let a = car.rt.lost ? Math.atan2(dy, dx) : Math.atan2(R.TY[t], R.TX[t]);
+  if (detouring()) { const o = TRK.roads[1], q = car.det.oi, sg = car.vx * o.TX[q] + car.vy * o.TY[q] >= 0 ? 1 : -1, u = o.idx(q + 25 * sg); a = Math.atan2(o.Y[u] - car.y, o.X[u] - car.x); }
+  const r = 5.5 + 0.4 * Math.sin(now / 150);
   ctx.save(); ctx.translate(car.x + Math.cos(a) * r, car.y + Math.sin(a) * r); ctx.rotate(a);
   ctx.fillStyle = 'rgba(255,209,102,0.9)';
   ctx.beginPath(); ctx.moveTo(1.1, 0); ctx.lineTo(-0.6, -0.8); ctx.lineTo(-0.25, 0); ctx.lineTo(-0.6, 0.8); ctx.closePath(); ctx.fill();
@@ -1819,7 +2006,8 @@ function drawRaceArrow(now) {
 }
 function drawRacePanel(x0, y0, S) {
   const row = (txt, y, col, font) => { ctx.font = font; ctx.fillStyle = col; ctx.fillText(txt, x0 + 14 * S, y0 + y * S); };
-  const warn = car.rt.lost ? 'OFF COURSE: rejoin by the arrow, no penalty' : RACE.wrongT > 1 ? 'WRONG WAY' : null;
+  const onDet = detouring();
+  const warn = onDet ? null : car.rt.lost ? 'OFF COURSE: rejoin by the arrow, no penalty' : RACE.wrongT > 1 ? 'WRONG WAY' : null;
   if (RACE.phase === 'qual' || RACE.phase === 'grid') {
     row(fmtTime(started && RACE.phase === 'qual' ? timer - RACE.lapT0 : 0), 42, started ? '#fff' : '#7d838c', '800 ' + (34 * S) + 'px ' + MONO);
     row('QUALIFYING  lap ' + Math.min(QUAL_LAPS, RACE.pLaps.length + 1) + '/' + QUAL_LAPS + (RACE.bestQ != null ? '   best ' + fmtTime(RACE.bestQ) : ''), 64, '#ffd166', '700 ' + (14 * S) + 'px ' + SANS);
@@ -1836,11 +2024,18 @@ function drawRacePanel(x0, y0, S) {
   ctx.textAlign = 'left';
   const ahead = RACE.order[pos - 2], behind = RACE.order[pos];
   row((ahead ? '▲ ' + ahead.name + ' ' + gapText(ahead, car) : '▲ leading') + (behind ? '   ▼ ' + behind.name + ' ' + gapText(car, behind).replace('+', '-') : ''), 66, '#ddd', '700 ' + (13 * S) + 'px ' + SANS);
-  const st = RACE.phase === 'count' ? ['Wait for the lights to go out', '#ffd166'] : RACE.phase === 'formation' ? ['Rolling start: hold your lane, green flag soon', '#ffd166'] : warn ? [warn, '#ff5b5b'] : (car.rt.pen ? ['Cut penalty +' + car.rt.pen + 's', '#ff9f43'] : ['Lap score ' + fmtInt(trk.lapScore) + (car.best != null ? '   best lap ' + fmtTime(car.best) : ''), '#5ef08a']);
+  const st = RACE.phase === 'count' ? ['Wait for the lights to go out', '#ffd166'] : RACE.phase === 'formation' ? ['Rolling start: hold your lane, green flag soon', '#ffd166'] : onDet ? ['DETOUR: drive the small oval, then rejoin', '#ff9f43'] : warn ? [warn, '#ff5b5b'] : car.det && car.det.owe.length ? ['DETOUR OWED: take the small oval (' + (2 - car.det.passes) + (car.det.passes ? ' pass' : ' passes') + ' left)', '#ff9f43'] : (car.rt.pen ? ['Cut penalty +' + car.rt.pen.toFixed(1) + 's', '#ff9f43'] : ['Lap score ' + fmtInt(trk.lapScore) + (car.best != null ? '   best lap ' + fmtTime(car.best) : ''), '#5ef08a']);
   row(st[0], 90, st[1], '700 ' + (14 * S) + 'px ' + SANS);
 }
 function drawRaceMini(mx, my, k, S) {
   const R = RACE.R;
+  if (RACE.det && car.det && car.det.owe.length) {
+    const o = TRK.roads[1], ex = RACE.det.ex;
+    ctx.strokeStyle = 'rgba(255,159,67,' + (0.6 + 0.4 * Math.sin(performance.now() / 160)).toFixed(2) + ')'; ctx.lineWidth = Math.max(2, 3 * S); ctx.lineCap = 'round';
+    ctx.beginPath(); let on = false;
+    for (let q = 0; q <= o.N; q++) { const i = o.idx(q); if (ex[i]) { on ? ctx.lineTo(mx + o.X[i] * k, my + o.Y[i] * k) : ctx.moveTo(mx + o.X[i] * k, my + o.Y[i] * k); on = true; } else on = false; }
+    ctx.stroke(); ctx.lineCap = 'butt';
+  }
   ctx.strokeStyle = 'rgba(235,238,242,0.85)'; ctx.lineWidth = Math.max(1.5, 2 * S); ctx.lineJoin = 'round';
   ctx.beginPath(); for (let q = 0; q <= R.N; q += 4) { const i = R.idx(q); q ? ctx.lineTo(mx + R.X[i] * k, my + R.Y[i] * k) : ctx.moveTo(mx + R.X[i] * k, my + R.Y[i] * k); } ctx.closePath(); ctx.stroke();
   ctx.strokeStyle = '#ff5b5b'; ctx.lineWidth = 2.5;
@@ -1876,7 +2071,8 @@ function showRaceResults() {
   showOverlay('<div class="panel"><h2>' + (me === 1 ? 'You win!' : 'You finished P' + me + ' of ' + rows.length) + '</h2><p class="sub">' + RACE.L.name + ' · ' + RACE.laps + ' laps · ' + RACE.phys.name + '</p>' +
     '<table><tr><th>Pos</th><th>Driver</th><th>Time</th><th>Best lap</th></tr>' +
     rows.map((r, k) => '<tr' + (r.c === car ? ' style="background:#2a2418"' : '') + '><td>P' + (k + 1) + '</td><td>' + (r.c === car ? '<b>You</b>' : r.c.name) + '</td><td>' +
-      (k === 0 ? fmtTime(r.t) : '+' + (r.t - win).toFixed(2) + 's') + (r.pen ? ' <span style="color:#ff9f43">(incl. +' + r.pen + 's cut)</span>' : '') + (r.est ? ' <span class="muted">(running)</span>' : '') + '</td><td>' + (r.best != null ? fmtTime(r.best) : '--') + '</td></tr>').join('') + '</table>' +
+      (k === 0 ? fmtTime(r.t) : '+' + (r.t - win).toFixed(2) + 's') + (r.pen ? ' <span style="color:#ff9f43">(incl. +' + r.pen.toFixed(1) + 's penalty)</span>' : '') + (r.est ? ' <span class="muted">(running)</span>' : '') + '</td><td>' + (r.best != null ? fmtTime(r.best) : '--') + '</td></tr>').join('') + '</table>' +
+    (cutSummary(car) ? '<p class="muted">' + cutSummary(car) + '</p>' : '') +
     '<div class="res"><div>Drift score</div><div class="v" style="color:#ffb347">' + fmtInt(score) + '</div></div>' +
     '<div class="row"><button id="bAgain">Race again</button>' + (store.race.qual ? '<button class="alt" id="bReQ">Qualify again</button>' : '') + '<button class="alt" id="bMenu">Menu</button><span class="muted"><kbd>Enter</kbd> / A race again · <kbd>Esc</kbd> / B menu</span></div></div>');
   bind('bAgain', startRace); bind('bReQ', startGame); bind('bMenu', toMenu);
@@ -1890,6 +2086,8 @@ function raceOptions() {
     '<div class="opt"><b>Laps</b>' + seg('rlaps', [['3', '3'], ['5', '5'], ['10', '10']], String(r.laps)) + '</div>' +
     '<div class="opt"><b>Start</b>' + seg('rstart', [['standing', 'Standing'], ['rolling', 'Rolling']], r.start) + '<span>' + (r.start === 'rolling' ? 'two by two at pace speed; green flag before the line' : 'five red lights from the grid') + '</span></div>' +
     '<div class="opt"><b>Qualifying</b>' + seg('qual', [['on', 'On'], ['off', 'Off']], r.qual ? 'on' : 'off') + '<span>' + (r.qual ? QUAL_LAPS + ' laps alone; your best lap sets your grid slot' : 'you start at the back') + '</span></div>' +
+    '<div class="opt"><b>Cut penalty</b>' + seg('rpen', [['time', 'Time'], ['detour', 'Detour']], r.pen) + '<span>' + (r.pen === 'time' ? '3 s plus the time you gained' : detourInfo(L, ro) ? 'big cuts send you round the small oval (2 passes to take it); small ones are time' : 'no small-oval detour on this layout: time instead') + '</span></div>' +
+    '<div class="opt"><b>Forgiven cuts</b>' + seg('rfor', [['back', 'Give back gain'], ['free', 'Free']], r.forgive) + '<span>bumped off, or dodging a stopped or spinning car' + (r.forgive === 'back' ? ': you pay back only what you gained' : ': no penalty') + '</span></div>' +
     '<div class="opt"><b>CPU line</b>' + seg('rline', [['auto', 'Auto'], ['mine', 'Mine']], r.line) + '<span>' + (saved ? 'yours: ' + fmtTime(saved.t) + ' (' + (PRESETS[saved.phys] || P).name + ')' : 'no clean lap saved yet; Mine uses Auto until you set one') + '</span></div>';
 }
 function bindRaceOptions() {
@@ -1900,12 +2098,20 @@ function bindRaceOptions() {
   ['standing', 'rolling'].forEach(v => bind('rstart_' + v, () => setRace('start', v)));
   bind('qual_on', () => setRace('qual', true)); bind('qual_off', () => setRace('qual', false));
   bind('rline_auto', () => setRace('line', 'auto')); bind('rline_mine', () => setRace('line', 'mine'));
+  bind('rpen_time', () => setRace('pen', 'time')); bind('rpen_detour', () => setRace('pen', 'detour'));
+  bind('rfor_back', () => setRace('forgive', 'back')); bind('rfor_free', () => setRace('forgive', 'free'));
 }
 function endQualifying() { if (RACE && RACE.phase === 'qual') { paused = false; finishQual(); } }
 
 // ---- closure cones: lines of cones across every road (and paved apron) a layout doesn't use, placed just off
 // the route's asphalt where the unused road leaves it. Knockable; hitting one only breaks your drift chain.
-function closureCones(L, ro) {
+function closureCones(L, ro, gate) {
+  if (gate) {
+    if (ro.conesG) return ro.conesG;
+    const o = TRK.roads[1], out = closureCones(L, ro, false).filter(p => !nearRoad(o, p[0], p[1], TRK.half + 1.5));
+    for (const g of ro.detInfo.gates) for (const sd of [1, -1]) out.push([o.X[g] + o.NX[g] * sd * (TRK.half + 0.6), o.Y[g] + o.NY[g] * sd * (TRK.half + 0.6), 1]);
+    return (ro.conesG = out);
+  }
   if (ro.cones) return ro.cones;
   const R = ro.R, half = TRK.half, out = [], g = new Map(), cell = 12;
   for (let i = 0; i < R.N; i++) { const k = Math.floor(R.X[i] / cell) * 4096 + Math.floor(R.Y[i] / cell); let a = g.get(k); if (!a) g.set(k, a = []); a.push(i); }
@@ -1935,7 +2141,9 @@ function closureCones(L, ro) {
 }
 function raceCones() {
   if (MAP !== 'roval') return [];
-  return closureCones(RACE.L, routeFor(RACE.L)).map(p => ({ x: p[0], y: p[1], vx: 0, vy: 0, a: Math.random() * TAU, va: 0, hit: false }));
+  return closureCones(RACE.L, routeFor(RACE.L), !!RACE.det).map(p => ({ x: p[0], y: p[1], vx: 0, vy: 0, a: Math.random() * TAU, va: 0, hit: false, gate: !!p[2] }));
+}
+function nearRoad(r, x, y, d) { const d2 = d * d; for (let i = 0; i < r.N; i++) if ((r.X[i] - x) ** 2 + (r.Y[i] - y) ** 2 < d2) return true; return false;
 }
 // ---- drafting: in the wake of a car ahead (up to 30 m back, roughly in line), aero drag drops by up to 20%
 const DRAFT = { max: 0.2, near: 6, far: 30, width: 2.4 };
@@ -2374,8 +2582,8 @@ function drawCones() {
     ctx.save(); ctx.translate(k.x, k.y);
     if (!k.hit) {
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(0.12, 0.16, 0.38, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#c24a0c'; ctx.fillRect(-0.36, -0.36, 0.72, 0.72);
-      ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(0, 0, 0.3, 0, TAU); ctx.fill();
+      ctx.fillStyle = k.gate ? '#1d4fb8' : '#c24a0c'; ctx.fillRect(-0.36, -0.36, 0.72, 0.72);
+      ctx.fillStyle = k.gate ? '#3f8cff' : '#ff7a1a'; ctx.beginPath(); ctx.arc(0, 0, 0.3, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#f4f4f4'; ctx.lineWidth = 0.07; ctx.beginPath(); ctx.arc(0, 0, 0.18, 0, TAU); ctx.stroke();
       ctx.fillStyle = '#ffc08a'; ctx.beginPath(); ctx.arc(0, 0, 0.07, 0, TAU); ctx.fill();
     } else {
@@ -2953,5 +3161,6 @@ requestAnimationFrame(t => { last = t; loop(t); });
 
   v1.9 (2026-12-03): Closure cones on the Roval race layouts: knockable cone lines across every road and paved apron a layout doesn't use (hitting one breaks your drift chain, no time). Cut rules: running off course is forgiven when the track you skip is no more than you drove off it plus 30 m; a bigger skip is a cut, you rejoin where you come back and get 3 s plus twice the time gained added to your race time (a cut voids a qualifying lap); the off-course arrow points to the furthest penalty-free rejoin. Drafting: up to 30 m behind a car and roughly in line, aero drag drops by up to 20% (DRAFT on the HUD), for you and the CPUs. Top speed about 150 mph for Momentum, Hybrid and Rally AWD (was 104 / 112) with the same 0-60, so cars keep pulling down long straights. CPU racecraft parameters exposed for tuning.
   v1.10 (2026-12-03): Turn 1 fix. CPUs are side-aware: a car overlapping them (about a car length ahead or behind, anywhere across the track) is never crossed and gets 3.6 m of room, their sideways drift is projected 0.8 s ahead so a fast lane change stops short of you, a wider-than-planned line costs them corner speed, and boxed in with no room the car further back tucks in behind. Car-to-car hits push more than they spin (bounce 0.25 to 0.15, side friction 0.3 to 0.12, twist 45%); wall hits unchanged. Headless Turn 1 test (Momentum, Medium, 5 CPUs, you starting last, 60 starts per layout): starts where a CPU knocks you sideways in the first 15 s went from 18% to 0% on the Roval and 57% to 0% on the Short Oval, CPU spins from up to 0.5 per start to 0; Tire, Rally AWD and Hybrid improve the same way (Hybrid Roval 100% to 27%). Over full races CPUs overtake more, not less, and hit each other about 10x less. Rolling start option (Race menu: Standing / Rolling, standing stays the default): the grid forms up further back and rolls two by two at pace speed with each CPU holding its lane, you're held to pace speed, and the green flag comes out up to 250 m before the line where the straight allows. Race is offered from the Gymkhana screen too (it switches to the Roval).
+  v1.11 (2026-12-03): Cut penalty v2 (PRD drift_gymkhana_cut_penalty_prd_v1.1). A cut now costs 3 s plus the time it actually gained: the racing-line time over the track you skipped (timed by a full-pace CPU lap on your physics model, built once per layout) minus the time you spent off course. A cut that gains under 0.5 s is free, so running onto the grass and losing time costs nothing; the old free-skip rule still applies first. Forgiven cuts, F1-style: bumped off (car contact within 1.5 s before you left the track) or avoiding a stopped, spinning or much slower car in your lane within 30 m. The new Forgiven cuts setting picks Give back gain (default: you pay back only what you gained) or Free. Cut penalty setting: Time (default) or Detour. With Detour, on the Roval, Oval and Figure-8 layouts, a cut worth at least half a lap of the small oval sends you round the small oval instead (anything owed beyond the detour's value is added as time). Blue gate cones open its entries, the minimap lights the loop in orange, and the HUD counts down your passes. Pass the entry twice without taking it, or reach the flag with it owed, and it turns into time: what you owed plus the detour's value. Short Oval, Infield and the Drift Track use the time rule. Headless checks (Roval, all four physics models): skipping the infield or straight-lining the chicane ends 1.8 to 3.3 s behind driving it clean; detours serve and convert correctly on all three layouts; 5-lap races with 5 CPUs show no CPU cuts and no extra frame cost. Results list your cuts, forgiven cuts, detours and time added.
 -->
 </html>
