@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.11.html
-  version: 1.11
+  file: drift_gymkhana_v1.12.html
+  version: 1.12
   author: Sam Cao
   created: 2026-12-01
   last_updated: 2026-12-03
@@ -12,7 +12,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drift Gymkhana v1.11</title>
+<title>Drift Gymkhana v1.12</title>
 <style>
 html,body{margin:0;height:100%;background:#121316;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eee}
 canvas{display:block;width:100vw;height:100vh;outline:none}
@@ -861,6 +861,17 @@ function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
     ai.sideT = clamp(tgt, -lim, lim) - lo;
     if (bd < T.followGap + Math.max(0, sp - blk.speed) * T.closeK && Math.abs(od - myD) < 2.4) vt = Math.min(vt, blk.speed - 1.5);
   } else ai.sideT = 0;
+  // Defender (v1.12): when a faster car closes within 15 m behind, one move toward its side, held 2.5 s, then 4 s before another
+  if (T.defend && !line.form) {
+    ai.defCd = Math.max(0, (ai.defCd || 0) - dt);
+    if (ai.defHold > 0) { ai.defHold -= dt; if (!blk) ai.sideT = clamp(ai.defD - line.O[i], -3, 3); }
+    else if (!ai.defCd && !blk) for (const o of others) {
+      if (o === c || o.ghost > 0 || !o.rt || o.rt.lost) continue;
+      const dp = o.rt.prog - ai.rt.prog;
+      if (dp < -15 || dp > -2 || o.speed < sp + 0.3) continue;
+      ai.defD = clamp(o.rt.d, -lim, lim); ai.defHold = 2.5; ai.defCd = 6.5; ai.defends = (ai.defends || 0) + 1; break;
+    }
+  }
   if (line.form) ai.sideT = 0;          // rolling-start formation: hold the lane, never pull out to pass
   ai.side += clamp(ai.sideT - ai.side, -T.sideRate * dt, T.sideRate * dt);
   // steering: pure pursuit on the direction of travel, damped by yaw rate
@@ -1082,7 +1093,7 @@ function objTarget(o) {
 // ---------------------------------------------------------------- storage
 const SAVE_KEY = 'driftGymkhana.v1';
 const store = { rumble: true, model: 'momentum', map: 'gym', mode: 'laps', car: 'fd', units: 'mph', b: {},
-  race: { layout: 'roval', opp: 5, diff: 'med', laps: 5, qual: true, line: 'auto', start: 'standing', pen: 'time', forgive: 'back' }, lines: {} };
+  race: { layout: 'roval', opp: 5, diff: 'med', laps: 5, qual: true, line: 'auto', start: 'standing', pen: 'time', forgive: 'back', you: 'both' }, lines: {} };
 function loadStore() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -1095,7 +1106,8 @@ function loadStore() {
       if (s.race && typeof s.race === 'object') {
         const r = s.race, d = store.race;
         if (['roval', 'oval', 'fig8', 'short', 'infield'].includes(r.layout)) d.layout = r.layout;
-        if ([3, 5, 7].includes(r.opp)) d.opp = r.opp;
+        if ([3, 5, 7, 15, 39].includes(r.opp)) d.opp = r.opp;
+        if (['off', 'lap', 'race', 'both'].includes(r.you)) d.you = r.you;
         if (['easy', 'med', 'hard'].includes(r.diff)) d.diff = r.diff;
         if ([3, 5, 10].includes(r.laps)) d.laps = r.laps;
         if (typeof r.qual === 'boolean') d.qual = r.qual;
@@ -1509,7 +1521,24 @@ function finishRun() {
 
 // ---------------------------------------------------------------- race mode (v1.8)
 const DIFF = { easy: { pace: 0.92, power: 0.96 }, med: { pace: 0.965, power: 0.99 }, hard: { pace: 1, power: 1 } };
-const CPU_NAMES = ['Kenta', 'Marisol', 'Dusty', 'Ines', 'Rook', 'Vega', 'Tamsin'];
+const CPU_NAMES = ['Kenta', 'Marisol', 'Dusty', 'Ines', 'Rook', 'Vega', 'Tamsin', 'Bram', 'Odessa', 'Juno', 'Kofi', 'Lark', 'Mateo', 'Nadia',
+  'Otto', 'Priya', 'Quill', 'Rafa', 'Sable', 'Teo', 'Uma', 'Viggo', 'Wren', 'Xavi', 'Yara', 'Zeke', 'Astrid', 'Bodhi', 'Cleo', 'Dax', 'Emeka',
+  'Fern', 'Gus', 'Hana', 'Ivo', 'Jules', 'Kai', 'Lupe', 'Mika'];
+// Driver personalities (v1.12), Pac-Man style: each changes the speed plan (braking and cornering) and racecraft.
+const PERSONALITY = {
+  charger: { name: 'Charger', blurb: 'brakes late, dives for gaps', plan: { aBrake: 1.12, aLat: 1.02 }, T: { passDelta: 0.55, passGap: 0.9, followGap: 0.8, sideGap: 0.9 } },
+  defender: { name: 'Defender', blurb: 'covers the inside when you close', plan: {}, T: { defend: 1 } },
+  steady: { name: 'Steady', blurb: 'smooth, gives room', plan: { aBrake: 0.95, aLat: 0.985 }, T: { passDelta: 1.6, passGap: 1.15, sideGap: 1.2 } },
+  drafter: { name: 'Drafter', blurb: 'sits in your slipstream, pulls out late', plan: {}, T: { followGap: 0.65, passDelta: 1.35, passLook: 1.3 } }
+};
+const PERS_KEYS = Object.keys(PERSONALITY);
+const hsl2hex = (h, s2, l) => { const f = n => { const k = (n + h / 30) % 12, a = s2 * Math.min(l, 1 - l), c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(c * 255).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
+// Looks for car k: the nine hand-picked liveries, then generated ones spread round the colour wheel.
+function cpuLook(k, looks) {
+  if (k < looks.length) return looks[k];
+  const bodies = ['hatch', 'fd', 'rsedan', 'rhatch'], h = (k * 137.5) % 360, l = 0.42 + 0.12 * ((k * 7) % 3) / 2;
+  return [bodies[k % 4], hsl2hex(h, 0.7, l), hsl2hex(h, 0.7, l * 0.68), k % 2 ? '#f2f2f2' : '#1a1a1a', 'gen'];
+}
 // [body, color, dark, stripe, colour family]; a family that matches your car's stock colour is left out so you never race your twin
 const CPU_LOOKS = [
   ['hatch', '#2f9e44', '#1f6e2f', '#f2f2f2', 'green'], ['fd', '#e8412c', '#a82a1a', '#1a1a1a', 'red'], ['rsedan', '#7b3fe4', '#5527a8', '#f3c623', 'purple'],
@@ -1518,6 +1547,9 @@ const CPU_LOOKS = [
 ];
 const CAR_FAMILY = { fd: 'yellow', hatch: 'red', rsedan: 'blue', rhatch: 'white' };
 const QUAL_LAPS = 3;
+const REC_KEY = SAVE_KEY + '.rec';
+// per physics model, tuned headless on the Roval (follower lap within about 2.5% of the recorded lap)
+const REPLAY = { momentum: { lead: 12, k: 1.01 }, hybrid: { lead: 0, k: 1 }, tire: { lead: 30, k: 1 }, rally: { lead: 0, k: 1 } };
 let RACE = null;
 const cpus = [];
 const raceMap = m => m === 'roval' || m === 'track';
@@ -1551,12 +1583,25 @@ function beginRaceSession() {
   const T = Object.assign({}, CPU_RACECRAFT, CPU_TUNE[P.key] || CPU_TUNE.hybrid);
   RACE = { L, R: ro.R, line: ln.line, mineLine: ln.mine, T, plan: speedPlan(ln.line, T), phys: P, laps: store.race.laps, nOpp: store.race.opp,
     diff: DIFF[store.race.diff] || DIFF.med, phase: 'qual', qsims: [], grid: null, t: 0, cd: 0, goAt: 3, lights: 0, order: [], finishOrder: [],
-    rec: new Float32Array(ro.R.N).fill(NaN), cutLap: false, wrongT: 0, lapT0: 0, pLaps: [], bestQ: null, drivers: [] };
+    rec: new Float32Array(ro.R.N).fill(NaN), recV: new Float32Array(ro.R.N).fill(NaN), raceLaps: [], cutLap: false, wrongT: 0, lapT0: 0, pLaps: [], bestQ: null, drivers: [] };
   const n = RACE.nOpp;
   const looks = CPU_LOOKS.filter(l => l[4] !== CAR_FAMILY[CAR.id]);
+  RACE.pers = {};
+  for (const k of PERS_KEYS) {
+    const pz = PERSONALITY[k], Tp = Object.assign({}, T);
+    for (const q in pz.T) Tp[q] = q === 'defend' ? pz.T[q] : T[q] * pz.T[q];
+    const Tq = Object.assign({}, T); for (const q in pz.plan) Tq[q] = T[q] * pz.plan[q];
+    RACE.pers[k] = { T: Tp, plan: speedPlan(RACE.line, Tq) };
+  }
+  // your recorded drivers take the first slots when you have recordings
+  const yr = yourDrivers(L, ro);
+  const nums = []; while (nums.length < n) { const v = 2 + Math.floor(Math.random() * 98); if (!nums.includes(v)) nums.push(v); }
+  const pk = []; for (let k = 0; k < n; k++) pk.push(PERS_KEYS[k % PERS_KEYS.length]); pk.sort(() => Math.random() - 0.5);
   for (let k = 0; k < n; k++) {
-    const lk = looks[k % looks.length], base = CARS[lk[0]];
-    RACE.drivers.push({ name: CPU_NAMES[k], def: Object.assign({}, base, { color: lk[1], dark: lk[2], stripe: lk[3] }), pace: RACE.diff.pace * (1 - 0.035 * k / Math.max(1, n - 1)) * (0.995 + 0.01 * Math.random()), qt: null });
+    const yd = yr[k];
+    if (yd) { RACE.drivers.push(Object.assign({ def: Object.assign({}, CAR, { color: yd.color, dark: yd.dark }), pace: 1, num: 1, qt: yd.t, pers: null }, yd)); continue; }
+    const lk = cpuLook(k - yr.length, looks), base = CARS[lk[0]];
+    RACE.drivers.push({ name: CPU_NAMES[(k - yr.length) % CPU_NAMES.length], def: Object.assign({}, base, { color: lk[1], dark: lk[2], stripe: lk[3] }), pace: RACE.diff.pace * (1 - 0.035 * k / Math.max(1, n - 1)) * (0.995 + 0.01 * Math.random()), qt: null, pers: pk[k], num: nums[k] });
   }
   cutTables();
   if (store.race.qual) startQualifying();
@@ -1573,14 +1618,15 @@ function startQualifying() {
   placeOnRoute(car, i0, 0); car.def = CAR; car.P = P; car.rt = makeRouteState(i0, 0); car.maxLap = 0;
   cones = raceCones();
   cam.x = car.x; cam.y = car.y;
-  RACE.phase = 'qual'; RACE.pLaps = []; RACE.bestQ = null; RACE.cutLap = false; RACE.rec.fill(NaN);
-  RACE.qsims = RACE.drivers.map(d => { d.qt = null; return newQualSim(d); });
+  RACE.phase = 'qual'; RACE.pLaps = []; RACE.bestQ = null; RACE.cutLap = false; RACE.rec.fill(NaN); RACE.recV.fill(NaN);
+  RACE.qsims = qualSimDrivers().map(newQualSim);
   state = 'run'; paused = false; runStartAt = performance.now(); hideOverlay();
   popup('QUALIFYING', '#ffd166', true);
 }
 function newQualSim(d) {
   const R = RACE.R, i0 = R.idx(R.N - 150), c = makeCar(0, 0, 0);
   c.def = d.def; c.P = cpuPreset(); c.ghost = 0; c.sim = true;
+  if (d.pers) { c.T = RACE.pers[d.pers].T; c.plan = RACE.pers[d.pers].plan; }
   placeOnRoute(c, i0, RACE.line.O[i0]);
   const v0 = Math.min(25, RACE.plan[i0] * d.pace); c.vx = Math.cos(c.th) * v0; c.vy = Math.sin(c.th) * v0;
   c.rt = makeRouteState(i0, 0); c.ai = newAI(d.pace, c.rt);
@@ -1600,8 +1646,28 @@ function runQualSims(budgetMs) {
     }
   }
 }
+// One simulated flying lap per personality at the field's fastest and slowest pace; every CPU's time is
+// interpolated by its pace (v1.12, so 39 CPUs cost 8 laps of simulation, not 39). Your recorded drivers use their recorded laps.
+function qualSimDrivers() {
+  const cp = RACE.drivers.filter(d => d.pers), hi = Math.max(...cp.map(d => d.pace)), lo = Math.min(...cp.map(d => d.pace));
+  RACE.qref = [];
+  for (const k of PERS_KEYS) if (cp.some(d => d.pers === k)) for (const pace of lo < hi - 1e-4 ? [hi, lo] : [hi]) RACE.qref.push({ pers: k, pace, def: cp.find(d => d.pers === k).def, qt: null });
+  for (const d of cp) d.qt = null;
+  return RACE.qref;
+}
+function qualFromRefs() {
+  for (const d of RACE.drivers) {
+    if (!d.pers) continue;
+    const rf = RACE.qref.filter(r => r.pers === d.pers && r.qt != null);
+    if (!rf.length) { d.qt = null; continue; }
+    let t = rf[0].qt;
+    if (rf.length > 1) { const [a, b] = rf; t = a.qt + (b.qt - a.qt) * (d.pace - a.pace) / (b.pace - a.pace); }
+    d.qt = t * (0.9975 + 0.005 * Math.random());
+  }
+}
 function finishQual() {
   runQualSims(1e9);
+  qualFromRefs();
   const g = RACE.drivers.map(d => ({ d, name: d.name, t: d.qt }));
   g.push({ player: true, name: 'You', t: RACE.bestQ });
   g.sort((a, b) => a.t == null && b.t == null ? 0 : a.t == null ? 1 : b.t == null ? -1 : a.t - b.t);
@@ -1616,7 +1682,7 @@ function setupRolling() {
   let sb = 0; while (sb < N && Math.abs(K[R.idx(-1 - sb)]) <= 1 / 400) sb++;
   const G = Math.round(clamp(sb - 80, 0, 250)), F = 160;
   RACE.rollBack = G + F; RACE.greenAt = N - G;
-  let vmin = 1e9; for (let q = 0; q < G + F + 60; q++) vmin = Math.min(vmin, RACE.plan[R.idx(-q)]);
+  let vmin = 1e9; for (let q = 0; q < G + F + 60 + 4 * RACE.grid.length; q++) vmin = Math.min(vmin, RACE.plan[R.idx(-q)]);
   RACE.vPace = Math.min(25, vmin * 0.8);
   const lane = o => ({ O: new Float64Array(N).fill(o), form: true });
   RACE.lanes = [lane(-4.2), lane(4.2)];
@@ -1633,13 +1699,18 @@ function startRace() {
   resetRun();
   const R = RACE.R;
   cpus.length = 0;
-  RACE.rolling = store.race.start === 'rolling';
+  RACE.rolling = store.race.start === 'rolling' || !gridFits(RACE.grid.length);
   if (RACE.rolling) setupRolling(); else RACE.rollBack = 0;
   RACE.grid.forEach((g, k) => {
     const i = R.idx(R.N - 8 - RACE.rollBack - k * 7), off = (k % 2 ? 1 : -1) * 4.2;
     let c;
     if (g.player) { c = car; c.def = CAR; c.P = P; c.name = 'You'; }
-    else { c = makeCar(0, 0, 0); c.def = g.d.def; c.P = cpuPreset(); c.name = g.d.name; cpus.push(c); }
+    else {
+      c = makeCar(0, 0, 0); c.def = g.d.def; c.name = g.d.name; c.num = g.d.num; c.pers = g.d.pers; c.replay = g.d.replay || null; cpus.push(c);
+      c.P = c.replay ? Object.assign({}, RACE.phys) : cpuPreset();
+      c.T = c.pers ? RACE.pers[c.pers].T : null; c.pLine = null; c.pPlan = c.pers ? RACE.pers[c.pers].plan : null;
+      if (c.replay) { c.laps2 = g.d.laps; c.repLap = -1; setReplayLap(c, 1); }
+    }
     placeOnRoute(c, i, off);
     c.rt = makeRouteState(i, 0); if (!g.player) c.ai = newAI(g.d.pace, c.rt);
     c.laps = []; c.lapT0 = 0; c.fin = null; c.best = null; c.ghost = 0; c.skidPrev = null; c.maxLap = 0; c.prog0 = c.rt.prog;
@@ -1655,7 +1726,7 @@ function startRace() {
   cam.x = car.x; cam.y = car.y;
   RACE.phase = RACE.rolling ? 'formation' : 'count'; RACE.cd = 0; RACE.goAt = 3.3 + Math.random() * 0.7; RACE.lights = 0; RACE.t = 0;
   if (RACE.rolling) popup('ROLLING START', '#ffd166', true);
-  RACE.finishOrder = []; RACE.order = [car].concat(cpus); RACE.cutLap = false; RACE.rec.fill(NaN); RACE.wrongT = 0;
+  RACE.finishOrder = []; RACE.order = [car].concat(cpus); RACE.cutLap = false; RACE.rec.fill(NaN); RACE.recV.fill(NaN); RACE.raceLaps = []; RACE.wrongT = 0;
   state = 'run'; paused = false; runStartAt = performance.now(); hideOverlay();
 }
 function surfStep(c, h) {
@@ -1670,7 +1741,7 @@ function cpuStep(c, h, field) {
   let inp;
   if (ai.rev > 0) { ai.rev -= h; inp = { steer: -ai.revSteer, throttle: 0, brake: 1, handbrake: false }; }
   else if (c.fin != null && RACE.t - c.fin > 4) inp = { steer: 0, throttle: 0, brake: 0.4, handbrake: false };   // cool-down after the flag
-  else inp = cpuInput(c, ai, R, c.line || RACE.line, c.plan || RACE.plan, field, c.T || RACE.T, TRK.half, h);
+  else inp = cpuInput(c, ai, R, c.line || c.pLine || RACE.line, c.plan || c.pPlan || RACE.plan, field, c.T || RACE.T, TRK.half, h);
   ai.lastSteer = inp.steer;
   stepCar(c, inp, h, c.P);
   withCar(c, () => { collideWorld(c); if (!c.sim && cones.length) collideCones(c); });
@@ -1866,6 +1937,79 @@ function cutSummary(c) {
   const s = c.cutStats; if (!s || (!s.cuts && !s.added)) return '';
   return 'Cuts ' + s.cuts + (s.forgiven ? ' (' + s.forgiven + ' forgiven)' : '') + (RACE.det ? ' · detours served ' + s.served + (s.missed ? ', not taken ' + s.missed : '') : '') + ' · time added +' + s.added.toFixed(1) + 's';
 }
+// ---- big fields, driver labels and your recorded drivers (v1.12)
+// A standing grid fits when it ends before the curve behind the start line; otherwise the race rolls.
+function gridFits(n, ro) {
+  ro = ro || routeFor(RACE.L);
+  const R = ro.R, line = ro.auto || (ro.auto = buildLine(R, TRK.half, 2.5)), N = R.N;
+  if (ro.sb == null) { let sb = 0; while (sb < N && Math.abs(line.K[R.idx(-1 - sb)]) <= 1 / 400) sb++; ro.sb = sb; }
+  return n <= 16 && 8 + 7 * (n - 1) + 6 <= ro.sb;
+}
+function driverLabel(d) {
+  if (d.replay) return '<span style="color:#ffd166">' + d.name + '</span>';
+  return d.name + (d.num != null ? ' <span class="muted">#' + d.num + '</span>' : '') + (d.pers ? ' <span class="muted">· ' + PERSONALITY[d.pers].name + '</span>' : '');
+}
+let RECS = null;
+function recs() { if (!RECS) { try { RECS = JSON.parse(localStorage.getItem(REC_KEY)); } catch (e) {} if (!RECS || typeof RECS !== 'object') RECS = { lap: {}, race: {} }; RECS.lap = RECS.lap || {}; RECS.race = RECS.race || {}; } return RECS; }
+function writeRecs(keep) {
+  const r = recs();
+  try { localStorage.setItem(REC_KEY, JSON.stringify(r)); }
+  catch (e) { for (const k in r.race) if (k !== keep) delete r.race[k]; try { localStorage.setItem(REC_KEY, JSON.stringify(r)); } catch (e2) {} }
+}
+const recKey = (L, model) => lineKey(L) + '.' + model;
+// Pack the lap just driven (offset and speed every 2 m, in tenths); null if too little of it was on the route.
+function packLap(t) {
+  const N = RACE.R.N, o = RACE.rec, v = RACE.recV;
+  let have = 0; for (let i = 0; i < N; i++) if (o[i] === o[i]) have++;
+  if (have < N * 0.9) return null;
+  const fill = a => { const b = Array.from(a); let f = b.findIndex(x => x === x); for (let q = 0; q < N; q++) { const i = (f + q) % N; if (b[i] !== b[i]) b[i] = b[(i - 1 + N) % N]; } return b; };
+  const O = fill(o), V = fill(v), po = [], pv = [];
+  for (let i = 0; i < N; i += 2) { po.push(Math.round(O[i] * 10)); pv.push(Math.round(Math.max(0, V[i]) * 10)); }
+  return { t: Math.round(t * 1000) / 1000, o: po, v: pv };
+}
+function recordLap(t, dirty) {
+  const p = packLap(t), k = recKey(RACE.L, RACE.phys.key);
+  if (RACE.phase === 'race') RACE.raceLaps.push(p);
+  if (p && !dirty) { recs().lap[k] = Object.assign({ n: RACE.R.N }, p); writeRecs(k); }
+}
+function saveRaceRec() {
+  const laps = RACE.raceLaps.filter(Boolean).slice(0, 10), k = recKey(RACE.L, RACE.phys.key);
+  if (!laps.length) return;
+  recs().race[k] = { n: RACE.R.N, laps }; writeRecs(k);
+}
+function unpackLap(p, R) {
+  const N = R.N, O = new Float64Array(N), V = new Float64Array(N);
+  for (let i = 0; i < N; i++) { const a = i >> 1, b = Math.min(p.o.length - 1, a + 1), f = (i & 1) ? 0.5 : 0; O[i] = (p.o[a] + (p.o[b] - p.o[a]) * f) / 10; V[i] = Math.max(5, (p.v[a] + (p.v[b] - p.v[a]) * f) / 10); }
+  // Your recorded speeds are what the car did, not what it aimed for; a follower aiming at them lags. Targets lead by
+  // RP.lead m where you were speeding up (the highest speed just ahead) and sit RP.k above, so the follower matches your lap time.
+  const W = new Float64Array(N), RP = REPLAY[RACE.phys.key] || { lead: 0, k: 1 };
+  for (let i = 0; i < N; i++) { let m = V[i]; if (V[R.idx(i + RP.lead)] >= V[i]) for (let q = 1; q <= RP.lead; q++) m = Math.max(m, V[R.idx(i + q)]); W[i] = m * RP.k; }
+  return { t: p.t, line: buildLine(R, TRK.half, 1.2, O), V: W };
+}
+// The drivers made from your recordings for this layout and model, per the Your drivers setting.
+function yourDrivers(L, ro) {
+  const k = recKey(L, RACE.phys.key), w = store.race.you, out = [], r = recs(), N = ro.R.N;
+  const lap = r.lap[k], race = r.race[k];
+  if ((w === 'race' || w === 'both') && race && race.n === N && race.laps.length) {
+    const laps = race.laps.map(p => unpackLap(p, ro.R));
+    out.push({ name: 'You, last race', replay: 'race', laps, t: Math.min(...laps.map(l => l.t)), color: '#d9b44a', dark: '#8f7426' });
+  }
+  if ((w === 'lap' || w === 'both') && lap && lap.n === N) out.push({ name: 'You, last lap', replay: 'lap', laps: [unpackLap(lap, ro.R)], t: lap.t, color: '#c9ced6', dark: '#7d838c' });
+  return out;
+}
+function yourDriversText(L, ro) {
+  if (store.race.you === 'off') return 'only CPU drivers';
+  const k = recKey(L, P.key), r = recs(), N = ro.R.N, lap = r.lap[k] && r.lap[k].n === N ? r.lap[k] : null, race = r.race[k] && r.race[k].n === N ? r.race[k] : null;
+  const bits = [];
+  if (store.race.you !== 'race') bits.push(lap ? 'last lap ' + fmtTime(lap.t) : 'no clean lap yet');
+  if (store.race.you !== 'lap') bits.push(race ? 'last race ' + race.laps.length + ' laps' : 'no finished race yet');
+  return 'cars that drive your recordings (' + P.name + '): ' + bits.join(', ');
+}
+function setReplayLap(c, lap) {
+  const k = clamp(lap - 1, 0, c.laps2.length - 1);
+  if (k === c.repLap) return;
+  c.repLap = k; c.pLine = c.laps2[k].line; c.pPlan = c.laps2[k].V;
+}
 const cc0 = { x: 0, y: 0, nx: 0, ny: 0 };
 function raceStep(h) {
   const R = RACE.R;
@@ -1878,7 +2022,7 @@ function raceStep(h) {
   const field = RACE.phase === 'qual' ? [car] : [car].concat(cpus);
   if (RACE.phase !== 'qual') {
     RACE.t += h;
-    for (const c of cpus) { cpuStep(c, h, field); if (c.rt.cut) handleCut(c); if (c.lastCross === 1) onCross(c); }
+    for (const c of cpus) { if (c.replay) setReplayLap(c, c.rt.lap); cpuStep(c, h, field); if (c.rt.cut) handleCut(c); if (c.lastCross === 1) onCross(c); }
     draftStep(field, h);
     if (RACE.phase === 'formation' && RACE.leadCar.rt.prog >= RACE.greenAt) {
       RACE.phase = 'race'; started = true; RACE.t = 0;
@@ -1887,7 +2031,7 @@ function raceStep(h) {
     }
   }
   const x = trackCar(car, car.rt, h);
-  if (started && !car.rt.lost) RACE.rec[car.rt.i] = car.rt.d;
+  if (started && !car.rt.lost) { RACE.rec[car.rt.i] = car.rt.d; RACE.recV[car.rt.i] = car.u; }
   const cutNow = !!car.rt.cut;
   if (car.rt.cut) handleCut(car);
   if (RACE.phase !== 'qual') detourStep(car, cutNow);
@@ -1911,13 +2055,13 @@ function onCross(c) {
   c.maxLap = lap;
   if (RACE.phase === 'qual') {
     if (c !== car) return;
-    if (!started) { started = true; RACE.lapT0 = timer; RACE.cutLap = false; trk.offDist = 0; RACE.rec.fill(NaN); popup('LAP 1/' + QUAL_LAPS, '#ffd166'); return; }
+    if (!started) { started = true; RACE.lapT0 = timer; RACE.cutLap = false; trk.offDist = 0; RACE.rec.fill(NaN); RACE.recV.fill(NaN); popup('LAP 1/' + QUAL_LAPS, '#ffd166'); return; }
     const t = timer - RACE.lapT0, valid = !RACE.cutLap && trk.offDist <= TRK.maxOff;
     RACE.pLaps.push({ t, valid });
     if (valid && (RACE.bestQ == null || t < RACE.bestQ)) RACE.bestQ = t;
     popup('LAP ' + RACE.pLaps.length + '  ' + fmtTime(t) + (valid ? '' : '  CUT'), valid ? '#5ef08a' : '#ff9f43', true);
-    if (valid) saveMine(t);
-    RACE.lapT0 = timer; RACE.cutLap = false; trk.offDist = 0; RACE.rec.fill(NaN);
+    if (valid) { saveMine(t); recordLap(t, false); }
+    RACE.lapT0 = timer; RACE.cutLap = false; trk.offDist = 0; RACE.rec.fill(NaN); RACE.recV.fill(NaN);
     if (RACE.pLaps.length >= QUAL_LAPS) finishQual();
     return;
   }
@@ -1925,13 +2069,15 @@ function onCross(c) {
   const t = RACE.t - c.lapT0; c.lapT0 = RACE.t; c.laps.push(t);
   if (c.best == null || t < c.best) c.best = t;
   if (c === car) {
-    if (!RACE.cutLap && trk.offDist <= TRK.maxOff) saveMine(t);
-    RACE.cutLap = false; trk.offDist = 0; RACE.rec.fill(NaN);
+    const clean = !RACE.cutLap && trk.offDist <= TRK.maxOff;
+    if (clean) saveMine(t);
+    recordLap(t, !clean);
+    RACE.cutLap = false; trk.offDist = 0; RACE.rec.fill(NaN); RACE.recV.fill(NaN);
   }
   const done = lap - 1;
   if (done >= RACE.laps) {
     c.fin = RACE.t; RACE.finishOrder.push(c);
-    if (c === car) { while (car.det && car.det.owe.length) missDetour(car, 'flag'); RACE.phase = 'done'; finishRun(); }
+    if (c === car) { while (car.det && car.det.owe.length) missDetour(car, 'flag'); saveRaceRec(); RACE.phase = 'done'; finishRun(); }
     else if (RACE.finishOrder.length === 1) popup(c.name.toUpperCase() + ' WINS', '#ffd166');
   } else if (c === car) popup(done === RACE.laps - 1 ? 'FINAL LAP' : 'LAP ' + (done + 1) + '/' + RACE.laps, '#5ef08a', true);
 }
@@ -1985,7 +2131,16 @@ function drawRaceLine() {
   }
 }
 function drawCpus() {
-  for (const c of cpus) { ctx.save(); if (c.ghost > 0) ctx.globalAlpha = 0.45; withCar(c, () => drawCar(c)); ctx.restore(); }
+  for (const c of cpus) {
+    ctx.save(); if (c.ghost > 0) ctx.globalAlpha = 0.45; withCar(c, () => drawCar(c));
+    if (c.num != null && !(c.z > 0.02)) {
+      ctx.translate(c.x, c.y);
+      ctx.fillStyle = c.replay ? '#ffd166' : '#f4f4f4'; ctx.beginPath(); ctx.arc(0, 0.15, 0.62, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.font = '900 0.8px ' + SANS; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(c.replay ? 'Y' : String(c.num), 0, 0.17); ctx.textBaseline = 'alphabetic';
+    }
+    ctx.restore();
+  }
   if (RACE && RACE.phase !== 'qual') {
     ctx.font = '900 1.3px ' + SANS; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const c of cpus) { const p = RACE.order.indexOf(c) + 1; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillText('P' + p, c.x + 0.08, c.y - 3.1 + 0.08); ctx.fillStyle = '#fff'; ctx.fillText('P' + p, c.x, c.y - 3.1); }
@@ -2061,7 +2216,8 @@ function showGrid() {
   const fmt = t => t == null ? '--' : fmtTime(t);
   showOverlay('<div class="panel"><h2>Qualifying</h2><p class="sub">' + RACE.L.name + ' · ' + RACE.laps + '-lap race · ' + RACE.phys.name + ' · ' + ({ easy: 'Easy', med: 'Medium', hard: 'Hard' })[store.race.diff] + '</p>' +
     '<table><tr><th>Grid</th><th>Driver</th><th>Best lap</th></tr>' +
-    RACE.grid.map((g, k) => '<tr' + (g.player ? ' style="background:#2a2418"' : '') + '><td>P' + (k + 1) + '</td><td>' + (g.player ? '<b>You</b>' : g.name) + '</td><td>' + fmt(g.t) + '</td></tr>').join('') + '</table>' +
+    RACE.grid.map((g, k) => '<tr' + (g.player ? ' style="background:#2a2418"' : '') + '><td>P' + (k + 1) + '</td><td>' + (g.player ? '<b>You</b>' : driverLabel(g.d)) + '</td><td>' + fmt(g.t) + '</td></tr>').join('') + '</table>' +
+    (!gridFits(RACE.grid.length) && store.race.start !== 'rolling' ? '<p class="muted">The grid is too long for a standing start here, so this is a rolling start.</p>' : '') +
     (RACE.bestQ == null ? '<p class="muted">No clean lap from you, so you start at the back.</p>' : '') +
     '<div class="row"><button id="bRace">Start race</button><button class="alt" id="bReQ">Qualify again</button><button class="alt" id="bMenu">Menu</button><span class="muted"><kbd>Enter</kbd> / A start · <kbd>Esc</kbd> / B menu</span></div></div>');
   bind('bRace', startRace); bind('bReQ', startQualifying); bind('bMenu', toMenu);
@@ -2070,7 +2226,7 @@ function showRaceResults() {
   const rows = raceRows(), win = rows[0].t, me = rows.findIndex(r => r.c === car) + 1;
   showOverlay('<div class="panel"><h2>' + (me === 1 ? 'You win!' : 'You finished P' + me + ' of ' + rows.length) + '</h2><p class="sub">' + RACE.L.name + ' · ' + RACE.laps + ' laps · ' + RACE.phys.name + '</p>' +
     '<table><tr><th>Pos</th><th>Driver</th><th>Time</th><th>Best lap</th></tr>' +
-    rows.map((r, k) => '<tr' + (r.c === car ? ' style="background:#2a2418"' : '') + '><td>P' + (k + 1) + '</td><td>' + (r.c === car ? '<b>You</b>' : r.c.name) + '</td><td>' +
+    rows.map((r, k) => '<tr' + (r.c === car ? ' style="background:#2a2418"' : '') + '><td>P' + (k + 1) + '</td><td>' + (r.c === car ? '<b>You</b>' : driverLabel(r.c)) + '</td><td>' +
       (k === 0 ? fmtTime(r.t) : '+' + (r.t - win).toFixed(2) + 's') + (r.pen ? ' <span style="color:#ff9f43">(incl. +' + r.pen.toFixed(1) + 's penalty)</span>' : '') + (r.est ? ' <span class="muted">(running)</span>' : '') + '</td><td>' + (r.best != null ? fmtTime(r.best) : '--') + '</td></tr>').join('') + '</table>' +
     (cutSummary(car) ? '<p class="muted">' + cutSummary(car) + '</p>' : '') +
     '<div class="res"><div>Drift score</div><div class="v" style="color:#ffb347">' + fmtInt(score) + '</div></div>' +
@@ -2081,7 +2237,8 @@ function setRace(k, v) { if (store.race[k] === v) return; store.race[k] = v; wri
 function raceOptions() {
   const r = store.race, L = raceLayout(), ro = routeFor(L), saved = savedLine(L, ro.R.N);
   return (MAP === 'roval' ? '<div class="opt"><b>Layout</b>' + seg('lay', RACE_LAYOUTS.roval.map(l => [l.key, l.name]), L.key) + '</div>' : '') +
-    '<div class="opt"><b>Opponents</b>' + seg('opp', [['3', '3'], ['5', '5'], ['7', '7']], String(r.opp)) + '</div>' +
+    '<div class="opt"><b>Opponents</b>' + seg('opp', [['3', '3'], ['5', '5'], ['7', '7'], ['15', '15'], ['39', '39']], String(r.opp)) + '<span>' + (gridFits(r.opp + 1, ro) ? 'personalities: Charger, Defender, Steady, Drafter' : 'too many for a standing grid here: rolling start') + '</span></div>' +
+    '<div class="opt"><b>Your drivers</b>' + seg('ryou', [['off', 'Off'], ['lap', 'Last lap'], ['race', 'Last race'], ['both', 'Both']], r.you) + '<span>' + yourDriversText(L, ro) + '</span></div>' +
     '<div class="opt"><b>Difficulty</b>' + seg('diff', [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard']], r.diff) + '</div>' +
     '<div class="opt"><b>Laps</b>' + seg('rlaps', [['3', '3'], ['5', '5'], ['10', '10']], String(r.laps)) + '</div>' +
     '<div class="opt"><b>Start</b>' + seg('rstart', [['standing', 'Standing'], ['rolling', 'Rolling']], r.start) + '<span>' + (r.start === 'rolling' ? 'two by two at pace speed; green flag before the line' : 'five red lights from the grid') + '</span></div>' +
@@ -2092,7 +2249,8 @@ function raceOptions() {
 }
 function bindRaceOptions() {
   RACE_LAYOUTS.roval.forEach(l => bind('lay_' + l.key, () => setRace('layout', l.key)));
-  ['3', '5', '7'].forEach(v => bind('opp_' + v, () => setRace('opp', +v)));
+  ['3', '5', '7', '15', '39'].forEach(v => bind('opp_' + v, () => setRace('opp', +v)));
+  ['off', 'lap', 'race', 'both'].forEach(v => bind('ryou_' + v, () => setRace('you', v)));
   ['easy', 'med', 'hard'].forEach(v => bind('diff_' + v, () => setRace('diff', v)));
   ['3', '5', '10'].forEach(v => bind('rlaps_' + v, () => setRace('laps', +v)));
   ['standing', 'rolling'].forEach(v => bind('rstart_' + v, () => setRace('start', v)));
@@ -3162,5 +3320,6 @@ requestAnimationFrame(t => { last = t; loop(t); });
   v1.9 (2026-12-03): Closure cones on the Roval race layouts: knockable cone lines across every road and paved apron a layout doesn't use (hitting one breaks your drift chain, no time). Cut rules: running off course is forgiven when the track you skip is no more than you drove off it plus 30 m; a bigger skip is a cut, you rejoin where you come back and get 3 s plus twice the time gained added to your race time (a cut voids a qualifying lap); the off-course arrow points to the furthest penalty-free rejoin. Drafting: up to 30 m behind a car and roughly in line, aero drag drops by up to 20% (DRAFT on the HUD), for you and the CPUs. Top speed about 150 mph for Momentum, Hybrid and Rally AWD (was 104 / 112) with the same 0-60, so cars keep pulling down long straights. CPU racecraft parameters exposed for tuning.
   v1.10 (2026-12-03): Turn 1 fix. CPUs are side-aware: a car overlapping them (about a car length ahead or behind, anywhere across the track) is never crossed and gets 3.6 m of room, their sideways drift is projected 0.8 s ahead so a fast lane change stops short of you, a wider-than-planned line costs them corner speed, and boxed in with no room the car further back tucks in behind. Car-to-car hits push more than they spin (bounce 0.25 to 0.15, side friction 0.3 to 0.12, twist 45%); wall hits unchanged. Headless Turn 1 test (Momentum, Medium, 5 CPUs, you starting last, 60 starts per layout): starts where a CPU knocks you sideways in the first 15 s went from 18% to 0% on the Roval and 57% to 0% on the Short Oval, CPU spins from up to 0.5 per start to 0; Tire, Rally AWD and Hybrid improve the same way (Hybrid Roval 100% to 27%). Over full races CPUs overtake more, not less, and hit each other about 10x less. Rolling start option (Race menu: Standing / Rolling, standing stays the default): the grid forms up further back and rolls two by two at pace speed with each CPU holding its lane, you're held to pace speed, and the green flag comes out up to 250 m before the line where the straight allows. Race is offered from the Gymkhana screen too (it switches to the Roval).
   v1.11 (2026-12-03): Cut penalty v2 (PRD drift_gymkhana_cut_penalty_prd_v1.1). A cut now costs 3 s plus the time it actually gained: the racing-line time over the track you skipped (timed by a full-pace CPU lap on your physics model, built once per layout) minus the time you spent off course. A cut that gains under 0.5 s is free, so running onto the grass and losing time costs nothing; the old free-skip rule still applies first. Forgiven cuts, F1-style: bumped off (car contact within 1.5 s before you left the track) or avoiding a stopped, spinning or much slower car in your lane within 30 m. The new Forgiven cuts setting picks Give back gain (default: you pay back only what you gained) or Free. Cut penalty setting: Time (default) or Detour. With Detour, on the Roval, Oval and Figure-8 layouts, a cut worth at least half a lap of the small oval sends you round the small oval instead (anything owed beyond the detour's value is added as time). Blue gate cones open its entries, the minimap lights the loop in orange, and the HUD counts down your passes. Pass the entry twice without taking it, or reach the flag with it owed, and it turns into time: what you owed plus the detour's value. Short Oval, Infield and the Drift Track use the time rule. Headless checks (Roval, all four physics models): skipping the infield or straight-lining the chicane ends 1.8 to 3.3 s behind driving it clean; detours serve and convert correctly on all three layouts; 5-lap races with 5 CPUs show no CPU cuts and no extra frame cost. Results list your cuts, forgiven cuts, detours and time added.
+  v1.12 (2026-12-03): Bigger fields and driver personalities (PRD drift_gymkhana_cpu_update_prd_v1.0, part 1). Opponents 3 / 5 / 7 / 15 / 39. A standing grid is used only up to 16 cars and only where it fits on the straight behind the line; otherwise the race uses a rolling start, which now paces the whole formation. 39 CPU names, car numbers on the roof, generated liveries past the nine hand-picked ones. Personalities, Pac-Man style, shown in the grid and results: Charger (brakes later, corners a touch faster, dives for smaller gaps), Defender (one move to cover a faster car closing from behind, held 2.5 s), Steady (earlier braking, extra room, passes only clearly slower cars) and Drafter (sits closer behind and waits for a bigger speed edge before pulling out). In 40-car headless races, Chargers averaged P16 and Steadies P28; Defenders made about 16 covering moves each. Qualifying simulates one lap per personality at the field's fastest and slowest pace and interpolates every CPU's time, so a 39-car field costs 8 simulated laps. Your drivers (Race menu: Off / Last lap / Last race / Both, default Both): your last clean lap and your last finished race on the layout and physics model are recorded (line and speed every 2 m) and driven by gold and silver Y cars that follow them lap by lap and race like CPUs. In clean air they lap within about 2.5% of your recording (Rally on the Figure-8 is about 14% off). 40-car races on all six layouts and four models ran without stuck cars; sim cost about 1.3 to 1.8 ms per frame; a real browser held 60 fps.
 -->
 </html>
