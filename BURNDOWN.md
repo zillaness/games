@@ -20,7 +20,8 @@ Queue (Sam: "do all of it"): 1 v1.14 drawn Roval layouts; 2 Rally your-lap Figur
 - 00:20 ✅ PRD draft: Rallycross race
 - 00:05 ✅ item 3: v1.14.2 Drafter tucks into wakes on straights, slingshot pull-out at the straight's end; 16-car Roval/Oval x Momentum/Hybrid: slipstream share 31.5% to 41.6%, within 0.5 s 42.7% to 53.2% (highest of the four), 0 respawns
 - 00:05 ✅ PRD drafts: track editor, flags + penalty pit lane, derby + slot car (spacebar)
-- 00:05 ▶ NEXT: Sam's editor feedback: allow extreme hairpins, self-crossings and looping sections with warnings (v1.14.3); then item 4 Turn 1, item 5 tiled ground
+- 00:20 ✅ v1.14.3 (Sam's feedback): hairpins at any junction angle, crossings over older line, road reuse and loops all allowed with warnings; close on release near start. 153 deg hairpin and small-oval loop layouts raced 7 CPUs x 2 models, 0 respawns, 0 false cuts
+- 00:20 ▶ NEXT: publish v1.14.3 (gh-pages, artifact); item 4 Turn 1; item 5 tiled ground
 
 ## Handoff
 (filled at soft-stop or limit)

@@ -4,7 +4,7 @@ for (const key of ['roval', 'oval', 'fig8', 'short', 'infield']) {
   const L = RACE_LAYOUTS.roval.find(l => l.key === key), R = routeFor(L).R;
   edOpen(null);
   edPointer(R.X[0], R.Y[0], 'down');
-  for (let i = 3; i < R.N + 40 && !ED.closed; i += 3) { const j = i % R.N; edPointer(R.X[j], R.Y[j], 'move'); }
+  for (let i = 3; i < R.N - 3; i += 3) edPointer(R.X[i], R.Y[i], "move");
   edPointer(R.X[0], R.Y[0], 'up');
   if (!ED.closed) edCloseLoop();
   const o = { key, builtN: R.N, closed: ED.closed, len: Math.round(ED.len), err: ED.err, warn: ED.warn, pieces: edPieces(ED.path).length };
