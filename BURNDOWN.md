@@ -21,7 +21,10 @@ Queue (Sam: "do all of it"): 1 v1.14 drawn Roval layouts; 2 Rally your-lap Figur
 - 00:05 ✅ item 3: v1.14.2 Drafter tucks into wakes on straights, slingshot pull-out at the straight's end; 16-car Roval/Oval x Momentum/Hybrid: slipstream share 31.5% to 41.6%, within 0.5 s 42.7% to 53.2% (highest of the four), 0 respawns
 - 00:05 ✅ PRD drafts: track editor, flags + penalty pit lane, derby + slot car (spacebar)
 - 00:20 ✅ v1.14.3 (Sam's feedback): hairpins at any junction angle, crossings over older line, road reuse and loops all allowed with warnings; close on release near start. 153 deg hairpin and small-oval loop layouts raced 7 CPUs x 2 models, 0 respawns, 0 false cuts
-- 00:20 ▶ NEXT: publish v1.14.3 (gh-pages, artifact); item 4 Turn 1; item 5 tiled ground
+- 00:22 ✅ v1.14.3 published (gh-pages, artifact)
+- 00:15 ▶ stage-3 tuner (harness/ga/ga3.*) running for Hybrid and Rally in the cloud workspace: mixed-personality 2-lap sprints, Turn 1 contact x4
+- 00:30 ✅ v1.14.4 (Sam: draw in reverse): editor Start from list + Reverse button, Copy / Reverse copy on saved layouts; all 5 built-ins reversed run opposite (tangent dot -1), 5 CPUs drive them, 0 respawns
+- 00:30 ▶ NEXT: publish v1.14.4; collect stage-3 results into v1.14.5 if Turn 1 improves; item 5 tiled ground
 
 ## Handoff
 (filled at soft-stop or limit)
