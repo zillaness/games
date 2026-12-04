@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.13.1.html
-  version: 1.13.1
+  file: drift_gymkhana_v1.13.2.html
+  version: 1.13.2
   author: Sam Cao
   created: 2026-12-01
   last_updated: 2026-12-03
@@ -12,7 +12,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drift Gymkhana v1.13.1</title>
+<title>Drift Gymkhana v1.13.2</title>
 <style>
 html,body{margin:0;height:100%;background:#121316;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eee}
 canvas{display:block;width:100vw;height:100vh;outline:none}
@@ -1534,6 +1534,7 @@ function finishRun() {
 // engine power, so it is mostly slower in corners but top speed drops a little too (flat-out layouts need that);
 // s is found by simulating flying laps (skillFor).
 const CPU_VER = 14;
+const BUILD = 'v1.13.2';   // title-screen version label (update with every build)
 const DIFF_LEVELS = [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard'], ['alien', 'Alien']];
 const DIFF_NAME = Object.fromEntries(DIFF_LEVELS);
 const DIFF_REL = { easy: 1.05, med: 1.015, hard: 0.995 };
@@ -3334,7 +3335,7 @@ function showTitle() {
     : MAP === 'roval'
     ? '<p class="muted"><b>Roval:</b> a 2.3 km oval with a concrete outer wall. A figure-8 cuts across the middle, a small oval sits under the X on the front straight (its top corners touch the figure-8, so you can hop between them), and an infield road course hangs off the west turn: dive in from the oval or lap it on its own. A chicane dips off the back straight. Take any route: a lap counts at the start line or the figure-8 timing line once you\'ve covered a full lap\'s distance. ' + modeTxt + '</p>'
     : '<p class="muted"><b>Course:</b> 5 slalom gates → circle the pylon → north gate → rotate 360° in the spin box → 3 drift-zone gates → finish. The timer starts at the start line. Every cone you touch adds 2s.</p>';
-  showOverlay('<div class="panel"><h1>DRIFT <span>GYMKHANA</span></h1><p class="sub">' + document.title.replace('Drift Gymkhana ', '') + (state === 'run' && paused ? ' · paused' : '') + '</p>' +
+  showOverlay('<div class="panel"><h1>DRIFT <span>GYMKHANA</span></h1><p class="sub">' + BUILD + (state === 'run' && paused ? ' · paused' : '') + '</p>' +
     '<div class="opt"><b>Map</b>' + seg('map', [['gym', 'Gymkhana'], ['track', 'Drift Track'], ['roval', 'Roval'], ['rx', 'Rallycross']], MAP) + '<kbd>M</kbd></div>' +
     (MAP !== 'gym' ? '<div class="opt"><b>Mode</b>' + seg('mode', [['laps', '3 laps'], ['free', 'Free laps']].concat(raceMap(MAP) ? [['race', 'Race']] : []), MODE) + '<kbd>N</kbd></div>'
       : '<div class="opt"><b>Mode</b>' + seg('mode', [['laps', 'Timed course'], ['race', 'Race (Roval)']], 'laps') + '<span>Race CPUs on the Roval</span></div>') +
@@ -3522,5 +3523,6 @@ requestAnimationFrame(t => { last = t; loop(t); });
   v1.12 (2026-12-03): Bigger fields and driver personalities (PRD drift_gymkhana_cpu_update_prd_v1.0, part 1). Opponents 3 / 5 / 7 / 15 / 39. A standing grid is used only up to 16 cars and only where it fits on the straight behind the line; otherwise the race uses a rolling start, which now paces the whole formation. 39 CPU names, car numbers on the roof, generated liveries past the nine hand-picked ones. Personalities, Pac-Man style, shown in the grid and results: Charger (brakes later, corners a touch faster, dives for smaller gaps), Defender (one move to cover a faster car closing from behind, held 2.5 s), Steady (earlier braking, extra room, passes only clearly slower cars) and Drafter (sits closer behind and waits for a bigger speed edge before pulling out). In 40-car headless races, Chargers averaged P16 and Steadies P28; Defenders made about 16 covering moves each. Qualifying simulates one lap per personality at the field's fastest and slowest pace and interpolates every CPU's time, so a 39-car field costs 8 simulated laps. Your drivers (Race menu: Off / Last lap / Last race / Both, default Both): your last clean lap and your last finished race on the layout and physics model are recorded (line and speed every 2 m) and driven by gold and silver Y cars that follow them lap by lap and race like CPUs. In clean air they lap within about 2.5% of your recording (Rally on the Figure-8 is about 14% off). 40-car races on all six layouts and four models ran without stuck cars; sim cost about 1.3 to 1.8 ms per frame; a real browser held 60 fps.
   v1.13 (2026-12-03): Difficulty relative to your pace and re-evolved CPUs (PRD drift_gymkhana_cpu_update_prd_v1.0, part 2). Your best clean lap on each race layout and physics model is saved (qualifying and race laps; free and 3-lap laps on the Drift Track). With one, Easy, Medium and Hard aim the CPU pace at 105%, 101.5% and 99.5% of it, and a faster lap in qualifying re-targets the field before the race. New Alien level: the evolved CPUs flat out. Without a lap of yours the levels match v1.12. A CPU's skill scales its corner speeds and, more gently (skill^1.5), its engine power; the skill for a target is found by simulating flying laps (within about 0.1%) and the Alien lap is cached. The menu shows each level's target and the grid screen shows the target and your best. CPU drivers re-evolved with a rebuilt headless tuner (harness/ga): stage 1 on clean laps over all six layouts plus 8-car races with a contact cost, stage 2 on racecraft only, in 8-car races of identical drivers. Alien laps against v1.12 Hard: Momentum 4 to 11% faster (Oval is flat out and unchanged), Rally 0.3 to 3.5%, Tire 0.2 to 1.4%, Hybrid 0.1 to 0.7% (Hybrid, Tire and Rally drive close to their grip limit). Hits in 8-car races of identical CPUs (3 layouts, 3 laps): Hybrid 240 to 102, Rally 212 to 112, Tire 14 to 0, Momentum 4 to 0. 40-car races on all six layouts and four models finish with no stuck cars; respawns 25 to 11. The title screen shows the right version again.
   v1.13.1 (2026-12-03): Momentum CPUs re-evolved with the corner-speed limit lifted (the v1.13 tuner had capped it, and the driver sat on the cap) and a new off-track cost, so the speed comes from the track: 0 m off per flying lap on every layout. Alien laps: Roval 45.2 to 40.5 s, Infield 16.9 to 14.6, Drift Track 35.3 to 29.6, Short Oval 13.5 to 13.0, Figure-8 39.8 to 38.4; the Oval is flat out and unchanged. Sector timing on every race layout: three sectors of equal length. The race panel (top left) shows this lap's splits against your best sectors (purple: your best ever, green: faster than the fastest CPU split, yellow: slower, with the delta to your best) and the fastest CPU split of the session, in qualifying and the race. Your best sectors are saved per layout and physics model; a sector with a cut, too much time off track or a respawn doesn't count. Race menu Sectors toggles: split popups (off by default), sector columns in the results table with your best possible lap and your all-time best sectors (on), sector marks on the minimap (on). The Alien lap cache resets for the new drivers.
+  v1.13.2 (2026-12-03): The title screen version label is a constant in the build (the artifact viewer can change the page title, so reading it showed a stale version).
 -->
 </html>
