@@ -30,10 +30,13 @@ Queue (Sam: "do all of it"): 1 v1.14 drawn Roval layouts; 2 Rally your-lap Figur
 - 00:52 ✅ v1.14.6 published
 - 01:00 ✅ backlog v1.8 written
 - 01:00 ~ stage-3 Turn 1 check, 20 starts: Hybrid cand 2 hit-starts 9 to 7/20, CPU-CPU hits 103 to 62; Rally cand 3 10 to 8/20, CPU-CPU same; confirming at 40 starts
-- 01:00 ▶ NEXT: ship the Turn 1 genome(s) that hold at 40 starts as v1.14.7; backlog to project; handoff
+- 00:50 ✅ item 4: 40 starts: Hybrid hit-starts 18 to 14/40, CPU-CPU 205 to 150 -> shipped v1.14.7; Rally hit-starts 18 to 20/40 (CPU-CPU 500 to 375) -> not shipped
+- 00:52 ✅ backlog v1.8.1 to repo and project; PRDs to project
 
 ## Handoff
-(filled at soft-stop or limit)
+- Done tonight: v1.14 drawn Roval layouts; v1.14.1 replay cap; v1.14.2 Drafter; v1.14.3 hairpins/crossings/loops allowed with warnings; v1.14.4 reverse layouts; v1.14.5 tiled ground; v1.14.6 hairpin seams (merged asphalt is fair); v1.14.7 Hybrid Turn 1 racecraft. Four draft PRDs (Rallycross race, track editor, flags + pit lanes, derby + slot car). Backlog v1.8.1.
+- In flight: nothing. Cloud workspace has ga3 state files for Hybrid and Rally (not in the repo).
+- Next session: Sam signs off (or edits) the four PRDs and the Medium question; then the queue order is Rallycross race, then track editor. Open small items: Rally Turn 1, Momentum Short Oval replay accuracy, mid-road U-turns in the editor if wanted.
 
 ## CHANGELOG
 - v1.0 (2026-12-03): Ledger opened.
