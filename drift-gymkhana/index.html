@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.14.4.html
-  version: 1.14.4
+  file: drift_gymkhana_v1.14.6.html
+  version: 1.14.6
   author: Sam Cao
   created: 2026-12-01
   last_updated: 2026-12-03
@@ -12,7 +12,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drift Gymkhana v1.14.4</title>
+<title>Drift Gymkhana v1.14.6</title>
 <style>
 html,body{margin:0;height:100%;background:#121316;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eee}
 canvas{display:block;width:100vw;height:100vh;outline:none}
@@ -741,10 +741,48 @@ function buildRoute(C, L) {
   while (pts.length > 2 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.3) pts.pop();
   // Drawn layouts switch roads at crossings up to 1.2 m apart: ease each join over a few metres (v1.14)
   if (L.drawn) { const n = pts.length; for (const j of joins) for (let pass = 0; pass < 4; pass++) { const T = pts.map(p => p.slice()); for (let q = -6; q <= 6; q++) { const i = (j + q + n) % n, a = T[(i - 1 + n) % n], b = T[(i + 1) % n]; pts[i] = [(a[0] + 2 * T[i][0] + b[0]) / 4, (a[1] + 2 * T[i][1] + b[1]) / 4]; } } }
+  const runoff = L.drawn ? seamHairpins(pts, C.half) : [];
   const r0 = C.roads[C.start.road], sp = L.startW ? L.startW : L.start ? routePt(L.start) : [r0.X[C.start.i], r0.Y[C.start.i]];
   let s0 = 0, bd = 1e18;
   pts.forEach((q, k) => { const dd = (q[0] - sp[0]) ** 2 + (q[1] - sp[1]) ** 2; if (dd < bd) { bd = dd; s0 = k; } });
-  return sampleRoad(pts.slice(s0).concat(pts.slice(0, s0)), true);
+  const out = sampleRoad(pts.slice(s0).concat(pts.slice(0, s0)), true); out.runoff = runoff; return out;
+}
+// Hairpin seams (v1.14.6, Sam: merged asphalt is fair). Where a drawn route turns back more than 100 deg and its two
+// legs run within 30 m of each other (their asphalt joins or only a verge separates it), the race turns where the legs come together: the
+// route between is replaced by a U-turn from leg to leg. The cut-off tip is run-off (no cones; driving it is free).
+// Returns the removed points (pts is changed in place).
+function seamHairpins(pts, half) {
+  const D = 2 * half + 8, runoff = [], done = [];
+  for (let pass = 0; pass < 12; pass++) {
+    const n = pts.length; if (n < 300) break;
+    const T = i => { const a = pts[(i - 5 + n) % n], b = pts[(i + 5) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+    let ap = -1, worst = -0.17;
+    for (let i = 0; i < n; i++) {
+      const p = pts[i]; if (done.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 40)) continue;
+      const u = T((i - 10 + n) % n), v = T((i + 10) % n), c = u[0] * v[0] + u[1] * v[1];
+      if (c < worst) { worst = c; ap = i; }
+    }
+    if (ap < 0) break;
+    // rotate so the apex sits mid-array, then walk back up leg 1 while leg 2 stays within D
+    const rot = pts.splice(0, (ap - (n >> 1) + n) % n); pts.push(...rot);
+    const m = n >> 1, span = Math.min(400, m - 2);
+    let bestA = -1, bestB = -1;
+    for (let k = 6; k <= span; k++) {
+      const a = m - k, P = pts[a]; let bd = 1e18, bj = -1;
+      for (let j = m + 1; j <= m + span; j++) { const d = (pts[j][0] - P[0]) ** 2 + (pts[j][1] - P[1]) ** 2; if (d < bd) { bd = d; bj = j; } }
+      if (Math.sqrt(bd) > D) break;
+      bestA = a; bestB = bj;
+    }
+    done.push(pts[m].slice());
+    if (bestA < 0 || bestB - bestA < 30) continue;
+    const A = pts[bestA], B = pts[bestB], ta = T(bestA), tb = T(bestB), g = Math.hypot(B[0] - A[0], B[1] - A[1]), L = Math.max(4, 0.667 * g);
+    const c1 = [A[0] + ta[0] * L, A[1] + ta[1] * L], c2 = [B[0] - tb[0] * L, B[1] - tb[1] * L], arc = [];
+    const steps = Math.max(8, Math.round((g * Math.PI / 2 + 2 * L) / 1.5));
+    for (let q = 1; q < steps; q++) { const t = q / steps, u = 1 - t; arc.push([u * u * u * A[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * B[0], u * u * u * A[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * B[1]]); }
+    for (let q = bestA + 1; q < bestB; q += 3) runoff.push(pts[q].slice());
+    pts.splice(bestA + 1, bestB - bestA - 1, ...arc);
+  }
+  return runoff;
 }
 // <EDITOR> v1.14: draw your own Roval layout. The stroke follows a directed graph over the road samples: along a
 // road in either direction, and onto another road only where the centerlines cross (under 1.2 m apart: the Y's,
@@ -949,7 +987,7 @@ function edCheck() {
     const cs = (ux * vx + uy * vy) / ((Math.hypot(ux, uy) * Math.hypot(vx, vy)) || 1);
     if (cs < -0.17 && (!ED.hair.length || Math.hypot(b[0] - ED.hair[ED.hair.length - 1][0], b[1] - ED.hair[ED.hair.length - 1][1]) > 30)) ED.hair.push(b);
   }
-  if (ED.hair.length) ED.warn.push('Hairpin' + (ED.hair.length > 1 ? 's' : '') + ' (yellow rings): very slow, and CPUs may bunch up there.');
+  if (ED.hair.length) ED.warn.push('Hairpin' + (ED.hair.length > 1 ? 's' : '') + ' (yellow rings): slow, and CPUs may bunch up there. Where the two legs\' asphalt joins, the race turns there and the tip is run-off.');
   for (const q of crossQ) if (!ED.cross.length || Math.hypot(pos[q][0] - ED.cross[ED.cross.length - 1][0], pos[q][1] - ED.cross[ED.cross.length - 1][1]) > 30) ED.cross.push(pos[q]);
   if (ED.cross.length) ED.warn.push('It crosses itself' + (ED.cross.length > 2 ? ' (' + Math.ceil(ED.cross.length / 2) + ' places)' : '') + ': CPU traffic collides at a crossing.');
   ED.msg = (len / 1000).toFixed(2) + ' km loop. ' + (ED.err.length ? '' : 'Drag the start line along the loop if you like, name it and save.') + (ED.warn.length ? ' Warnings don\'t stop you saving.' : '');
@@ -1883,7 +1921,7 @@ function finishRun() {
 // engine power, so it is mostly slower in corners but top speed drops a little too (flat-out layouts need that);
 // s is found by simulating flying laps (skillFor).
 const CPU_VER = 14;
-const BUILD = 'v1.14.4';   // title-screen version label (update with every build)
+const BUILD = 'v1.14.6';   // title-screen version label (update with every build)
 const DIFF_LEVELS = [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard'], ['alien', 'Alien']];
 const DIFF_NAME = Object.fromEntries(DIFF_LEVELS);
 const DIFF_REL = { easy: 1.05, med: 1.015, hard: 0.995 };
@@ -2837,7 +2875,8 @@ function closureCones(L, ro, gate) {
     return Math.sqrt(b);
   };
   const paved = (x, y) => circuitNearest(TRK, x, y).dist <= half + 0.3 || TRK.pads.some(Q => inPoly(Q, x, y));
-  const put = (x, y) => { for (const q of out) if ((q[0] - x) ** 2 + (q[1] - y) ** 2 < 1.4) return; out.push([x, y]); };
+  const ro2 = R.runoff || [];
+  const put = (x, y) => { for (const q of ro2) if ((q[0] - x) ** 2 + (q[1] - y) ** 2 < (half + 6) ** 2) return; for (const q of out) if ((q[0] - x) ** 2 + (q[1] - y) ** 2 < 1.4) return; out.push([x, y]); };
   const Dc = half + 3;
   for (const r of TRK.roads) {
     const d = new Float64Array(r.N); for (let i = 0; i < r.N; i++) d[i] = dR(r.X[i], r.Y[i]);
@@ -2965,11 +3004,37 @@ function resize() {
 }
 addEventListener('resize', resize);
 
-// Ground layer: asphalt noise + baked paint, skid marks draw on top of it
-const ground = document.createElement('canvas');
-ground.width = W * SKID_PPM; ground.height = H * SKID_PPM;
-const gctx = ground.getContext('2d');
+// Ground layer: asphalt noise + baked paint, skid marks draw on top of it. v1.14.5: the layer is 512 px tiles. A skid
+// mark draws only into the tiles it touches and only tiles in view are drawn, so marking the ground re-uploads one
+// or two small textures instead of the whole map (about 4000 x 3600 px on the Roval).
+const ground = { width: W * SKID_PPM, height: H * SKID_PPM };
+const GT = { S: 512, tiles: [], nx: 0, ny: 0, w: 0, h: 0 };
 let groundBase = null;
+function groundTiles() {
+  const S = GT.S, w = Math.round(ground.width), h = Math.round(ground.height);
+  if (GT.w === w && GT.h === h && GT.tiles.length) return;
+  GT.w = w; GT.h = h; GT.nx = Math.ceil(w / S); GT.ny = Math.ceil(h / S); GT.tiles = [];
+  for (let ty = 0; ty < GT.ny; ty++) for (let tx = 0; tx < GT.nx; tx++) {
+    const c = document.createElement('canvas'); c.width = Math.min(S, w - tx * S); c.height = Math.min(S, h - ty * S);
+    GT.tiles.push({ c, g: c.getContext('2d'), ox: tx * S, oy: ty * S });
+  }
+}
+// One stroke in ground pixels, into every tile its bounding box (plus the line width) touches.
+function groundStroke(x1, y1, x2, y2, lw, style) {
+  const S = GT.S, m = lw;
+  const a = Math.max(0, Math.floor((Math.min(x1, x2) - m) / S)), b = Math.min(GT.nx - 1, Math.floor((Math.max(x1, x2) + m) / S));
+  const c0 = Math.max(0, Math.floor((Math.min(y1, y2) - m) / S)), d = Math.min(GT.ny - 1, Math.floor((Math.max(y1, y2) + m) / S));
+  for (let ty = c0; ty <= d; ty++) for (let tx = a; tx <= b; tx++) {
+    const g = GT.tiles[ty * GT.nx + tx].g;
+    g.lineCap = 'round'; g.lineWidth = lw; g.strokeStyle = style; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+  }
+}
+// Draw the tiles that overlap the view (world rect x0..x1, y0..y1). Each tile is drawn a hair wider to hide seams.
+function drawGround(x0, y0, x1, y1) {
+  const k = SKID_PPM, S = GT.S;
+  const a = Math.max(0, Math.floor(x0 * k / S)), b = Math.min(GT.nx - 1, Math.floor(x1 * k / S)), c0 = Math.max(0, Math.floor(y0 * k / S)), d = Math.min(GT.ny - 1, Math.floor(y1 * k / S));
+  for (let ty = c0; ty <= d; ty++) for (let tx = a; tx <= b; tx++) { const t = GT.tiles[ty * GT.nx + tx]; ctx.drawImage(t.c, t.ox / k, t.oy / k, (t.c.width + 0.6) / k, (t.c.height + 0.6) / k); }
+}
 
 function makeGroundBase() { if (MAP !== 'gym') makeTrackGround(); else makeGymGround(); }
 function makeGymGround() {
@@ -3151,23 +3216,20 @@ function makeTrackGround() {
 }
 function resetGround() {
   if (!groundBase) makeGroundBase();
-  gctx.drawImage(groundBase, 0, 0);
+  groundTiles();
+  for (const t of GT.tiles) { t.g.setTransform(1, 0, 0, 1, 0, 0); t.g.clearRect(0, 0, t.c.width, t.c.height); t.g.drawImage(groundBase, -t.ox, -t.oy); t.g.setTransform(1, 0, 0, 1, -t.ox, -t.oy); }
 }
 
 function drawSkids(c) {
   if (c && c !== car) { const sv = skidPrev, sc = car; skidPrev = c.skidPrev; car = c; try { drawSkids(); } finally { c.skidPrev = skidPrev; skidPrev = sv; car = sc; } return; }
   const ws = wheelWorld(car), ri = car.air ? 0 : rearInt(car), fi = car.air ? 0 : frontInt(car);
   if (skidPrev) {
-    gctx.lineCap = 'round';
-    gctx.lineWidth = 0.26 * SKID_PPM;
+    const lw = 0.26 * SKID_PPM;
     for (let i = 0; i < 4; i++) {
       const it = i < 2 ? fi : ri;
       if (it > 0.04 && skidPrev[i].it > 0.04) {
-        gctx.strokeStyle = (car.offTrack ? 'rgba(58,44,24,' : car.onDirt ? 'rgba(66,46,26,' : 'rgba(14,14,16,') + (0.08 + 0.3 * it).toFixed(3) + ')';
-        gctx.beginPath();
-        gctx.moveTo(skidPrev[i].x * SKID_PPM, skidPrev[i].y * SKID_PPM);
-        gctx.lineTo(ws[i].x * SKID_PPM, ws[i].y * SKID_PPM);
-        gctx.stroke();
+        groundStroke(skidPrev[i].x * SKID_PPM, skidPrev[i].y * SKID_PPM, ws[i].x * SKID_PPM, ws[i].y * SKID_PPM, lw,
+          (car.offTrack ? 'rgba(58,44,24,' : car.onDirt ? 'rgba(66,46,26,' : 'rgba(14,14,16,') + (0.08 + 0.3 * it).toFixed(3) + ')');
       }
     }
   }
@@ -3503,7 +3565,7 @@ function render(now) {
   ctx.fillStyle = '#121316'; ctx.fillRect(0, 0, vw, vh);
   const z = cam.z, shx = (Math.random() - 0.5) * cam.shake * 0.8, shy = (Math.random() - 0.5) * cam.shake * 0.8;
   ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (vw / 2 - (cam.x + shx) * z), dpr * (vh / 2 - (cam.y + shy) * z));
-  ctx.drawImage(ground, 0, 0, W, H);
+  { const hw = vw / 2 / z + 2, hh = vh / 2 / z + 2, cx = cam.x + shx, cy = cam.y + shy; drawGround(cx - hw, cy - hh, cx + hw, cy + hh); }
   drawObjectives(now);
   drawBarriers();
   drawIsland();
@@ -3887,5 +3949,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
   v1.14.2 (2026-12-03): The Drafter personality drafts for real. On a straight it tucks into the wake of the nearest car up to 40 m ahead instead of passing, and when the straight ends within about 1.3 s (or the car ahead is much slower) it pulls out to the side with room and holds that line for 2.5 s: the slingshot into the braking zone. Before this the Drafter spent the least time in a slipstream of the four personalities.
   v1.14.3 (2026-12-03): Drawn layouts (Sam's feedback): hairpins, crossings and looping sections are allowed, with warnings. Any switch angle at a junction works (sharper than about 100 deg gets a yellow ring and a hairpin warning). Erasing by dragging back only reaches the last 120 m of the line, so you can cross or run over an older part of it. Using a stretch of road twice is a warning (head-on if the directions oppose), no longer an error. The loop closes when you let go near the start, so a route can pass through the start area mid-lap. Only a loop under 600 m blocks saving.
   v1.14.4 (2026-12-03): Reverse layouts. The editor has a Start from list (any built-in or drawn layout, loaded as an editable line) and a Reverse button that flips the line you're drawing, open or closed (the start line moves to the default spot for the new direction). A saved layout's screen adds Copy and Reverse copy. Drawing a loop the other way round by hand already worked.
+  v1.14.5 (2026-12-04): Tiled ground layer. The ground (asphalt, paint, skid marks) is 512 px tiles: a skid mark draws only into the tiles it touches, and only the tiles in view are drawn, so a frame that lays rubber no longer re-uploads the whole map (about 4000 x 3600 px on the Roval).
+  v1.14.6 (2026-12-04): Hairpins on drawn layouts (Sam: merged asphalt is fair). Where a drawn route turns back more than 100 deg and its two legs run within 30 m of each other (their asphalt joins, or only a verge up to about 8 m separates it), the race route turns where the legs first come together, with a U-turn from leg to leg. Crossing there is the line, not a cut; CPUs turn there too; the cut-off tip is run-off with no cones, and running into it is free.
 -->
 </html>
