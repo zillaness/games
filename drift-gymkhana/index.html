@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.14.html
-  version: 1.14
+  file: drift_gymkhana_v1.14.3.html
+  version: 1.14.3
   author: Sam Cao
   created: 2026-12-01
   last_updated: 2026-12-03
@@ -12,7 +12,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drift Gymkhana v1.14</title>
+<title>Drift Gymkhana v1.14.3</title>
 <style>
 html,body{margin:0;height:100%;background:#121316;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eee}
 canvas{display:block;width:100vw;height:100vh;outline:none}
@@ -778,7 +778,7 @@ function edStep(N, s, f) {
   const xs = N.xfer[k];
   if (xs) for (const m of xs) for (const e of [1, -1]) {
     const c = d * e * (N.TX[k] * N.TX[m] + N.TY[k] * N.TY[m]);
-    if (c > -0.17) f(m * 2 + (e < 0 ? 1 : 0), 2 + 4 * Math.hypot(N.X[k] - N.X[m], N.Y[k] - N.Y[m]) + 30 * (1 - c));
+    f(m * 2 + (e < 0 ? 1 : 0), 2 + 4 * Math.hypot(N.X[k] - N.X[m], N.Y[k] - N.Y[m]) + 30 * (1 - c));
   }
 }
 function edSearch(N, s0, isGoal, maxCost) {
@@ -820,7 +820,14 @@ function edPointer(x, y, phase) {
     else { const e = edPos(P0[P0.length - 1]); if (Math.hypot(e[0] - x, e[1] - y) < 20) { ED.drag = 'draw'; ED.strokes.push(P0.length); } }
     return;
   }
-  if (phase === 'up') { ED.drag = null; edCheck(); return; }
+  if (phase === 'up') {
+    // Let go near the start to close the loop (passing the start while dragging doesn't close it, so a route can loop through it)
+    if (ED.drag === 'draw' && !ED.closed && !ED.dirFree && P0.length > 1 && edLen(P0, false) > 150) {
+      const p0 = edPos(P0[0]), pe = edPos(P0[P0.length - 1]);
+      if (Math.hypot(p0[0] - x, p0[1] - y) < 14) { const r = edSearch(N, P0[P0.length - 1], s => s === P0[0], 3 * Math.hypot(p0[0] - pe[0], p0[1] - pe[1]) + 60); if (r) { ED.path = P0.concat(r.path.slice(0, -1)); ED.closed = true; edDefaultStart(); } }
+    }
+    ED.drag = null; edCheck(); return;
+  }
   if (ED.drag === 'start') {
     let b = 0, bd = 1e18; P0.forEach((s, q) => { const p = edPos(s), d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < bd) { bd = d; b = q; } });
     ED.startQ = b; ED.startSet = true; return;
@@ -829,14 +836,8 @@ function edPointer(x, y, phase) {
   const end = P0[P0.length - 1], pe = edPos(end);
   if (Math.hypot(pe[0] - x, pe[1] - y) < 3) return;
   const len = edLen(P0, false);
-  // Back to the start: close the loop if the road leads there in this direction
-  const p0 = edPos(P0[0]);
-  if (len > 150 && !ED.dirFree && Math.hypot(p0[0] - x, p0[1] - y) < 14) {
-    const r = edSearch(N, end, s => s === P0[0], 3 * Math.hypot(p0[0] - pe[0], p0[1] - pe[1]) + 60);
-    if (r) { ED.path = P0.concat(r.path.slice(0, -1)); ED.closed = true; ED.drag = null; edDefaultStart(); edCheck(); return; }
-  }
-  // Dragging back along the stroke erases it
-  for (let q = P0.length - 5; q >= Math.max(0, P0.length - 700); q--) {
+  // Dragging back along the last 120 m of the stroke erases it; crossing an older part of the line draws over it
+  for (let q = P0.length - 5; q >= Math.max(0, P0.length - 120); q--) {
     const p = edPos(P0[q]);
     if (Math.hypot(p[0] - x, p[1] - y) < 4) { ED.path = P0.slice(0, q + 1); ED.strokes = ED.strokes.filter(v => v < ED.path.length); return; }
   }
@@ -899,14 +900,15 @@ function edDefaultStart() {
 // Validation: closed, 600 m or more, no road used twice; crossing itself is allowed with a warning.
 function edCheck() {
   const P0 = ED.path, n = P0.length; ED.err = []; ED.warn = []; ED.cross = [];
-  if (!n) { ED.msg = ED.edit ? '' : 'Press on a road and drag along it. You can switch roads only where they meet.'; return; }
+  ED.hair = [];
+  if (!n) { ED.msg = ED.edit ? '' : 'Press on a road and drag along it. You can switch roads only where they meet; let go near the start to close the loop.'; return; }
   const len = edLen(P0, ED.closed); ED.len = len;
-  if (!ED.closed) { ED.msg = (len / 1000).toFixed(2) + ' km so far. Drag back to the start (or press Close loop) to finish; drag back along your line to erase.'; ED.err.push('open'); return; }
+  if (!ED.closed) { ED.msg = (len / 1000).toFixed(2) + ' km so far. Let go near the start (or press Close loop) to finish; drag back along your line to erase.'; ED.err.push('open'); return; }
   if (len < 600) ED.err.push('Too short: ' + Math.round(len) + ' m (the minimum is 600 m).');
   const pos = P0.map(edPos), cell = 6, H = new Map(), hk = (x, y) => Math.floor(x / cell) * 100003 + Math.floor(y / cell);
   pos.forEach((p, q) => { const h = hk(p[0], p[1]); let a = H.get(h); if (!a) H.set(h, a = []); a.push(q); });
   const tan = q => { const a = pos[(q - 3 + n) % n], b = pos[(q + 3) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
-  let shared = 0; const crossQ = [];
+  let shared = 0, headOn = 0; const crossQ = [];
   for (let q = 0; q < n; q++) {
     const p = pos[q], t = tan(q); let sh = false, cr = false;
     for (let gx = -1; gx <= 1; gx++) for (let gy = -1; gy <= 1; gy++) {
@@ -914,21 +916,30 @@ function edCheck() {
       for (const j of a) {
         const dq = Math.min(Math.abs(j - q), n - Math.abs(j - q)); if (dq < 40) continue;
         if (Math.hypot(pos[j][0] - p[0], pos[j][1] - p[1]) > 2.5) continue;
-        const u = tan(j), c = Math.abs(t[0] * u[0] + t[1] * u[1]); if (c > 0.9) sh = true; else cr = true;
+        const u = tan(j), dt = t[0] * u[0] + t[1] * u[1], c = Math.abs(dt); if (c > 0.9) { sh = true; if (dt < 0) ED.ho = true; } else cr = true;
       }
     }
-    if (sh) shared++; else if (cr) crossQ.push(q);
+    if (sh) { shared++; if (ED.ho) headOn++; ED.ho = false; } else if (cr) crossQ.push(q);
   }
-  if (shared > 25) ED.err.push('It uses the same stretch of road twice (' + Math.round(shared / 2) + ' m). Each road can carry the race once.');
+  ED.shared = shared > 25; ED.headOn = headOn > 25;
+  if (ED.shared) ED.warn.push('It uses ' + Math.round(shared / 2) + ' m of road twice' + (ED.headOn ? ', some of it in opposite directions: head-on traffic there' : ': cars from different parts of the lap meet there') + '.');
+  // hairpins: the direction turns more than 100 deg within 16 m (a sharp switch at a junction)
+  ED.hair = [];
+  for (let q = 0; q < n; q++) {
+    const a = pos[(q - 8 + n) % n], b = pos[q], c = pos[(q + 8) % n], ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1];
+    const cs = (ux * vx + uy * vy) / ((Math.hypot(ux, uy) * Math.hypot(vx, vy)) || 1);
+    if (cs < -0.17 && (!ED.hair.length || Math.hypot(b[0] - ED.hair[ED.hair.length - 1][0], b[1] - ED.hair[ED.hair.length - 1][1]) > 30)) ED.hair.push(b);
+  }
+  if (ED.hair.length) ED.warn.push('Hairpin' + (ED.hair.length > 1 ? 's' : '') + ' (yellow rings): very slow, and CPUs may bunch up there.');
   for (const q of crossQ) if (!ED.cross.length || Math.hypot(pos[q][0] - ED.cross[ED.cross.length - 1][0], pos[q][1] - ED.cross[ED.cross.length - 1][1]) > 30) ED.cross.push(pos[q]);
   if (ED.cross.length) ED.warn.push('It crosses itself' + (ED.cross.length > 2 ? ' (' + Math.ceil(ED.cross.length / 2) + ' places)' : '') + ': CPU traffic collides at a crossing.');
-  ED.msg = (len / 1000).toFixed(2) + ' km loop. ' + (ED.err.length ? '' : 'Drag the start line along the loop if you like, name it and save.');
+  ED.msg = (len / 1000).toFixed(2) + ' km loop. ' + (ED.err.length ? '' : 'Drag the start line along the loop if you like, name it and save.') + (ED.warn.length ? ' Warnings don\'t stop you saving.' : '');
 }
 function edBuildLayout(name) {
   const pieces = edPieces(ED.path.slice(ED.startQ).concat(ED.path.slice(0, ED.startQ))), sp = edPos(ED.path[ED.startQ]);
-  return { key: 'u' + Date.now().toString(36), name: (name || 'My layout').slice(0, 24), drawn: true, sig: edSig(), pieces, startW: [+sp[0].toFixed(2), +sp[1].toFixed(2)], len: Math.round(ED.len), cross: ED.cross.length > 0 };
+  return { key: 'u' + Date.now().toString(36), name: (name || 'My layout').slice(0, 24), drawn: true, sig: edSig(), pieces, startW: [+sp[0].toFixed(2), +sp[1].toFixed(2)], len: Math.round(ED.len), cross: ED.cross.length > 0, shared: !!ED.shared, headOn: !!ED.headOn, hair: (ED.hair || []).length };
 }
-function drawnBlurb(d) { return 'Your drawn layout, ' + (d.len / 1000).toFixed(2) + ' km.' + (d.cross ? ' It crosses itself: CPU traffic collides at the crossing.' : ''); }
+function drawnBlurb(d) { return 'Your drawn layout, ' + (d.len / 1000).toFixed(2) + ' km.' + (d.cross ? ' It crosses itself: CPU traffic collides at the crossing.' : '') + (d.shared ? (d.headOn ? ' Some road is used both ways: head-on traffic.' : ' Some road is used twice.') : '') + (d.hair ? ' ' + d.hair + ' hairpin' + (d.hair > 1 ? 's' : '') + '.' : ''); }
 function registerDrawn(d) {
   const L = { key: d.key, name: d.name, blurb: drawnBlurb(d), drawn: true, sig: d.sig, pieces: d.pieces, startW: d.startW, start: null };
   const Ls = RACE_LAYOUTS.roval, i = Ls.findIndex(l => l.key === d.key);
@@ -1020,6 +1031,7 @@ function edDraw() {
       g.restore(); g.fillStyle = '#fff'; g.font = 'bold ' + (12 / s) + 'px system-ui'; g.fillText('START', sp[0] + 14, sp[1] - 10);
     }
     g.strokeStyle = '#ff3b3b'; g.lineWidth = 2.5; for (const c of ED.cross) { g.beginPath(); g.arc(c[0], c[1], 14, 0, 7); g.stroke(); }
+    g.strokeStyle = '#ffd36a'; for (const c of ED.hair || []) { g.beginPath(); g.arc(c[0], c[1], 16, 0, 7); g.stroke(); }
   }
   g.restore();
   const m = document.getElementById('edMsg');
@@ -1154,6 +1166,25 @@ function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
     ai.sideT = clamp(tgt, -lim, lim) - lo;
     if (bd < T.followGap + Math.max(0, sp - blk.speed) * T.closeK && Math.abs(od - myD) < 2.4) vt = Math.min(vt, blk.speed - 1.5);
   } else ai.sideT = 0;
+  // Drafter (v1.14.2): on a straight, tuck into the wake of the nearest car up to 40 m ahead instead of passing.
+  // When the straight ends within about 1.3 s, or the car ahead is much slower, pull out to the side with room and
+  // hold that line for 2.5 s: the slingshot pass into the braking zone.
+  if (T.drafter && !line.form) {
+    ai.pullT = Math.max(0, (ai.pullT || 0) - dt);
+    let ld = null, ldd = 1e9;
+    for (const o of others) { if (o === c || o.ghost > 0 || !o.rt || o.rt.lost) continue; const dp = o.rt.prog - ai.rt.prog; if (dp > 3 && dp < 40 && dp < ldd) { ldd = dp; ld = o; } }
+    const lo = line.O[i];
+    if (ai.pullT > 0) ai.sideT = ai.pullD - lo;
+    else if (ld && sp > 15) {
+      let run = 0; const look = Math.min(160, sp * 3); while (run < look && plan[R.idx(i + run)] >= sp * 0.95) run += 4;
+      if (run >= sp * 1.3 && ld.speed > sp - 4) { ai.sideT = clamp(ld.rt.d, -lim, lim) - lo; if (ldd < 9) vt = Math.min(vt, ld.speed + 0.3); ai.drafting = true; }
+      else if (ai.drafting) {
+        const od = ld.rt.d, left = od - T.passGap, right = od + T.passGap, okL = left > -lim, okR = right < lim;
+        ai.pullD = clamp(okL && okR ? (Math.abs(left - lo) < Math.abs(right - lo) ? left : right) : okL ? left : right, -lim, lim);
+        ai.pullT = 2.5; ai.drafting = false; ai.pulls = (ai.pulls || 0) + 1; ai.sideT = ai.pullD - lo;
+      }
+    } else ai.drafting = false;
+  }
   // Defender (v1.12): when a faster car closes within 15 m behind, one move toward its side, held 2.5 s, then 4 s before another
   if (T.defend && !line.form) {
     ai.defCd = Math.max(0, (ai.defCd || 0) - dt);
@@ -1827,7 +1858,7 @@ function finishRun() {
 // engine power, so it is mostly slower in corners but top speed drops a little too (flat-out layouts need that);
 // s is found by simulating flying laps (skillFor).
 const CPU_VER = 14;
-const BUILD = 'v1.14';   // title-screen version label (update with every build)
+const BUILD = 'v1.14.3';   // title-screen version label (update with every build)
 const DIFF_LEVELS = [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard'], ['alien', 'Alien']];
 const DIFF_NAME = Object.fromEntries(DIFF_LEVELS);
 const DIFF_REL = { easy: 1.05, med: 1.015, hard: 0.995 };
@@ -1848,7 +1879,7 @@ const PERSONALITY = {
   charger: { name: 'Charger', blurb: 'brakes late, dives for gaps', plan: { aBrake: 1.12, aLat: 1.02 }, T: { passDelta: 0.55, passGap: 0.9, followGap: 0.8, sideGap: 0.9 } },
   defender: { name: 'Defender', blurb: 'covers the inside when you close', plan: {}, T: { defend: 1 } },
   steady: { name: 'Steady', blurb: 'smooth, gives room', plan: { aBrake: 0.95, aLat: 0.985 }, T: { passDelta: 1.6, passGap: 1.15, sideGap: 1.2 } },
-  drafter: { name: 'Drafter', blurb: 'sits in your slipstream, pulls out late', plan: {}, T: { followGap: 0.65, passDelta: 1.35, passLook: 1.3 } }
+  drafter: { name: 'Drafter', blurb: 'sits in your slipstream, pulls out late', plan: {}, T: { followGap: 0.65, passDelta: 1.35, passLook: 1.3, drafter: 1 } }
 };
 const PERS_KEYS = Object.keys(PERSONALITY);
 const hsl2hex = (h, s2, l) => { const f = n => { const k = (n + h / 30) % 12, a = s2 * Math.min(l, 1 - l), c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(c * 255).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
@@ -2015,7 +2046,7 @@ function beginRaceSession() {
   RACE.pers = {};
   for (const k of PERS_KEYS) {
     const pz = PERSONALITY[k], Tp = Object.assign({}, T);
-    for (const q in pz.T) Tp[q] = q === 'defend' ? pz.T[q] : T[q] * pz.T[q];
+    for (const q in pz.T) Tp[q] = q === 'defend' || q === 'drafter' ? pz.T[q] : T[q] * pz.T[q];
     const Tq = Object.assign({}, T); for (const q in pz.plan) Tq[q] = T[q] * pz.plan[q];
     RACE.pers[k] = { T: Tp, plan: speedPlan(RACE.line, Tq) };
   }
@@ -2425,7 +2456,11 @@ function unpackLap(p, R) {
   // RP.lead m where you were speeding up (the highest speed just ahead) and sit RP.k above, so the follower matches your lap time.
   const W = new Float64Array(N), RP = REPLAY[RACE.phys.key] || { lead: 0, k: 1 };
   for (let i = 0; i < N; i++) { let m = V[i]; if (V[R.idx(i + RP.lead)] >= V[i]) for (let q = 1; q <= RP.lead; q++) m = Math.max(m, V[R.idx(i + q)]); W[i] = m * RP.k; }
-  return { t: p.t, line: buildLine(R, TRK.half, 1.2, O), V: W };
+  // v1.14.1: never aim faster than the follower's own line allows (the smoothed line is tighter in places than the
+  // one you drove; aiming at your speed there overcooked the corner, worst on grip-limited models)
+  const line = buildLine(R, TRK.half, 1.2, O), cap = speedPlan(line, RACE.T);
+  for (let i = 0; i < N; i++) if (cap[i] < W[i]) W[i] = cap[i];
+  return { t: p.t, line, V: W };
 }
 // The drivers made from your recordings for this layout and model, per the Your drivers setting.
 function yourDrivers(L, ro) {
@@ -3823,5 +3858,8 @@ requestAnimationFrame(t => { last = t; loop(t); });
   v1.13.1 (2026-12-03): Momentum CPUs re-evolved with the corner-speed limit lifted (the v1.13 tuner had capped it, and the driver sat on the cap) and a new off-track cost, so the speed comes from the track: 0 m off per flying lap on every layout. Alien laps: Roval 45.2 to 40.5 s, Infield 16.9 to 14.6, Drift Track 35.3 to 29.6, Short Oval 13.5 to 13.0, Figure-8 39.8 to 38.4; the Oval is flat out and unchanged. Sector timing on every race layout: three sectors of equal length. The race panel (top left) shows this lap's splits against your best sectors (purple: your best ever, green: faster than the fastest CPU split, yellow: slower, with the delta to your best) and the fastest CPU split of the session, in qualifying and the race. Your best sectors are saved per layout and physics model; a sector with a cut, too much time off track or a respawn doesn't count. Race menu Sectors toggles: split popups (off by default), sector columns in the results table with your best possible lap and your all-time best sectors (on), sector marks on the minimap (on). The Alien lap cache resets for the new drivers.
   v1.13.2 (2026-12-03): The title screen version label is a constant in the build (the artifact viewer can change the page title, so reading it showed a stale version).
   v1.14 (2026-12-03): Draw your own Roval layout (PRD drift_gymkhana_cpu_update_prd_v1.0, part 3). Race menu, Drawn row, + Draw: press on a road and drag along it; the line snaps to the roads and switches roads only where they meet (the Y's, the X, the figure-8 ends, the chicane, the small-oval touch points). Drag back along it to erase, Undo removes the last stroke, and the loop closes when you drag back to the start or press Close loop. Checks: at least 600 m, no stretch of road used twice; crossing itself is allowed with a warning (red rings). The start line goes on the longest straight, up to 100 m before its end, and you can drag it. Name it and save: it joins the Drawn row, keeps its own lines, bests, sectors and recordings, and can be renamed or deleted (deleting drops those too). Everything route-based works on a drawn layout: cones on unused roads, Auto and Mine lines, cut pricing, the small-oval detour, your drivers, sectors, difficulty, and the automatic rolling start when the grid doesn't fit the straight.
+  v1.14.1 (2026-12-03): Your-lap and your-race drivers never aim faster than their own line allows: the recorded speeds are capped by the speed plan on the follower's line. Headless (autopilot recording, then the recording raced alone, best flying lap): Hybrid Short Oval 21.5% slow to 1.6%, Rally Infield 10.4% to 2.0%; Hybrid, Tire and Rally now 1.6 to 4.1% slow on the Short Oval, Infield and Figure-8. Rally on the Figure-8 was already within 0.5% (the v1.13 driver fixed the 14% the backlog listed). Momentum is unchanged (its corner limit doesn't bind).
+  v1.14.2 (2026-12-03): The Drafter personality drafts for real. On a straight it tucks into the wake of the nearest car up to 40 m ahead instead of passing, and when the straight ends within about 1.3 s (or the car ahead is much slower) it pulls out to the side with room and holds that line for 2.5 s: the slingshot into the braking zone. Before this the Drafter spent the least time in a slipstream of the four personalities.
+  v1.14.3 (2026-12-03): Drawn layouts (Sam's feedback): hairpins, crossings and looping sections are allowed, with warnings. Any switch angle at a junction works (sharper than about 100 deg gets a yellow ring and a hairpin warning). Erasing by dragging back only reaches the last 120 m of the line, so you can cross or run over an older part of it. Using a stretch of road twice is a warning (head-on if the directions oppose), no longer an error. The loop closes when you let go near the start, so a route can pass through the start area mid-lap. Only a loop under 600 m blocks saving.
 -->
 </html>
