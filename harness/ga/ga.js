@@ -1,12 +1,13 @@
 // Drift Gymkhana evolutionary CPU tuner (v1.13). Runs inside the build page (see ga.py).
 // A genome is a CPU_TUNE entry. Fitness (lower is better): clean flying laps on all six race layouts relative to
 // the v1.12 driver (half mean, half worst layout), plus finishing position and a contact cost in 8-car races.
-const GA_KEYS = { aLat: [5, 70], aBrake: [4, 26], vLookK: [0, 0.7], look0: [5, 26], lookK: [0.08, 0.7], kw: [0.05, 3.5], thrMin: [0.02, 0.7],
+const GA_KEYS = { aLat: [5, 400], aBrake: [4, 40], vLookK: [0, 0.7], look0: [5, 45], lookK: [0.08, 1.0], kw: [0.05, 3.5], thrMin: [0.02, 0.7],
   thrLock: [0.4, 3.2], slideLift: [0.05, 1.2], cs: [0, 3], passLook: [12, 40], corridor: [2.5, 5], passDelta: [0.3, 5], passGap: [3.2, 6.2],
   followGap: [2, 8], closeK: [0.5, 2.6], sideRate: [1, 5.5] };
 const GA_LAYS = [['roval', 'roval'], ['roval', 'oval'], ['roval', 'fig8'], ['roval', 'short'], ['roval', 'infield'], ['track', 'full']];
 const GA_RACE_LAYS = [['roval', 'roval'], ['roval', 'fig8'], ['track', 'full'], ['roval', 'infield']];
-const GA_W = { pos: 0.012, contact: 0.0012, resp: 0.25 };
+// off: per metre a flying lap spends off the track beyond 3 m (v1.13.1; a clean lap of yours allows 63 m a lap)
+const GA_W = { pos: 0.012, contact: 0.0012, resp: 0.25, off: 0.002 };
 let GA_CTX = {};
 function GA_ctx(map, lay, model) {
   const k = map + '.' + lay + '.' + model;
@@ -37,12 +38,13 @@ function GA_lap(g, ctx, pace, power) {
   const c = GA_mkCar(T, plan, i0, ctx.line.O[i0], ph); c.ai.pace = pace || 1;
   const v0 = Math.min(25, plan[i0] * c.ai.pace); c.vx = Math.cos(c.th) * v0; c.vy = Math.sin(c.th) * v0;
   RACE.phase = 'sim';
-  let t = 0, t0 = null;
+  let t = 0, t0 = null, off = 0;
   while (t < 300) {
     cpuStep(c, STEP, [c]); t += STEP;
-    if (c.lastCross === 1) { if (t0 == null) t0 = t; else return { lap: t - t0, resp: c.respawns || 0 }; }
+    if (t0 != null && c.offTrack) off += c.speed * STEP;
+    if (c.lastCross === 1) { if (t0 == null) t0 = t; else return { lap: t - t0, resp: c.respawns || 0, off }; }
   }
-  return { lap: null, resp: c.respawns || 0 };
+  return { lap: null, resp: c.respawns || 0, off };
 }
 // n cars, standing start, laps laps. Returns per-car finish time, position, contact cost (closing speed above
 // 1.2 m/s, full for the car behind, a quarter for the car ahead), respawns.
@@ -88,9 +90,9 @@ function GA_gen(st) {
   const model = st.model, pop = st.pop, base = st.baseLaps;
   const L = GA_laps(pop, model);
   const sc = pop.map((g, k) => {
-    let sum = 0, mx = 0, resp = 0;
-    for (const [, l] of GA_LAYS) { const r = L[k][l]; const ratio = r.lap ? r.lap / base[l] : 1.5; sum += ratio; mx = Math.max(mx, ratio); resp += r.resp; }
-    return { lapS: 0.5 * sum / GA_LAYS.length + 0.5 * mx, resp, pos: 0, cc: 0, races: 0 };
+    let sum = 0, mx = 0, resp = 0, off = 0;
+    for (const [, l] of GA_LAYS) { const r = L[k][l]; const ratio = r.lap ? r.lap / base[l] : 1.5; sum += ratio; mx = Math.max(mx, ratio); resp += r.resp; off += Math.max(0, (r.off || 0) - 3); }
+    return { lapS: 0.5 * sum / GA_LAYS.length + 0.5 * mx + GA_W.off * off, resp, pos: 0, cc: 0, races: 0 };
   });
   // races: shuffled groups of 8 on this generation's race layout
   const lay = GA_RACE_LAYS[st.gen % GA_RACE_LAYS.length], ctx = GA_ctx(lay[0], lay[1], model);
