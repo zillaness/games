@@ -1,9 +1,9 @@
 ---
 file: BURNDOWN.md
-version: 1.0
+version: 1.1
 author: Sam Cao
 created: 2026-12-03
-last_updated: 2026-12-03
+last_updated: 2026-12-04
 description: Token burndown ledger for the Drift Gymkhana night of 2026-12-03 (weekly reset Fri 07:00 PT).
 ai_update: Update last_updated and version. Append ledger lines; never rewrite finished lines. Append changelog at bottom.
 ---
@@ -38,5 +38,19 @@ Queue (Sam: "do all of it"): 1 v1.14 drawn Roval layouts; 2 Rally your-lap Figur
 - In flight: nothing. Cloud workspace has ga3 state files for Hybrid and Rally (not in the repo).
 - Next session: Sam signs off (or edits) the four PRDs and the Medium question; then the queue order is Rallycross race, then track editor. Open small items: Rally Turn 1, Momentum Short Oval replay accuracy, mid-road U-turns in the editor if wanted.
 
+## Session 2 (2026-12-04 00:51 to 02:15, Sam: "burn down the Next list")
+- 01:00 ▶ ga3p tuner (stage 3 plus a scripted player starting last), Rally, 12 gens (workspace paused ~50 min, stopped at gen 12 of 14)
+- 01:00 ✅ Sam (00:55): jumps off turns, crossover jump, intentional shortcut jump; sketch signed off as a new map, crossing walled off by the landing ramp
+- 01:55 ✅ Rally Turn 1: 21 candidates x 100 starts, top 4 x 400; c18 shipped (hit-starts 51% to 37% at 400, 50% to 35% on the final build at 200; sprints 2% faster)
+- 02:05 ✅ v1.15 built and tested (tests/rx_crossover.js): RX Crossover, Rallycross jumps 815/1210, Rally tune; pushed, gh-pages, artifact
+- 02:12 ✅ Momentum Short Oval "erratic": a test bug (replay_acc.js timed a Medium CPU when your-lap car wasn't in slot 0); fixed, all models 1.6 to 2.5%
+- 02:15 ✅ backlog v1.9 to repo and project
+
+## Handoff (session 2)
+- Done: v1.15 (RX Crossover, Rallycross jumps off the turns, Rally Turn 1), replay test fix, backlog v1.9.
+- In flight: nothing. ga3p state for Rally is in the cloud workspace only (/home/claude/work), not the repo.
+- Next: Sam tries RX Crossover (shortcut balance, crossover feel); ga3p for Hybrid, Momentum and Tire Turn 1; PRD sign-offs (Rallycross race should now cover RX Crossover and CPU jumps).
+
 ## CHANGELOG
 - v1.0 (2026-12-03): Ledger opened.
+- v1.1 (2026-12-04): Session 2 ledger and handoff.
