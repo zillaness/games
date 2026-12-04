@@ -24,7 +24,10 @@ Queue (Sam: "do all of it"): 1 v1.14 drawn Roval layouts; 2 Rally your-lap Figur
 - 00:22 ✅ v1.14.3 published (gh-pages, artifact)
 - 00:15 ▶ stage-3 tuner (harness/ga/ga3.*) running for Hybrid and Rally in the cloud workspace: mixed-personality 2-lap sprints, Turn 1 contact x4
 - 00:30 ✅ v1.14.4 (Sam: draw in reverse): editor Start from list + Reverse button, Copy / Reverse copy on saved layouts; all 5 built-ins reversed run opposite (tangent dot -1), 5 CPUs drive them, 0 respawns
-- 00:30 ▶ NEXT: publish v1.14.4; collect stage-3 results into v1.14.5 if Turn 1 improves; item 5 tiled ground
+- 00:31 ✅ v1.14.4 published
+- 00:45 ✅ item 5: v1.14.5 tiled ground (512 px tiles, skids touch only their tiles, only visible tiles drawn); headless render 2.4 to 2.3 ms mean, both ~60 fps with a software GPU; real-GPU gain needs Sam's browser
+- 00:50 ✅ v1.14.6 (Sam: merged asphalt is fair): drawn hairpins whose legs run within 30 m turn there (U-turn leg to leg), tip is cone-free run-off; Sam's layout: his line and the tip both free, 7 CPUs x 2 models 0 respawns 0 cuts
+- 00:50 ▶ NEXT: publish v1.14.6; validate stage-3 genomes on turn1.js (Hybrid, Rally) and ship as v1.14.7 if better
 
 ## Handoff
 (filled at soft-stop or limit)
