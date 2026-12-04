@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.15.html
-  version: 1.15
+  file: drift_gymkhana_v1.16.html
+  version: 1.16
   author: Sam Cao
   created: 2026-12-01
   last_updated: 2026-12-04
-  description: Top-down arcade drift gymkhana with a timed cone course, circuits, CPU races, drift-chain scoring, keyboard and gamepad input with rumble.
+  description: Top-down arcade drift gymkhana with a timed cone course, circuits, CPU races (Roval, Drift Track, Rallycross, RX Crossover), drift-chain scoring, keyboard and gamepad input with rumble.
   ai_update: Update last_updated and version. Rename file to match. Append changelog comment at bottom.
 -->
 <html lang="en">
@@ -602,7 +602,10 @@ const CIRCUIT_DEFS = {
   // Rallycross: asphalt start straight and first sweeper, then dirt; a joker loop over the top
   // (must be taken once per race) and two jumps.
   rx: {
-    name: 'Rallycross', rally: true, W: 520, H: 440, half: 9, lapRule: 'distance', minLap: 1180, maxOff: 80, laps: 4,
+    name: 'Rallycross', rally: true, rev: 2, W: 520, H: 440, half: 11, lapRule: 'distance', minLap: 1180, maxOff: 80, laps: 4,
+    // v1.16 (Sam: varied width): 22 m by default; wide start straight and first sweeper for the pack, tight dirt
+    // S-bends, the jumps at 22 m, a wider final hairpin for a late lunge; the joker is a 16 m single-file lane
+    widths: [[0, 1330, 1620, 14], [0, 231, 330, 12.5], [0, 510, 650, 8], [0, 930, 1060, 10], [0, 1075, 1175, 8], [0, 1250, 1329, 12.5], [1, 0, 1e4, 8]],
     roads: () => [
       sampleRoad(catmull(rxp([[50,140],[110,142],[160,138],[190,124],[204,102],[198,80],[182,68],[176,52],[186,36],[176,22],[154,20],[128,26],[100,22],[76,26],[58,40],[60,60],[78,72],[82,92],[64,104],[40,108],[28,122],[34,136]]), true), true),
       sampleRoad(catmull(rxp([[150,21],[142,8],[120,2],[100,6],[94,19]]), false), false)  // joker
@@ -618,7 +621,10 @@ const CIRCUIT_DEFS = {
   // later a southbound straight jumps over it. The takeoff and landing ramps wall off the crossing, so the cross road
   // can't turn onto the jump straight. A shortcut spur jumps a 30 m gap across the small loop (land short: grass).
   rxc: {
-    name: 'RX Crossover', rally: true, W: 520, H: 440, half: 9, lapRule: 'distance', minLap: 1480, maxOff: 90, laps: 4,
+    name: 'RX Crossover', rally: true, rev: 2, W: 520, H: 440, half: 11, lapRule: 'distance', minLap: 1480, maxOff: 90, laps: 4,
+    // v1.16: wide start straight and first sweeper, the small loop under the crossover tight (the shortcut skips it),
+    // a wide bottom straight past the third jump; the crossing itself and the crossover straight stay 22 m
+    widths: [[0, 1720, 2010, 14], [0, 231, 330, 12.5], [0, 340, 500, 12], [0, 650, 790, 8.5], [0, 820, 940, 10], [0, 1360, 1660, 12.5], [1, 0, 1e4, 8], [2, 0, 1e4, 8], [3, 0, 1e4, 8]],
     roads: () => [
       sampleRoad(catmull(rxp([[50,140],[100,141],[150,139],[178,130],[196,114],[200,96],[190,80],[168,72],[150,72],[140,78],[134,88],[124,98],[110,99],[100,90],[100,78],[90,72],[76,66],[66,54],[64,40],[72,28],[92,22],[120,22],[146,26],[160,36],[162,52],[162,72],[162,98],[150,110],[128,114],[100,115],[70,115],[44,114],[30,124],[34,136]]), true), true),
       sampleRoad(catmull(rxp([[94,19],[100,6],[120,2],[142,8],[150,21]]), false), false),   // joker
@@ -640,6 +646,18 @@ function buildCircuit(key) {
   const C = { key, name: D.name, rally: !!D.rally, W: D.W, H: D.H, half: D.half, lapRule: D.lapRule, minLap: D.minLap || 0, maxOff: D.maxOff || 1e9, curbs: !!D.curbs, laps: D.laps || 3 };
   C.roads = D.roads();
   C.start = D.start;
+  // Road width per sample (v1.16). D.widths lists [road, from, to, half] spans over D.half (spans may run past the
+  // end of a closed road and wrap); each change eases in over +-25 m. C.half is the widest point.
+  C.hwFlat = !D.widths;
+  C.hw = C.roads.map((r, ri) => {
+    const t = new Float32Array(r.N).fill(D.half);
+    if (C.hwFlat) return t;
+    for (const [wr, a, b, h] of D.widths) if (wr === ri) for (let i = a; i <= Math.min(b, a + r.N - 1); i++) t[r.idx(i)] = h;
+    const o = new Float32Array(r.N), E = 25;
+    for (let i = 0; i < r.N; i++) { let s = 0, n = 0; for (let q = -E; q <= E; q++) { const j = r.closed ? r.idx(i + q) : i + q; if (j < 0 || j >= r.N) continue; s += t[j]; n++; } o[i] = s / n; }
+    return o;
+  });
+  if (!C.hwFlat) C.half = Math.max(...C.hw.map(a => Math.max(...a)));
   // surface per sample: 0 asphalt, 1 dirt
   C.surface = C.roads.map(r => new Uint8Array(r.N));
   for (const [ri, a, b] of (D.surfaces || [])) { const r = C.roads[ri]; for (let i = a; i <= Math.min(b, a + r.N - 1); i++) C.surface[ri][r.idx(i)] = 1; }
@@ -656,11 +674,11 @@ function buildCircuit(key) {
   // On the ground the landing ramp is reachable only from the jump approach (over the takeoff ramp in the last 15 s).
   C.faces = [];
   for (const j of (D.jumps || [])) if (j.cross) {
-    const r = C.roads[j.road], xi = j.cross.i, rr = C.half + 1;
-    for (const [i, kind] of [[r.idx(xi - C.half), 'takeoff'], [r.idx(xi + C.half), 'landing']])
+    const r = C.roads[j.road], xi = j.cross.i, hx = C.hw[j.road][r.idx(xi)], rr = hx + 1;     // the crossing is the same width both ways
+    for (const [i, kind] of [[r.idx(xi - Math.round(hx)), 'takeoff'], [r.idx(xi + Math.round(hx)), 'landing']])
       C.faces.push({ kind, i, road: j.road, x1: r.X[i] - r.NX[i] * rr, y1: r.Y[i] - r.NY[i] * rr, x2: r.X[i] + r.NX[i] * rr, y2: r.Y[i] + r.NY[i] * rr, tx: r.TX[i], ty: r.TY[i] });
   }
-  C.jumps = (D.jumps || []).map(j => { const r = C.roads[j.road], i = r.idx(j.i), rr = C.half + 1; return { road: j.road, i, len: j.len, land: j.land, cross: j.cross, x1: r.X[i] - r.NX[i] * rr, y1: r.Y[i] - r.NY[i] * rr, x2: r.X[i] + r.NX[i] * rr, y2: r.Y[i] + r.NY[i] * rr, tx: r.TX[i], ty: r.TY[i] }; });
+  C.jumps = (D.jumps || []).map(j => { const r = C.roads[j.road], i = r.idx(j.i), rr = C.hw[j.road][i] + 1; return { road: j.road, i, len: j.len, land: j.land, cross: j.cross, x1: r.X[i] - r.NX[i] * rr, y1: r.Y[i] - r.NY[i] * rr, x2: r.X[i] + r.NX[i] * rr, y2: r.Y[i] + r.NY[i] * rr, tx: r.TX[i], ty: r.TY[i] }; });
   // zone masks: per road, per sample: 0 = none, else 1
   C.zoneMask = C.roads.map(r => new Uint8Array(r.N));
   C.zoneOuter = C.roads.map(r => new Int8Array(r.N));
@@ -682,7 +700,7 @@ function buildCircuit(key) {
   for (const lg of (D.lapGates || [])) { const R = C.roads[lg.road]; C.gates.push(gate(R, lg.at != null ? Math.round(lg.at * (R.N - 1)) : R.N >> 1, { timing: true, anyDir: true, reach: 6 })); }
   // walls (collision pillars) and their drawing paths
   C.walls = []; C.wallKind = null; C.wallLine = null;
-  const farFromRoads = (wx, wy, min) => { for (const r of C.roads) for (let q = 0; q < r.N; q += 2) if (Math.hypot(wx - r.X[q], wy - r.Y[q]) < min) return false; return true; };
+  const farFromRoads = (wx, wy, min) => { for (let ri = 0; ri < C.roads.length; ri++) { const r = C.roads[ri]; for (let q = 0; q < r.N; q += 2) if (Math.hypot(wx - r.X[q], wy - r.Y[q]) < min - C.half + C.hw[ri][q]) return false; } return true; };
   if (D.tireWalls) {
     C.wallKind = 'tire';
     for (const [ri, a, b] of D.tireWalls) {
@@ -690,7 +708,7 @@ function buildCircuit(key) {
       for (let sv = a; sv <= b; sv += 1.25) {
         const i = r.idx(Math.floor(sv)), i2 = r.idx(Math.floor(sv) + 1), f = sv - Math.floor(sv);
         const cx = r.X[i] + (r.X[i2] - r.X[i]) * f, cy = r.Y[i] + (r.Y[i2] - r.Y[i]) * f;
-        const wx = cx + r.NX[i] * o * (C.half + 12), wy = cy + r.NY[i] * o * (C.half + 12);
+        const ho = C.hw[ri][i] + 12, wx = cx + r.NX[i] * o * ho, wy = cy + r.NY[i] * o * ho;
         if (wx > 1 && wy > 1 && wx < C.W - 1 && wy < C.H - 1 && farFromRoads(wx, wy, C.half + 4)) C.walls.push({ x: wx, y: wy, r: 0.6 });
       }
     }
@@ -708,7 +726,7 @@ function buildCircuit(key) {
   C.pgrid = new Map();
   for (const q of C.walls) { const k = Math.floor(q.x / 8) * 4096 + Math.floor(q.y / 8); let a = C.pgrid.get(k); if (!a) C.pgrid.set(k, a = []); a.push(q); }
   // spatial grid of road samples for nearest-road queries
-  C.cell = 12; C.grid = new Map();
+  C.cell = Math.max(12, Math.ceil(C.half + 2)); C.grid = new Map();
   C.roads.forEach((r, ri) => { for (let i = 0; i < r.N; i++) { const k = Math.floor(r.X[i] / C.cell) * 4096 + Math.floor(r.Y[i] / C.cell); let a = C.grid.get(k); if (!a) C.grid.set(k, a = []); a.push(ri, i); } });
   return C;
 }
@@ -724,6 +742,20 @@ function circuitNearest(C, x, y) {
   if (br < 0) return { road: -1, i: -1, dist: 99, d: 99 };
   const r = C.roads[br];
   return { road: br, i: bi, dist: Math.sqrt(best), d: (x - r.X[bi]) * r.NX[bi] + (y - r.Y[bi]) * r.NY[bi] };
+}
+
+// On any road's own asphalt (within its width + m)? Roads of different widths meet at junctions, so a point outside
+// the nearest road's edge can still be on a wider neighbour (v1.16).
+function onRoads(C, x, y, nr, m) {
+  if (nr.road < 0) return false;
+  if (nr.dist <= C.hw[nr.road][nr.i] + m) return true;
+  if (C.hwFlat) return false;
+  const gx = Math.floor(x / C.cell), gy = Math.floor(y / C.cell);
+  for (let ax = gx - 1; ax <= gx + 1; ax++) for (let ay = gy - 1; ay <= gy + 1; ay++) {
+    const a = C.grid.get(ax * 4096 + ay); if (!a) continue;
+    for (let q = 0; q < a.length; q += 2) { const r = C.roads[a[q]], i = a[q + 1], h = C.hw[a[q]][i] + m, dx = x - r.X[i], dy = y - r.Y[i]; if (dx * dx + dy * dy <= h * h) return true; }
+  }
+  return false;
 }
 
 // =====================================================================
@@ -743,8 +775,46 @@ const RACE_LAYOUTS = {
     { key: 'infield', name: 'Infield', blurb: 'The infield road course as its own loop, clockwise.', start: [100, 96],
       pieces: [[5, 1, 'start', 'end'], [9, 1, 'start', 'end'], [0, -1, ['arc', 140], ['arc', 212]], [7, 1, 'start', 'end']] }
   ],
-  track: [{ key: 'full', name: 'Full circuit', blurb: 'The whole Drift Track.', start: null, pieces: [[0, 1, 'all']] }]
+  track: [{ key: 'full', name: 'Full circuit', blurb: 'The whole Drift Track.', start: null, pieces: [[0, 1, 'all']] }],
+  // v1.16: rallycross races. alts are alternative routes: the joker (once per race, +10 s without it) and on RX
+  // Crossover the shortcut gap jump (legal, never a cut)
+  rx: [{ key: 'rx', name: 'Rallycross', blurb: 'Asphalt start, then dirt and two jumps. Take the joker loop once per race or get +10 s.', start: null, pieces: [[0, 1, 'all']], alts: [{ kind: 'joker', path: [1] }] }],
+  rxc: [{ key: 'rxc', name: 'RX Crossover', blurb: 'The crossover jump, the joker once per race (+10 s without it), and a legal 30 m shortcut gap jump over the small loop.', start: null, pieces: [[0, 1, 'all']], alts: [{ kind: 'joker', path: [1] }, { kind: 'short', path: [2, 3] }] }]
 };
+// Alternative routes (v1.16). The variant V is the main route with its a..b section swapped for the alt's roads (a gap
+// between two roads is a jump). toMain maps each V sample to a main route index; on the alt it slides from a to b in
+// proportion, so a car there is never lost or cutting. CPUs drive V from swIn to swOut.
+function buildAlt(C, R, spec) {
+  const pts = [];
+  for (const ri of spec.path) { const r = C.roads[ri]; for (let i = 0; i < r.N; i++) pts.push([r.X[i], r.Y[i]]); }
+  const near = (x, y) => { let b = 1e18, k = 0; for (let i = 0; i < R.N; i++) { const d = (R.X[i] - x) ** 2 + (R.Y[i] - y) ** 2; if (d < b) { b = d; k = i; } } return k; };
+  const N = R.N, a = near(pts[0][0], pts[0][1]), b = near(pts[pts.length - 1][0], pts[pts.length - 1][1]), span = (b - a + N) % N, n = (a - b + N) % N;
+  const mp = []; for (let q = 0; q <= n; q++) { const i = R.idx(b + q); mp.push([R.X[i], R.Y[i]]); }
+  let Lm = 0; for (let q = 1; q < mp.length; q++) Lm += Math.hypot(mp[q][0] - mp[q - 1][0], mp[q][1] - mp[q - 1][1]);
+  // ease both joins over about 12 m (an alt road can start a few metres off the route's centre line)
+  const vp = mp.concat(pts.slice(1, -1)), nv = vp.length;
+  for (const j of [mp.length - 1, nv - 1]) for (let pass = 0; pass < 6; pass++) { const T = vp.map(p => p.slice()); for (let q = -12; q <= 12; q++) { const i = (j + q + nv) % nv, a = T[(i - 1 + nv) % nv], c2 = T[(i + 1) % nv]; vp[i] = [(a[0] + 2 * T[i][0] + c2[0]) / 4, (a[1] + 2 * T[i][1] + c2[1]) / 4]; } }
+  const V = routeSurf(C, sampleRoad(vp, true));
+  const ds = V.L / V.N, toMain = new Int32Array(V.N);
+  let n0 = V.N;
+  for (let k = 0; k < V.N; k++) {
+    const s = k * ds;
+    if (s < Lm) toMain[k] = R.idx(b + Math.round(s * n / Lm));
+    else { if (n0 === V.N) n0 = k; toMain[k] = R.idx(a + Math.round((s - Lm) / (V.L - Lm) * span)); }
+  }
+  const mi2v = i => { const q = (i - b + N) % N; return q > n ? -1 : Math.min(n0 - 1, Math.round(q * Lm / n / ds)); };
+  return { kind: spec.kind, a, b, span, V, toMain, n0, mi2v, line: null };
+}
+// Where a CPU swaps lines: before the entry and after the exit, where the two lines are closest.
+function altSwitch(A, line) {
+  const N = line.O.length;
+  const inOther = i => RACE.alts.some(B => B !== A && (i - B.a + 20 + N) % N <= (B.b - B.a + 60 + N) % N);
+  let bd = 1e9; A.swIn = A.a;
+  for (let q = 60; q <= 350; q += 2) { const i = (A.a - q + N) % N, k = A.mi2v(i); if (k < 0 || inOther(i)) continue; const d = Math.abs(line.O[i] - A.line.O[k]); if (d < bd) { bd = d; A.swIn = i; } }
+  bd = 1e9; A.swOut = A.b;
+  for (let q = 40; q <= 300; q += 2) { const i = (A.b + q) % N, k = A.mi2v(i); if (k < 0 || inOther(i)) continue; const d = Math.abs(line.O[i] - A.line.O[k]); if (d < bd) { bd = d; A.swOut = i; } }
+  A.gapK = A.kind === 'short' ? A.line.J.findIndex(jp => jp.J >= A.n0) : -1;
+}
 function routePt(spec) { return rv([spec[0] === 'arc' ? arcAt(90, 95, 65, spec[1]) : spec])[0]; }
 function nearestOnRoad(r, x, y) { let b = 1e18, bi = 0; for (let i = 0; i < r.N; i++) { const dx = r.X[i] - x, dy = r.Y[i] - y, d = dx * dx + dy * dy; if (d < b) { b = d; bi = i; } } return bi; }
 function buildRoute(C, L) {
@@ -771,7 +841,44 @@ function buildRoute(C, L) {
   const r0 = C.roads[C.start.road], sp = L.startW ? L.startW : L.start ? routePt(L.start) : [r0.X[C.start.i], r0.Y[C.start.i]];
   let s0 = 0, bd = 1e18;
   pts.forEach((q, k) => { const dd = (q[0] - sp[0]) ** 2 + (q[1] - sp[1]) ** 2; if (dd < bd) { bd = dd; s0 = k; } });
-  const out = sampleRoad(pts.slice(s0).concat(pts.slice(0, s0)), true); out.runoff = runoff; return out;
+  const out = sampleRoad(pts.slice(s0).concat(pts.slice(0, s0)), true); out.runoff = runoff; routeSurf(C, out); return out;
+}
+// Per route sample (v1.16): the road width (hw) and surface grip (G: 1 asphalt, SURF_GRIP.dirt on dirt) underneath.
+function routeSurf(C, R) {
+  R.hw = new Float32Array(R.N); R.G = new Float32Array(R.N); R.dirt = new Uint8Array(R.N);
+  for (let i = 0; i < R.N; i++) {
+    const nr = circuitNearest(C, R.X[i], R.Y[i]);
+    if (nr.road < 0) { R.hw[i] = C.half; R.G[i] = 1; continue; }
+    R.hw[i] = nr.dist < 3 ? C.hw[nr.road][nr.i] : C.half;
+    R.dirt[i] = C.surface[nr.road][nr.i]; R.G[i] = R.dirt[i] ? SURF_GRIP.dirt : 1;
+  }
+  // jump lips on this route: CPUs straighten for them and plan a lip speed whose flight lands on the road
+  R.jumps = [];
+  for (const j of (C.jumps || [])) {
+    const r = C.roads[j.road], lx = r.X[j.i], ly = r.Y[j.i];
+    let b = 1e18, k = -1; for (let i = 0; i < R.N; i++) { const dd = (R.X[i] - lx) ** 2 + (R.Y[i] - ly) ** 2; if (dd < b) { b = dd; k = i; } }
+    if (b < 4 && R.TX[k] * j.tx + R.TY[k] * j.ty > 0.9) {
+      const lr = j.land ? C.roads[j.land.road] : null, li = lr ? lr.idx(j.land.i) : 0;
+      R.jumps.push({ J: k, tx: j.tx, ty: j.ty, landD: lr ? (lr.X[li] - lx) * j.tx + (lr.Y[li] - ly) * j.ty : 0 });   // a gap or a landing ramp: fly at least this far
+    }
+  }
+  return R;
+}
+// Jumps for CPUs (v1.16). A straight flight off a lip at v m/s; does it land on the route, 2.5 m inside the edge?
+function flightDist(v) { const vz = Math.min(JUMP.maxVz, v * JUMP.slope), t = 2 * vz / JUMP.g; return v * t * (1 - 0.025 * t); }
+function jumpLands(line, jp, v) {
+  const R = line.R, d = flightDist(v), x = line.LX[jp.J] + jp.tx * d, y = line.LY[jp.J] + jp.ty * d;
+  if (d < jp.landD + 1.5) return false;
+  let b = 1e18, k = -1;
+  for (let q = Math.floor(d * 0.6), n = Math.ceil(d) + 40; q <= n; q++) { const i = R.idx(jp.J + q), dd = (R.X[i] - x) ** 2 + (R.Y[i] - y) ** 2; if (dd < b) { b = dd; k = i; } }
+  if (k < 0 || Math.sqrt(b) > R.hw[k] - 2.5) return false;
+  return onRoads(TRK, x, y, circuitNearest(TRK, x, y), -2.5);
+}
+// The lip speeds that land: the slowest, and the fastest before a flight overshoots.
+function jumpRange(line, jp) {
+  let vMin = 99, vMax = 0;
+  for (let v = 6; v <= 80; v += 0.5) { const ok = jumpLands(line, jp, v); if (ok && vMin === 99) vMin = v; if (ok) vMax = v; else if (vMin !== 99) break; }
+  return { vMin, vMax };
 }
 // Hairpin seams (v1.14.6, Sam: merged asphalt is fair). Where a drawn route turns back more than 100 deg and its two
 // legs run within 30 m of each other (their asphalt joins or only a verge separates it), the race turns where the legs come together: the
@@ -1130,11 +1237,11 @@ function edDraw() {
 // Racing line: lateral offsets from the route centerline. Auto relaxes each point toward the midpoint of its
 // neighbours (minimum curvature), coarse to fine, inside the road less a margin. init = offsets from a driven lap.
 function buildLine(R, half, margin, init) {
-  const N = R.N, lim = half - margin, O = new Float64Array(N);
-  const cl = v => v < -lim ? -lim : v > lim ? lim : v;
+  const N = R.N, O = new Float64Array(N);
+  const cl = (v, i) => { const lim = (R.hw ? R.hw[i] : half) - margin; return v < -lim ? -lim : v > lim ? lim : v; };
   if (init) {
-    for (let i = 0; i < N; i++) O[i] = cl(init[i] || 0);
-    for (let k = 0; k < 3; k++) { const T = O.slice(); for (let i = 0; i < N; i++) O[i] = cl((T[R.idx(i - 2)] + T[R.idx(i - 1)] + T[i] + T[R.idx(i + 1)] + T[R.idx(i + 2)]) / 5); }
+    for (let i = 0; i < N; i++) O[i] = cl(init[i] || 0, i);
+    for (let k = 0; k < 3; k++) { const T = O.slice(); for (let i = 0; i < N; i++) O[i] = cl((T[R.idx(i - 2)] + T[R.idx(i - 1)] + T[i] + T[R.idx(i + 1)] + T[R.idx(i + 2)]) / 5, i); }
   } else {
     for (const st of [16, 8, 4, 2, 1]) {
       const M = Math.floor(N / st), it = st >= 8 ? 1500 : st >= 2 ? 600 : 300;
@@ -1145,9 +1252,20 @@ function buildLine(R, half, margin, init) {
         // biharmonic step: the point where the fourth difference vanishes (minimum summed squared curvature)
         const m1 = (m - 1 + M) % M, m2 = (m - 2 + M) % M, p1 = (m + 1) % M, p2 = (m + 2) % M, b = ix[m];
         const tx = (-px(m2) + 4 * px(m1) + 4 * px(p1) - px(p2)) / 6, ty = (-py(m2) + 4 * py(m1) + 4 * py(p1) - py(p2)) / 6;
-        o[m] = cl(o[m] + 0.9 * ((tx - R.X[b] - R.NX[b] * o[m]) * R.NX[b] + (ty - R.Y[b] - R.NY[b] * o[m]) * R.NY[b]));
+        o[m] = cl(o[m] + 0.9 * ((tx - R.X[b] - R.NX[b] * o[m]) * R.NX[b] + (ty - R.Y[b] - R.NY[b] * o[m]) * R.NY[b]), b);
       }
       for (let m = 0; m < M; m++) { const i0 = ix[m], i1 = ix[(m + 1) % M], len = ((i1 - i0) + N) % N || N; for (let q = 0; q < len; q++) O[(i0 + q) % N] = o[m] + (o[(m + 1) % M] - o[m]) * q / len; }
+    }
+  }
+  // v1.16: through a jump the line is the straight the car will fly, from 30 m before the lip (eased in over the
+  // 12 m before that) to 45 m after, aimed near the middle of the road
+  const J = R.jumps || [];
+  for (const jp of J) {
+    const o0 = cl(O[jp.J] * 0.3, jp.J), px = R.X[jp.J] + R.NX[jp.J] * o0, py = R.Y[jp.J] + R.NY[jp.J] * o0;
+    for (let q = -42; q <= 45; q++) {
+      const i = R.idx(jp.J + q), w = q < -30 ? (q + 42) / 12 : 1;
+      const o = (px + jp.tx * q - R.X[i]) * R.NX[i] + (py + jp.ty * q - R.Y[i]) * R.NY[i];
+      O[i] = cl(O[i] * (1 - w) + o * w, i);
     }
   }
   const LX = new Float64Array(N), LY = new Float64Array(N), K = new Float64Array(N), S = new Float64Array(N);
@@ -1161,16 +1279,35 @@ function buildLine(R, half, margin, init) {
   }
   const Ks = new Float64Array(N);
   for (let i = 0; i < N; i++) { let s = 0; for (let q = -3; q <= 3; q++) s += K[R.idx(i + q)]; Ks[i] = s / 7; }
-  return { O, LX, LY, K: Ks, S };
+  const line = { O, LX, LY, K: Ks, S, G: R.G || null, R, J };
+  line.jr = J.map(jp => jumpRange(line, jp));
+  return line;
 }
 // Speed plan along a line: the grip limit in corners, then a braking pass backward (run twice to wrap the loop).
+// v1.16: on dirt the corner and braking limits are T.kDirt and T.kDirtB of asphalt's. Jumps: in the air nothing slows
+// the car, so a lip is taken no faster than the landing allows, inside the lip speeds that land on the road.
 function speedPlan(line, T) {
-  const N = line.K.length, V = new Float64Array(N);
-  for (let i = 0; i < N; i++) V[i] = Math.min(T.vTop, Math.sqrt(T.aLat / Math.max(Math.abs(line.K[i]), 1e-5)));
-  for (let pass = 0; pass < 2; pass++) for (let i = N - 1; i >= 0; i--) {
-    const j = (i + 1) % N, vb = Math.sqrt(V[j] * V[j] + 2 * T.aBrake * line.S[i]);
+  const N = line.K.length, V = new Float64Array(N), G = line.G, kd = T.kDirt || 0.8, kb = T.kDirtB || kd;
+  for (let i = 0; i < N; i++) V[i] = Math.min(T.vTop, Math.sqrt(T.aLat * (G && G[i] < 1 ? kd : 1) / Math.max(Math.abs(line.K[i]), 1e-5)));
+  const J = line.J || [], nj = J.length, V0 = nj ? V.slice() : null, lip = nj ? new Int32Array(N) : null, air = nj ? new Uint8Array(N) : null, land = [];
+  const brake = () => { for (let pass = 0; pass < 2; pass++) for (let i = N - 1; i >= 0; i--) {
+    if (nj && air[i]) continue;
+    const j = (i + 1) % N;
+    if (nj && lip[i] >= 0) { const k = lip[i], r = line.jr[k]; V[i] = Math.min(V0[i], Math.max(r.vMin * 1.04, Math.min(r.vMax * 0.98, V[land[k]]))); continue; }
+    const vb = Math.sqrt(V[j] * V[j] + 2 * T.aBrake * (G && G[i] < 1 ? kb : 1) * line.S[i]);
     if (vb < V[i]) V[i] = vb;
+  } };
+  if (!nj) { brake(); return V; }
+  for (let it = 0; it < 2; it++) {
+    lip.fill(-1); air.fill(0);
+    J.forEach((jp, k) => {
+      const v = it ? V[jp.J] : Math.min(V0[jp.J], line.jr[k].vMax || V0[jp.J]), F = Math.max(2, Math.round(flightDist(v)));
+      lip[jp.J] = k; land[k] = (jp.J + F) % N; for (let q = 1; q < F; q++) air[(jp.J + q) % N] = 1;
+    });
+    if (it) V.set(V0);
+    brake();
   }
+  J.forEach((jp, k) => { for (let q = 1; air[(jp.J + q) % N]; q++) V[(jp.J + q) % N] = V[jp.J]; });
   return V;
 }
 // Progress along a route. Only a short window ahead is searched, so a shortcut that leaves the route
@@ -1190,14 +1327,15 @@ function routeTrack(R, rt, x, y, half, moved) {
     let best = 1e18;
     for (let k = -12; k <= 40; k++) { const j = R.idx(rt.i + k), dx = x - R.X[j], dy = y - R.Y[j], dd = dx * dx + dy * dy; if (dd < best) { best = dd; bj = j; } }
     rt.dist = Math.sqrt(best);
-    if (rt.dist > half + 12) { rt.lost = true; rt.lostRun = 0; bj = -1; }
+    if (rt.dist > (R.hw ? R.hw[bj] : half) + 12) { rt.lost = true; rt.lostRun = 0; bj = -1; }
   } else {
     rt.lostRun = (rt.lostRun || 0) + (moved || 0);
-    let bs = 1e18, md = 1e18; const lim = (half + 2) * (half + 2);
+    let bs = 1e18, md = 1e18;
     for (let j = 0; j < N; j++) {
       const dx = x - R.X[j], dy = y - R.Y[j], dd = dx * dx + dy * dy;
       if (dd < md) md = dd;
-      if (dd > lim) continue;
+      const hj = (R.hw ? R.hw[j] : half) + 2;
+      if (dd > hj * hj) continue;
       const f = ((j - rt.i) % N + N) % N, sc = f < N / 2 ? f : (N - f) * 1.5;
       if (sc < bs) { bs = sc; bj = j; }
     }
@@ -1233,18 +1371,22 @@ const CPU_TUNE = {
   tire: { aLat: 10.98, aBrake: 7.122, vLook0: 3, vLookK: 0.285, look0: 11.88, lookK: 0.501, kw: 2.986, thrMin: 0.136, thrLock: 1.832, slideLift: 0.141, cs: 2.01, passLook: 12.04, corridor: 3.454, passDelta: 3.96, passGap: 6.018, followGap: 2.93, closeK: 1.07, sideRate: 1, sideGap: 3.456, latTau: 0.96, squeeze: 0.017, ovFwd: 6.837, ovBack: 6.427, vTop: 80 },
   rally: { aLat: 9.125, aBrake: 14.91, vLook0: 3, vLookK: 0.012, look0: 11.8, lookK: 0.323, kw: 0.452, thrMin: 0.081, thrLock: 2.027, slideLift: 0.103, passLook: 21.89, corridor: 3.091, passDelta: 0.3, passGap: 3.509, followGap: 4.334, closeK: 0.668, sideRate: 2.882, sideGap: 3.34, squeeze: 0.018, ovFwd: 5.657, vTop: 80 }
 };
+// v1.16: corner and braking grip on dirt as a share of asphalt's, per model (swept on solo laps over both rally maps)
+Object.assign(CPU_TUNE.momentum, { kDirt: 0.6 }); Object.assign(CPU_TUNE.hybrid, { kDirt: 0.6 }); Object.assign(CPU_TUNE.tire, { kDirt: 0.8 }); Object.assign(CPU_TUNE.rally, { kDirt: 0.8 });
 Object.assign(CPU_TUNE.hybrid, {"passLook": 12, "corridor": 4.0249, "passDelta": 1.8053, "passGap": 5.6016, "followGap": 8, "closeK": 1.3557, "sideRate": 2.9003, "sideGap": 3.0738, "latTau": 1.0507, "squeeze": 0.0291, "ovFwd": 5.0621, "ovBack": 5.5929});   // v1.14.7: stage-3 racecraft (mixed-personality sprints, Turn 1 contact x4)
 Object.assign(CPU_TUNE.rally, {"passLook": 19.0735, "corridor": 2.8484, "passDelta": 0.3, "passGap": 3.4709, "followGap": 4.8942, "closeK": 0.5113, "sideRate": 3.5982, "sideGap": 3.0923, "latTau": 0.9064, "squeeze": 0.031, "ovFwd": 6.1908, "ovBack": 6.1671});   // v1.15: stage-3P racecraft (stage 3 plus a scripted player starting last)
 // One CPU decision: steer toward a point ahead on the racing line (shifted sideways to pass traffic),
 // throttle and brake toward the planned speed. others = every car on track with .rt.
 function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
-  const sp = c.speed, i = ai.rt.i, lim = half - 1.5;
+  const sp = c.speed, i = ai.rt.i, lim = (R.hw ? R.hw[i] : half) - 1.5;
   let vt = plan[R.idx(i + Math.round(T.vLook0 + sp * T.vLookK))] * ai.pace;
+  // v1.16: a car on another way (joker, shortcut, or the main road while I'm on one) is ignored unless it's close
+  const away = o => (o.onAlt || c.onAlt) && (o.onAlt && o.onAlt.A) !== (c.onAlt && c.onAlt.A) && (o.x - c.x) ** 2 + (o.y - c.y) ** 2 > 225;
   // traffic: the nearest car ahead inside my corridor
   let blk = null, bd = 1e9;
   const myD = ai.rt.d;
   for (const o of others) {
-    if (o === c || o.ghost > 0 || !o.rt) continue;
+    if (o === c || o.ghost > 0 || !o.rt || away(o)) continue;
     const dp = o.rt.prog - ai.rt.prog;
     if (dp <= 0 || dp > T.passLook) continue;
     if (Math.abs(o.rt.d - myD) < T.corridor && dp < bd) { bd = dp; blk = o; }
@@ -1255,8 +1397,9 @@ function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
     const okL = left > -lim, okR = right < lim;
     const tgt = okL && okR ? (Math.abs(left - lo) < Math.abs(right - lo) ? left : right) : okL ? left : right;
     ai.sideT = clamp(tgt, -lim, lim) - lo;
-    if (bd < T.followGap + Math.max(0, sp - blk.speed) * T.closeK && Math.abs(od - myD) < 2.4) vt = Math.min(vt, blk.speed - 1.5);
-  } else ai.sideT = 0;
+    if (bd < T.followGap + Math.max(0, sp - blk.speed) * T.closeK && Math.abs(od - myD) < 2.4) { vt = Math.min(vt, blk.speed - 1.5); ai.blkT = (ai.blkT || 0) + dt; }
+    else ai.blkT = Math.max(0, (ai.blkT || 0) - 0.5 * dt);
+  } else { ai.sideT = 0; ai.blkT = Math.max(0, (ai.blkT || 0) - 0.5 * dt); }
   // Drafter (v1.14.2): on a straight, tuck into the wake of the nearest car up to 40 m ahead instead of passing.
   // When the straight ends within about 1.3 s, or the car ahead is much slower, pull out to the side with room and
   // hold that line for 2.5 s: the slingshot pass into the braking zone.
@@ -1290,8 +1433,9 @@ function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
   if (line.form) ai.sideT = 0;          // rolling-start formation: hold the lane, never pull out to pass
   ai.side += clamp(ai.sideT - ai.side, -T.sideRate * dt, T.sideRate * dt);
   // steering: pure pursuit on the direction of travel, damped by yaw rate
-  const t = R.idx(i + Math.round(T.look0 + T.lookK * sp));
-  let off = clamp(line.O[t] + ai.side, -lim, lim);
+  const t = R.idx(i + Math.round(T.look0 + T.lookK * sp)), limT = (R.hw ? R.hw[t] : half) - 1.5;
+  let off = clamp(line.O[t] + ai.side + (ai.ob || 0), -limT, limT);
+  if (ai.ob) ai.ob *= Math.exp(-dt / 0.8);              // v1.16: a line switch (joker, shortcut) eases over about a second
   // Side awareness (v1.10): never steer into a car alongside. Any car overlapping me (about a car length ahead
   // or behind) keeps sideGap of room, so a CPU doesn't turn in through you. A wider line than planned costs
   // corner speed, and boxed in with no room left, the car further back backs off and tucks in behind.
@@ -1299,15 +1443,15 @@ function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
   let boxed = null;
   const pred = myD + (c.vx * R.NX[i] + c.vy * R.NY[i]) * T.latTau;     // where my sideways drift puts me shortly
   for (const o of others) {
-    if (o === c || o.ghost > 0 || !o.rt || o.rt.lost) continue;
+    if (o === c || o.ghost > 0 || !o.rt || o.rt.lost || away(o)) continue;
     const dp = o.rt.prog - ai.rt.prog;
     if (dp < -T.ovBack || dp > T.ovFwd) continue;
     const dd = o.rt.d - myD;
     if (Math.abs(dd) < 1.2 || Math.abs(dd) > T.sideSee) continue;
-    if (dd > 0) { const m = o.rt.d - T.sideGap; if (off > m) { off = m; if (m < -lim && dp > 0) boxed = o; } if (pred > m) off = Math.min(off, m - (pred - m)); }
-    else { const m = o.rt.d + T.sideGap; if (off < m) { off = m; if (m > lim && dp > 0) boxed = o; } if (pred < m) off = Math.max(off, m + (m - pred)); }
+    if (dd > 0) { const m = o.rt.d - T.sideGap; if (off > m) { off = m; if (m < -limT && dp > 0) boxed = o; } if (pred > m) off = Math.min(off, m - (pred - m)); }
+    else { const m = o.rt.d + T.sideGap; if (off < m) { off = m; if (m > limT && dp > 0) boxed = o; } if (pred < m) off = Math.max(off, m + (m - pred)); }
   }
-  off = clamp(off, -lim, lim);
+  off = clamp(off, -limT, limT);
   const pushed = Math.abs(off - want);
   if (pushed > 1.5 && plan[t] < (T.vTop || 80) * 0.97) vt *= Math.max(0.85, 1 - T.squeeze * (pushed - 1.5));
   if (boxed) vt = Math.min(vt, boxed.speed - 2);
@@ -1315,7 +1459,12 @@ function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
   const hd = sp > 4 && c.u > 0 ? Math.atan2(c.vy, c.vx) : c.th;
   let a = Math.atan2(ty - c.y, tx - c.x) - hd;
   while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU;
-  const L = Math.hypot(tx - c.x, ty - c.y) || 1, wDes = 2 * Math.sin(a) * Math.max(sp, 3) / L;
+  const L = Math.hypot(tx - c.x, ty - c.y) || 1;
+  let wDes = 2 * Math.sin(a) * Math.max(sp, 3) / L;
+  // v1.16: the last 25 m before a jump lip, square the car up (nose along the slide, no yaw) so it lands straight
+  let pre = false;
+  if (line.J) for (const jp of line.J) { const d = (jp.J - i + R.N) % R.N; if (d > 0 && d < 25) { pre = true; break; } }
+  if (pre) wDes = 0.3 * wDes + 4 * c.beta;
   // inner yaw-rate loop: feed forward the steering each model needs for wDes, then correct on the error
   const Pm = c.P, v = Math.max(sp, 2), sf = Math.min(1, sp / (Pm.yawFullSpeed || 4));
   let ff;
@@ -1334,6 +1483,7 @@ function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
   const as = Math.abs(steer);
   if (sp < 28 && as > 0.25) thr = Math.min(thr, Math.max(T.thrMin, 1 - T.thrLock * (as - 0.25)));
   if (Math.abs(c.beta) > T.slideLift && sp > 5) thr = Math.min(thr, 0.25);
+  if (pre && Math.abs(c.beta) > 0.08) thr = Math.min(thr, 0.5);
   return { steer, throttle: thr, brake: brk, handbrake: false };
 }
 // Body-to-body contact between two cars (oriented boxes): each box's corner and edge points are pushed out
@@ -1385,23 +1535,27 @@ const GRASS_DRAG = 0.25, OFF_GRACE = 0.5;
 const SURF_GRIP = { dirt: 0.68, grass: 0.6 };
 // ---- air time: ramps launch the car; in the air there is no grip and no steering
 const JUMP = { slope: 0.28, maxVz: 8.5, g: 14 };
-function launch(along) {
-  car.air = true; car.z = 0.05; car.vz = Math.min(JUMP.maxVz, along * JUMP.slope);
-  Rumble.pulse(0.2, 0.3, 80);
+// v1.16: any car (CPUs jump too); the camera, rumble and dust are yours only
+function launch(along, c) {
+  c = c || car;
+  c.air = true; c.z = 0.05; c.vz = Math.min(JUMP.maxVz, along * JUMP.slope);
+  if (c === car) Rumble.pulse(0.2, 0.3, 80);
 }
-function airStep(h) {
-  car.vz -= JUMP.g * h; car.z += car.vz * h;
-  const k = Math.exp(-0.05 * h); car.vx *= k; car.vy *= k;
-  car.w *= Math.exp(-0.6 * h); car.th += car.w * h;
-  car.x += car.vx * h; car.y += car.vy * h;
-  car.speed = Math.hypot(car.vx, car.vy);
-  if (car.z <= 0) {
-    car.z = 0; car.air = false;
-    const fx = Math.cos(car.th), fy = Math.sin(car.th);
-    const u = car.vx * fx + car.vy * fy, v = -car.vx * fy + car.vy * fx;
-    const mis = car.speed > 1 ? Math.abs(Math.atan2(v, Math.abs(u))) : 0;      // 0 = landed straight
+function airStep(h, c) {
+  c = c || car;
+  c.vz -= JUMP.g * h; c.z += c.vz * h;
+  const k = Math.exp(-0.05 * h); c.vx *= k; c.vy *= k;
+  c.w *= Math.exp(-0.6 * h); c.th += c.w * h;
+  c.x += c.vx * h; c.y += c.vy * h;
+  c.speed = Math.hypot(c.vx, c.vy);
+  if (c.z <= 0) {
+    c.z = 0; c.air = false;
+    const fx = Math.cos(c.th), fy = Math.sin(c.th);
+    const u = c.vx * fx + c.vy * fy, v = -c.vx * fy + c.vy * fx;
+    const mis = c.speed > 1 ? Math.abs(Math.atan2(v, Math.abs(u))) : 0;      // 0 = landed straight
     const keep = 1 - 0.6 * Math.min(1, Math.pow(mis / 1.2, 1.5));
-    car.vx *= keep; car.vy *= keep;
+    c.vx *= keep; c.vy *= keep;
+    if (c !== car) { c.u = c.vx * fx + c.vy * fy; c.vz = 0; (c.landMis || (c.landMis = [])).push(mis); return; }
     const hit = Math.abs(car.vz);
     cam.shake = Math.min(1.4, cam.shake + hit / 10);
     Rumble.pulse(Math.min(1, 0.3 + hit / 10), Math.min(1, 0.4 + hit / 10), 180 + hit * 20);
@@ -1423,7 +1577,7 @@ function inClip() {
 function trackStep(px, py, h) {
   const nr = circuitNearest(TRK, car.x, car.y);
   trk.road = nr.road; trk.ti = nr.i; trk.d = nr.d;
-  const off = nr.dist > TRK.half + 0.4 && !TRK.pads.some(P => inPoly(P, car.x, car.y));
+  const off = !onRoads(TRK, car.x, car.y, nr, 0.4) && !TRK.pads.some(P => inPoly(P, car.x, car.y));
   trk.off = off; car.offTrack = off;
   car.onDirt = !off && nr.road >= 0 && TRK.surface[nr.road][nr.i] === 1;
   car.surf = off ? SURF_GRIP.grass : car.onDirt ? SURF_GRIP.dirt : 1;
@@ -1555,7 +1709,8 @@ function loadStore() {
     }
   } catch (e) {}
 }
-const best = () => { const k = MAP + '.' + P.key; return store.b[k] || (store.b[k] = MAP !== 'gym' ? { lap: null, lapScore: 0, run: 0, runTime: null } : { time: null, score: 0 }); };
+const mapKey = () => MAP + (CIRCUIT_DEFS[MAP] && CIRCUIT_DEFS[MAP].rev ? '~' + CIRCUIT_DEFS[MAP].rev : '');   // v1.16: Rallycross and RX Crossover widened, records fresh
+const best = () => { const k = mapKey() + '.' + P.key; return store.b[k] || (store.b[k] = MAP !== 'gym' ? { lap: null, lapScore: 0, run: 0, runTime: null } : { time: null, score: 0 }); };
 function writeStore() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(store)); } catch (e) {} }
 
 // ---------------------------------------------------------------- gamepad + rumble
@@ -1957,7 +2112,7 @@ function finishRun() {
 // engine power, so it is mostly slower in corners but top speed drops a little too (flat-out layouts need that);
 // s is found by simulating flying laps (skillFor).
 const CPU_VER = 14;
-const BUILD = 'v1.15';   // title-screen version label (update with every build)
+const BUILD = 'v1.16';   // title-screen version label (update with every build)
 const DIFF_LEVELS = [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard'], ['alien', 'Alien']];
 const DIFF_NAME = Object.fromEntries(DIFF_LEVELS);
 const DIFF_REL = { easy: 1.05, med: 1.015, hard: 0.995 };
@@ -2001,11 +2156,17 @@ const REC_KEY = SAVE_KEY + '.rec';
 const REPLAY = { momentum: { lead: 12, k: 1.01 }, hybrid: { lead: 0, k: 1 }, tire: { lead: 30, k: 1 }, rally: { lead: 0, k: 1 } };
 let RACE = null;
 const cpus = [];
-const raceMap = m => m === 'roval' || m === 'track';
+const raceMap = m => m === 'roval' || m === 'track' || m === 'rx' || m === 'rxc';
+const jokers = c => c === car ? (trk ? trk.jokers : 0) : (c.jokers || 0);
 const isRace = () => MODE === 'race' && raceMap(MAP);
 function raceLayout() { const Ls = RACE_LAYOUTS[MAP], L = MAP === 'roval' && Ls.find(l => l.key === store.race.layout); return (L && (!L.drawn || L.sig === edSig()) && L) || Ls[0]; }
-function routeFor(L) { TRK.routes = TRK.routes || {}; return TRK.routes[L.key] || (TRK.routes[L.key] = { R: buildRoute(TRK, L), auto: null }); }
-const lineKey = L => MAP + '.' + L.key;
+function routeFor(L) {
+  TRK.routes = TRK.routes || {};
+  const ro = TRK.routes[L.key] || (TRK.routes[L.key] = { R: buildRoute(TRK, L), auto: null });
+  if (L.alts && !ro.alts) ro.alts = L.alts.map(a => buildAlt(TRK, ro.R, a));
+  return ro;
+}
+const lineKey = L => mapKey() + '.' + L.key;
 function savedLine(L, N) { const m = store.lines[lineKey(L)]; return m && m.n === N && m.o && m.o.length === Math.ceil(N / 2) ? m : null; }
 function raceLine(L, ro) {
   const m = store.race.line === 'mine' ? savedLine(L, ro.R.N) : null;
@@ -2108,6 +2269,16 @@ function skillFor(target, alien) {
     s = b > 0 && target > a ? clamp(b / (target - a), 0.5, 1) : clamp(p[0] * p[1] / target, 0.5, 1);
   }
   pts.sort((p, q) => Math.abs(p[1] - target) - Math.abs(q[1] - target));
+  // v1.16: near s = 1 the lap time isn't always monotonic (a full-pace CPU can overdrive on dirt and lose time), and
+  // the fit then misses. Step down from 0.98 until a lap is slower than the target, and interpolate.
+  if (Math.abs(pts[0][1] - target) > target * 0.01) {
+    let prev = [1, alien];
+    for (let s2 = 0.98; s2 >= 0.6; s2 -= 0.02) {
+      const t = skillLap(s2); if (t == null) continue;
+      if (t >= target) { const f = t > prev[1] ? clamp((target - prev[1]) / (t - prev[1]), 0, 1) : 1; return { s: prev[0] + (s2 - prev[0]) * f, lap: target, capped: false }; }
+      prev = [s2, t];
+    }
+  }
   return { s: pts[0][0], lap: pts[0][1], capped: false };
 }
 function alienLap(L, N) {
@@ -2127,8 +2298,8 @@ function diffText(d) {
   if (!d || d.lap == null) return '';
   return DIFF_NAME[d.lv] + ': CPU pace about ' + fmtTime(d.lap) + (d.rel ? ', your best ' + fmtTime(d.mine) : '') + (d.capped ? ' (as fast as the CPUs go)' : '');
 }
-function placeOnRoute(c, i, off) {
-  const R = RACE.R; i = R.idx(i);
+function placeOnRoute(c, i, off, R) {
+  R = R || RACE.R; i = R.idx(i);
   c.x = R.X[i] + R.NX[i] * off; c.y = R.Y[i] + R.NY[i] * off; c.th = Math.atan2(R.TY[i], R.TX[i]);
   c.vx = 0; c.vy = 0; c.w = 0; c.rev = 0; c.steer = 0; c.speed = 0; c.u = 0; c.lat = 0; c.beta = 0; c.slideLatch = false; c.air = false; c.z = 0;
 }
@@ -2147,7 +2318,14 @@ function beginRaceSession() {
     const pz = PERSONALITY[k], Tp = Object.assign({}, T);
     for (const q in pz.T) Tp[q] = q === 'defend' || q === 'drafter' ? pz.T[q] : T[q] * pz.T[q];
     const Tq = Object.assign({}, T); for (const q in pz.plan) Tq[q] = T[q] * pz.plan[q];
-    RACE.pers[k] = { T: Tp, plan: speedPlan(RACE.line, Tq) };
+    RACE.pers[k] = { T: Tp, plan: speedPlan(RACE.line, Tq), Tq };
+  }
+  RACE.alts = ro.alts || null;
+  if (RACE.alts) for (const A of RACE.alts) {
+    A.line = A.line || buildLine(A.V, TRK.half, 2.5);
+    altSwitch(A, RACE.line);
+    A.plan = speedPlan(A.line, T); A.pers = {};
+    for (const k of PERS_KEYS) A.pers[k] = speedPlan(A.line, RACE.pers[k].Tq);
   }
   RACE.diff = raceDiff(L, ro);
   RACE.sec = { cpu: [null, null, null], mine: [null, null, null] };
@@ -2285,6 +2463,8 @@ function startRace() {
     c.rt = makeRouteState(i, 0); if (!g.player) c.ai = newAI(g.d.pace, c.rt);
     c.laps = []; c.lapT0 = 0; c.fin = null; c.best = null; c.ghost = 0; c.sx = null; c.bestSec = null; c.cutN = 0; c.skidPrev = null; c.maxLap = 0; c.prog0 = c.rt.prog;
     c.line = null; c.plan = null; c.hitT = null; c.blockT = null; c.cutStats = { cuts: 0, forgiven: 0, served: 0, missed: 0, added: 0 };
+    c.jokers = 0; c.onAlt = null; c.alt = null; c.altPrev = null; c.clk = 0; c.xover = null; c.landMis = [];
+    if (RACE.alts && !g.player) { c.jkLap = jokerLap(c); c.short = shortTaker(c); }
     if (g.player) c.det = newDetourState();
     if (RACE.rolling) {
       c.vx = Math.cos(c.th) * RACE.vPace; c.vy = Math.sin(c.th) * RACE.vPace;
@@ -2296,26 +2476,123 @@ function startRace() {
   cam.x = car.x; cam.y = car.y;
   RACE.phase = RACE.rolling ? 'formation' : 'count'; RACE.cd = 0; RACE.goAt = 3.3 + Math.random() * 0.7; RACE.lights = 0; RACE.t = 0;
   if (RACE.rolling) popup('ROLLING START', '#ffd166', true);
+  RACE.altLap = false;
   RACE.finishOrder = []; RACE.order = [car].concat(cpus); RACE.cutLap = false; RACE.rec.fill(NaN); RACE.recV.fill(NaN); RACE.raceLaps = []; RACE.wrongT = 0;
   state = 'run'; paused = false; runStartAt = performance.now(); hideOverlay();
 }
-function surfStep(c, h) {
+function surfStep(c, h, px, py) {
   const nr = circuitNearest(TRK, c.x, c.y);
-  const off = nr.dist > TRK.half + 0.4 && !TRK.pads.some(Q => inPoly(Q, c.x, c.y));
+  const off = !onRoads(TRK, c.x, c.y, nr, 0.4) && !TRK.pads.some(Q => inPoly(Q, c.x, c.y));
   c.offTrack = off; c.onDirt = !off && nr.road >= 0 && TRK.surface[nr.road][nr.i] === 1;
   c.surf = off ? SURF_GRIP.grass : c.onDirt ? SURF_GRIP.dirt : 1;
-  if (off) { const k = Math.exp(-GRASS_DRAG * h); c.vx *= k; c.vy *= k; }
+  if (off && !c.air) { const k = Math.exp(-GRASS_DRAG * h); c.vx *= k; c.vy *= k; }
+  if (px == null) return;
+  // v1.16: jump lips, crossover ramp faces and the joker gate, as for you (trackStep)
+  if (!c.air) for (const j of TRK.jumps) {
+    if (!segX(px, py, c.x, c.y, j.x1, j.y1, j.x2, j.y2)) continue;
+    const along = c.vx * j.tx + c.vy * j.ty;
+    if (along > 6) { launch(along, c); if (j.cross) c.xover = c.clk; }
+  }
+  if (!c.air) for (const f of TRK.faces) {
+    if (!segX(px, py, c.x, c.y, f.x1, f.y1, f.x2, f.y2)) continue;
+    const along = c.vx * f.tx + c.vy * f.ty;
+    if (along > 0 && f.kind === 'takeoff') { c.xover = c.clk; continue; }
+    if (along > 0 && c.xover != null && c.clk - c.xover < 15) { c.xover = null; continue; }
+    c.x = px; c.y = py; c.vx -= 1.5 * along * f.tx; c.vy -= 1.5 * along * f.ty; c.w *= 0.5; break;
+  }
+  for (const g of TRK.gates) if (g.joker && segX(px, py, c.x, c.y, g.x1, g.y1, g.x2, g.y2) && c.vx * g.tx + c.vy * g.ty > 0) c.jokers = (c.jokers || 0) + 1;
+}
+// ---- CPU joker and shortcut choices (v1.16)
+// Joker lap by personality: Charger early for clear air, Steady mid-race, Defender late, Drafter mid (and it follows
+// the car ahead in). Any CPU stuck behind a slower car takes it early (the joker pass); the last lap always.
+function jokerLap(c) {
+  const L = RACE.laps, mid = Math.ceil(L / 2), r = Math.random() < 0.5 ? 0 : 1;
+  const v = c.pers === 'charger' ? 1 + r : c.pers === 'defender' ? L - 1 + r : c.pers === 'drafter' ? mid + r : mid;
+  return clamp(v, 1, L);
+}
+// The shortcut gap (Sam: by personality): harder levels send more of the field over it.
+function shortTaker(c) {
+  const lv = RACE.diff ? RACE.diff.lv : 'med', who = { easy: ['charger'], med: ['charger', 'drafter'], hard: ['charger', 'drafter', 'defender'], alien: PERS_KEYS }[lv] || [];
+  return !c.replay && who.includes(c.pers);
+}
+function altWant(c, A) {
+  if (A.kind === 'joker') {
+    if (c.jokers) return false;
+    const lap = c.ai.rt.lap;
+    if (lap >= RACE.laps || lap >= c.jkLap || (c.ai.blkT || 0) > 2) return true;
+    if (c.pers === 'drafter') { const k = RACE.order.indexOf(c), f = RACE.order[k - 1]; if (f && f !== car && f.alt && f.alt.A === A && f.rt.prog - c.rt.prog < 80) return true; }
+    return false;
+  }
+  if (!c.short || A.gapK < 0) return false;
+  const pl = A.pers[c.pers] || A.plan, jp = A.line.J[A.gapK];
+  return pl[jp.J] >= A.line.jr[A.gapK].vMin * 1.04;          // the plan clears the gap (pace is held at 1 on the approach)
+}
+function altEnter(c, A) {
+  const V = A.V, k0 = A.mi2v(c.ai.rt.i);
+  let b = 1e18, k = 0;
+  for (let q = -40; q <= 40; q++) { const i = V.idx(k0 + q), dd = (V.X[i] - c.x) ** 2 + (V.Y[i] - c.y) ** 2; if (dd < b) { b = dd; k = i; } }
+  const oldO = c.alt ? c.alt.A.line.O[c.alt.rt.i] : RACE.line.O[c.ai.rt.i];
+  c.ai.ob = (c.ai.ob || 0) + oldO - A.line.O[k];
+  c.alt = { A, rt: makeRouteState(k, 0), plan: A.pers[c.pers] || A.plan };
+}
+function altLeave(c) {
+  c.ai.ob = (c.ai.ob || 0) + c.alt.A.line.O[c.alt.rt.i] - RACE.line.O[c.ai.rt.i];
+  c.alt = null;
+}
+function altDecide(c) {
+  const rt = c.ai.rt, N = RACE.R.N, i = rt.i, p = c.altPrev == null ? i : c.altPrev;
+  c.altPrev = i;
+  const run = (i - p + N) % N;
+  if (!run || run > 200 || rt.lost || c.onAlt) return;
+  // anywhere from swIn to 30 m before the entry (a car off course at swIn still gets its chance); out from swOut on
+  const win = (x, y) => (i - x + N) % N <= (y - x + N) % N;
+  for (const A of RACE.alts) if ((!c.alt || c.alt.A !== A) && win(A.swIn, A.a - 30) && altWant(c, A)) { altEnter(c, A); return; }
+  if (c.alt && win(c.alt.A.swOut, c.alt.A.swOut + 150)) altLeave(c);
+}
+// Route tracking on an alt: find one when the car leaves the route near its entry; follow it to the exit.
+function altFind(c, rt) {
+  const N = RACE.R.N;
+  for (const A of RACE.alts) {
+    if ((rt.i - A.a + N) % N > 80 && (A.a - rt.i + N) % N > 40) continue;
+    const V = A.V; let b = 1e18, k = -1;
+    for (let q = A.n0; q < V.N; q++) { const dd = (V.X[q] - c.x) ** 2 + (V.Y[q] - c.y) ** 2; if (dd < b) { b = dd; k = q; } }
+    if (k >= A.n0 + 2 && k < V.N - 3 && Math.sqrt(b) < V.hw[k] + 3) return { A, k };
+  }
+  return null;
+}
+function altFollow(c, rt) {
+  const st = c.onAlt, A = st.A, V = A.V, N = RACE.R.N;
+  let b = 1e18, k = -1;
+  for (let q = Math.max(A.n0, st.k - 10), e = Math.min(V.N, st.k + 40); q < e; q++) { const dd = (V.X[q] - c.x) ** 2 + (V.Y[q] - c.y) ** 2; if (dd < b) { b = dd; k = q; } }
+  const dist = Math.sqrt(b);
+  if (k < 0 || k >= V.N - 3 || dist > V.hw[k] + 12) { c.onAlt = null; return null; }
+  st.k = k;
+  const ni = A.toMain[k];
+  let crossed = 0;
+  if ((ni - rt.i + N) % N < N / 2) { if (ni < rt.i) { rt.lap++; crossed = 1; } rt.i = ni; }     // never backwards
+  rt.d = (c.x - V.X[k]) * V.NX[k] + (c.y - V.Y[k]) * V.NY[k]; rt.dist = dist; rt.lost = false; rt.prog = rt.lap * N + rt.i;
+  return crossed;
 }
 function cpuStep(c, h, field) {
-  const ai = c.ai, R = RACE.R;
+  const ai = c.ai, R = RACE.R, px = c.x, py = c.y;
+  c.clk = (c.clk || 0) + h;
+  if (RACE.alts && RACE.phase === 'race' && !c.replay && c.fin == null) altDecide(c);
   let inp;
   if (ai.rev > 0) { ai.rev -= h; inp = { steer: -ai.revSteer, throttle: 0, brake: 1, handbrake: false }; }
   else if (c.fin != null && RACE.t - c.fin > 4) inp = { steer: 0, throttle: 0, brake: 0.4, handbrake: false };   // cool-down after the flag
+  else if (c.alt) {
+    // on a variant line: steer by its route; progress and traffic stay in main-route terms
+    const A = c.alt.A, v = c.alt.rt, srt = ai.rt, sp = ai.pace;
+    if (A.gapK >= 0) { const d = (A.line.J[A.gapK].J - v.i + A.V.N) % A.V.N; if (d < 250) ai.pace = 1; }   // full pace at the gap
+    ai.rt = { i: v.i, prog: srt.prog, d: v.d, lost: false };
+    try { inp = cpuInput(c, ai, A.V, A.line, c.alt.plan, field, c.T || RACE.T, TRK.half, h); } finally { ai.rt = srt; ai.pace = sp; }
+  }
   else inp = cpuInput(c, ai, R, c.line || c.pLine || RACE.line, c.plan || c.pPlan || RACE.plan, field, c.T || RACE.T, TRK.half, h);
   ai.lastSteer = inp.steer;
-  stepCar(c, inp, h, c.P);
+  if (c.air) airStep(h, c); else stepCar(c, inp, h, c.P);
   withCar(c, () => { collideWorld(c); if (!c.sim && cones.length) collideCones(c); });
-  surfStep(c, h);
+  surfStep(c, h, px, py);
+  if (c.alt) { routeTrack(c.alt.A.V, c.alt.rt, c.x, c.y, TRK.half, c.speed * h); if (c.alt.rt.lost) c.alt = null; }
   c.lastCross = trackCar(c, ai.rt, h);
   const parked = c.fin != null && RACE.t - c.fin > 4;
   if (!parked && (c.speed < 1.5 || ai.rt.lost)) ai.stuck += h; else ai.stuck = Math.max(0, ai.stuck - 2 * h);
@@ -2326,10 +2603,18 @@ function cpuStep(c, h, field) {
 }
 function respawn(c) {
   const ai = c.ai, R = RACE.R;
+  if (c.alt) {                     // on a variant: back onto it, 6 m back
+    const A = c.alt.A, v = c.alt.rt, i = A.V.idx(v.i - 6);
+    placeOnRoute(c, i, A.line.O[i], A.V);
+    v.i = i; v.lost = false; ai.rt.i = A.toMain[i]; ai.rt.lost = false; ai.rt.prog = ai.rt.lap * R.N + ai.rt.i;
+    c.onAlt = i >= A.n0 ? { A, k: i } : null;
+    ai.stuck = 0; ai.rev = 0; ai.backs = 0; ai.side = 0; ai.ob = 0; c.ghost = 2.5; c.respawns = (c.respawns || 0) + 1;
+    return;
+  }
   if (ai.rt.i < 6) ai.rt.lap--;
   const i = R.idx(ai.rt.i - 6);
   placeOnRoute(c, i, RACE.line.O[i]);
-  ai.rt.i = i; ai.rt.lost = false; ai.rt.prog = ai.rt.lap * R.N + i; ai.stuck = 0; ai.rev = 0; ai.backs = 0; ai.side = 0; c.ghost = 2.5;
+  ai.rt.i = i; ai.rt.lost = false; ai.rt.prog = ai.rt.lap * R.N + i; ai.stuck = 0; ai.rev = 0; ai.backs = 0; ai.side = 0; ai.ob = 0; c.ghost = 2.5; c.onAlt = null;
   c.respawns = (c.respawns || 0) + 1;
 }
 // ---- cut pricing (v1.11): measured gain, forgiveness, and the small-oval detour
@@ -2341,7 +2626,12 @@ function trackCar(c, rt, h) {
   if (was && det && det.owe.length && det.cov > 0 && det.cov < 0.85 * RACE.det.nEx && det.od2 < (TRK.half + 2) ** 2) {
     rt.lostTime += h; rt.lostRun = (rt.lostRun || 0) + c.speed * h; return 0;
   }
-  const x = routeTrack(RACE.R, rt, c.x, c.y, TRK.half, c.speed * h);
+  if (c.onAlt) { const xa = altFollow(c, rt); if (xa != null) return xa; }
+  let x = routeTrack(RACE.R, rt, c.x, c.y, TRK.half, c.speed * h);
+  if (rt.lost && RACE.alts) {
+    const st = altFind(c, rt);
+    if (st) { c.onAlt = st; rt.lost = false; rt.cut = null; rt.lostRun = 0; const xa = altFollow(c, rt); if (xa != null) x = xa; return x; }
+  }
   if (rt.lost) {
     if (!was) { rt.lostTime = 0; rt.lostCtx = c.sim || RACE.phase !== 'race' ? null : { bumped: RACE.t - (c.hitT == null ? -99 : c.hitT) <= CUT.bumpT, needed: RACE.t - (c.blockT == null ? -99 : c.blockT) <= CUT.blockT }; }
     rt.lostTime += h;
@@ -2513,7 +2803,8 @@ function cutSummary(c) {
 function gridFits(n, ro) {
   ro = ro || routeFor(RACE.L);
   const R = ro.R, line = ro.auto || (ro.auto = buildLine(R, TRK.half, 2.5)), N = R.N;
-  if (ro.sb == null) { let sb = 0; while (sb < N && Math.abs(line.K[R.idx(-1 - sb)]) <= 1 / 400) sb++; ro.sb = sb; }
+  // the rally start straights curve gently (v1.16): a grid fits on a bend of 150 m radius or more there
+  if (ro.sb == null) { const kx = TRK.rally ? 1 / 150 : 1 / 400; let sb = 0; while (sb < N && Math.abs(line.K[R.idx(-1 - sb)]) <= kx) sb++; ro.sb = sb; }
   return n <= 16 && 8 + 7 * (n - 1) + 6 <= ro.sb;
 }
 function driverLabel(d) {
@@ -2563,6 +2854,7 @@ function unpackLap(p, R) {
 }
 // The drivers made from your recordings for this layout and model, per the Your drivers setting.
 function yourDrivers(L, ro) {
+  if (TRK.rally) return [];               // v1.16: recordings don't include the joker yet
   const k = recKey(L, RACE.phys.key), w = store.race.you, out = [], r = recs(), N = ro.R.N;
   const lap = r.lap[k], race = r.race[k];
   if ((w === 'race' || w === 'both') && race && race.n === N && race.laps.length) {
@@ -2573,6 +2865,7 @@ function yourDrivers(L, ro) {
   return out;
 }
 function yourDriversText(L, ro) {
+  if (TRK.rally) return 'not on rally maps yet (recordings don\'t include the joker)';
   if (store.race.you === 'off') return 'only CPU drivers';
   const k = recKey(L, P.key), r = recs(), N = ro.R.N, lap = r.lap[k] && r.lap[k].n === N ? r.lap[k] : null, race = r.race[k] && r.race[k].n === N ? r.race[k] : null;
   const bits = [];
@@ -2606,17 +2899,18 @@ function raceStep(h) {
     }
   }
   const x = trackCar(car, car.rt, h);
-  if (started && !car.rt.lost) { RACE.rec[car.rt.i] = car.rt.d; RACE.recV[car.rt.i] = car.u; }
+  if (car.onAlt) RACE.altLap = true;
+  else if (started && !car.rt.lost) { RACE.rec[car.rt.i] = car.rt.d; RACE.recV[car.rt.i] = car.u; }
   const cutNow = !!car.rt.cut;
   if (car.rt.cut) handleCut(car);
   if (RACE.phase === 'race' || (RACE.phase === 'qual' && started)) sectorTrack(car, RACE.phase === 'qual' ? timer : RACE.t);
   if (RACE.phase !== 'qual') detourStep(car, cutNow);
   if (x === 1) onCross(car);
   const i = car.rt.i;
-  RACE.wrongT = !car.rt.lost && car.vx * R.TX[i] + car.vy * R.TY[i] < -3 ? RACE.wrongT + h : 0;
+  RACE.wrongT = !car.rt.lost && !car.onAlt && car.vx * R.TX[i] + car.vy * R.TY[i] < -3 ? RACE.wrongT + h : 0;
   for (let a = 0; a < field.length; a++) for (let b = a + 1; b < field.length; b++) {
     const A = field[a], B = field[b];
-    if (A.ghost > 0 || B.ghost > 0 || Math.abs(A.x - B.x) > 6 || Math.abs(A.y - B.y) > 6) continue;
+    if (A.ghost > 0 || B.ghost > 0 || Math.abs(A.x - B.x) > 6 || Math.abs(A.y - B.y) > 6 || (A.z || 0) > 0.5 || (B.z || 0) > 0.5) continue;   // one flies over the other
     const v = carContact(A, B, cc0);
     if (v > 1.2) A.hitT = B.hitT = RACE.t;
     if (v > 1.2 && (A === car || B === car)) { lastContact = { x: cc0.x, y: cc0.y, nx: A === car ? cc0.nx : -cc0.nx, ny: A === car ? cc0.ny : -cc0.ny }; onImpact(v); }
@@ -2636,7 +2930,8 @@ function onCross(c) {
     RACE.pLaps.push({ t, valid });
     if (valid && (RACE.bestQ == null || t < RACE.bestQ)) RACE.bestQ = t;
     popup('LAP ' + RACE.pLaps.length + '  ' + fmtTime(t) + (valid ? '' : '  CUT'), valid ? '#5ef08a' : '#ff9f43', true);
-    if (valid) { saveMine(t); recordLap(t, false); setYourBest(t); }
+    if (valid) { if (!RACE.altLap) { saveMine(t); recordLap(t, false); } setYourBest(t); }
+    RACE.altLap = false;
     RACE.lapT0 = timer; RACE.cutLap = false; trk.offDist = 0; RACE.rec.fill(NaN); RACE.recV.fill(NaN);
     if (RACE.pLaps.length >= QUAL_LAPS) finishQual();
     return;
@@ -2646,13 +2941,14 @@ function onCross(c) {
   if (c.best == null || t < c.best) c.best = t;
   if (c === car) {
     const clean = !RACE.cutLap && trk.offDist <= TRK.maxOff;
-    if (clean) { saveMine(t); setYourBest(t); }
-    recordLap(t, !clean);
-    RACE.cutLap = false; trk.offDist = 0; RACE.rec.fill(NaN); RACE.recV.fill(NaN);
+    if (clean) { if (!RACE.altLap) saveMine(t); setYourBest(t); }
+    recordLap(t, !clean || RACE.altLap);          // a joker or shortcut lap isn't a recording or a Mine line
+    RACE.cutLap = false; RACE.altLap = false; trk.offDist = 0; RACE.rec.fill(NaN); RACE.recV.fill(NaN);
   }
   const done = lap - 1;
   if (done >= RACE.laps) {
     c.fin = RACE.t; RACE.finishOrder.push(c);
+    if (TRK.rally && !jokers(c)) { addPen(c, 10); if (c === car) popup('NO JOKER +10s', '#ff5b5b', true); }
     if (c === car) { while (car.det && car.det.owe.length) missDetour(car, 'flag'); saveRaceRec(); RACE.phase = 'done'; finishRun(); }
     else if (RACE.finishOrder.length === 1) popup(c.name.toUpperCase() + ' WINS', '#ffd166');
   } else if (c === car) popup(done === RACE.laps - 1 ? 'FINAL LAP' : 'LAP ' + (done + 1) + '/' + RACE.laps, '#5ef08a', true);
@@ -2692,7 +2988,7 @@ function raceRows() {
 
 // ---- race drawing
 function drawRaceLine() {
-  const R = RACE.R, hf = TRK.half;
+  const R = RACE.R, hf = R.hw ? R.hw[0] : TRK.half;
   ctx.save(); ctx.translate(R.X[0], R.Y[0]); ctx.rotate(Math.atan2(R.TY[0], R.TX[0]));
   for (let c2 = 0; c2 < 2; c2++) for (let k = -hf; k < hf; k += 1.5) { ctx.fillStyle = ((Math.round(k / 1.5) + 100 + c2) % 2) ? 'rgba(235,235,235,0.9)' : 'rgba(20,20,20,0.9)'; ctx.fillRect(-1.5 + c2 * 1.5, k, 1.5, 1.5); }
   ctx.restore();
@@ -2719,7 +3015,10 @@ function drawCpus() {
   }
   if (RACE && RACE.phase !== 'qual') {
     ctx.font = '900 1.3px ' + SANS; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (const c of cpus) { const p = RACE.order.indexOf(c) + 1; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillText('P' + p, c.x + 0.08, c.y - 3.1 + 0.08); ctx.fillStyle = '#fff'; ctx.fillText('P' + p, c.x, c.y - 3.1); }
+    for (const c of cpus) {
+      const p = RACE.order.indexOf(c) + 1, lb = 'P' + p + (TRK.rally && c.jokers ? ' J' : '');
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillText(lb, c.x + 0.08, c.y - 3.1 + 0.08); ctx.fillStyle = TRK.rally && c.jokers ? '#5ef08a' : '#fff'; ctx.fillText(lb, c.x, c.y - 3.1);
+    }
     ctx.textBaseline = 'alphabetic';
   }
 }
@@ -2756,12 +3055,25 @@ function drawRacePanel(x0, y0, S) {
   ctx.textAlign = 'left';
   const ahead = RACE.order[pos - 2], behind = RACE.order[pos];
   row((ahead ? '▲ ' + ahead.name + ' ' + gapText(ahead, car) : '▲ leading') + (behind ? '   ▼ ' + behind.name + ' ' + gapText(car, behind).replace('+', '-') : ''), 66, '#ddd', '700 ' + (13 * S) + 'px ' + SANS);
-  const st = RACE.phase === 'count' ? ['Wait for the lights to go out', '#ffd166'] : RACE.phase === 'formation' ? ['Rolling start: hold your lane, green flag soon', '#ffd166'] : onDet ? ['DETOUR: drive the small oval, then rejoin', '#ff9f43'] : warn ? [warn, '#ff5b5b'] : car.det && car.det.owe.length ? ['DETOUR OWED: take the small oval (' + (2 - car.det.passes) + (car.det.passes ? ' pass' : ' passes') + ' left)', '#ff9f43'] : (car.rt.pen ? ['Cut penalty +' + car.rt.pen.toFixed(1) + 's', '#ff9f43'] : ['Lap score ' + fmtInt(trk.lapScore) + (car.best != null ? '   best lap ' + fmtTime(car.best) : ''), '#5ef08a']);
+  const st = RACE.phase === 'count' ? ['Wait for the lights to go out', '#ffd166'] : RACE.phase === 'formation' ? ['Rolling start: hold your lane, green flag soon', '#ffd166'] : onDet ? ['DETOUR: drive the small oval, then rejoin', '#ff9f43'] : warn ? [warn, '#ff5b5b'] : car.det && car.det.owe.length ? ['DETOUR OWED: take the small oval (' + (2 - car.det.passes) + (car.det.passes ? ' pass' : ' passes') + ' left)', '#ff9f43'] : (car.rt.pen ? ['Cut penalty +' + car.rt.pen.toFixed(1) + 's', '#ff9f43'] : TRK.rally && !jokers(car) ? ['Joker due: once per race, +10 s without it', '#ffd166'] : [(TRK.rally ? 'Joker \u2713   ' : '') + 'Lap score ' + fmtInt(trk.lapScore) + (car.best != null ? '   best lap ' + fmtTime(car.best) : ''), '#5ef08a']);
   row(st[0], 90, st[1], '700 ' + (14 * S) + 'px ' + SANS);
   drawSectorRows(x0, y0, S);
 }
 // Two rows under the race panel: this lap's splits (purple = your best ever, green = faster than the fastest CPU,
 // yellow = slower; the delta is against your saved best), and the fastest CPU split this session.
+// Rallycross standings (v1.16, Sam): every car in order with whether it has taken its joker yet.
+function drawJokerTower(x0, y0, S) {
+  const rows = RACE.order.slice(0, 16), rh = 16 * S;
+  panel(x0, y0, 190 * S, (rows.length * 16 + 26) * S, 10 * S);
+  ctx.textAlign = 'left'; ctx.font = '700 ' + (11 * S) + 'px ' + SANS; ctx.fillStyle = '#9aa0a8';
+  ctx.fillText('JOKER', x0 + 140 * S, y0 + 17 * S); ctx.fillText('POS', x0 + 12 * S, y0 + 17 * S);
+  rows.forEach((c, k) => {
+    const y = y0 + 17 * S + (k + 1) * rh, me = c === car, jd = jokers(c) > 0;
+    ctx.font = (me ? '800 ' : '600 ') + (12 * S) + 'px ' + MONO; ctx.fillStyle = me ? '#ffd166' : '#ddd';
+    ctx.fillText(String(k + 1).padStart(2) + '  ' + (me ? 'You' : c.name).slice(0, 10), x0 + 12 * S, y);
+    ctx.fillStyle = jd ? '#5ef08a' : '#7d838c'; ctx.fillText(jd ? '\u2713' : (c.alt && c.alt.A.kind === 'joker') || (c.onAlt && c.onAlt.A.kind === 'joker') ? '\u2192' : '\u00b7', x0 + 152 * S, y);
+  });
+}
 function drawSectorRows(x0, y0, S) {
   const sv = savedSectors(RACE.L, RACE.phys.key), sx = car.sx, live = RACE.phase === 'race' || (RACE.phase === 'qual' && started);
   ctx.font = '700 ' + (11 * S) + 'px ' + MONO;
@@ -2831,7 +3143,7 @@ function showRaceResults() {
   const rows = raceRows(), win = rows[0].t, me = rows.findIndex(r => r.c === car) + 1;
   showOverlay('<div class="panel"><h2>' + (me === 1 ? 'You win!' : 'You finished P' + me + ' of ' + rows.length) + '</h2><p class="sub">' + RACE.L.name + ' · ' + RACE.laps + ' laps · ' + RACE.phys.name + '</p>' +
     '<table><tr><th>Pos</th><th>Driver</th><th>Time</th><th>Best lap</th>' + (store.race.secTab ? secHead() : '') + '</tr>' +
-    rows.map((r, k) => '<tr' + (r.c === car ? ' style="background:#2a2418"' : '') + '><td>P' + (k + 1) + '</td><td>' + (r.c === car ? '<b>You</b>' : driverLabel(r.c)) + '</td><td>' +
+    rows.map((r, k) => '<tr' + (r.c === car ? ' style="background:#2a2418"' : '') + '><td>P' + (k + 1) + '</td><td>' + (r.c === car ? '<b>You</b>' : driverLabel(r.c)) + (TRK.rally && !jokers(r.c) ? ' <span style="color:#ff5b5b">no joker</span>' : '') + '</td><td>' +
       (k === 0 ? fmtTime(r.t) : '+' + (r.t - win).toFixed(2) + 's') + (r.pen ? ' <span style="color:#ff9f43">(incl. +' + r.pen.toFixed(1) + 's penalty)</span>' : '') + (r.est ? ' <span class="muted">(running)</span>' : '') + '</td><td>' + (r.best != null ? fmtTime(r.best) : '--') + '</td>' + (store.race.secTab ? secCells(r.sec, rows) : '') + '</tr>').join('') + '</table>' +
     (store.race.secTab ? secSummary() : '') +
     (cutSummary(car) ? '<p class="muted">' + cutSummary(car) + '</p>' : '') +
@@ -3148,10 +3460,28 @@ function makeTrackGround() {
   x.fillStyle = 'rgba(255,255,255,0.035)'; for (let i = 0; i < W; i += 16) x.fillRect(i, 0, 8, H);
   x.lineJoin = 'round'; x.lineCap = 'butt';
   const paths = TRK.roads.map(r => roadPath(r, 0));
+  // Variable-width roads (v1.16): a ribbon of quads (all wound the same way, so overlaps union under nonzero fill)
+  // plus discs every 2 m to round the joins; `on` limits it to some samples (dirt sections).
+  const ribbon = (ri, ex, on) => {
+    const r = TRK.roads[ri], hw = TRK.hw[ri], p = new Path2D(), n = r.closed ? r.N : r.N - 1;
+    for (let i = 0; i < n; i++) {
+      const j = r.idx(i + 1); if (on && !(on[i] && on[j])) continue;
+      const a = hw[i] + ex, b = hw[j] + ex;
+      const q = [[r.X[i] - r.NX[i] * a, r.Y[i] - r.NY[i] * a], [r.X[i] + r.NX[i] * a, r.Y[i] + r.NY[i] * a], [r.X[j] + r.NX[j] * b, r.Y[j] + r.NY[j] * b], [r.X[j] - r.NX[j] * b, r.Y[j] - r.NY[j] * b]];
+      let ar = 0; for (let k = 0; k < 4; k++) { const u = q[k], v = q[(k + 1) % 4]; ar += u[0] * v[1] - v[0] * u[1]; }
+      if (ar < 0) q.reverse();
+      p.moveTo(q[0][0], q[0][1]); p.lineTo(q[1][0], q[1][1]); p.lineTo(q[2][0], q[2][1]); p.lineTo(q[3][0], q[3][1]); p.closePath();
+    }
+    // discs only where they can't poke out past a square end (open-road ends, the ends of a masked section)
+    if (!on) for (let i = 0; i < r.N; i += 2) { const rr = hw[i] + ex; if (!r.closed && (i < rr || i > r.N - 1 - rr)) continue; p.moveTo(r.X[i] + rr, r.Y[i]); p.arc(r.X[i], r.Y[i], rr, 0, TAU, false); }
+    return p;
+  };
   // union rendering: verge, then white edge, then asphalt; overlapping roads merge cleanly at junctions
-  x.strokeStyle = '#6d644f'; x.lineWidth = hf * 2 + 4; paths.forEach(p => x.stroke(p));
-  x.strokeStyle = '#e6e6e6'; x.lineWidth = hf * 2 + 0.8; paths.forEach(p => x.stroke(p));
-  x.strokeStyle = '#35373c'; x.lineWidth = hf * 2; paths.forEach(p => x.stroke(p));
+  if (TRK.hwFlat) {
+    x.strokeStyle = '#6d644f'; x.lineWidth = hf * 2 + 4; paths.forEach(p => x.stroke(p));
+    x.strokeStyle = '#e6e6e6'; x.lineWidth = hf * 2 + 0.8; paths.forEach(p => x.stroke(p));
+    x.strokeStyle = '#35373c'; x.lineWidth = hf * 2; paths.forEach(p => x.stroke(p));
+  } else for (const [col, ex] of [['#6d644f', 2], ['#e6e6e6', 0.4], ['#35373c', 0]]) { x.fillStyle = col; TRK.roads.forEach((r, ri) => x.fill(ribbon(ri, ex))); }
   x.fillStyle = '#35373c'; for (const P of TRK.pads) { x.beginPath(); P.forEach((q, k) => k ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); x.fill(); }
   // dirt sections: overlay the road (and its edge) in packed dirt
   TRK.roads.forEach((r, ri) => {
@@ -3159,13 +3489,15 @@ function makeTrackGround() {
     const n = r.closed ? r.N + 1 : r.N;
     for (let k = 0; k <= n; k++) {
       const i = r.idx(k), on = k < n && sf[i] === 1;
+      if (!TRK.hwFlat) continue;
       if (on) { if (!p) { p = new Path2D(); p.moveTo(r.X[i], r.Y[i]); } else p.lineTo(r.X[i], r.Y[i]); }
       else if (p) { x.strokeStyle = '#8a6a46'; x.lineWidth = hf * 2 + 0.9; x.stroke(p); p = null; }
     }
+    if (!TRK.hwFlat) { x.fillStyle = '#8a6a46'; x.fill(ribbon(ri, 0.45, sf)); }
   });
   // jump ramps: lighter packed dirt rising to a lip, darker landing patch after it
   for (const j of TRK.jumps) {
-    const r = TRK.roads[j.road];
+    const r = TRK.roads[j.road], hf = TRK.hw[j.road][j.i];
     const band = (i0, i1, col) => { x.fillStyle = col; for (let i = i0; i < i1; i++) { const a = r.idx(i), b2 = r.idx(i + 1); x.beginPath(); x.moveTo(r.X[a] - r.NX[a] * hf, r.Y[a] - r.NY[a] * hf); x.lineTo(r.X[a] + r.NX[a] * hf, r.Y[a] + r.NY[a] * hf); x.lineTo(r.X[b2] + r.NX[b2] * hf, r.Y[b2] + r.NY[b2] * hf); x.lineTo(r.X[b2] - r.NX[b2] * hf, r.Y[b2] - r.NY[b2] * hf); x.closePath(); x.fill(); } };
     for (let k = 0; k < j.len; k++) band(j.i - j.len + k, j.i - j.len + k + 1, 'rgba(235,205,160,' + (0.08 + 0.5 * k / j.len).toFixed(3) + ')');
     band(j.i, j.i + 1, 'rgba(60,40,20,0.7)');
@@ -3173,7 +3505,7 @@ function makeTrackGround() {
   }
   // landing ramps (v1.15): a dark face, then packed dirt falling away
   for (const j of TRK.jumps) if (j.land) {
-    const r = TRK.roads[j.land.road], i0 = j.land.i;
+    const r = TRK.roads[j.land.road], i0 = j.land.i, hf = TRK.hw[j.land.road][r.idx(i0)];
     const band = (a0, a1, col) => { x.fillStyle = col; for (let i = a0; i < a1; i++) { const a = r.idx(i), b2 = r.idx(i + 1); x.beginPath(); x.moveTo(r.X[a] - r.NX[a] * hf, r.Y[a] - r.NY[a] * hf); x.lineTo(r.X[a] + r.NX[a] * hf, r.Y[a] + r.NY[a] * hf); x.lineTo(r.X[b2] + r.NX[b2] * hf, r.Y[b2] + r.NY[b2] * hf); x.lineTo(r.X[b2] - r.NX[b2] * hf, r.Y[b2] - r.NY[b2] * hf); x.closePath(); x.fill(); } };
     band(i0, i0 + 1, 'rgba(60,40,20,0.8)');
     for (let k = 0; k < 12; k++) band(i0 + 1 + k, i0 + 2 + k, 'rgba(235,205,160,' + (0.5 - 0.4 * k / 12).toFixed(3) + ')');
@@ -3660,6 +3992,7 @@ function drawHUD(now) {
   const x0 = 14 * S, y0 = 14 * S;
   panel(x0, y0, 290 * S, (RACE ? 150 : 108) * S, 10 * S);
   ctx.textAlign = 'left';
+  if (RACE && TRK.rally && RACE.phase !== 'qual' && RACE.phase !== 'grid') drawJokerTower(x0, y0 + 158 * S, S);
   if (RACE) drawRacePanel(x0, y0, S); else if (MAP !== 'gym') drawTrackPanel(x0, y0, S); else {
   ctx.font = '800 ' + (34 * S) + 'px ' + MONO; ctx.fillStyle = started ? '#ffffff' : '#7d838c';
   ctx.fillText(fmtTime(timer), x0 + 14 * S, y0 + 42 * S);
@@ -3790,13 +4123,13 @@ function seg(id, opts, cur) {
 function showTitle() {
   const modeTxt = MODE === 'laps' ? '3-lap run with a results screen.' : 'Free laps: drive as long as you like, best lap time and score are saved.';
   const raceTxt = isRace() ? '<p class="muted"><b>Race: ' + raceLayout().name + '.</b> ' + raceLayout().blurb + ' ' + store.race.opp + ' CPU drivers on your physics model. ' +
-    (store.race.qual ? 'First a ' + QUAL_LAPS + '-lap qualifier alone, then the grid. ' : '') + 'Standing start: go when the five red lights go out. Progress only counts along the layout, so shortcuts gain nothing. Contact is on, damage is off.</p>' : '';
+    (store.race.qual ? 'First a ' + QUAL_LAPS + '-lap qualifier alone, then the grid. ' : '') + 'Standing start: go when the five red lights go out. ' + (TRK && TRK.rally ? 'The joker' + (MAP === 'rxc' ? ' and the shortcut gap jump are legal routes' : ' is a legal route') + ' (the standings show who has taken the joker); any other shortcut is a cut. ' : 'Progress only counts along the layout, so shortcuts gain nothing. ') + 'Contact is on, damage is off.</p>' : '';
   const mapTxt = MAP === 'track'
     ? '<p class="muted"><b>Drift Track:</b> a 1.8 km circuit, 22 m wide. The orange clipping zones on the outside of four corners double your points while you\'re sideways in them. Grass only slows you a little, but more than half a second off the track breaks the chain. A lap only counts if you pass every sector. ' + modeTxt + '</p>'
     : MAP === 'rx'
-    ? '<p class="muted"><b>Rallycross:</b> a 1.4 km mix of asphalt and dirt with two jumps. Dirt has less grip, and grass less again. In the air you can\'t steer, and landing crossed up costs speed. Once per race you must take the <b>joker</b>, the loop over the top: miss it and you get +10 s. ' + (MODE === 'laps' ? '4-lap race with a results screen.' : 'Free laps: best lap time is saved.') + ' Best with a rally car.</p>'
+    ? '<p class="muted"><b>Rallycross:</b> a 1.4 km mix of asphalt and dirt with two jumps, 16 to 28 m wide: wide on the start straight and the first sweeper, tight through the dirt S-bends. Dirt has less grip, and grass less again. In the air you can\'t steer, and landing crossed up costs speed. Once per race you must take the <b>joker</b>, the loop over the top: miss it and you get +10 s. ' + (MODE === 'laps' ? '4-lap race with a results screen.' : MODE === 'race' ? '' : 'Free laps: best lap time is saved.') + ' Best with a rally car. Records started fresh with the v1.16 widths.</p>'
     : MAP === 'rxc'
-    ? '<p class="muted"><b>RX Crossover:</b> a 1.8 km rallycross with a crossover. The southbound straight jumps over the road below; the ramps wall off the crossing, so you can\'t turn there. Before the small loop, a spur on the right jumps a 30 m gap and skips it: you need about 65 mph to clear it, and landing short puts you in the grass. You can\'t steer in the air. Once per race take the joker over the top (10 s if you don\'t).</p>'
+    ? '<p class="muted"><b>RX Crossover:</b> a 1.8 km rallycross with a crossover. The southbound straight jumps over the road below; the ramps wall off the crossing, so you can\'t turn there. Before the small loop, a spur on the right jumps a 30 m gap and skips it: you need about 65 mph to clear it, and landing short puts you in the grass. You can\'t steer in the air. Once per race take the joker over the top (10 s if you don\'t). Roads 16 to 28 m wide; records started fresh with the v1.16 widths.</p>'
     : MAP === 'roval'
     ? '<p class="muted"><b>Roval:</b> a 2.3 km oval with a concrete outer wall. A figure-8 cuts across the middle, a small oval sits under the X on the front straight (its top corners touch the figure-8, so you can hop between them), and an infield road course hangs off the west turn: dive in from the oval or lap it on its own. A chicane dips off the back straight. Take any route: a lap counts at the start line or the figure-8 timing line once you\'ve covered a full lap\'s distance. ' + modeTxt + '</p>'
     : '<p class="muted"><b>Course:</b> 5 slalom gates → circle the pylon → north gate → rotate 360° in the spin box → 3 drift-zone gates → finish. The timer starts at the start line. Every cone you touch adds 2s.</p>';
@@ -3997,6 +4330,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
   v1.14.5 (2026-12-04): Tiled ground layer. The ground (asphalt, paint, skid marks) is 512 px tiles: a skid mark draws only into the tiles it touches, and only the tiles in view are drawn, so a frame that lays rubber no longer re-uploads the whole map (about 4000 x 3600 px on the Roval).
   v1.14.6 (2026-12-04): Hairpins on drawn layouts (Sam: merged asphalt is fair). Where a drawn route turns back more than 100 deg and its two legs run within 30 m of each other (their asphalt joins, or only a verge up to about 8 m separates it), the race route turns where the legs first come together, with a U-turn from leg to leg. Crossing there is the line, not a cut; CPUs turn there too; the cut-off tip is run-off with no cones, and running into it is free.
   v1.14.7 (2026-12-04): Hybrid CPU racecraft re-tuned in mixed-personality fields with Turn 1 contact weighted four times (harness/ga/ga3). Turn 1 test, 40 standing starts, you last of 8 on the Roval: starts where a CPU hits you 18 to 14, CPU-to-CPU hits in the first 15 s 205 to 150, no respawns. Rally was tried too and left unchanged (fewer CPU-to-CPU hits but more hits on you).
+  v1.16 (2026-12-04): Race mode on Rallycross and RX Crossover (PRD drift_gymkhana_rallycross_race_prd_v1.1, signed off by Sam). Both rally maps now vary in width (16 to 28 m, was a flat 18 m): wide start straight and first sweeper, tight dirt S-bends and small loop, 16 m joker and shortcut; records start fresh (old times kept under the old keys). The joker is a legal alternative route: never a cut, +10 s at the flag without it; the RX Crossover shortcut gap jump is legal too. CPUs: jumps with air time (no control in the air), a straight line through every lip and a lip speed whose flight lands on the road (in the air nothing slows the car, so the lip is no faster than the landing allows), squaring up the last 25 m before a lip, crossover ramp faces, dirt corner and braking limits per model (kDirt: Momentum 0.6, Hybrid 0.6, Tire 0.8, Rally 0.8). Joker lap by personality (Charger early, Steady mid, Defender late, Drafter mid and following the car ahead in), earlier when stuck behind a slower car, always on the last lap; the shortcut by personality and level (Easy: Chargers; Medium: plus Drafters; Hard: plus Defenders; Alien: everyone), only with the speed to clear the gap (about 66 mph). Race HUD on rally maps: a standings tower with a joker mark per car (check when done, arrow when heading in), "J" on each CPU's label once done, joker status in the panel, "no joker" in the results. Standing grids fit the gently curving rally straights. Your drivers are off on rally maps (recordings don't include the joker). Difficulty calibration steps down when the lap-time fit misses (lap time isn't always monotonic near full pace on dirt).
   v1.15 (2026-12-04): New map RX Crossover (1.8 km): after the first sweeper the road cuts west across the infield and the southbound straight later jumps over it; the takeoff and landing ramps wall off the crossing (on the ground the landing ramp is reachable only from the jump approach). A shortcut spur jumps a 30 m gap over the small loop (about 11 s a lap for the autopilot; land short and you are in the grass). All three jumps sit where a straight 25-50 m flight lands on the road. Rallycross jumps moved from 820/1120 to 815/1210: the 1120 jump sat mid S-bend and a straight flight landed 24 m off the road, now 2.4 m. Rally CPU racecraft re-tuned with a scripted player starting last (harness/ga/ga3p): Turn 1 test, 400 starts, starts where a CPU hits you 203 to 148, hits on you 540 to 400, CPU-to-CPU hits in the first 15 s 3774 to 4427 (up); 2-lap sprints 2% faster, whole-race CPU contact down 18%, respawns 4 to 2.
 -->
 </html>
