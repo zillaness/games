@@ -27,7 +27,10 @@ Queue (Sam: "do all of it"): 1 v1.14 drawn Roval layouts; 2 Rally your-lap Figur
 - 00:31 ✅ v1.14.4 published
 - 00:45 ✅ item 5: v1.14.5 tiled ground (512 px tiles, skids touch only their tiles, only visible tiles drawn); headless render 2.4 to 2.3 ms mean, both ~60 fps with a software GPU; real-GPU gain needs Sam's browser
 - 00:50 ✅ v1.14.6 (Sam: merged asphalt is fair): drawn hairpins whose legs run within 30 m turn there (U-turn leg to leg), tip is cone-free run-off; Sam's layout: his line and the tip both free, 7 CPUs x 2 models 0 respawns 0 cuts
-- 00:50 ▶ NEXT: publish v1.14.6; validate stage-3 genomes on turn1.js (Hybrid, Rally) and ship as v1.14.7 if better
+- 00:52 ✅ v1.14.6 published
+- 01:00 ✅ backlog v1.8 written
+- 01:00 ~ stage-3 Turn 1 check, 20 starts: Hybrid cand 2 hit-starts 9 to 7/20, CPU-CPU hits 103 to 62; Rally cand 3 10 to 8/20, CPU-CPU same; confirming at 40 starts
+- 01:00 ▶ NEXT: ship the Turn 1 genome(s) that hold at 40 starts as v1.14.7; backlog to project; handoff
 
 ## Handoff
 (filled at soft-stop or limit)
