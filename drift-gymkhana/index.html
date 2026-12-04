@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.13.2.html
-  version: 1.13.2
+  file: drift_gymkhana_v1.14.html
+  version: 1.14
   author: Sam Cao
   created: 2026-12-01
   last_updated: 2026-12-03
@@ -12,7 +12,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drift Gymkhana v1.13.2</title>
+<title>Drift Gymkhana v1.14</title>
 <style>
 html,body{margin:0;height:100%;background:#121316;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eee}
 canvas{display:block;width:100vw;height:100vh;outline:none}
@@ -39,6 +39,11 @@ button.alt{background:#33363d;color:#eee}
 .seg{display:inline-flex;gap:6px}.seg button{padding:5px 11px;font-size:13px;background:#33363d;color:#eee}.seg button.on{background:#ff7a1a;color:#111}
 #menuBtn{position:fixed;left:14px;bottom:34px;padding:7px 14px;font-size:13px;background:rgba(10,11,14,.72);color:#eee;border:1px solid #444;display:none}
 #menuBtn:hover{background:#ff7a1a;color:#111}
+#ed{position:fixed;inset:0;background:#16181c;z-index:5}#ed.hidden{display:none}
+#edbar{position:absolute;left:0;right:0;top:0;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#1b1d22;border-bottom:1px solid #33363d;font-size:14px}
+#edbar button{padding:6px 12px;font-size:13px}#edbar input{background:#121316;color:#eee;border:1px solid #444;border-radius:6px;padding:6px 8px;font-size:14px;width:170px}
+#edMsg{flex-basis:100%;color:#9aa0a8;font-size:13px;line-height:1.4}#edMsg .bad{color:#ff8a6a;font-weight:700}#edMsg .warn{color:#ffd36a}
+#edc{position:absolute;left:0;top:96px;width:100vw;height:calc(100vh - 96px);touch-action:none;cursor:crosshair}
 kbd{background:#2a2c31;border-radius:4px;padding:1px 6px;font-size:12px;color:#ddd}
 </style>
 </head>
@@ -46,6 +51,7 @@ kbd{background:#2a2c31;border-radius:4px;padding:1px 6px;font-size:12px;color:#d
 <canvas id="c" tabindex="0"></canvas>
 <button id="menuBtn">Menu (Esc)</button>
 <div id="ov"></div>
+<div id="ed" class="hidden"></div>
 <script>
 'use strict';
 
@@ -718,10 +724,13 @@ function nearestOnRoad(r, x, y) { let b = 1e18, bi = 0; for (let i = 0; i < r.N;
 function buildRoute(C, L) {
   const pts = [];
   const push = q => { const l = pts[pts.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.3) pts.push(q); };
+  const joins = [];
   for (const pc of L.pieces) {
     const r = C.roads[pc[0]], d = pc[1];
     let a, n;
-    if (pc[2] === 'all') { a = 0; n = r.N; }
+    joins.push(pts.length);
+    if (pc[2] && typeof pc[2] === 'object' && !Array.isArray(pc[2])) { a = pc[2].a; n = pc[2].n; }
+    else if (pc[2] === 'all') { a = 0; n = r.N; }
     else {
       const ix = s => s === 'start' ? 0 : s === 'end' ? r.N - 1 : (q => nearestOnRoad(r, q[0], q[1]))(routePt(s));
       a = ix(pc[2]); const b = ix(pc[3]);
@@ -730,10 +739,292 @@ function buildRoute(C, L) {
     for (let k = 0; k < n; k++) { const i = r.idx(a + k * d); push([r.X[i], r.Y[i]]); }
   }
   while (pts.length > 2 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.3) pts.pop();
-  const r0 = C.roads[C.start.road], sp = L.start ? routePt(L.start) : [r0.X[C.start.i], r0.Y[C.start.i]];
+  // Drawn layouts switch roads at crossings up to 1.2 m apart: ease each join over a few metres (v1.14)
+  if (L.drawn) { const n = pts.length; for (const j of joins) for (let pass = 0; pass < 4; pass++) { const T = pts.map(p => p.slice()); for (let q = -6; q <= 6; q++) { const i = (j + q + n) % n, a = T[(i - 1 + n) % n], b = T[(i + 1) % n]; pts[i] = [(a[0] + 2 * T[i][0] + b[0]) / 4, (a[1] + 2 * T[i][1] + b[1]) / 4]; } } }
+  const r0 = C.roads[C.start.road], sp = L.startW ? L.startW : L.start ? routePt(L.start) : [r0.X[C.start.i], r0.Y[C.start.i]];
   let s0 = 0, bd = 1e18;
   pts.forEach((q, k) => { const dd = (q[0] - sp[0]) ** 2 + (q[1] - sp[1]) ** 2; if (dd < bd) { bd = dd; s0 = k; } });
   return sampleRoad(pts.slice(s0).concat(pts.slice(0, s0)), true);
+}
+// <EDITOR> v1.14: draw your own Roval layout. The stroke follows a directed graph over the road samples: along a
+// road in either direction, and onto another road only where the centerlines cross (under 1.2 m apart: the Y's,
+// the X, the figure-8 ends, the chicane ends and the small-oval touch points). Drawn layouts are saved as pieces
+// of sample indices, so they depend on the road network they were drawn on (sig).
+const ED = { net: null, open: false, path: [], strokes: [], closed: false, startQ: 0, edit: null, msg: '', del: false };
+function edSig() { return TRK.roads.map(r => r.N).join(','); }
+function edNet() {
+  if (ED.net && ED.net.C === TRK) return ED.net;
+  const C = TRK, off = [], R = C.roads; let n = 0;
+  R.forEach(r => { off.push(n); n += r.N; });
+  const road = new Int16Array(n), idx = new Int32Array(n), X = new Float64Array(n), Y = new Float64Array(n), TX = new Float64Array(n), TY = new Float64Array(n);
+  R.forEach((r, ri) => { for (let i = 0; i < r.N; i++) { const k = off[ri] + i; road[k] = ri; idx[k] = i; X[k] = r.X[i]; Y[k] = r.Y[i]; TX[k] = r.TX[i]; TY[k] = r.TY[i]; } });
+  const cell = 4, H = new Map(), hk = (cx, cy) => cx * 100003 + cy;
+  for (let k = 0; k < n; k++) { const h = hk(Math.floor(X[k] / cell), Math.floor(Y[k] / cell)); let a = H.get(h); if (!a) H.set(h, a = []); a.push(k); }
+  const near = (x, y, rad) => {
+    const out = [], c0x = Math.floor((x - rad) / cell), c1x = Math.floor((x + rad) / cell), c0y = Math.floor((y - rad) / cell), c1y = Math.floor((y + rad) / cell);
+    for (let cx = c0x; cx <= c1x; cx++) for (let cy = c0y; cy <= c1y; cy++) { const a = H.get(hk(cx, cy)); if (a) for (const k of a) if ((X[k] - x) ** 2 + (Y[k] - y) ** 2 <= rad * rad) out.push(k); }
+    return out;
+  };
+  const xfer = new Array(n).fill(null);
+  for (let k = 0; k < n; k++) for (const m of near(X[k], Y[k], 1.2)) if (road[m] !== road[k]) (xfer[k] || (xfer[k] = [])).push(m);
+  return (ED.net = { C, n, off, road, idx, X, Y, TX, TY, xfer, near });
+}
+// A state is node * 2 + (1 when driving the road backwards).
+const edK = s => s >> 1, edD = s => (s & 1) ? -1 : 1;
+function edStep(N, s, f) {
+  const k = edK(s), d = edD(s), ri = N.road[k], r = N.C.roads[ri];
+  let j = N.idx[k] + d; if (r.closed) j = (j + r.N) % r.N;
+  if (j >= 0 && j < r.N) f((N.off[ri] + j) * 2 + (s & 1), 1);
+  const xs = N.xfer[k];
+  if (xs) for (const m of xs) for (const e of [1, -1]) {
+    const c = d * e * (N.TX[k] * N.TX[m] + N.TY[k] * N.TY[m]);
+    if (c > -0.17) f(m * 2 + (e < 0 ? 1 : 0), 2 + 4 * Math.hypot(N.X[k] - N.X[m], N.Y[k] - N.Y[m]) + 30 * (1 - c));
+  }
+}
+function edSearch(N, s0, isGoal, maxCost) {
+  const dist = new Map([[s0, 0]]), prev = new Map(), hp = [[0, s0]];
+  const push = (c, s) => { hp.push([c, s]); let i = hp.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (hp[p][0] <= hp[i][0]) break; [hp[p], hp[i]] = [hp[i], hp[p]]; i = p; } };
+  const pop = () => { const t = hp[0], l = hp.pop(); if (hp.length) { hp[0] = l; let i = 0; for (;;) { const a = 2 * i + 1, b = a + 1; let m = i; if (a < hp.length && hp[a][0] < hp[m][0]) m = a; if (b < hp.length && hp[b][0] < hp[m][0]) m = b; if (m === i) break; [hp[m], hp[i]] = [hp[i], hp[m]]; i = m; } } return t; };
+  let exp = 0;
+  while (hp.length && exp++ < 60000) {
+    const [c, s] = pop(); if (c > dist.get(s)) continue;
+    if (s !== s0 && isGoal(s)) { const out = []; for (let q = s; q !== s0; q = prev.get(q)) out.push(q); return { path: out.reverse(), cost: c }; }
+    if (c > maxCost) break;
+    edStep(N, s, (t, w) => { const nc = c + w; if (nc < (dist.has(t) ? dist.get(t) : Infinity)) { dist.set(t, nc); prev.set(t, s); push(nc, t); } });
+  }
+  return null;
+}
+const edPos = s => { const N = edNet(), k = edK(s); return [N.X[k], N.Y[k]]; };
+function edLen(path, closed) {
+  let L = 0; for (let q = 1; q < path.length; q++) { const a = edPos(path[q - 1]), b = edPos(path[q]); L += Math.hypot(b[0] - a[0], b[1] - a[1]); }
+  if (closed && path.length > 1) { const a = edPos(path[path.length - 1]), b = edPos(path[0]); L += Math.hypot(b[0] - a[0], b[1] - a[1]); }
+  return L;
+}
+// Nearest road node to a point, preferring the road the stroke is on when it is about as close.
+function edNearest(x, y, rad, preferRoad) {
+  const N = edNet(); let best = -1, bd = 1e18;
+  for (const k of N.near(x, y, rad)) { let d = Math.hypot(N.X[k] - x, N.Y[k] - y); if (N.road[k] === preferRoad) d -= 1.5; if (d < bd) { bd = d; best = k; } }
+  return best;
+}
+// Pointer input in world metres. phase: 'down' | 'move' | 'up'.
+function edPointer(x, y, phase) {
+  if (ED.edit) return;
+  const N = edNet(), P0 = ED.path;
+  if (phase === 'down') {
+    ED.drag = null;
+    if (ED.closed) {
+      const sp = edPos(P0[ED.startQ]); if (Math.hypot(sp[0] - x, sp[1] - y) < 16) ED.drag = 'start';
+      return;
+    }
+    if (!P0.length) { const k = edNearest(x, y, 18, -1); if (k < 0) return; ED.path = [k * 2]; ED.dirFree = true; ED.drag = 'draw'; ED.strokes = [0]; }
+    else { const e = edPos(P0[P0.length - 1]); if (Math.hypot(e[0] - x, e[1] - y) < 20) { ED.drag = 'draw'; ED.strokes.push(P0.length); } }
+    return;
+  }
+  if (phase === 'up') { ED.drag = null; edCheck(); return; }
+  if (ED.drag === 'start') {
+    let b = 0, bd = 1e18; P0.forEach((s, q) => { const p = edPos(s), d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < bd) { bd = d; b = q; } });
+    ED.startQ = b; ED.startSet = true; return;
+  }
+  if (ED.drag !== 'draw' || ED.closed) return;
+  const end = P0[P0.length - 1], pe = edPos(end);
+  if (Math.hypot(pe[0] - x, pe[1] - y) < 3) return;
+  const len = edLen(P0, false);
+  // Back to the start: close the loop if the road leads there in this direction
+  const p0 = edPos(P0[0]);
+  if (len > 150 && !ED.dirFree && Math.hypot(p0[0] - x, p0[1] - y) < 14) {
+    const r = edSearch(N, end, s => s === P0[0], 3 * Math.hypot(p0[0] - pe[0], p0[1] - pe[1]) + 60);
+    if (r) { ED.path = P0.concat(r.path.slice(0, -1)); ED.closed = true; ED.drag = null; edDefaultStart(); edCheck(); return; }
+  }
+  // Dragging back along the stroke erases it
+  for (let q = P0.length - 5; q >= Math.max(0, P0.length - 700); q--) {
+    const p = edPos(P0[q]);
+    if (Math.hypot(p[0] - x, p[1] - y) < 4) { ED.path = P0.slice(0, q + 1); ED.strokes = ED.strokes.filter(v => v < ED.path.length); return; }
+  }
+  // Target: road nodes within 1.5 m of the nearest one (where roads run together or cross, the search takes the
+  // cheapest). If the end of the stroke can't get there without a detour (it stayed on one road past a junction),
+  // re-route the tail from up to 80 m back.
+  const near = N.near(x, y, 22); if (!near.length) return;
+  let dmin = 1e18; for (const k of near) dmin = Math.min(dmin, Math.hypot(N.X[k] - x, N.Y[k] - y));
+  const cand = new Set(near.filter(k => Math.hypot(N.X[k] - x, N.Y[k] - y) <= dmin + 1.5)), goal = s => cand.has(edK(s));
+  const lim = q => { const p = edPos(P0[q]); return 2 * Math.hypot(x - p[0], y - p[1]) + 30; };
+  if (ED.dirFree) {
+    const a = edSearch(N, end, goal, lim(0)), b = edSearch(N, end ^ 1, goal, lim(0));
+    const r = a && (!b || a.cost <= b.cost) ? a : b; if (!r) return;
+    ED.path = [r === a ? end : end ^ 1].concat(r.path); ED.dirFree = false; return;
+  }
+  for (let back = 0, q = P0.length - 1; back <= 80 && q >= 0; back += 4, q -= 4) {
+    const r = edSearch(N, P0[q], goal, lim(q));
+    if (r) { ED.path = P0.slice(0, q + 1).concat(r.path); ED.strokes = ED.strokes.filter(v => v < ED.path.length); return; }
+  }
+}
+function edCloseLoop() {
+  const P0 = ED.path; if (ED.closed || P0.length < 2 || ED.dirFree) return false;
+  const r = edSearch(edNet(), P0[P0.length - 1], s => s === P0[0], 6000);
+  if (!r) { ED.msg = 'No road leads back to the start from here in this direction. Undo and try another way.'; return false; }
+  ED.path = P0.concat(r.path.slice(0, -1)); ED.closed = true; edDefaultStart(); edCheck(); return true;
+}
+function edUndo() {
+  if (ED.closed) { ED.closed = false; ED.startSet = false; edCheck(); return; }
+  const q = ED.strokes.pop(); ED.path = q ? ED.path.slice(0, q) : []; if (!ED.path.length) ED.strokes = []; edCheck();
+}
+function edClear() { ED.path = []; ED.strokes = []; ED.closed = false; ED.startSet = false; ED.dirFree = false; edCheck(); }
+// Pieces: runs along one road in one direction, as {a: first index, n: samples}.
+function edPieces(path) {
+  const N = edNet(), out = []; let cur = null;
+  for (const s of path) {
+    const k = edK(s), d = edD(s), ri = N.road[k], i = N.idx[k], r = N.C.roads[ri];
+    if (cur && cur.r === ri && cur.d === d && ((cur.last + d + r.N) % r.N) === i) { cur.n++; cur.last = i; continue; }
+    if (cur && cur.r === ri && cur.last === i) continue;
+    cur = { r: ri, d, a: i, n: 1, last: i }; out.push(cur);
+  }
+  return out.map(c => [c.r, c.d, { a: c.a, n: c.n }]);
+}
+// Default start line: on the longest straight, up to 100 m before its end so the grid sits on the straight.
+function edDefaultStart() {
+  if (ED.startSet) return;
+  const P0 = ED.path, n = P0.length, pos = P0.map(edPos), K = new Float64Array(n);
+  for (let q = 0; q < n; q++) {
+    const a = pos[(q - 12 + n) % n], b = pos[q], c = pos[(q + 12) % n];
+    const ax = a[0] - b[0], ay = a[1] - b[1], cx = c[0] - b[0], cy = c[1] - b[1], la = Math.hypot(ax, ay), lc = Math.hypot(cx, cy), lac = Math.hypot(cx - ax, cy - ay);
+    K[q] = Math.abs(2 * (ax * cy - ay * cx) / Math.max(1e-6, la * lc * lac));
+  }
+  let best = null, run = null;
+  for (let q = 0; q < 2 * n; q++) {
+    const st = K[q % n] < 1 / 300;
+    if (st) { if (!run) run = { a: q, b: q }; else run.b = q; }
+    if ((!st || q === 2 * n - 1) && run) { if (run.b - run.a < n && (!best || run.b - run.a > best.b - best.a)) best = run; run = null; }
+  }
+  ED.startQ = best ? (best.b - Math.round(Math.min(100, Math.max(25, 0.15 * (best.b - best.a))))) % n : 0;
+}
+// Validation: closed, 600 m or more, no road used twice; crossing itself is allowed with a warning.
+function edCheck() {
+  const P0 = ED.path, n = P0.length; ED.err = []; ED.warn = []; ED.cross = [];
+  if (!n) { ED.msg = ED.edit ? '' : 'Press on a road and drag along it. You can switch roads only where they meet.'; return; }
+  const len = edLen(P0, ED.closed); ED.len = len;
+  if (!ED.closed) { ED.msg = (len / 1000).toFixed(2) + ' km so far. Drag back to the start (or press Close loop) to finish; drag back along your line to erase.'; ED.err.push('open'); return; }
+  if (len < 600) ED.err.push('Too short: ' + Math.round(len) + ' m (the minimum is 600 m).');
+  const pos = P0.map(edPos), cell = 6, H = new Map(), hk = (x, y) => Math.floor(x / cell) * 100003 + Math.floor(y / cell);
+  pos.forEach((p, q) => { const h = hk(p[0], p[1]); let a = H.get(h); if (!a) H.set(h, a = []); a.push(q); });
+  const tan = q => { const a = pos[(q - 3 + n) % n], b = pos[(q + 3) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  let shared = 0; const crossQ = [];
+  for (let q = 0; q < n; q++) {
+    const p = pos[q], t = tan(q); let sh = false, cr = false;
+    for (let gx = -1; gx <= 1; gx++) for (let gy = -1; gy <= 1; gy++) {
+      const a = H.get(hk(p[0] + gx * cell, p[1] + gy * cell)); if (!a) continue;
+      for (const j of a) {
+        const dq = Math.min(Math.abs(j - q), n - Math.abs(j - q)); if (dq < 40) continue;
+        if (Math.hypot(pos[j][0] - p[0], pos[j][1] - p[1]) > 2.5) continue;
+        const u = tan(j), c = Math.abs(t[0] * u[0] + t[1] * u[1]); if (c > 0.9) sh = true; else cr = true;
+      }
+    }
+    if (sh) shared++; else if (cr) crossQ.push(q);
+  }
+  if (shared > 25) ED.err.push('It uses the same stretch of road twice (' + Math.round(shared / 2) + ' m). Each road can carry the race once.');
+  for (const q of crossQ) if (!ED.cross.length || Math.hypot(pos[q][0] - ED.cross[ED.cross.length - 1][0], pos[q][1] - ED.cross[ED.cross.length - 1][1]) > 30) ED.cross.push(pos[q]);
+  if (ED.cross.length) ED.warn.push('It crosses itself' + (ED.cross.length > 2 ? ' (' + Math.ceil(ED.cross.length / 2) + ' places)' : '') + ': CPU traffic collides at a crossing.');
+  ED.msg = (len / 1000).toFixed(2) + ' km loop. ' + (ED.err.length ? '' : 'Drag the start line along the loop if you like, name it and save.');
+}
+function edBuildLayout(name) {
+  const pieces = edPieces(ED.path.slice(ED.startQ).concat(ED.path.slice(0, ED.startQ))), sp = edPos(ED.path[ED.startQ]);
+  return { key: 'u' + Date.now().toString(36), name: (name || 'My layout').slice(0, 24), drawn: true, sig: edSig(), pieces, startW: [+sp[0].toFixed(2), +sp[1].toFixed(2)], len: Math.round(ED.len), cross: ED.cross.length > 0 };
+}
+function drawnBlurb(d) { return 'Your drawn layout, ' + (d.len / 1000).toFixed(2) + ' km.' + (d.cross ? ' It crosses itself: CPU traffic collides at the crossing.' : ''); }
+function registerDrawn(d) {
+  const L = { key: d.key, name: d.name, blurb: drawnBlurb(d), drawn: true, sig: d.sig, pieces: d.pieces, startW: d.startW, start: null };
+  const Ls = RACE_LAYOUTS.roval, i = Ls.findIndex(l => l.key === d.key);
+  if (i >= 0) Ls[i] = L; else Ls.push(L);
+  return L;
+}
+function edSave(name) {
+  edCheck(); if (ED.err.length) return null;
+  const d = edBuildLayout(name); store.custom.push(d); registerDrawn(d);
+  store.race.layout = d.key; writeStore(); return d.key;
+}
+function edRename(key, name) { const d = store.custom.find(c => c.key === key); if (!d) return; d.name = (name || d.name).slice(0, 24); registerDrawn(d); writeStore(); }
+// Deleting a layout also drops everything saved against it: lines, bests, sectors, Alien laps, recordings.
+function edDelete(key) {
+  store.custom = store.custom.filter(c => c.key !== key);
+  const i = RACE_LAYOUTS.roval.findIndex(l => l.key === key); if (i >= 0) RACE_LAYOUTS.roval.splice(i, 1);
+  const tok = '.' + key;
+  for (const o of [store.lines, store.rb, store.sb, store.alien]) for (const k of Object.keys(o)) if ((k + '.').includes(tok + '.')) delete o[k];
+  try { const r = JSON.parse(localStorage.getItem(REC_KEY)); if (r) { for (const g of Object.values(r)) if (g && typeof g === 'object') for (const k of Object.keys(g)) if ((k + '.').includes(tok + '.')) delete g[k]; localStorage.setItem(REC_KEY, JSON.stringify(r)); } } catch (e) {}
+  if (TRK.routes) delete TRK.routes[key];
+  if (store.race.layout === key) store.race.layout = 'roval';
+  writeStore();
+}
+// ---- editor screen ----
+function edOpen(key) {
+  leaveRun();
+  Object.assign(ED, { open: true, path: [], strokes: [], closed: false, startSet: false, dirFree: false, drag: null, edit: key || null, del: false, cross: [], err: [], warn: [] });
+  if (key) {
+    const L = RACE_LAYOUTS.roval.find(l => l.key === key), R = routeFor(L).R, N = edNet(), path = [];
+    for (let i = 0; i < R.N; i += 2) { const k = edNearest(R.X[i], R.Y[i], 3, -1); if (k >= 0 && (!path.length || path[path.length - 1] !== k * 2)) path.push(k * 2); }
+    ED.path = path; ED.closed = true; ED.startQ = 0; ED.len = edLen(path, true); ED.cross = [];
+  }
+  edCheck();
+  const d = key && store.custom.find(c => c.key === key);
+  ov.classList.add('hidden');
+  edEl.innerHTML = '<div id="edbar"><b>' + (key ? 'Your layout' : 'Draw a Roval layout') + '</b>' +
+    '<input id="edName" maxlength="24" placeholder="Name" value="' + (d ? d.name.replace(/"/g, '&quot;') : 'My layout ' + (store.custom.length + 1)) + '">' +
+    (key ? '<button id="edRen">Rename</button><button class="alt" id="edDel">Delete</button>'
+      : '<button class="alt" id="edUndo">Undo</button><button class="alt" id="edClr">Clear</button><button class="alt" id="edClose">Close loop</button><button id="edSave">Save</button>') +
+    '<button class="alt" id="edCancel">' + (key ? 'Back' : 'Cancel') + '</button><div id="edMsg"></div></div><canvas id="edc"></canvas>';
+  edEl.classList.remove('hidden');
+  const cv = document.getElementById('edc'), nm = document.getElementById('edName');
+  const w2 = e => { const r = cv.getBoundingClientRect(), v = ED.view; return [(e.clientX - r.left - v.ox) / v.s, (e.clientY - r.top - v.oy) / v.s]; };
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); edPointer(...w2(e), 'down'); edDraw(); });
+  cv.addEventListener('pointermove', e => { if (ED.drag) { edPointer(...w2(e), 'move'); edDraw(); } });
+  cv.addEventListener('pointerup', e => { edPointer(...w2(e), 'up'); edDraw(); });
+  nm.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Enter') { (document.getElementById('edSave') || document.getElementById('edRen')).click(); } });
+  const b = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', () => { fn(); edDraw(); }); };
+  b('edUndo', edUndo); b('edClr', edClear); b('edClose', edCloseLoop);
+  b('edSave', () => { if (!ED.closed) edCloseLoop(); if (ED.closed && edSave(nm.value)) edExit(); });
+  b('edRen', () => { edRename(key, nm.value); edExit(); });
+  b('edDel', () => { if (!ED.del) { ED.del = true; document.getElementById('edDel').textContent = 'Really delete? Your lines and bests here go too'; return; } edDelete(key); edExit(); });
+  b('edCancel', edExit);
+  edDraw();
+}
+function edExit() { ED.open = false; edEl.classList.add('hidden'); edEl.innerHTML = ''; showTitle(); }
+function edKey(e) {
+  if (e.code === 'Escape') { e.preventDefault(); edExit(); }
+  else if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); edUndo(); edDraw(); }
+}
+function edDraw() {
+  const cv = document.getElementById('edc'); if (!cv) return;
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const C = TRK, s = Math.min((W - 40) / C.W, (H - 40) / C.H), v = ED.view = { s, ox: (W - C.W * s) / 2, oy: (H - C.H * s) / 2 };
+  g.fillStyle = '#16181c'; g.fillRect(0, 0, W, H);
+  g.save(); g.translate(v.ox, v.oy); g.scale(s, s); g.lineCap = 'round'; g.lineJoin = 'round';
+  const poly = (X, Y, n, closed) => { g.beginPath(); g.moveTo(X[0], Y[0]); for (let i = 1; i < n; i++) g.lineTo(X[i], Y[i]); if (closed) g.closePath(); g.stroke(); };
+  g.strokeStyle = '#3b3e46'; g.lineWidth = C.half * 2; C.roads.forEach(r => poly(r.X, r.Y, r.N, r.closed));
+  g.strokeStyle = '#5a5e68'; g.lineWidth = 1 / s; C.roads.forEach(r => poly(r.X, r.Y, r.N, r.closed));
+  const P0 = ED.path;
+  if (P0.length) {
+    const X = P0.map(q => edPos(q)[0]), Y = P0.map(q => edPos(q)[1]);
+    g.strokeStyle = ED.err.length && ED.closed ? '#e0603a' : '#ff7a1a'; g.lineWidth = 7; poly(X, Y, X.length, ED.closed);
+    // direction chevrons every 80 m
+    g.fillStyle = '#111'; let acc = 0;
+    for (let q = 1; q < X.length; q++) {
+      acc += Math.hypot(X[q] - X[q - 1], Y[q] - Y[q - 1]); if (acc < 80) continue; acc = 0;
+      const a = Math.atan2(Y[q] - Y[q - 1], X[q] - X[q - 1]); g.save(); g.translate(X[q], Y[q]); g.rotate(a);
+      g.beginPath(); g.moveTo(5, 0); g.lineTo(-3, -4); g.lineTo(-3, 4); g.closePath(); g.fill(); g.restore();
+    }
+    const e = edPos(P0[P0.length - 1]);
+    if (!ED.closed) { g.fillStyle = '#fff'; g.beginPath(); g.arc(e[0], e[1], 6, 0, 7); g.fill(); g.fillStyle = '#ff7a1a'; g.beginPath(); g.arc(X[0], Y[0], 5, 0, 7); g.fill(); }
+    else {
+      const q = ED.startQ, a = edPos(P0[(q - 3 + P0.length) % P0.length]), b = edPos(P0[(q + 3) % P0.length]), an = Math.atan2(b[1] - a[1], b[0] - a[0]), sp = edPos(P0[q]);
+      g.save(); g.translate(sp[0], sp[1]); g.rotate(an);
+      for (let k = -4; k < 4; k++) for (let m = 0; m < 2; m++) { g.fillStyle = (k + m) & 1 ? '#111' : '#fff'; g.fillRect(-3 + m * 3, k * 2.75, 3, 2.75); }
+      g.restore(); g.fillStyle = '#fff'; g.font = 'bold ' + (12 / s) + 'px system-ui'; g.fillText('START', sp[0] + 14, sp[1] - 10);
+    }
+    g.strokeStyle = '#ff3b3b'; g.lineWidth = 2.5; for (const c of ED.cross) { g.beginPath(); g.arc(c[0], c[1], 14, 0, 7); g.stroke(); }
+  }
+  g.restore();
+  const m = document.getElementById('edMsg');
+  if (m) m.innerHTML = (ED.edit ? (RACE_LAYOUTS.roval.find(l => l.key === ED.edit) || {}).blurb + ' The route is fixed once saved (your lines and bests depend on it); you can rename or delete it. ' : (ED.msg || '')) +
+    ED.err.filter(x => x !== 'open').map(x => ' <span class="bad">' + x + '</span>').join('') + ED.warn.map(x => ' <span class="warn">' + x + '</span>').join('');
 }
 // Racing line: lateral offsets from the route centerline. Auto relaxes each point toward the midpoint of its
 // neighbours (minimum curvature), coarse to fine, inside the road less a margin. init = offsets from a driven lap.
@@ -1096,7 +1387,7 @@ function objTarget(o) {
 const SAVE_KEY = 'driftGymkhana.v1';
 const store = { rumble: true, model: 'momentum', map: 'gym', mode: 'laps', car: 'fd', units: 'mph', b: {},
   race: { layout: 'roval', opp: 5, diff: 'med', laps: 5, qual: true, line: 'auto', start: 'standing', pen: 'time', forgive: 'back', you: 'both', secPop: false, secTab: true, secMap: true }, lines: {},
-  rb: {}, sb: {}, alien: { v: 0 } };
+  rb: {}, sb: {}, alien: { v: 0 }, custom: [] };
 function loadStore() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -1106,9 +1397,10 @@ function loadStore() {
       else if (s.bestTime != null || s.bestScore) store.b['gym.tire'] = store.b['gym.tire'] || { time: s.bestTime, score: s.bestScore || 0 };
       if (['gym', 'track', 'roval', 'rx'].includes(s.map)) store.map = s.map;
       if (s.mode === 'laps' || s.mode === 'free' || s.mode === 'race') store.mode = s.mode;
+      if (Array.isArray(s.custom)) for (const c of s.custom) if (c && typeof c.key === 'string' && Array.isArray(c.pieces) && Array.isArray(c.startW)) { store.custom.push(c); registerDrawn(c); }
       if (s.race && typeof s.race === 'object') {
         const r = s.race, d = store.race;
-        if (['roval', 'oval', 'fig8', 'short', 'infield'].includes(r.layout)) d.layout = r.layout;
+        if (['roval', 'oval', 'fig8', 'short', 'infield'].includes(r.layout) || store.custom.some(c => c.key === r.layout)) d.layout = r.layout;
         if ([3, 5, 7, 15, 39].includes(r.opp)) d.opp = r.opp;
         if (['off', 'lap', 'race', 'both'].includes(r.you)) d.you = r.you;
         if (['easy', 'med', 'hard', 'alien'].includes(r.diff)) d.diff = r.diff;
@@ -1193,6 +1485,7 @@ const kda = { on: false };
 const KEY_BASE = 0.5;          // arrow-key steering as a share of full lock
 const BLOCK = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 addEventListener('keydown', e => {
+  if (ED.open) { edKey(e); return; }
   if (BLOCK.includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if (e.repeat) return;
@@ -1534,7 +1827,7 @@ function finishRun() {
 // engine power, so it is mostly slower in corners but top speed drops a little too (flat-out layouts need that);
 // s is found by simulating flying laps (skillFor).
 const CPU_VER = 14;
-const BUILD = 'v1.13.2';   // title-screen version label (update with every build)
+const BUILD = 'v1.14';   // title-screen version label (update with every build)
 const DIFF_LEVELS = [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard'], ['alien', 'Alien']];
 const DIFF_NAME = Object.fromEntries(DIFF_LEVELS);
 const DIFF_REL = { easy: 1.05, med: 1.015, hard: 0.995 };
@@ -1580,7 +1873,7 @@ let RACE = null;
 const cpus = [];
 const raceMap = m => m === 'roval' || m === 'track';
 const isRace = () => MODE === 'race' && raceMap(MAP);
-function raceLayout() { const Ls = RACE_LAYOUTS[MAP]; return (MAP === 'roval' && Ls.find(l => l.key === store.race.layout)) || Ls[0]; }
+function raceLayout() { const Ls = RACE_LAYOUTS[MAP], L = MAP === 'roval' && Ls.find(l => l.key === store.race.layout); return (L && (!L.drawn || L.sig === edSig()) && L) || Ls[0]; }
 function routeFor(L) { TRK.routes = TRK.routes || {}; return TRK.routes[L.key] || (TRK.routes[L.key] = { R: buildRoute(TRK, L), auto: null }); }
 const lineKey = L => MAP + '.' + L.key;
 function savedLine(L, N) { const m = store.lines[lineKey(L)]; return m && m.n === N && m.o && m.o.length === Math.ceil(N / 2) ? m : null; }
@@ -2425,7 +2718,11 @@ function secSummary() {
 function setRace(k, v) { if (store.race[k] === v) return; store.race[k] = v; writeStore(); leaveRun(); showTitle(); }
 function raceOptions() {
   const r = store.race, L = raceLayout(), ro = routeFor(L), saved = savedLine(L, ro.R.N);
-  return (MAP === 'roval' ? '<div class="opt"><b>Layout</b>' + seg('lay', RACE_LAYOUTS.roval.map(l => [l.key, l.name]), L.key) + '</div>' : '') +
+  const drawn = RACE_LAYOUTS.roval.filter(l => l.drawn && l.sig === edSig());
+  return (MAP === 'roval' ? '<div class="opt"><b>Layout</b>' + seg('lay', RACE_LAYOUTS.roval.filter(l => !l.drawn).map(l => [l.key, l.name]), L.key) + '</div>' +
+    '<div class="opt"><b>Drawn</b>' + (drawn.length ? seg('lay', drawn.map(l => [l.key, l.name]), L.key) : '') +
+    '<span class="seg"><button id="edNew">+ Draw</button>' + (L.drawn ? '<button id="edOpen">Rename / delete</button>' : '') + '</span>' +
+    (drawn.length ? '' : '<span>draw your own route over the Roval roads</span>') + '</div>' : '') +
     '<div class="opt"><b>Opponents</b>' + seg('opp', [['3', '3'], ['5', '5'], ['7', '7'], ['15', '15'], ['39', '39']], String(r.opp)) + '<span>' + (gridFits(r.opp + 1, ro) ? 'personalities: Charger, Defender, Steady, Drafter' : 'too many for a standing grid here: rolling start') + '</span></div>' +
     '<div class="opt"><b>Your drivers</b>' + seg('ryou', [['off', 'Off'], ['lap', 'Last lap'], ['race', 'Last race'], ['both', 'Both']], r.you) + '<span>' + yourDriversText(L, ro) + '</span></div>' +
     '<div class="opt"><b>Difficulty</b>' + seg('diff', DIFF_LEVELS, r.diff) + '<span>' + diffMenuText(L, ro) + '</span></div>' +
@@ -2448,6 +2745,7 @@ function diffMenuText(L, ro) {
 }
 function bindRaceOptions() {
   RACE_LAYOUTS.roval.forEach(l => bind('lay_' + l.key, () => setRace('layout', l.key)));
+  bind('edNew', () => edOpen(null)); bind('edOpen', () => edOpen(raceLayout().key));
   ['3', '5', '7', '15', '39'].forEach(v => bind('opp_' + v, () => setRace('opp', +v)));
   ['off', 'lap', 'race', 'both'].forEach(v => bind('ryou_' + v, () => setRace('you', v)));
   DIFF_LEVELS.forEach(([v]) => bind('diff_' + v, () => setRace('diff', v)));
@@ -2595,7 +2893,7 @@ function updatePopups(dt) {
 // ---------------------------------------------------------------- canvas setup
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
-const ov = document.getElementById('ov');
+const ov = document.getElementById('ov'), edEl = document.getElementById('ed');
 const menuBtn = document.getElementById('menuBtn');
 menuBtn.addEventListener('click', e => { e.stopPropagation(); if (state === 'run' && !paused) togglePause(); try { menuBtn.blur(); } catch (err) {} });
 let dpr = 1, vw = 800, vh = 600, hudS = 1;
@@ -3524,5 +3822,6 @@ requestAnimationFrame(t => { last = t; loop(t); });
   v1.13 (2026-12-03): Difficulty relative to your pace and re-evolved CPUs (PRD drift_gymkhana_cpu_update_prd_v1.0, part 2). Your best clean lap on each race layout and physics model is saved (qualifying and race laps; free and 3-lap laps on the Drift Track). With one, Easy, Medium and Hard aim the CPU pace at 105%, 101.5% and 99.5% of it, and a faster lap in qualifying re-targets the field before the race. New Alien level: the evolved CPUs flat out. Without a lap of yours the levels match v1.12. A CPU's skill scales its corner speeds and, more gently (skill^1.5), its engine power; the skill for a target is found by simulating flying laps (within about 0.1%) and the Alien lap is cached. The menu shows each level's target and the grid screen shows the target and your best. CPU drivers re-evolved with a rebuilt headless tuner (harness/ga): stage 1 on clean laps over all six layouts plus 8-car races with a contact cost, stage 2 on racecraft only, in 8-car races of identical drivers. Alien laps against v1.12 Hard: Momentum 4 to 11% faster (Oval is flat out and unchanged), Rally 0.3 to 3.5%, Tire 0.2 to 1.4%, Hybrid 0.1 to 0.7% (Hybrid, Tire and Rally drive close to their grip limit). Hits in 8-car races of identical CPUs (3 layouts, 3 laps): Hybrid 240 to 102, Rally 212 to 112, Tire 14 to 0, Momentum 4 to 0. 40-car races on all six layouts and four models finish with no stuck cars; respawns 25 to 11. The title screen shows the right version again.
   v1.13.1 (2026-12-03): Momentum CPUs re-evolved with the corner-speed limit lifted (the v1.13 tuner had capped it, and the driver sat on the cap) and a new off-track cost, so the speed comes from the track: 0 m off per flying lap on every layout. Alien laps: Roval 45.2 to 40.5 s, Infield 16.9 to 14.6, Drift Track 35.3 to 29.6, Short Oval 13.5 to 13.0, Figure-8 39.8 to 38.4; the Oval is flat out and unchanged. Sector timing on every race layout: three sectors of equal length. The race panel (top left) shows this lap's splits against your best sectors (purple: your best ever, green: faster than the fastest CPU split, yellow: slower, with the delta to your best) and the fastest CPU split of the session, in qualifying and the race. Your best sectors are saved per layout and physics model; a sector with a cut, too much time off track or a respawn doesn't count. Race menu Sectors toggles: split popups (off by default), sector columns in the results table with your best possible lap and your all-time best sectors (on), sector marks on the minimap (on). The Alien lap cache resets for the new drivers.
   v1.13.2 (2026-12-03): The title screen version label is a constant in the build (the artifact viewer can change the page title, so reading it showed a stale version).
+  v1.14 (2026-12-03): Draw your own Roval layout (PRD drift_gymkhana_cpu_update_prd_v1.0, part 3). Race menu, Drawn row, + Draw: press on a road and drag along it; the line snaps to the roads and switches roads only where they meet (the Y's, the X, the figure-8 ends, the chicane, the small-oval touch points). Drag back along it to erase, Undo removes the last stroke, and the loop closes when you drag back to the start or press Close loop. Checks: at least 600 m, no stretch of road used twice; crossing itself is allowed with a warning (red rings). The start line goes on the longest straight, up to 100 m before its end, and you can drag it. Name it and save: it joins the Drawn row, keeps its own lines, bests, sectors and recordings, and can be renamed or deleted (deleting drops those too). Everything route-based works on a drawn layout: cones on unused roads, Auto and Mine lines, cut pricing, the small-oval detour, your drivers, sectors, difficulty, and the automatic rolling start when the grid doesn't fit the straight.
 -->
 </html>
