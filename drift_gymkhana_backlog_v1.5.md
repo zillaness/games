@@ -15,7 +15,7 @@ Current build: v1.12 (repo, gh-pages and artifact all on v1.12). Maps: Gymkhana,
 ## Where builds live
 - Every build is committed to `zillaness/games`, branch `claude/drift-gymkhana`, as `drift_gymkhana_vX.Y.html`, side by side (Sam, 2026-12-03). The artifact always shows the latest; the repo keeps the history. No file backups in chat.
 - GitHub Pages (Sam, 2026-12-03): the repo is public and the `gh-pages` branch is only for the site: `index.html` is the games menu and `drift-gymkhana/index.html` is the latest build. Every new build is also copied there. Site: https://zillaness.github.io/games/ once Pages is set to deploy from gh-pages, root.
-- Test harness (headless Playwright, drives the real build): `/home/claude/harness` in the build workspace, rebuilt in the v1.11 session (ev.py runs a script in the page, lib.js has race setup and a path-following autopilot for scripted cuts, ui.py is the menu and HUD smoke test). Chromium is at /opt/pw-browsers. Not in the repo yet, and the workspace is not permanent. The harness is now in the repo under `harness/` (ev.py, lib.js, ui.py, README).
+- Test harness (headless Playwright, drives the real build): in the repo under `harness/` (ev.py runs a script in the page, lib.js has race setup and a path-following autopilot, ui.py is the menu and HUD smoke test, README). Chromium is at /opt/pw-browsers in the cloud workspace.
 
 ## Standing decisions
 - Units default mph (setting U).
