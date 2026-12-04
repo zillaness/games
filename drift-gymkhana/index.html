@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.14.6.html
-  version: 1.14.6
+  file: drift_gymkhana_v1.14.7.html
+  version: 1.14.7
   author: Sam Cao
   created: 2026-12-01
   last_updated: 2026-12-03
@@ -12,7 +12,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drift Gymkhana v1.14.6</title>
+<title>Drift Gymkhana v1.14.7</title>
 <style>
 html,body{margin:0;height:100%;background:#121316;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eee}
 canvas{display:block;width:100vw;height:100vh;outline:none}
@@ -1207,6 +1207,7 @@ const CPU_TUNE = {
   tire: { aLat: 10.98, aBrake: 7.122, vLook0: 3, vLookK: 0.285, look0: 11.88, lookK: 0.501, kw: 2.986, thrMin: 0.136, thrLock: 1.832, slideLift: 0.141, cs: 2.01, passLook: 12.04, corridor: 3.454, passDelta: 3.96, passGap: 6.018, followGap: 2.93, closeK: 1.07, sideRate: 1, sideGap: 3.456, latTau: 0.96, squeeze: 0.017, ovFwd: 6.837, ovBack: 6.427, vTop: 80 },
   rally: { aLat: 9.125, aBrake: 14.91, vLook0: 3, vLookK: 0.012, look0: 11.8, lookK: 0.323, kw: 0.452, thrMin: 0.081, thrLock: 2.027, slideLift: 0.103, passLook: 21.89, corridor: 3.091, passDelta: 0.3, passGap: 3.509, followGap: 4.334, closeK: 0.668, sideRate: 2.882, sideGap: 3.34, squeeze: 0.018, ovFwd: 5.657, vTop: 80 }
 };
+Object.assign(CPU_TUNE.hybrid, {"passLook": 12, "corridor": 4.0249, "passDelta": 1.8053, "passGap": 5.6016, "followGap": 8, "closeK": 1.3557, "sideRate": 2.9003, "sideGap": 3.0738, "latTau": 1.0507, "squeeze": 0.0291, "ovFwd": 5.0621, "ovBack": 5.5929});   // v1.14.7: stage-3 racecraft (mixed-personality sprints, Turn 1 contact x4)
 // One CPU decision: steer toward a point ahead on the racing line (shifted sideways to pass traffic),
 // throttle and brake toward the planned speed. others = every car on track with .rt.
 function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
@@ -1921,7 +1922,7 @@ function finishRun() {
 // engine power, so it is mostly slower in corners but top speed drops a little too (flat-out layouts need that);
 // s is found by simulating flying laps (skillFor).
 const CPU_VER = 14;
-const BUILD = 'v1.14.6';   // title-screen version label (update with every build)
+const BUILD = 'v1.14.7';   // title-screen version label (update with every build)
 const DIFF_LEVELS = [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard'], ['alien', 'Alien']];
 const DIFF_NAME = Object.fromEntries(DIFF_LEVELS);
 const DIFF_REL = { easy: 1.05, med: 1.015, hard: 0.995 };
@@ -3951,5 +3952,6 @@ requestAnimationFrame(t => { last = t; loop(t); });
   v1.14.4 (2026-12-03): Reverse layouts. The editor has a Start from list (any built-in or drawn layout, loaded as an editable line) and a Reverse button that flips the line you're drawing, open or closed (the start line moves to the default spot for the new direction). A saved layout's screen adds Copy and Reverse copy. Drawing a loop the other way round by hand already worked.
   v1.14.5 (2026-12-04): Tiled ground layer. The ground (asphalt, paint, skid marks) is 512 px tiles: a skid mark draws only into the tiles it touches, and only the tiles in view are drawn, so a frame that lays rubber no longer re-uploads the whole map (about 4000 x 3600 px on the Roval).
   v1.14.6 (2026-12-04): Hairpins on drawn layouts (Sam: merged asphalt is fair). Where a drawn route turns back more than 100 deg and its two legs run within 30 m of each other (their asphalt joins, or only a verge up to about 8 m separates it), the race route turns where the legs first come together, with a U-turn from leg to leg. Crossing there is the line, not a cut; CPUs turn there too; the cut-off tip is run-off with no cones, and running into it is free.
+  v1.14.7 (2026-12-04): Hybrid CPU racecraft re-tuned in mixed-personality fields with Turn 1 contact weighted four times (harness/ga/ga3). Turn 1 test, 40 standing starts, you last of 8 on the Roval: starts where a CPU hits you 18 to 14, CPU-to-CPU hits in the first 15 s 205 to 150, no respawns. Rally was tried too and left unchanged (fewer CPU-to-CPU hits but more hits on you).
 -->
 </html>
