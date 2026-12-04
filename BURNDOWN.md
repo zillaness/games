@@ -18,7 +18,9 @@ Queue (Sam: "do all of it"): 1 v1.14 drawn Roval layouts; 2 Rally your-lap Figur
 - 00:02 ✅ v1.14 pushed, gh-pages, artifact published
 - 00:20 ✅ item 2: Rally Figure-8 your-lap already within 0.5% (v1.13 fixed it); v1.14.1 caps replay speeds by the follower line's speed plan (Hybrid Short 21.5% to 1.6-2.9%, Rally Infield 10.4% to 2-3%); Momentum Short still erratic (2.5 to 13%)
 - 00:20 ✅ PRD draft: Rallycross race
-- 00:20 ▶ NEXT: item 3 Drafter personality; then PRDs track editor, flags+pit lanes, derby+slot cars
+- 00:05 ✅ item 3: v1.14.2 Drafter tucks into wakes on straights, slingshot pull-out at the straight's end; 16-car Roval/Oval x Momentum/Hybrid: slipstream share 31.5% to 41.6%, within 0.5 s 42.7% to 53.2% (highest of the four), 0 respawns
+- 00:05 ✅ PRD drafts: track editor, flags + penalty pit lane, derby + slot car (spacebar)
+- 00:05 ▶ NEXT: Sam's editor feedback: allow extreme hairpins, self-crossings and looping sections with warnings (v1.14.3); then item 4 Turn 1, item 5 tiled ground
 
 ## Handoff
 (filled at soft-stop or limit)
