@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.16.html
-  version: 1.16
+  file: drift_gymkhana_v1.16.1.html
+  version: 1.16.1
   author: Sam Cao
   created: 2026-12-01
-  last_updated: 2026-12-04
+  last_updated: 2026-12-05
   description: Top-down arcade drift gymkhana with a timed cone course, circuits, CPU races (Roval, Drift Track, Rallycross, RX Crossover), drift-chain scoring, keyboard and gamepad input with rumble.
   ai_update: Update last_updated and version. Rename file to match. Append changelog comment at bottom.
 -->
@@ -1569,8 +1569,10 @@ let trk = null;
 function resetTrackState(ri, i0) {
   trk = { road: ri, ti: i0, d: 0, off: false, offT: 0, lap: 0, lapT: 0, lapScore: 0, sec: [false, false, false], laps: [], bestLapT: null, lastLap: null, dist: 0, offDist: 0, jokerDone: false, jokers: 0 };
 }
+// v1.16.1 (Sam): clipping zones are off in race sessions (qualifying and race) unless the Race menu turns them on
+const clipShown = () => !(RACE && !store.race.clip);
 function inClip() {
-  if (!trk || trk.road < 0 || !TRK.zoneMask[trk.road][trk.ti]) return false;
+  if (!clipShown() || !trk || trk.road < 0 || !TRK.zoneMask[trk.road][trk.ti]) return false;
   const o = trk.d * TRK.zoneOuter[trk.road][trk.ti];
   return o > TRK.half - 6 && o < TRK.half + 2;
 }
@@ -1670,7 +1672,7 @@ function objTarget(o) {
 // ---------------------------------------------------------------- storage
 const SAVE_KEY = 'driftGymkhana.v1';
 const store = { rumble: true, model: 'momentum', map: 'gym', mode: 'laps', car: 'fd', units: 'mph', b: {},
-  race: { layout: 'roval', opp: 5, diff: 'med', laps: 5, qual: true, line: 'auto', start: 'standing', pen: 'time', forgive: 'back', you: 'both', secPop: false, secTab: true, secMap: true }, lines: {},
+  race: { layout: 'roval', opp: 5, diff: 'med', laps: 5, qual: true, clip: false, line: 'auto', start: 'standing', pen: 'time', forgive: 'back', you: 'both', secPop: false, secTab: true, secMap: true }, lines: {},
   rb: {}, sb: {}, alien: { v: 0 }, custom: [] };
 function loadStore() {
   try {
@@ -2112,7 +2114,7 @@ function finishRun() {
 // engine power, so it is mostly slower in corners but top speed drops a little too (flat-out layouts need that);
 // s is found by simulating flying laps (skillFor).
 const CPU_VER = 14;
-const BUILD = 'v1.16';   // title-screen version label (update with every build)
+const BUILD = 'v1.16.1';   // title-screen version label (update with every build)
 const DIFF_LEVELS = [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard'], ['alien', 'Alien']];
 const DIFF_NAME = Object.fromEntries(DIFF_LEVELS);
 const DIFF_REL = { easy: 1.05, med: 1.015, hard: 0.995 };
@@ -2186,7 +2188,8 @@ function cpuPreset() { return skillPreset(RACE.diff.power); }
 const bestKey = (L, m) => lineKey(L) + '.' + m;
 // Your best clean lap on a race layout and physics model: race and qualifying laps, and Drift Track free or 3-lap laps.
 function yourBest(L, m) {
-  const a = store.rb[bestKey(L, m)], b = MAP === 'track' && store.b['track.' + m] ? store.b['track.' + m].lap : null;
+  const bk = (MAP === 'track' || MAP === 'rx' || MAP === 'rxc') ? mapKey() + '.' + m : null;     // v1.16.1: rally timed-mode bests count too
+  const a = store.rb[bestKey(L, m)], b = bk && store.b[bk] ? store.b[bk].lap : null;
   return a != null && b != null ? Math.min(a, b) : a != null ? a : b;
 }
 // ---- sector timing (v1.13.1): three sectors of equal route length per race layout. Your best sectors are saved per
@@ -2340,7 +2343,8 @@ function beginRaceSession() {
     RACE.drivers.push({ name: CPU_NAMES[(k - yr.length) % CPU_NAMES.length], def: Object.assign({}, base, { color: lk[1], dark: lk[2], stripe: lk[3] }), pace: RACE.diff.pace * (1 - 0.035 * k / Math.max(1, n - 1)) * (0.995 + 0.01 * Math.random()), qt: null, pers: pk[k], num: nums[k] });
   }
   cutTables();
-  if (store.race.qual) startQualifying();
+  if (store.race.qual === 'best') qualifyFromBest();
+  else if (store.race.qual) startQualifying();
   else {
     const g = RACE.drivers.map(d => ({ d, name: d.name, t: null })).sort(() => Math.random() - 0.5);
     g.push({ player: true, name: 'You', t: null });
@@ -2354,11 +2358,23 @@ function startQualifying() {
   placeOnRoute(car, i0, 0); car.def = CAR; car.P = P; car.rt = makeRouteState(i0, 0); car.maxLap = 0;
   cones = raceCones();
   cam.x = car.x; cam.y = car.y;
-  RACE.phase = 'qual'; RACE.pLaps = []; RACE.bestQ = null; RACE.cutLap = false; RACE.rec.fill(NaN); RACE.recV.fill(NaN);
+  RACE.phase = 'qual'; RACE.pLaps = []; RACE.bestQ = null; RACE.fromBest = false; RACE.cutLap = false; RACE.rec.fill(NaN); RACE.recV.fill(NaN);
   car.sx = null; car.bestSec = null; car.cutN = 0;
   RACE.qsims = qualSimDrivers().map(newQualSim);
   state = 'run'; paused = false; runStartAt = performance.now(); hideOverlay();
   popup('QUALIFYING', '#ffd166', true);
+}
+// Qualifying "Best lap" (v1.16.1, Sam): your saved best lap for this layout and physics model is your qualifying time;
+// the CPUs' come from the usual simulated laps, run now. No saved lap: the back of the grid.
+function qualifyFromBest() {
+  resetRun();
+  const R = RACE.R, i0 = R.idx(R.N - 70);
+  placeOnRoute(car, i0, 0); car.def = CAR; car.P = P; car.rt = makeRouteState(i0, 0); car.maxLap = 0;
+  cam.x = car.x; cam.y = car.y;
+  RACE.phase = 'qual'; RACE.pLaps = []; RACE.cutLap = false;
+  RACE.bestQ = yourBest(RACE.L, RACE.phys.key); RACE.fromBest = true;
+  RACE.qsims = qualSimDrivers().map(newQualSim);
+  finishQual();
 }
 function newQualSim(d) {
   const R = RACE.R, i0 = R.idx(R.N - 150), c = makeCar(0, 0, 0);
@@ -2477,7 +2493,8 @@ function startRace() {
   RACE.phase = RACE.rolling ? 'formation' : 'count'; RACE.cd = 0; RACE.goAt = 3.3 + Math.random() * 0.7; RACE.lights = 0; RACE.t = 0;
   if (RACE.rolling) popup('ROLLING START', '#ffd166', true);
   RACE.altLap = false;
-  RACE.finishOrder = []; RACE.order = [car].concat(cpus); RACE.cutLap = false; RACE.rec.fill(NaN); RACE.recV.fill(NaN); RACE.raceLaps = []; RACE.wrongT = 0;
+  // order by grid slot until the green (it had listed you first, so the HUD read P1 from the back of the grid)
+  RACE.finishOrder = []; RACE.order = [car].concat(cpus).sort((p, q) => q.rt.prog - p.rt.prog); RACE.cutLap = false; RACE.rec.fill(NaN); RACE.recV.fill(NaN); RACE.raceLaps = []; RACE.wrongT = 0;
   state = 'run'; paused = false; runStartAt = performance.now(); hideOverlay();
 }
 function surfStep(c, h, px, py) {
@@ -3135,8 +3152,8 @@ function showGrid() {
     '<table><tr><th>Grid</th><th>Driver</th><th>Best lap</th></tr>' +
     RACE.grid.map((g, k) => '<tr' + (g.player ? ' style="background:#2a2418"' : '') + '><td>P' + (k + 1) + '</td><td>' + (g.player ? '<b>You</b>' : driverLabel(g.d)) + '</td><td>' + fmt(g.t) + '</td></tr>').join('') + '</table>' +
     (!gridFits(RACE.grid.length) && store.race.start !== 'rolling' ? '<p class="muted">The grid is too long for a standing start here, so this is a rolling start.</p>' : '') +
-    (RACE.bestQ == null ? '<p class="muted">No clean lap from you, so you start at the back.</p>' : '') +
-    '<div class="row"><button id="bRace">Start race</button><button class="alt" id="bReQ">Qualify again</button><button class="alt" id="bMenu">Menu</button><span class="muted"><kbd>Enter</kbd> / A start · <kbd>Esc</kbd> / B menu</span></div></div>');
+    (RACE.bestQ == null ? '<p class="muted">' + (RACE.fromBest ? 'No saved lap for this layout and model yet' : 'No clean lap from you') + ', so you start at the back.</p>' : RACE.fromBest ? '<p class="muted">Your time is your saved best lap.</p>' : '') +
+    '<div class="row"><button id="bRace">Start race</button><button class="alt" id="bReQ">' + (RACE.fromBest ? 'Drive qualifying' : 'Qualify again') + '</button><button class="alt" id="bMenu">Menu</button><span class="muted"><kbd>Enter</kbd> / A start · <kbd>Esc</kbd> / B menu</span></div></div>');
   bind('bRace', startRace); bind('bReQ', startQualifying); bind('bMenu', toMenu);
 }
 function showRaceResults() {
@@ -3148,7 +3165,7 @@ function showRaceResults() {
     (store.race.secTab ? secSummary() : '') +
     (cutSummary(car) ? '<p class="muted">' + cutSummary(car) + '</p>' : '') +
     '<div class="res"><div>Drift score</div><div class="v" style="color:#ffb347">' + fmtInt(score) + '</div></div>' +
-    '<div class="row"><button id="bAgain">Race again</button>' + (store.race.qual ? '<button class="alt" id="bReQ">Qualify again</button>' : '') + '<button class="alt" id="bMenu">Menu</button><span class="muted"><kbd>Enter</kbd> / A race again · <kbd>Esc</kbd> / B menu</span></div></div>');
+    '<div class="row"><button id="bAgain">Race again</button>' + (store.race.qual === true ? '<button class="alt" id="bReQ">Qualify again</button>' : '') + '<button class="alt" id="bMenu">Menu</button><span class="muted"><kbd>Enter</kbd> / A race again · <kbd>Esc</kbd> / B menu</span></div></div>');
   bind('bAgain', startRace); bind('bReQ', startGame); bind('bMenu', toMenu);
 }
 const secHead = () => [1, 2, 3].map(k => '<th>S' + k + '</th>').join('');
@@ -3175,7 +3192,8 @@ function raceOptions() {
     '<div class="opt"><b>Sectors</b><span class="seg">' + [['secPop', 'Split popups'], ['secTab', 'Results table'], ['secMap', 'Minimap marks']].map(([q, l]) => '<button id="sec_' + q + '" class="' + (r[q] ? 'on' : '') + '">' + l + '</button>').join('') + '</span><span>splits always show top left; these are extras (click to toggle)</span></div>' +
     '<div class="opt"><b>Laps</b>' + seg('rlaps', [['3', '3'], ['5', '5'], ['10', '10']], String(r.laps)) + '</div>' +
     '<div class="opt"><b>Start</b>' + seg('rstart', [['standing', 'Standing'], ['rolling', 'Rolling']], r.start) + '<span>' + (r.start === 'rolling' ? 'two by two at pace speed; green flag before the line' : 'five red lights from the grid') + '</span></div>' +
-    '<div class="opt"><b>Qualifying</b>' + seg('qual', [['on', 'On'], ['off', 'Off']], r.qual ? 'on' : 'off') + '<span>' + (r.qual ? QUAL_LAPS + ' laps alone; your best lap sets your grid slot' : 'you start at the back') + '</span></div>' +
+    '<div class="opt"><b>Qualifying</b>' + seg('qual', [['on', 'On'], ['best', 'Best lap'], ['off', 'Off']], r.qual === 'best' ? 'best' : r.qual ? 'on' : 'off') + '<span>' + (r.qual === 'best' ? (yourBest(L, P.key) != null ? 'no driving: your best, ' + fmtTime(yourBest(L, P.key)) + ' (' + P.name + '), sets your grid slot' : 'no saved lap for this layout and model yet: you start at the back') : r.qual ? QUAL_LAPS + ' laps alone; your best lap sets your grid slot' : 'you start at the back') + '</span></div>' +
+    '<div class="opt"><b>Clipping zones</b>' + seg('rclip', [['off', 'Off'], ['on', 'On']], r.clip ? 'on' : 'off') + '<span>' + (r.clip ? 'shown in races; drifting through one doubles your points' : 'hidden in races (always on in 3 laps and Free laps)') + '</span></div>' +
     '<div class="opt"><b>Cut penalty</b>' + seg('rpen', [['time', 'Time'], ['detour', 'Detour']], r.pen) + '<span>' + (r.pen === 'time' ? '3 s plus the time you gained' : detourInfo(L, ro) ? 'big cuts send you round the small oval (2 passes to take it); small ones are time' : 'no small-oval detour on this layout: time instead') + '</span></div>' +
     '<div class="opt"><b>Forgiven cuts</b>' + seg('rfor', [['back', 'Give back gain'], ['free', 'Free']], r.forgive) + '<span>bumped off, or dodging a stopped or spinning car' + (r.forgive === 'back' ? ': you pay back only what you gained' : ': no penalty') + '</span></div>' +
     '<div class="opt"><b>CPU line</b>' + seg('rline', [['auto', 'Auto'], ['mine', 'Mine']], r.line) + '<span>' + (saved ? 'yours: ' + fmtTime(saved.t) + ' (' + (PRESETS[saved.phys] || P).name + ')' : 'no clean lap saved yet; Mine uses Auto until you set one') + '</span></div>';
@@ -3198,7 +3216,8 @@ function bindRaceOptions() {
   ['3', '5', '10'].forEach(v => bind('rlaps_' + v, () => setRace('laps', +v)));
   ['secPop', 'secTab', 'secMap'].forEach(q => bind('sec_' + q, () => setRace(q, !store.race[q])));
   ['standing', 'rolling'].forEach(v => bind('rstart_' + v, () => setRace('start', v)));
-  bind('qual_on', () => setRace('qual', true)); bind('qual_off', () => setRace('qual', false));
+  bind('qual_on', () => setRace('qual', true)); bind('qual_off', () => setRace('qual', false)); bind('qual_best', () => setRace('qual', 'best'));
+  bind('rclip_off', () => setRace('clip', false)); bind('rclip_on', () => setRace('clip', true));
   bind('rline_auto', () => setRace('line', 'auto')); bind('rline_mine', () => setRace('line', 'mine'));
   bind('rpen_time', () => setRace('pen', 'time')); bind('rpen_detour', () => setRace('pen', 'detour'));
   bind('rfor_back', () => setRace('forgive', 'back')); bind('rfor_free', () => setRace('forgive', 'free'));
@@ -3538,8 +3557,9 @@ function makeTrackGround() {
     x.font = 'italic 900 4px ' + SANS; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(255,230,120,0.75)'; x.fillText('JOKER', 0, 0);
     x.restore();
   }
-  // clipping zones on the outside of corners
-  TRK.roads.forEach((r, ri) => {
+  // clipping zones on the outside of corners (not painted in race sessions with zones off)
+  cv.clip = clipShown();
+  if (cv.clip) TRK.roads.forEach((r, ri) => {
     const m = TRK.zoneMask[ri], zo = TRK.zoneOuter[ri];
     let runStart = -1;
     for (let k = 0; k <= r.N; k++) {
@@ -3590,6 +3610,7 @@ function makeTrackGround() {
   groundBase = cv;
 }
 function resetGround() {
+  if (groundBase && groundBase.clip != null && groundBase.clip !== clipShown()) groundBase = null;    // into or out of a race: repaint
   if (!groundBase) makeGroundBase();
   groundTiles();
   for (const t of GT.tiles) { t.g.setTransform(1, 0, 0, 1, 0, 0); t.g.clearRect(0, 0, t.c.width, t.c.height); t.g.drawImage(groundBase, -t.ox, -t.oy); t.g.setTransform(1, 0, 0, 1, -t.ox, -t.oy); }
@@ -3980,7 +4001,7 @@ function drawTrackMini(mx, my, k, S) {
     ctx.stroke();
   }
   ctx.fillStyle = 'rgba(255,150,40,0.9)';
-  TRK.roads.forEach((r, ri) => { for (let i = 0; i < r.N; i += 6) if (TRK.zoneMask[ri][i]) { const o = TRK.zoneOuter[ri][i] * (TRK.half - 1); ctx.fillRect(mx + (r.X[i] + r.NX[i] * o) * k - 1, my + (r.Y[i] + r.NY[i] * o) * k - 1, 2, 2); } });
+  if (clipShown()) TRK.roads.forEach((r, ri) => { for (let i = 0; i < r.N; i += 6) if (TRK.zoneMask[ri][i]) { const o = TRK.zoneOuter[ri][i] * (TRK.half - 1); ctx.fillRect(mx + (r.X[i] + r.NX[i] * o) * k - 1, my + (r.Y[i] + r.NY[i] * o) * k - 1, 2, 2); } });
   const g = TRK.gates[0]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(mx + g.x1 * k, my + g.y1 * k); ctx.lineTo(mx + g.x2 * k, my + g.y2 * k); ctx.stroke();
 }
@@ -4123,7 +4144,7 @@ function seg(id, opts, cur) {
 function showTitle() {
   const modeTxt = MODE === 'laps' ? '3-lap run with a results screen.' : 'Free laps: drive as long as you like, best lap time and score are saved.';
   const raceTxt = isRace() ? '<p class="muted"><b>Race: ' + raceLayout().name + '.</b> ' + raceLayout().blurb + ' ' + store.race.opp + ' CPU drivers on your physics model. ' +
-    (store.race.qual ? 'First a ' + QUAL_LAPS + '-lap qualifier alone, then the grid. ' : '') + 'Standing start: go when the five red lights go out. ' + (TRK && TRK.rally ? 'The joker' + (MAP === 'rxc' ? ' and the shortcut gap jump are legal routes' : ' is a legal route') + ' (the standings show who has taken the joker); any other shortcut is a cut. ' : 'Progress only counts along the layout, so shortcuts gain nothing. ') + 'Contact is on, damage is off.</p>' : '';
+    (store.race.qual === 'best' ? 'Your saved best lap is your qualifying time. ' : store.race.qual ? 'First a ' + QUAL_LAPS + '-lap qualifier alone, then the grid. ' : '') + 'Standing start: go when the five red lights go out. ' + (TRK && TRK.rally ? 'The joker' + (MAP === 'rxc' ? ' and the shortcut gap jump are legal routes' : ' is a legal route') + ' (the standings show who has taken the joker); any other shortcut is a cut. ' : 'Progress only counts along the layout, so shortcuts gain nothing. ') + 'Contact is on, damage is off.</p>' : '';
   const mapTxt = MAP === 'track'
     ? '<p class="muted"><b>Drift Track:</b> a 1.8 km circuit, 22 m wide. The orange clipping zones on the outside of four corners double your points while you\'re sideways in them. Grass only slows you a little, but more than half a second off the track breaks the chain. A lap only counts if you pass every sector. ' + modeTxt + '</p>'
     : MAP === 'rx'
@@ -4330,6 +4351,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
   v1.14.5 (2026-12-04): Tiled ground layer. The ground (asphalt, paint, skid marks) is 512 px tiles: a skid mark draws only into the tiles it touches, and only the tiles in view are drawn, so a frame that lays rubber no longer re-uploads the whole map (about 4000 x 3600 px on the Roval).
   v1.14.6 (2026-12-04): Hairpins on drawn layouts (Sam: merged asphalt is fair). Where a drawn route turns back more than 100 deg and its two legs run within 30 m of each other (their asphalt joins, or only a verge up to about 8 m separates it), the race route turns where the legs first come together, with a U-turn from leg to leg. Crossing there is the line, not a cut; CPUs turn there too; the cut-off tip is run-off with no cones, and running into it is free.
   v1.14.7 (2026-12-04): Hybrid CPU racecraft re-tuned in mixed-personality fields with Turn 1 contact weighted four times (harness/ga/ga3). Turn 1 test, 40 standing starts, you last of 8 on the Roval: starts where a CPU hits you 18 to 14, CPU-to-CPU hits in the first 15 s 205 to 150, no respawns. Rally was tried too and left unchanged (fewer CPU-to-CPU hits but more hits on you).
+  v1.16.1 (2026-12-05): Sam's race options. Clipping zones: a Race menu toggle, Off by default; off, race sessions (qualifying and the race) don't paint the zones, the minimap doesn't mark them and they don't double drift points (3 laps and Free laps unchanged). Qualifying: On / Best lap / Off; Best lap uses your saved best lap for the layout and physics model as your qualifying time (the CPUs' come from the usual simulated laps), with no saved lap you start at the back, and the grid screen offers Drive qualifying. Your 3-lap and Free-lap bests on Rallycross and RX Crossover now count as your best lap (as on the Drift Track), for Best lap and for difficulty.
   v1.16 (2026-12-04): Race mode on Rallycross and RX Crossover (PRD drift_gymkhana_rallycross_race_prd_v1.1, signed off by Sam). Both rally maps now vary in width (16 to 28 m, was a flat 18 m): wide start straight and first sweeper, tight dirt S-bends and small loop, 16 m joker and shortcut; records start fresh (old times kept under the old keys). The joker is a legal alternative route: never a cut, +10 s at the flag without it; the RX Crossover shortcut gap jump is legal too. CPUs: jumps with air time (no control in the air), a straight line through every lip and a lip speed whose flight lands on the road (in the air nothing slows the car, so the lip is no faster than the landing allows), squaring up the last 25 m before a lip, crossover ramp faces, dirt corner and braking limits per model (kDirt: Momentum 0.6, Hybrid 0.6, Tire 0.8, Rally 0.8). Joker lap by personality (Charger early, Steady mid, Defender late, Drafter mid and following the car ahead in), earlier when stuck behind a slower car, always on the last lap; the shortcut by personality and level (Easy: Chargers; Medium: plus Drafters; Hard: plus Defenders; Alien: everyone), only with the speed to clear the gap (about 66 mph). Race HUD on rally maps: a standings tower with a joker mark per car (check when done, arrow when heading in), "J" on each CPU's label once done, joker status in the panel, "no joker" in the results. Standing grids fit the gently curving rally straights. Your drivers are off on rally maps (recordings don't include the joker). Difficulty calibration steps down when the lap-time fit misses (lap time isn't always monotonic near full pace on dirt).
   v1.15 (2026-12-04): New map RX Crossover (1.8 km): after the first sweeper the road cuts west across the infield and the southbound straight later jumps over it; the takeoff and landing ramps wall off the crossing (on the ground the landing ramp is reachable only from the jump approach). A shortcut spur jumps a 30 m gap over the small loop (about 11 s a lap for the autopilot; land short and you are in the grass). All three jumps sit where a straight 25-50 m flight lands on the road. Rallycross jumps moved from 820/1120 to 815/1210: the 1120 jump sat mid S-bend and a straight flight landed 24 m off the road, now 2.4 m. Rally CPU racecraft re-tuned with a scripted player starting last (harness/ga/ga3p): Turn 1 test, 400 starts, starts where a CPU hits you 203 to 148, hits on you 540 to 400, CPU-to-CPU hits in the first 15 s 3774 to 4427 (up); 2-lap sprints 2% faster, whole-race CPU contact down 18%, respawns 4 to 2.
 -->
