@@ -1,8 +1,8 @@
 // file: race_options.js
-// version: 1.1
+// version: 1.2
 // author: Sam Cao
 // created: 2026-12-05
-// last_updated: 2026-12-06
+// last_updated: 2026-12-07
 // description: v1.16.1 race options: clipping zones off/on in race sessions (paint, minimap, x2) vs timed modes, and
 //   qualifying from your saved best lap (grid slot by time, back of the grid without one, rally timed bests count).
 // ai_update: Update last_updated and version. Append changelog at bottom.
@@ -11,7 +11,7 @@ const go = (mp, m) => { paused = true; if (MAP !== mp) setMap(mp); if (P.key !==
 // --- clipping zones on the Drift Track
 go('track', 'hybrid');
 const zoneAt = () => { const r = TRK.roads[0]; for (let i = 0; i < r.N; i++) if (TRK.zoneMask[0][i]) { const o = TRK.zoneOuter[0][i] * (TRK.half - 3); return [r.X[i] + r.NX[i] * o, r.Y[i] + r.NY[i] * o, i]; } };
-const probe = () => { const [x, y, i] = zoneAt(); car.x = x; car.y = y; trackStep && 0; const nr = circuitNearest(TRK, x, y); trk.road = nr.road; trk.ti = nr.i; trk.d = (x - TRK.roads[0].X[nr.i]) * TRK.roads[0].NX[nr.i] + (y - TRK.roads[0].Y[nr.i]) * TRK.roads[0].NY[nr.i]; return { inClip: inClip(), groundClip: typeof groundBase !== 'undefined' ? groundBase && groundBase.clip : groundPainter().clip };   // v1.19: the ground is painted on demand };
+const probe = () => { const [x, y, i] = zoneAt(); car.x = x; car.y = y; trackStep && 0; const nr = circuitNearest(TRK, x, y); trk.road = nr.road; trk.ti = nr.i; trk.d = (x - TRK.roads[0].X[nr.i]) * TRK.roads[0].NX[nr.i] + (y - TRK.roads[0].Y[nr.i]) * TRK.roads[0].NY[nr.i]; return { inClip: inClip(), groundClip: typeof groundBase !== 'undefined' ? groundBase && groundBase.clip : groundPainter().clip }; };   // v1.19: the ground is painted on demand
 const run = (mode, clip) => { if (MODE !== mode) setMode(mode); Object.assign(store.race, { qual: false, opp: 3, diff: 'med', laps: 3, you: 'off', clip }); leaveRun(); if (mode === 'race') beginRaceSession(); else startGame(); paused = true; resetGround(); return probe(); };
 out.clip = { raceOff: run('race', false), raceOn: run('race', true), laps: run('laps', false) };
 leaveRun(); RACE = null;
@@ -34,3 +34,4 @@ return JSON.stringify(out, null, 1);
 // CHANGELOG
 // v1.0 (2026-12-05): Initial release (v1.16.1).
 // v1.1 (2026-12-06): Reads the ground painter's clip flag (v1.19 paints the ground on demand; v1.18 and earlier still work).
+// v1.2 (2026-12-07): Fixed the v1.1 edit, which left probe's closing brace inside a comment (the file didn't parse).
