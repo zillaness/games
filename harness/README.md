@@ -1,6 +1,6 @@
 ---
 file: README.md
-version: 1.5
+version: 1.6
 author: Sam Cao
 created: 2026-12-03
 last_updated: 2026-12-06
@@ -21,6 +21,8 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - `tests/rx_race.js` (v1.16): full races on Rallycross and RX Crossover per physics model (window.RRARGS: maps, models, opp, laps, diff, detail): CPUs without exactly one joker, respawns, cuts, worst landing, shortcut uses. `tests/rx_laps.js`: solo CPU laps on each route and alt variant (window.RLARGS, T overrides such as kDirt). `tests/ui_rx.py build.html prefix [rx|rxc]`: menu, race HUD screenshots and a joker lap by you. `tests/medium_check.js` takes `map` (rally maps: the scripted player jokers mid-race).
 - `ga/screen.py build.html model state.json n [ranks|all] [out.json]` (v1.16): screens ga3p candidates (the union of each generation's top 3, best fit first) with tests/turn1.js.
 - `tests/rxf8.js` (v1.18, standalone; window.F8ARGS parts/laps/model): RX Figure-8 autopilot laps per surface and jump setting, the joker's cost (a flying lap on the joker variant against the main lap), a car parked under the flight path while you lap at race pace and slowly, a lip-speed sweep (clearance over the road below, deck rides, drops), and turning onto the jump leg from the under leg (must be blocked). `tests/rx_race.js` v1.1 takes `f8: { surf, jump }` and reports contacts at the X between a car on each leg, and drops.
+- `tests/hwy_traffic.js` (v1.19, standalone; window.HTARGS secs/sets/rush): Highway traffic alone for N seconds per density and lane-change setting: overlapping cars (separating-axis check 4 times a second), the longest any car sat under 1 m/s and where, the Danger Zone queue, lane changes by kind (left, right, must, keep right), short blinkers, unsignalled changes, exits, on-ramp spawns. `tests/hwy_pass.js` (window.HPARGS models/secs/dens/lc/rush/ram): a scripted weaver in Passing; the score must equal the sum of each car's pass stack minus hits. `tests/ui_hwy.py build.html prefix`: menu clicks, Passing and Cruise with screenshots. `tests/perf_hwy.py build.html [dens]`: render and simulation time per frame in the real loop with the weaver driving.
+- `tests/race_options.js` v1.1 reads the ground painter's clip flag (v1.19 paints the ground on demand).
 - Chromium: set `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers` in the cloud workspace (ev.py does this).
 
 ## CHANGELOG
@@ -30,3 +32,4 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - v1.3 (2026-12-04): ga3p tuner and the RX Crossover test.
 - v1.4 (2026-12-04): rally race tests (rx_race, rx_laps, ui_rx), medium_check map option, ga/screen.py.
 - v1.5 (2026-12-06): rxf8.js and rx_race v1.1 (RX Figure-8).
+- v1.6 (2026-12-06): Highway tests (hwy_traffic, hwy_pass, ui_hwy, perf_hwy); race_options v1.1.
