@@ -1,9 +1,9 @@
 ---
 file: README.md
-version: 1.4
+version: 1.5
 author: Sam Cao
 created: 2026-12-03
-last_updated: 2026-12-04
+last_updated: 2026-12-06
 description: Headless Playwright test harness for Drift Gymkhana builds.
 ai_update: Update last_updated and version. Append changelog at bottom.
 ---
@@ -20,6 +20,7 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - `tests/rx_crossover.js` (v1.15, standalone): RX Crossover laps on the main route and via the shortcut gap jump, turning at the crossing (must be blocked), a slow crossover, and Rallycross laps with the moved jumps.
 - `tests/rx_race.js` (v1.16): full races on Rallycross and RX Crossover per physics model (window.RRARGS: maps, models, opp, laps, diff, detail): CPUs without exactly one joker, respawns, cuts, worst landing, shortcut uses. `tests/rx_laps.js`: solo CPU laps on each route and alt variant (window.RLARGS, T overrides such as kDirt). `tests/ui_rx.py build.html prefix [rx|rxc]`: menu, race HUD screenshots and a joker lap by you. `tests/medium_check.js` takes `map` (rally maps: the scripted player jokers mid-race).
 - `ga/screen.py build.html model state.json n [ranks|all] [out.json]` (v1.16): screens ga3p candidates (the union of each generation's top 3, best fit first) with tests/turn1.js.
+- `tests/rxf8.js` (v1.18, standalone; window.F8ARGS parts/laps/model): RX Figure-8 autopilot laps per surface and jump setting, the joker's cost (a flying lap on the joker variant against the main lap), a car parked under the flight path while you lap at race pace and slowly, a lip-speed sweep (clearance over the road below, deck rides, drops), and turning onto the jump leg from the under leg (must be blocked). `tests/rx_race.js` v1.1 takes `f8: { surf, jump }` and reports contacts at the X between a car on each leg, and drops.
 - Chromium: set `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers` in the cloud workspace (ev.py does this).
 
 ## CHANGELOG
@@ -28,3 +29,4 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - v1.2 (2026-12-03): v1.14 editor tests.
 - v1.3 (2026-12-04): ga3p tuner and the RX Crossover test.
 - v1.4 (2026-12-04): rally race tests (rx_race, rx_laps, ui_rx), medium_check map option, ga/screen.py.
+- v1.5 (2026-12-06): rxf8.js and rx_race v1.1 (RX Figure-8).
