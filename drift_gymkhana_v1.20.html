@@ -108,7 +108,22 @@ const PRESETS = {
     muGrip: 1.0, muSlide: 0.85, muHB: 0.3, hbTurnG: 1.6, hbScrub: 0.7, hbBeta: 1.2, hbBetaK: 5, slipOn: 2.0, slipOff: 0.9, dirtBonus: 1.25,
     yawResp: 7, yawMaxLow: 3.6, yawMaxHigh: 1.7, yawMaxFade: 5, hbYawMax: 2.2, yawFullSpeed: 4,
     overdrive: 1.9, slideYaw: 1.25, betaMax: 1.2, betaSoft: 0.85, alignW: 2.5, awdAlign: 1.2,
-    wheelVis: 0.75, wheelRate: 7
+    wheelVis: 0.75, wheelRate: 7,
+    grassDrag: 0.12, grassGrip: 0.72          // v1.20: AWD keeps more grip and speed off the road (others: 0.25, 0.6)
+  },
+  // Truck (v1.20, stadium trucks): Hybrid underneath. Heavy, rear-drive, about 600 hp and about 135 mph; loose on
+  // asphalt (lower grip, slides early on power), a smaller dirt bonus than Rally AWD. Long-travel suspension soaks up landings
+  // (soak: a crooked landing costs half what it costs a car) and the nose can be flown in the air (airCtl).
+  truck: {
+    name: 'Truck', key: 'truck', model: 'hybrid',
+    mass: 1800, inertia: 2600, a: 1.6, b: 1.55,
+    thrustMax: 11.5, powerW: 560, thrustTau: 0.3, revThrust: 7, revMax: 8, brakeDecel: 12,
+    dragLong: 0.12, dragQuad: 0.0005, hbDrag: 0.8, powerslide: 0.6, slideKeep: 0.65,
+    muGrip: 0.95, muSlide: 0.78, muHB: 0.3, hbTurnG: 1.5, hbScrub: 0.65, hbBeta: 1.25, hbBetaK: 5, slipOn: 1.6, slipOff: 0.8, dirtBonus: 1.15,
+    yawResp: 5.5, yawMaxLow: 3.2, yawMaxHigh: 1.5, yawMaxFade: 5, hbYawMax: 2.2, yawFullSpeed: 4,
+    overdrive: 2.0, slideYaw: 1.3, betaMax: 1.25, betaSoft: 0.9, alignW: 2.0,
+    wheelVis: 0.7, wheelRate: 6,
+    soak: 0.5, airCtl: true
   }
 };
 
@@ -440,10 +455,12 @@ const CARS = {
   hatch: { id: 'hatch', name: 'Hatch', hl: 2.2, hw: 0.95, wheelY: 0.82, color: '#e8412c', dark: '#a82a1a', stripe: '#f2f2f2' },
   // rally cars (generic liveries, no real logos); they always use Rally AWD physics
   rsedan: { id: 'rsedan', name: 'Rally Sedan', rally: true, hl: 2.25, hw: 0.9, wheelY: 0.8, color: '#1d4fb8', dark: '#143a8a', stripe: '#f3c623' },
-  rhatch: { id: 'rhatch', name: 'Rally Hatch', rally: true, hl: 2.15, hw: 0.9, wheelY: 0.8, color: '#f1f2f4', dark: '#c9ccd2', stripe: '#1f6fd6' }
+  rhatch: { id: 'rhatch', name: 'Rally Hatch', rally: true, hl: 2.15, hw: 0.9, wheelY: 0.8, color: '#f1f2f4', dark: '#c9ccd2', stripe: '#1f6fd6' },
+  // v1.20: a short-wheelbase stadium truck, about 5 m by 2.2 m over the tyres; starts on Truck physics
+  truck: { id: 'truck', name: 'Stadium Truck', truck: true, hl: 2.5, hw: 1.1, wheelY: 1.05, color: '#2f9e44', dark: '#1f6e2f', stripe: '#f2f2f2' }
 };
 // Each car remembers its own physics; rally cars start on Rally AWD, drift cars on the last drift physics used
-function effectivePreset() { const k = store.carModel && store.carModel[CAR.id]; return PRESETS[k] || (CAR.rally ? PRESETS.rally : (PRESETS[store.model] || PRESETS.momentum)); }
+function effectivePreset() { const k = store.carModel && store.carModel[CAR.id]; return PRESETS[k] || (CAR.rally ? PRESETS.rally : CAR.truck ? PRESETS.truck : (PRESETS[store.model] || PRESETS.momentum)); }
 let CAR = CARS.fd;
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -1625,6 +1642,8 @@ const CPU_TUNE = {
 };
 // v1.16: corner and braking grip on dirt as a share of asphalt's, per model (swept on solo laps over both rally maps)
 Object.assign(CPU_TUNE.momentum, { kDirt: 0.6 }); Object.assign(CPU_TUNE.hybrid, { kDirt: 0.6 }); Object.assign(CPU_TUNE.tire, { kDirt: 0.8 }); Object.assign(CPU_TUNE.rally, { kDirt: 0.8 });
+// v1.20: CPU trucks start from the Rally AWD driver (both are Hybrid underneath), lower grip; tuned in the v1.20 truck GA run
+CPU_TUNE.truck = Object.assign({}, CPU_TUNE.rally, { aLat: 8.7, aBrake: 13.5, kDirt: 0.73 });
 Object.assign(CPU_TUNE.hybrid, {"passLook": 12, "corridor": 4.0249, "passDelta": 1.8053, "passGap": 5.6016, "followGap": 8, "closeK": 1.3557, "sideRate": 2.9003, "sideGap": 3.0738, "latTau": 1.0507, "squeeze": 0.0291, "ovFwd": 5.0621, "ovBack": 5.5929});   // v1.14.7: stage-3 racecraft (mixed-personality sprints, Turn 1 contact x4)
 Object.assign(CPU_TUNE.rally, {"passLook": 19.0735, "corridor": 2.8484, "passDelta": 0.3, "passGap": 3.4709, "followGap": 4.8942, "closeK": 0.5113, "sideRate": 3.5982, "sideGap": 3.0923, "latTau": 0.9064, "squeeze": 0.031, "ovFwd": 6.1908, "ovBack": 6.1671});   // v1.15: stage-3P racecraft (stage 3 plus a scripted player starting last)
 // One CPU decision: steer toward a point ahead on the racing line (shifted sideways to pass traffic),
@@ -1788,14 +1807,28 @@ const SURF_GRIP = { dirt: 0.68, grass: 0.6 };
 // ---- air time: ramps launch the car; in the air there is no grip and no steering
 const JUMP = { slope: 0.28, maxVz: 13, g: 14 };   // v1.20: the kick keeps growing with lip speed up to 13 m/s (was 8.5)
 // v1.16: any car (CPUs jump too); the camera, rumble and dust are yours only
+// v1.20 air control (Truck physics). The truck leaves the lip nose-up by half the ramp angle and keeps rotating: nose
+// up if you're on the throttle at the lip, nose down if you lifted. Manual: throttle in the air pitches the nose up,
+// brake pitches it down. Easy (and every CPU): the truck levels itself. Land level and you keep your speed; nose high
+// or nose down costs up to 42% and bounces you.
+const AIRC = { up0: 0.1, down0: -0.2, acc: 0.9, damp: 0.5, easy: 4.5, ok: 0.06, bad: 0.42, loss: 0.42 };
+const airPreset = c => c === car ? P : (c.P || P);
+const airManual = c => c === car && store.airCtl !== 'easy' && !c.autoAir;
 function launch(along, c, j) {
   c = c || car;
   c.air = true; c.z = (j && j.h0) || 0.05; c.vz = Math.min(JUMP.maxVz, along * ((j && j.kick) || JUMP.slope)); c.xj = !!(j && j.cross);
+  if (airPreset(c).airCtl) { const thr = c === car ? (input.throttle || 0) : 1; c.pitch = 0.5 * Math.atan2(c.vz, Math.max(along, 1)); c.pq = thr > 0.5 ? AIRC.up0 : AIRC.down0; }
+  else c.pitch = null;
   if (c === car) Rumble.pulse(0.2, 0.3, 80);
 }
 function airStep(h, c) {
   c = c || car;
   c.vz -= JUMP.g * h; c.z += c.vz * h;
+  if (c.pitch != null) {
+    if (airManual(c)) { c.pq += (AIRC.acc * ((input.throttle || 0) - (input.brake || 0)) - AIRC.damp * c.pq) * h; c.pitch += c.pq * h; }
+    else { c.pitch += AIRC.easy * (0 - c.pitch) * h; c.pq = 0; }
+    c.pitch = Math.max(-1.2, Math.min(1.2, c.pitch));
+  }
   const k = Math.exp(-0.05 * h); c.vx *= k; c.vy *= k;
   c.w *= Math.exp(-0.6 * h); c.th += c.w * h;
   c.x += c.vx * h; c.y += c.vy * h;
@@ -1808,15 +1841,22 @@ function airStep(h, c) {
     const fx = Math.cos(c.th), fy = Math.sin(c.th);
     const u = c.vx * fx + c.vy * fy, v = -c.vx * fy + c.vy * fx;
     const mis = c.speed > 1 ? Math.abs(Math.atan2(v, Math.abs(u))) : 0;      // 0 = landed straight
-    const keep = 1 - 0.6 * Math.min(1, Math.pow(mis / 1.2, 1.5));
-    c.vx *= keep; c.vy *= keep;
-    if (c !== car) { c.u = c.vx * fx + c.vy * fy; c.vz = 0; (c.landMis || (c.landMis = [])).push(mis); return; }
+    const ap = airPreset(c), vzHit = Math.abs(c.vz);
+    let keep = 1 - (ap.soak ? 0.6 * ap.soak : 0.6) * Math.min(1, Math.pow(mis / 1.2, 1.5));
+    // v1.20 air control: how far off level the truck lands
+    const pit = c.pitch != null ? c.pitch : 0, dp = Math.abs(pit), fp = c.pitch != null ? smooth01((dp - AIRC.ok) / (AIRC.bad - AIRC.ok)) : 0;
+    keep *= 1 - AIRC.loss * fp;
+    c.vx *= keep; c.vy *= keep; c.landPitch = c.pitch; c.pitch = null;
+    if (fp > 0.25 && fl === 0 && !inX) { c.air = true; c.z = 0.02; c.vz = Math.min(4.5, 0.4 * vzHit * fp); c.pitch = -0.3 * pit; c.pq = 0; }   // the bounce
+    if (c !== car) { c.u = c.vx * fx + c.vy * fy; if (!c.air) c.vz = 0; (c.landMis || (c.landMis = [])).push(mis); (c.landPit || (c.landPit = [])).push(dp); return; }
     const hit = Math.abs(car.vz);
     cam.shake = Math.min(1.4, cam.shake + hit / 10);
     Rumble.pulse(Math.min(1, 0.3 + hit / 10), Math.min(1, 0.4 + hit / 10), 180 + hit * 20);
     for (let i = 0; i < 14; i++) smoke.push({ x: car.x + (Math.random() - 0.5) * 3, y: car.y + (Math.random() - 0.5) * 3, vx: (Math.random() - 0.5) * 4, vy: (Math.random() - 0.5) * 4, r: 0.6, gr: 2.2, t: 0, life: 1.2, a: 0.35, dust: true });
     if (mis > 0.6) { popup('ROUGH LANDING', '#ff9f43'); if (chain && mis > 0.9) bustChain(); }
-    car.vz = 0;
+    else if (fp > 0.25) popup(pit > 0 ? 'NOSE HIGH' : 'NOSE DOWN', '#ff9f43');
+    else if (car.landPitch != null && airManual(car) && vzHit > 6) popup('CLEAN LANDING', '#5ef08a');
+    if (!car.air) car.vz = 0;
   }
 }
 // ---- RX Figure-8 crossing (v1.18). The deck is the jump leg between the two ramp faces. Safe and Bridge: a car on it
@@ -1887,10 +1927,10 @@ function trackStep(px, py, h) {
   const off = !onRoads(TRK, car.x, car.y, nr, 0.4) && !TRK.pads.some(P => inPoly(P, car.x, car.y));
   trk.off = off; car.offTrack = off;
   car.onDirt = !off && nr.road >= 0 && TRK.surface[nr.road][nr.i] === 1;
-  car.surf = off ? SURF_GRIP.grass : car.onDirt ? SURF_GRIP.dirt : 1;
+  car.surf = off ? (P.grassGrip || SURF_GRIP.grass) : car.onDirt ? SURF_GRIP.dirt : 1;
   if (started && !finished) { const ds = car.speed * h; trk.dist += ds; if (off) trk.offDist += ds; }
   if (off && !car.air) {
-    const k = Math.exp(-GRASS_DRAG * h); car.vx *= k; car.vy *= k;
+    const k = Math.exp(-(P.grassDrag || GRASS_DRAG) * h); car.vx *= k; car.vy *= k;
     trk.offT += h;
     if (trk.offT > OFF_GRACE && chain) { if (chain.pts > 5) popup('OFF TRACK', '#ff5b5b'); chain = null; }
   } else trk.offT = 0;
@@ -1978,7 +2018,7 @@ function objTarget(o) {
 
 // ---------------------------------------------------------------- storage
 const SAVE_KEY = 'driftGymkhana.v1';
-const store = { rumble: true, model: 'momentum', map: 'gym', mode: 'laps', car: 'fd', units: 'mph', b: {},
+const store = { rumble: true, model: 'momentum', map: 'gym', mode: 'laps', car: 'fd', units: 'mph', b: {}, airCtl: 'manual',
   race: { layout: 'roval', opp: 5, diff: 'med', laps: 5, qual: true, clip: false, line: 'auto', start: 'standing', pen: 'time', forgive: 'back', you: 'both', secPop: false, secTab: true, secMap: true }, lines: {},
   // v1.17 Passing mode settings and best scores (pb, keyed by map, layout, model and every rule)
   pass: { limit: 'time', time: 180, laps: 5, n: 79, pace: 'mixed', fixed: 'med', def: 'some', contact: 'hits', drift: false, joker: false, close: false }, pb: {},
@@ -2035,13 +2075,15 @@ function loadStore() {
       if (s.rumble === false) store.rumble = false;
       if (s.units === 'mph' || s.units === 'kmh') store.units = s.units;
       if (s.kda === false) store.kda = false;
+      if (s.airCtl === 'easy' || s.airCtl === 'manual') store.airCtl = s.airCtl;
       if (s.carModel && typeof s.carModel === 'object') store.carModel = s.carModel;
       if (s.model === 'tire' || s.model === 'momentum' || s.model === 'hybrid') store.model = s.model;
     }
   } catch (e) {}
 }
-const mapKey = () => MAP === 'rxf8' ? 'rxf8~' + store.f8.surf + (store.f8.jump === 'bridge' ? '~br' : '~j20')   // v1.18: records per surface; Safe and Drop share; v1.20: jump records fresh
-  : MAP + (CIRCUIT_DEFS[MAP] && CIRCUIT_DEFS[MAP].rev ? '~' + CIRCUIT_DEFS[MAP].rev : '');   // v1.16: Rallycross and RX Crossover widened, records fresh; v1.20 (rev 3): new jumps, fresh again
+const mapKey = () => (MAP === 'rxf8' ? 'rxf8~' + store.f8.surf + (store.f8.jump === 'bridge' ? '~br' : '~j20')   // v1.18: records per surface; Safe and Drop share; v1.20: jump records fresh
+  : MAP + (CIRCUIT_DEFS[MAP] && CIRCUIT_DEFS[MAP].rev ? '~' + CIRCUIT_DEFS[MAP].rev : ''))   // v1.16: Rallycross and RX Crossover widened, records fresh; v1.20 (rev 3): new jumps, fresh again
+  + (P.airCtl && store.airCtl === 'easy' ? '~easy' : '');   // v1.20: Easy air control keeps its own records
 const best = () => { const k = mapKey() + '.' + P.key; return store.b[k] || (store.b[k] = MAP !== 'gym' ? { lap: null, lapScore: 0, run: 0, runTime: null } : { time: null, score: 0 }); };
 function writeStore() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(store)); } catch (e) {} }
 
@@ -2481,11 +2523,11 @@ const CPU_LOOKS = [
   ['rhatch', '#ff8a1a', '#c2620a', '#1a1a1a', 'orange'], ['fd', '#2b8fd6', '#1c62a0', '#f2f2f2', 'blue'], ['hatch', '#f2c318', '#c4960a', '#1a1a1a', 'yellow'],
   ['rsedan', '#d9dde3', '#a7adb6', '#e8412c', 'white'], ['fd', '#14b8a6', '#0e8577', '#1a1a1a', 'teal'], ['hatch', '#e64f9c', '#a8326d', '#f2f2f2', 'pink']
 ];
-const CAR_FAMILY = { fd: 'yellow', hatch: 'red', rsedan: 'blue', rhatch: 'white' };
+const CAR_FAMILY = { fd: 'yellow', hatch: 'red', rsedan: 'blue', rhatch: 'white', truck: 'green' };
 const QUAL_LAPS = 3;
 const REC_KEY = SAVE_KEY + '.rec';
 // per physics model, tuned headless on the Roval (follower lap within about 2.5% of the recorded lap)
-const REPLAY = { momentum: { lead: 12, k: 1.01 }, hybrid: { lead: 0, k: 1 }, tire: { lead: 30, k: 1 }, rally: { lead: 0, k: 1 } };
+const REPLAY = { momentum: { lead: 12, k: 1.01 }, hybrid: { lead: 0, k: 1 }, tire: { lead: 30, k: 1 }, rally: { lead: 0, k: 1 }, truck: { lead: 0, k: 1 } };
 let RACE = null;
 const cpus = [];
 const raceMap = m => m === 'roval' || m === 'track' || m === 'rx' || m === 'rxc' || m === 'rxf8' || m === 'hwy';
@@ -2674,7 +2716,7 @@ function beginRaceSession() {
   for (let k = 0; k < n; k++) {
     const yd = yr[k];
     if (yd) { RACE.drivers.push(Object.assign({ def: Object.assign({}, CAR, { color: yd.color, dark: yd.dark }), pace: 1, num: 1, qt: yd.t, pers: null }, yd)); continue; }
-    const lk = cpuLook(k - yr.length, looks), base = CARS[lk[0]];
+    const lk = cpuLook(k - yr.length, looks), base = CAR.truck ? CARS.truck : CARS[lk[0]];   // v1.20: in a truck you race trucks
     RACE.drivers.push({ name: CPU_NAMES[(k - yr.length) % CPU_NAMES.length], def: Object.assign({}, base, { color: lk[1], dark: lk[2], stripe: lk[3] }), pace: RACE.diff.pace * (1 - 0.035 * k / Math.max(1, n - 1)) * (0.995 + 0.01 * Math.random()), qt: null, pers: pk[k], num: nums[k] });
   }
   cutTables();
@@ -3459,8 +3501,9 @@ function surfStep(c, h, px, py) {
   const nr = circuitNearest(TRK, c.x, c.y);
   const off = !onRoads(TRK, c.x, c.y, nr, 0.4) && !TRK.pads.some(Q => inPoly(Q, c.x, c.y));
   c.offTrack = off; c.onDirt = !off && nr.road >= 0 && TRK.surface[nr.road][nr.i] === 1;
-  c.surf = off ? SURF_GRIP.grass : c.onDirt ? SURF_GRIP.dirt : 1;
-  if (off && !c.air) { const k = Math.exp(-GRASS_DRAG * h); c.vx *= k; c.vy *= k; }
+  const cp = c.P || P;
+  c.surf = off ? (cp.grassGrip || SURF_GRIP.grass) : c.onDirt ? SURF_GRIP.dirt : 1;
+  if (off && !c.air) { const k = Math.exp(-(cp.grassDrag || GRASS_DRAG) * h); c.vx *= k; c.vy *= k; }
   deckStep(c, h);
   if (px == null) return;
   // v1.16: jump lips, crossover ramp faces and the joker gate, as for you (trackStep)
@@ -5027,12 +5070,59 @@ function drawDeck() {
 function drawCar(c) {
   const z = c.z || 0;
   if (z > 0.02) {
+    // v1.20: a pitched truck casts a shorter shadow, and its raised end is drawn bigger (nose up: the front)
+    const pc = c.pitch || 0, cs = Math.cos(pc);
     ctx.fillStyle = 'rgba(0,0,0,' + Math.max(0.1, 0.35 - z * 0.04).toFixed(3) + ')';
-    ctx.beginPath(); ctx.ellipse(c.x + z * 0.35, c.y + z * 0.5, CAR.hl + z * 0.08, CAR.hw + z * 0.05, c.th, 0, TAU); ctx.fill();
-    ctx.save(); ctx.translate(c.x, c.y); const sc = 1 + z * 0.05; ctx.scale(sc, sc); ctx.translate(-c.x, -c.y);
+    ctx.beginPath(); ctx.ellipse(c.x + z * 0.35, c.y + z * 0.5, (CAR.hl + z * 0.08) * cs, CAR.hw + z * 0.05, c.th, 0, TAU); ctx.fill();
+    ctx.save(); ctx.translate(c.x, c.y); const sc = 1 + z * 0.05; ctx.scale(sc, sc);
+    if (pc) { const f = Math.sin(pc), ct = Math.cos(c.th), st = Math.sin(c.th); ctx.rotate(c.th); ctx.transform(cs, 0, 0, 1 + 0.08 * Math.abs(f), 0, 0); ctx.translate(0.5 * f, 0); ctx.rotate(-c.th); }
+    ctx.translate(-c.x, -c.y);
   }
-  if (CAR.id === 'fd') drawFD(c); else if (CAR.rally) drawRally(c); else drawHatch(c);
+  if (CAR.truck) drawTruck(c); else if (CAR.id === 'fd') drawFD(c); else if (CAR.rally) drawRally(c); else drawHatch(c);
   if (z > 0.02) ctx.restore();
+}
+// v1.20 stadium truck (original design, no branding): a short cab and an open tube-frame bed, four big tyres standing
+// out past the body, a front bumper tube, a deck wing on stands, a roof stripe and a number panel.
+function drawTruck(c) {
+  const col = CAR.color, dk = CAR.dark, st = CAR.stripe, hl = CAR.hl;
+  ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.th);
+  ctx.fillStyle = 'rgba(0,0,0,0.38)'; rr(ctx, -hl + 0.1, -1.0, hl * 2 + 0.1, 2.35, 0.5); ctx.fill();
+  const tyre = (x, y, a) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = '#121214'; rr(ctx, -0.48, -0.24, 0.96, 0.48, 0.14); ctx.fill();
+    ctx.strokeStyle = '#2c2d31'; ctx.lineWidth = 0.08; for (let q = -0.36; q <= 0.37; q += 0.18) { ctx.beginPath(); ctx.moveTo(q, -0.24); ctx.lineTo(q, 0.24); ctx.stroke(); } ctx.restore(); };
+  const ax = P.a || 1.6, bx = P.b || 1.55;
+  tyre(-bx, -0.98, 0); tyre(-bx, 0.98, 0); tyre(ax, -0.98, c.steer); tyre(ax, 0.98, c.steer);
+  // chassis rails and suspension arms
+  ctx.fillStyle = '#2a2b30'; ctx.fillRect(-hl + 0.3, -0.5, hl * 2 - 0.6, 0.14); ctx.fillRect(-hl + 0.3, 0.36, hl * 2 - 0.6, 0.14);
+  ctx.strokeStyle = '#55575e'; ctx.lineWidth = 0.1;
+  for (const [x, y] of [[ax, -1], [ax, 1], [-bx, -1], [-bx, 1]]) { ctx.beginPath(); ctx.moveTo(x - 0.35, y * 0.42); ctx.lineTo(x, y * 0.8); ctx.lineTo(x + 0.35, y * 0.42); ctx.stroke(); }
+  // front bumper tube
+  ctx.strokeStyle = '#1b1c20'; ctx.lineWidth = 0.13; ctx.beginPath(); ctx.moveTo(hl - 0.25, -0.72); ctx.quadraticCurveTo(hl + 0.1, 0, hl - 0.25, 0.72); ctx.stroke();
+  // body: nose and cab
+  ctx.fillStyle = col; rr(ctx, -0.35, -0.78, hl - 0.15, 1.56, 0.3); ctx.fill();
+  const g = ctx.createLinearGradient(0, -0.8, 0, 0.8);
+  g.addColorStop(0, 'rgba(0,0,0,0.22)'); g.addColorStop(0.5, 'rgba(255,255,255,0.14)'); g.addColorStop(1, 'rgba(0,0,0,0.22)');
+  ctx.fillStyle = g; rr(ctx, -0.35, -0.78, hl - 0.15, 1.56, 0.3); ctx.fill();
+  ctx.fillStyle = dk; ctx.fillRect(1.25, -0.7, 0.55, 0.12); ctx.fillRect(1.25, 0.58, 0.55, 0.12);              // hood vents
+  ctx.fillStyle = '#18202b';                                                                                     // windshield, roof
+  ctx.beginPath(); ctx.moveTo(0.95, -0.62); ctx.quadraticCurveTo(1.05, 0, 0.95, 0.62); ctx.lineTo(0.5, 0.66); ctx.lineTo(0.5, -0.66); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = col; rr(ctx, -0.3, -0.64, 0.85, 1.28, 0.16); ctx.fill();
+  ctx.fillStyle = st; ctx.fillRect(-0.3, -0.16, hl + 0.05, 0.32);                                               // stripe nose to roof
+  ctx.fillStyle = '#f4f4f4'; rr(ctx, -0.15, -0.36, 0.5, 0.72, 0.08); ctx.fill();                               // number panel
+  ctx.fillStyle = '#111'; ctx.font = '700 0.55px ' + SANS; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.save(); ctx.translate(0.1, 0); ctx.rotate(Math.PI / 2); ctx.fillText(String(c.num || (c === car ? 1 : '')), 0, 0.03); ctx.restore();
+  // open bed with a tube frame
+  ctx.fillStyle = dk; rr(ctx, -hl + 0.15, -0.74, hl - 0.45, 1.48, 0.12); ctx.fill();
+  ctx.fillStyle = '#1e1f23'; rr(ctx, -hl + 0.3, -0.58, hl - 0.75, 1.16, 0.08); ctx.fill();
+  ctx.strokeStyle = '#c9ccd2'; ctx.lineWidth = 0.09;
+  ctx.beginPath(); ctx.moveTo(-0.35, -0.62); ctx.lineTo(-1.6, -0.5); ctx.lineTo(-1.6, 0.5); ctx.lineTo(-0.35, 0.62); ctx.moveTo(-1.0, -0.56); ctx.lineTo(-1.0, 0.56); ctx.stroke();
+  // deck wing on stands
+  ctx.fillStyle = '#0f1013'; ctx.fillRect(-hl + 0.25, -0.42, 0.14, 0.08); ctx.fillRect(-hl + 0.25, 0.34, 0.14, 0.08);
+  ctx.fillStyle = st; rr(ctx, -hl - 0.12, -0.95, 0.4, 1.9, 0.06); ctx.fill();
+  ctx.fillStyle = '#0b0b0c'; ctx.fillRect(-hl - 0.15, -1.0, 0.46, 0.08); ctx.fillRect(-hl - 0.15, 0.92, 0.46, 0.08);
+  // lights
+  ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(hl - 0.42, -0.5, 0.1, 0, TAU); ctx.arc(hl - 0.42, 0.5, 0.1, 0, TAU); ctx.fill();
+  ctx.fillStyle = c.braking ? '#ff2a2a' : c.reversing ? '#ffffff' : '#8a1010'; ctx.fillRect(-hl + 0.12, -0.7, 0.08, 0.22); ctx.fillRect(-hl + 0.12, 0.48, 0.08, 0.22);
+  ctx.restore();
 }
 // Generic rally cars: sedan (3-box, tall rear wing) or hatch (short tail, roof spoiler);
 // hood scoop/vents, roof vent, light pod, mud flaps, livery stripes. No real logos or sponsors.
@@ -5351,6 +5441,17 @@ function drawHUD(now) {
   if (RACE && RACE.phase === 'count') drawLights(S);
   drawDraft(S);
 
+  // v1.20: in the air on Manual air control, the truck's nose against level (green: a clean landing)
+  if (car.air && car.pitch != null && airManual(car)) {
+    const px = vw - 132 * S, py = vh - 140 * S, pa = car.pitch, ad = Math.abs(pa), colr = ad < AIRC.ok ? '#5ef08a' : ad < 0.2 ? '#ffd36a' : '#ff5b5b';
+    panel(px - 66 * S, py - 40 * S, 132 * S, 70 * S, 8 * S);
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.5 * S; ctx.beginPath(); ctx.moveTo(px - 46 * S, py); ctx.lineTo(px + 46 * S, py); ctx.stroke();
+    ctx.save(); ctx.translate(px, py); ctx.rotate(-pa); ctx.fillStyle = colr;
+    ctx.fillRect(-26 * S, -6 * S, 52 * S, 10 * S); ctx.fillRect(4 * S, -13 * S, 16 * S, 8 * S);
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(-16 * S, 5 * S, 5 * S, 0, TAU); ctx.arc(16 * S, 5 * S, 5 * S, 0, TAU); ctx.fill(); ctx.restore();
+    ctx.font = '700 ' + (10 * S) + 'px ' + SANS; ctx.textAlign = 'center'; ctx.fillStyle = '#9aa0a8';
+    ctx.fillText(ad < AIRC.ok ? 'LEVEL' : pa > 0 ? 'NOSE UP: BRAKE' : 'NOSE DOWN: GAS', px, py + 24 * S);
+  }
   // speed + drift angle gauge
   const mph = store.units === 'mph', kmh = Math.round(car.speed * (mph ? 2.23694 : 3.6));
   panel(vw - 250 * S, vh - 96 * S, 236 * S, 82 * S, 10 * S);
@@ -5429,11 +5530,12 @@ function showTitle() {
     : MAP !== 'gym' ? '<div class="opt"><b>Mode</b>' + seg('mode', [['laps', '3 laps'], ['free', 'Free laps']].concat(raceMap(MAP) ? [['race', 'Race'], ['pass', 'Passing']] : []), MODE) + '<kbd>N</kbd></div>'
       : '<div class="opt"><b>Mode</b>' + seg('mode', [['laps', 'Timed course'], ['race', 'Race (Roval)']], 'laps') + '<span>Race CPUs on the Roval</span></div>') +
     (MAP === 'hwy' ? hwyOptions() : isRace() ? (MODE === 'pass' ? passOptions() : raceOptions()) : '') +
-    '<div class="opt"><b>Car</b>' + seg('car', [['fd', 'Rotary Coupe'], ['hatch', 'Hatch'], ['rsedan', 'Rally Sedan'], ['rhatch', 'Rally Hatch']], CAR.id) + '<kbd>C</kbd></div>' +
+    '<div class="opt"><b>Car</b>' + seg('car', [['fd', 'Rotary Coupe'], ['hatch', 'Hatch'], ['rsedan', 'Rally Sedan'], ['rhatch', 'Rally Hatch'], ['truck', 'Stadium Truck']], CAR.id) + '<kbd>C</kbd></div>' +
     '<div class="opt"><b>Units</b>' + seg('units', [['mph', 'mph'], ['kmh', 'km/h']], store.units) + '<kbd>U</kbd></div>' +
-    '<div class="opt"><b>Physics</b>' + seg('phys', [['momentum', 'Momentum'], ['hybrid', 'Hybrid'], ['tire', 'Tire'], ['rally', 'Rally AWD']], P.key) + '<kbd>T</kbd></div>' +
+    '<div class="opt"><b>Physics</b>' + seg('phys', [['momentum', 'Momentum'], ['hybrid', 'Hybrid'], ['tire', 'Tire'], ['rally', 'Rally AWD'], ['truck', 'Truck']], P.key) + '<kbd>T</kbd></div>' +
+    (P.airCtl ? '<div class="opt"><b>Air control</b>' + seg('airc', [['manual', 'Manual'], ['easy', 'Easy']], store.airCtl === 'easy' ? 'easy' : 'manual') + '<span>' + (store.airCtl === 'easy' ? 'the truck levels itself in the air; records kept apart' : 'in the air, throttle lifts the nose and brake drops it: land level') + '</span></div>' : '') +
     '<div class="opt"><b>Drift assist</b>' + seg('kda', [['on', 'On'], ['off', 'Off']], store.kda === false ? 'off' : 'on') + '<span>keyboard: in a slide, ←/→ set the angle and no key holds it; A/D bypass it for raw lock' + (P.kda === false ? ' (Tire holds slides on its own)' : '') + '</span></div>' +
-    '<p class="muted">' + (P.key === 'rally' ? 'Rally AWD: grips well on asphalt, keeps more grip on dirt than the other models, pulls straight on throttle, and swings hard on the handbrake for hairpins.' : P.model === 'momentum' ? 'Momentum: the nose turns freely and the car slides on its own momentum, SandStorm-style. Handbrake or throttle-plus-steer loosens the grip.' : P.model === 'hybrid' ? 'Hybrid: same direct steering as Momentum, but the tires hold your line until you push past their grip, then the car slides. Tidy inputs grip, big inputs drift.' : 'Tire: slip-angle tire model with assists. The most realistic and the hardest to slide.') + ' You can switch physics mid-run.</p>' +
+    '<p class="muted">' + (P.key === 'rally' ? 'Rally AWD: grips well on asphalt, keeps more grip on dirt than the other models, pulls straight on throttle, swings hard on the handbrake for hairpins, and loses less speed on the grass.' : P.key === 'truck' ? 'Truck: heavy and rear-drive, about 600 hp. Loose on asphalt and sliding on dirt; long suspension soaks up landings. Off a ramp you fly the nose: land level to keep your speed.' : P.model === 'momentum' ? 'Momentum: the nose turns freely and the car slides on its own momentum, SandStorm-style. Handbrake or throttle-plus-steer loosens the grip.' : P.model === 'hybrid' ? 'Hybrid: same direct steering as Momentum, but the tires hold your line until you push past their grip, then the car slides. Tidy inputs grip, big inputs drift.' : 'Tire: slip-angle tire model with assists. The most realistic and the hardest to slide.') + ' You can switch physics mid-run.</p>' +
     (MAP === 'hwy' ? hwyTxt() : isRace() ? (MODE === 'pass' ? passTxt() : raceTxt) : mapTxt) +
     ctrlTable() +
     '<p class="muted"><b>Drifting:</b> slides build a chain. Switching direction mid-chain adds ×1, ' + (MAP !== 'gym' ? 'clipping zones double' : 'the drift zone doubles') + ' points, and hitting anything breaks the chain.</p>' +
@@ -5444,7 +5546,7 @@ function showTitle() {
       : '<div class="row"><button id="bStart">Start</button><span class="muted">or press <kbd>Enter</kbd> / <kbd>A</kbd></span></div></div>'));
   bind('bStart', () => (RACE && RACE.grid && RACE.phase !== 'qual') ? startRace() : startGame()); bind('bResume', togglePause); bind('bEndQ', endQualifying);
   if (MAP === 'hwy') bindHwyOptions(); else if (isRace()) { if (MODE === 'pass') bindPassOptions(); else bindRaceOptions(); }
-  [['map', setMap, ['gym', 'track', 'roval', 'rx', 'rxc', 'rxf8', 'hwy']], ['f8s', v => setF8('surf', v), ['mixed', 'asphalt', 'dirt']], ['f8j', v => setF8('jump', v), ['safe', 'drop', 'bridge']], ['mode', setMode, ['laps', 'free', 'race', 'pass', 'cruise']], ['car', setCar, ['fd', 'hatch', 'rsedan', 'rhatch']], ['units', setUnits, ['mph', 'kmh']], ['phys', setModel, ['momentum', 'hybrid', 'tire', 'rally']], ['kda', setKda, ['on', 'off']]]
+  [['map', setMap, ['gym', 'track', 'roval', 'rx', 'rxc', 'rxf8', 'hwy']], ['f8s', v => setF8('surf', v), ['mixed', 'asphalt', 'dirt']], ['f8j', v => setF8('jump', v), ['safe', 'drop', 'bridge']], ['mode', setMode, ['laps', 'free', 'race', 'pass', 'cruise']], ['car', setCar, ['fd', 'hatch', 'rsedan', 'rhatch', 'truck']], ['units', setUnits, ['mph', 'kmh']], ['phys', setModel, ['momentum', 'hybrid', 'tire', 'rally', 'truck']], ['kda', setKda, ['on', 'off']], ['airc', setAirCtl, ['manual', 'easy']]]
     .forEach(([id, fn, vals]) => vals.forEach(v => bind(id + '_' + v, () => fn(v))));
 }
 function showFinish() {
@@ -5518,9 +5620,9 @@ function action(a) {
   } else if (a === 'rumble') { actionRumble(a);
   } else if (a === 'map') { if (state === 'title' || paused) { const ms = ['gym', 'track', 'roval', 'rx', 'rxc', 'rxf8', 'hwy']; setMap(ms[(ms.indexOf(MAP) + 1) % ms.length]); }
   } else if (a === 'mode') { if ((state === 'title' || paused) && MAP !== 'gym') { const ms = MAP === 'hwy' ? ['pass', 'cruise'] : raceMap(MAP) ? ['laps', 'free', 'race', 'pass'] : ['laps', 'free']; setMode(ms[(ms.indexOf(MODE) + 1) % ms.length]); }
-  } else if (a === 'car') { if (state === 'title' || paused) { const cs = ['fd', 'hatch', 'rsedan', 'rhatch']; setCar(cs[(cs.indexOf(CAR.id) + 1) % cs.length]); }
+  } else if (a === 'car') { if (state === 'title' || paused) { const cs = ['fd', 'hatch', 'rsedan', 'rhatch', 'truck']; setCar(cs[(cs.indexOf(CAR.id) + 1) % cs.length]); }
   } else if (a === 'model') {
-    const order = ['momentum', 'hybrid', 'tire', 'rally']; setModel(order[(order.indexOf(P.key) + 1) % order.length], true);
+    const order = ['momentum', 'hybrid', 'tire', 'rally', 'truck']; setModel(order[(order.indexOf(P.key) + 1) % order.length], true);
   }
 }
 // Changing map, mode or physics from the menu ends the paused run; the car is cosmetic, so it doesn't.
@@ -5533,11 +5635,12 @@ function setMode(v) {
   leaveRun(); MODE = v; store.mode = v; writeStore(); showTitle();
 }
 function setKda(v) { store.kda = v === 'on'; writeStore(); kda.on = false; if (state === 'title' || paused) showTitle(); }
+function setAirCtl(v) { if (store.airCtl === v) return; leaveRun(); store.airCtl = v; writeStore(); showTitle(); }   // v1.20; records differ, so the run ends
 function setCar(v) { CAR = CARS[v]; store.car = v; writeStore(); P = effectivePreset(); car.slideLatch = false; if (state === 'title' || paused) showTitle(); }
 function setModel(v, fromKey) {
   if (P.key !== v) {
     P = PRESETS[v];
-    store.carModel = store.carModel || {}; store.carModel[CAR.id] = P.key; if (!CAR.rally && P.key !== 'rally') store.model = P.key; writeStore();
+    store.carModel = store.carModel || {}; store.carModel[CAR.id] = P.key; if (!CAR.rally && !CAR.truck && P.key !== 'rally' && P.key !== 'truck') store.model = P.key; writeStore();
     // Switching physics never restarts the run; bests go to whichever physics is active when a lap or run ends
     car.slideLatch = false;
     if (state === 'run' && !paused) popup('PHYSICS: ' + P.name.toUpperCase(), '#9aa0a8');
