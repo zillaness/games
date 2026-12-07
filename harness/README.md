@@ -1,6 +1,6 @@
 ---
 file: README.md
-version: 1.6
+version: 1.7
 author: Sam Cao
 created: 2026-12-03
 last_updated: 2026-12-06
@@ -23,6 +23,7 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - `tests/rxf8.js` (v1.18, standalone; window.F8ARGS parts/laps/model): RX Figure-8 autopilot laps per surface and jump setting, the joker's cost (a flying lap on the joker variant against the main lap), a car parked under the flight path while you lap at race pace and slowly, a lip-speed sweep (clearance over the road below, deck rides, drops), and turning onto the jump leg from the under leg (must be blocked). `tests/rx_race.js` v1.1 takes `f8: { surf, jump }` and reports contacts at the X between a car on each leg, and drops.
 - `tests/hwy_traffic.js` (v1.19, standalone; window.HTARGS secs/sets/rush): Highway traffic alone for N seconds per density and lane-change setting: overlapping cars (separating-axis check 4 times a second), the longest any car sat under 1 m/s and where, the Danger Zone queue, lane changes by kind (left, right, must, keep right), short blinkers, unsignalled changes, exits, on-ramp spawns. `tests/hwy_pass.js` (window.HPARGS models/secs/dens/lc/rush/ram): a scripted weaver in Passing; the score must equal the sum of each car's pass stack minus hits. `tests/ui_hwy.py build.html prefix`: menu clicks, Passing and Cruise with screenshots. `tests/perf_hwy.py build.html [dens]`: render and simulation time per frame in the real loop with the weaver driving.
 - `tests/race_options.js` v1.1 reads the ground painter's clip flag (v1.19 paints the ground on demand).
+- `tests/jumps.js` (v1.20, standalone; window.JMARGS maps/models/parts/f8jump): per rally lip, a speed sweep (flight distance, height, landing on the road), the autopilot flat out over every lip on the no-jump speed plan (does each flight land on the road), and two cars at a lip (side by side and in one lane, one faster): contacts between them and who leads after landing.
 - Chromium: set `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers` in the cloud workspace (ev.py does this).
 
 ## CHANGELOG
@@ -33,3 +34,4 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - v1.4 (2026-12-04): rally race tests (rx_race, rx_laps, ui_rx), medium_check map option, ga/screen.py.
 - v1.5 (2026-12-06): rxf8.js and rx_race v1.1 (RX Figure-8).
 - v1.6 (2026-12-06): Highway tests (hwy_traffic, hwy_pass, ui_hwy, perf_hwy); race_options v1.1.
+- v1.7 (2026-12-06): jumps.js (v1.20 jumps that reward speed).
