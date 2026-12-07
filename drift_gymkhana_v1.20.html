@@ -1916,6 +1916,28 @@ function launch(along, c, j) {
   else c.pitch = null;
   if (c === car) Rumble.pulse(0.2, 0.3, 80);
 }
+// v1.20 (Sam: "cars landing on top of each other ... i got stuck with another car"): a car in the air doesn't touch
+// cars below it, so it used to come down inside one and the pair stayed locked together. Now a car can't land in a
+// spot another car is in: it rides over the roof (just above contact height), slides off the way it's already
+// offset, and lands when it's clear; the car underneath is slowed a little. Same on a deck, and stepping off one.
+function landBlock(c, fl) {
+  if (!RACE || c.ghost > 0 || (c !== car && !cpus.includes(c))) return null;
+  for (let q = -1; q < cpus.length; q++) {
+    const o = q < 0 ? car : cpus[q];
+    if (o === c || o.air || o.hid || o.ghost > 0 || Math.abs((o.z || 0) - fl) > 0.5) continue;
+    const dx = o.x - c.x, dy = o.y - c.y, lim = c.def.hl + o.def.hl + 0.5;
+    if (Math.abs(dx) > lim || Math.abs(dy) > lim) continue;
+    let hit = true;
+    for (let k = 0; k < 4 && hit; k++) {
+      const th = (k < 2 ? c.th : o.th) + (k & 1 ? Math.PI / 2 : 0), ax = Math.cos(th), ay = Math.sin(th);
+      const pc = Math.abs(c.def.hl * Math.cos(c.th - th)) + Math.abs(c.def.hw * Math.sin(c.th - th)), po = Math.abs(o.def.hl * Math.cos(o.th - th)) + Math.abs(o.def.hw * Math.sin(o.th - th));
+      if (Math.abs(dx * ax + dy * ay) > pc + po + 0.1) hit = false;
+    }
+    if (hit) return o;
+  }
+  return null;
+}
+const ROOF = { z: 0.55, slide: 7, press: 0.6 };
 function airStep(h, c) {
   c = c || car;
   c.vz -= JUMP.g * h; c.z += c.vz * h;
@@ -1929,8 +1951,35 @@ function airStep(h, c) {
   c.x += c.vx * h; c.y += c.vy * h;
   c.speed = Math.hypot(c.vx, c.vy);
   // v1.18: off the RX Figure-8 crossover lip, a car comes down on the deck (Safe), or into the crossing (Drop)
-  const XJ = c.xj && c.xj.quad ? c.xj : null, inX = !!(XJ && inXingK(XJ, c.x, c.y)), fl = inX && XJ.h ? XJ.h : 0;
+  // v1.20 (Sam: "i saw a stadium truck get stuck in a jump"): a car that crosses a takeoff ramp's back edge low in the
+  // air (a short hop off the lip, then the landing bounce) is over the ramp like one that drove across it: it comes
+  // down on the deck, not under it between the two ramp faces.
+  if (TRK && TRK.faces && TRK.faces.length && !c.onDeck) {
+    const px = c.x - c.vx * h, py = c.y - c.vy * h;
+    for (const f of TRK.faces) {
+      if (f.kind !== 'takeoff' || !segX(px, py, c.x, c.y, f.x1, f.y1, f.x2, f.y2) || c.vx * f.tx + c.vy * f.ty <= 0) continue;
+      if (c === car) { if (trk) trk.xover = { jk: f.jk, t: simClock }; } else c.xover = { jk: f.jk, t: c.clk || 0 };
+      const X = f.xk != null ? TRK.xings[f.xk] : null;
+      if (X && X.h && c.z < X.h) { c.xj = X; c.z = X.h; if (c.vz > 0) c.vz = 0; }
+    }
+  }
+  let XJ = c.xj && c.xj.quad ? c.xj : null;
+  // v1.20: a deck catches any car that comes down onto it from above, whichever lip it left (it used to land under the deck, inside the crossing)
+  if (!XJ && TRK && TRK.xings && TRK.xings.length && c.vz < 0) for (const X of TRK.xings) if (X.h && X.quad && c.z >= X.h - 0.3 && inXingK(X, c.x, c.y)) { XJ = c.xj = X; break; }
+  const inX = !!(XJ && inXingK(XJ, c.x, c.y)), fl = inX && XJ.h ? XJ.h : 0;
+  if (c.vz <= 0 && c.z <= fl + ROOF.z) {
+    const o = landBlock(c, fl);
+    if (o) {
+      const dx = c.x - o.x, dy = c.y - o.y, d = Math.hypot(dx, dy), ux = d > 0.3 ? dx / d : Math.cos(c.th), uy = d > 0.3 ? dy / d : Math.sin(c.th);
+      c.z = fl + ROOF.z; c.vz = 0; c.vx += ux * ROOF.slide * h; c.vy += uy * ROOF.slide * h;
+      const kp = Math.exp(-ROOF.press * h); o.vx *= kp; o.vy *= kp;
+      if (!c.roof && (c === car || o === car)) { cam.shake = Math.min(1.2, cam.shake + 0.5); Rumble.pulse(0.6, 0.5, 160); }
+      c.roof = (c.roof || 0) + h; c.speed = Math.hypot(c.vx, c.vy);
+      return;
+    }
+  }
   if (c.z <= fl) {
+    c.roof = 0;
     c.z = fl; c.air = false; c.xj = false;
     if (fl > 0) c.onDeck = XJ; else if (inX) c.drop = c.drop || 1e-3;
     const fx = Math.cos(c.th), fy = Math.sin(c.th);
@@ -1973,7 +2022,11 @@ function deckStep(c, h) {
     const k = c.onDeck;
     if (!k.quad) { c.onDeck = false; c.z = 0; return; }
     const l = (c.x - k.Xx) * k.nx + (c.y - k.Xy) * k.ny, e = (c.x - k.Ux) * k.ux + (c.y - k.Uy) * k.uy, lim = k.hj - 1.1;
-    if (Math.abs(e) > k.hu) { c.onDeck = false; c.z = 0; }       // off the end: down the ramp
+    if (Math.abs(e) > k.hu) {                                    // off the end: down the ramp
+      c.onDeck = false;
+      if (landBlock(c, 0)) { c.air = true; c.z = ROOF.z; c.vz = 0; c.xj = false; c.pitch = null; }     // v1.20: not into a car at the foot of the ramp
+      else c.z = 0;
+    }
     else if (Math.abs(l) > lim) {                                 // the rails
       const sg = Math.sign(l), vn = c.vx * k.nx + c.vy * k.ny;
       c.x -= (Math.abs(l) - lim) * sg * k.nx; c.y -= (Math.abs(l) - lim) * sg * k.ny;
