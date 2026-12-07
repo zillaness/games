@@ -1,18 +1,19 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.17.html
-  version: 1.17
+  file: drift_gymkhana_v1.18.html
+  version: 1.18
   author: Sam Cao
   created: 2026-12-01
-  last_updated: 2026-12-05
-  description: Top-down arcade drift gymkhana with a timed cone course, circuits, CPU races (Roval, Drift Track, Rallycross, RX Crossover), drift-chain scoring, keyboard and gamepad input with rumble.
+  last_updated: 2026-12-06
+  description: Top-down arcade drift gymkhana with a timed cone course, circuits, CPU races (Roval, Drift Track, Rallycross, RX Crossover, RX Figure-8), drift-chain scoring, keyboard and gamepad input with rumble.
   ai_update: Update last_updated and version. Rename file to match. Append changelog comment at bottom.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drift Gymkhana v1.15</title>
+<title>Drift Gymkhana v1.18</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b1d22'/%3E%3Cpath d='M6 56C12 39 21 29 35 25' stroke='%23ff7a1a' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Cpath d='M15 61C20 47 28 38 40 35' stroke='%23ff7a1a' stroke-width='6' fill='none' stroke-linecap='round' opacity='.5'/%3E%3Cg transform='translate(44 25) rotate(-40)'%3E%3Crect x='-13' y='-8' width='26' height='16' rx='5' fill='%23f4f4f4'/%3E%3Crect x='0' y='-6' width='8' height='12' rx='2' fill='%232a2c31'/%3E%3Crect x='-12' y='-8' width='4' height='16' rx='1.5' fill='%23ff7a1a'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 html,body{margin:0;height:100%;background:#121316;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eee}
 canvas{display:block;width:100vw;height:100vh;outline:none}
@@ -559,6 +560,28 @@ function ovalPts(x0, x1, yb, yt) {
     linePts(x1, yt, x0, yt, 0.5).slice(0, -1),
     arcPts(x0, cy, r, -Math.PI / 2, -3 * Math.PI / 2, 0.5).slice(0, -1));
 }
+// RX Figure-8 (v1.18): two stadium loops (corner radius R, outer straights 2s long) joined by two straight diagonals
+// that cross at (cx, cy). Starts at the south end of the west straight heading north: west loop clockwise, diagonal 1
+// southeast (the jump leg), east loop counterclockwise, diagonal 2 southwest (the under leg). Returns the points and
+// where each piece starts (metres along the road).
+function fig8Pts(cx, cy, d, s, R) {
+  const phi = Math.atan2(s, d) + Math.asin(R / Math.hypot(d, s)), ux = Math.cos(phi), uy = Math.sin(phi), h = d * ux + s * uy;
+  const TL = [cx - d, cy - s], BR = [cx + d, cy + s], TR = [cx + d, cy - s], BL = [cx - d, cy + s];
+  const p1 = [cx - h * ux, cy - h * uy], p2 = [cx + h * ux, cy + h * uy], q1 = [cx + h * ux, cy - h * uy], q2 = [cx - h * ux, cy + h * uy];
+  const ang = (c, p) => Math.atan2(p[1] - c[1], p[0] - c[0]);
+  let aTL = ang(TL, p1); while (aTL < Math.PI) aTL += TAU;
+  let aBR = ang(BR, p2); while (aBR < 0) aBR += TAU;
+  let aTR = ang(TR, q1); while (aTR < 0) aTR += TAU;
+  let aBL = ang(BL, q2); while (aBL > Math.PI) aBL -= TAU;
+  const segs = [
+    ['west', linePts(cx - d - R, cy + s, cx - d - R, cy - s, 0.5)], ['tl', arcPts(TL[0], TL[1], R, Math.PI, aTL, 0.5)],
+    ['d1', linePts(p1[0], p1[1], p2[0], p2[1], 0.5)], ['br', arcPts(BR[0], BR[1], R, aBR, 0, 0.5)],
+    ['east', linePts(cx + d + R, cy + s, cx + d + R, cy - s, 0.5)], ['tr', arcPts(TR[0], TR[1], R, TAU, aTR, 0.5)],
+    ['d2', linePts(q1[0], q1[1], q2[0], q2[1], 0.5)], ['bl', arcPts(BL[0], BL[1], R, aBL, Math.PI, 0.5)]];
+  const pts = [], at = {}; let L = 0;
+  for (const [n, p] of segs) { at[n] = L; for (let k = 0; k < p.length - 1; k++) { pts.push(p[k]); L += Math.hypot(p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1]); } }
+  return { pts, at, L, half: h };
+}
 
 const TRACK_CTRL = [[54,167],[116,168],[171,164],[211,151],[234,124],[238,94],[226,68],[232,46],[218,26],[192,24],[176,40],[156,52],[134,38],[110,50],[90,36],[64,28],[40,40],[32,66],[46,88],[68,98],[78,118],[64,134],[40,140],[24,152],[30,164]];
 const CSCALE = 2.5;                                   // circuits are laid out small, then scaled up
@@ -637,12 +660,46 @@ const CIRCUIT_DEFS = {
     jumps: [{ road: 0, i: 1267, len: 9, cross: { road: 0, i: 1281 }, land: { road: 0, i: 1291 } }, { road: 0, i: 1500, len: 9 }, { road: 2, i: 46, len: 9, land: { road: 3, i: 0 } }],
     joker: { road: 1 },
     tireWalls: [[0, 740, 790], [0, 1690, 1745]]
+  },
+  // RX Figure-8 (v1.18, Sam: "a figure 8 oval track for rx that has a jump so you don't get hit when crossing over").
+  // Two stadium loops and two 275 m diagonals crossing at 80 deg. The southeast diagonal jumps the crossing; the ramps
+  // wall it off. Surface (Mixed / Asphalt / Dirt) and Jump (Safe / Drop / Bridge) are map settings: variant() builds
+  // the definition for them.
+  rxf8: {
+    name: 'RX Figure-8', rally: true, W: 520, H: 300,
+    variant: v => {
+      const G = F8, N = Math.round(G.L), a = k => Math.round(G.at[k]), X = F8X;
+      const loops = [[0, 0, a('d1')], [0, a('br'), a('d2')], [0, a('bl'), N - 1], [1, 0, 1e9]];
+      // the lip is the ramp top (deck height) with a steeper kick than the other jumps: about 53 mph clears the gap.
+      // Safe and Drop launch the same way (they share records); Safe only adds the deck under the flight.
+      const jump = { road: 0, i: X - 16, len: 9, h0: F8_DECK, kick: 0.36, cross: { road: 0, i: X, under: F8U }, land: { road: 0, i: X + 15 } };
+      if (v.jump === 'bridge') jump.bridge = true;
+      return {
+        name: 'RX Figure-8', rally: true, W: 520, H: 300, half: 11, lapRule: 'distance', minLap: Math.round(N * 0.85), maxOff: 80, laps: 4,
+        // 28 m start straight, 25 m loops, 22 m diagonals, a 16 m joker bulge off the east straight
+        widths: [[0, 0, a('tl'), 14], [0, a('tl'), a('d1'), 12.5], [0, a('br'), a('d2'), 12.5], [0, a('bl'), N - 1, 12.5], [1, 0, 1e4, 8]],
+        roads: () => [
+          sampleRoad(G.pts, true),
+          sampleRoad(catmull([[437.4, 192], [452, 180], [461, 163], [461, 137], [452, 120], [437.4, 108]], false), false)   // joker
+        ],
+        start: { road: 0, i: 80 },
+        zones: [],
+        surfaces: v.surf === 'asphalt' ? [] : v.surf === 'dirt' ? [[0, 0, N - 1], [1, 0, 1e9]] : loops,
+        jumps: [jump],
+        deck: v.jump === 'drop' ? null : { h: F8_DECK },
+        joker: { road: 1 },
+        tireWalls: [[0, a('tl') + 8, a('d1') - 8], [0, a('br') + 8, a('east') - 4], [0, a('tr') + 4, a('d2') - 8], [0, a('bl') + 8, N - 4]]
+      };
+    }
   }
 };
+const F8 = fig8Pts(250, 150, 137.4, 50, 50), F8X = Math.round(F8.at.d1 + F8.half), F8U = Math.round(F8.at.d2 + F8.half), F8_DECK = 1.2;
 function rxp(pts) { return pts.map(p => [p[0] * CSCALE - 40, (p[1] + 15) * CSCALE]); }
 
+// Map settings that change the circuit (v1.18: RX Figure-8 surface and jump), as a cache tag
+function circVariant(key) { return key === 'rxf8' ? { surf: store.f8.surf, jump: store.f8.jump } : null; }
 function buildCircuit(key) {
-  const D = CIRCUIT_DEFS[key];
+  const V = circVariant(key), D = V ? CIRCUIT_DEFS[key].variant(V) : CIRCUIT_DEFS[key];
   const C = { key, name: D.name, rally: !!D.rally, W: D.W, H: D.H, half: D.half, lapRule: D.lapRule, minLap: D.minLap || 0, maxOff: D.maxOff || 1e9, curbs: !!D.curbs, laps: D.laps || 3 };
   C.roads = D.roads();
   C.start = D.start;
@@ -672,13 +729,29 @@ function buildCircuit(key) {
   });
   // crossover ramp faces (v1.15): the takeoff ramp's back and the landing ramp's front, at the cross road's edges.
   // On the ground the landing ramp is reachable only from the jump approach (over the takeoff ramp in the last 15 s).
-  C.faces = [];
-  for (const j of (D.jumps || [])) if (j.cross) {
+  C.faces = []; C.deck = null; C.xing = null;
+  for (const j of (D.jumps || [])) if (j.cross && j.cross.under == null) {
     const r = C.roads[j.road], xi = j.cross.i, hx = C.hw[j.road][r.idx(xi)], rr = hx + 1;     // the crossing is the same width both ways
     for (const [i, kind] of [[r.idx(xi - Math.round(hx)), 'takeoff'], [r.idx(xi + Math.round(hx)), 'landing']])
       C.faces.push({ kind, i, road: j.road, x1: r.X[i] - r.NX[i] * rr, y1: r.Y[i] - r.NY[i] * rr, x2: r.X[i] + r.NX[i] * rr, y2: r.Y[i] + r.NY[i] * rr, tx: r.TX[i], ty: r.TY[i] });
+  } else if (j.cross) {
+    // v1.18 (RX Figure-8): the crossing isn't square, so each face runs along the under road's edge, across the jump
+    // leg's width. The deck (Safe, Bridge) is the jump leg's road between the two faces, at height D.deck.h.
+    const r = C.roads[j.road], xi = r.idx(j.cross.i), ui = r.idx(j.cross.under), hj = C.hw[j.road][xi], rr = hj + 1, hu = C.hw[j.road][ui] + 0.5;
+    const tx = r.TX[xi], ty = r.TY[xi], nx = r.NX[xi], ny = r.NY[xi], ux = r.NX[ui], uy = r.NY[ui], Xx = r.X[xi], Xy = r.Y[xi], Ux = r.X[ui], Uy = r.Y[ui];
+    const tn = tx * ux + ty * uy, c0 = (Xx - Ux) * ux + (Xy - Uy) * uy, nn = nx * ux + ny * uy, sg = tn > 0 ? -1 : 1;   // the approach side of the under road
+    const at = (e, l) => { const a = (e - c0 - l * nn) / tn; return [Xx + a * tx + l * nx, Xy + a * ty + l * ny, a]; };
+    const corners = [];
+    for (const [e, kind] of [[sg * hu, 'takeoff'], [-sg * hu, 'landing']]) {
+      const A = at(e, -rr), B = at(e, rr), m = at(e, 0);
+      C.faces.push({ kind, i: r.idx(xi + Math.round(m[2])), road: j.road, x1: A[0], y1: A[1], x2: B[0], y2: B[1], tx, ty, nx: ux, ny: uy });   // nx, ny: the face's own normal, for cars grazing it
+      corners.push(A, B);
+    }
+    C.xing = { road: j.road, xi, lip: r.idx(j.i), Xx, Xy, tx, ty, nx, ny, hj, Ux, Uy, ux, uy, hu, quad: [corners[0], corners[1], corners[3], corners[2]] };
+    if (D.deck) C.deck = Object.assign({ h: D.deck.h }, C.xing);
   }
-  C.jumps = (D.jumps || []).map(j => { const r = C.roads[j.road], i = r.idx(j.i), rr = C.hw[j.road][i] + 1; return { road: j.road, i, len: j.len, land: j.land, cross: j.cross, x1: r.X[i] - r.NX[i] * rr, y1: r.Y[i] - r.NY[i] * rr, x2: r.X[i] + r.NX[i] * rr, y2: r.Y[i] + r.NY[i] * rr, tx: r.TX[i], ty: r.TY[i] }; });
+  C.jumps = (D.jumps || []).map(j => { const r = C.roads[j.road], i = r.idx(j.i), rr = C.hw[j.road][i] + 1; return { road: j.road, i, len: j.len, land: j.land, cross: j.cross, h0: j.h0 || 0, kick: j.kick || JUMP.slope, bridge: !!j.bridge, x1: r.X[i] - r.NX[i] * rr, y1: r.Y[i] - r.NY[i] * rr, x2: r.X[i] + r.NX[i] * rr, y2: r.Y[i] + r.NY[i] * rr, tx: r.TX[i], ty: r.TY[i] }; });
+  C.launch = C.jumps.filter(j => !j.bridge);      // lips that launch (a bridge's ramps don't)
   // zone masks: per road, per sample: 0 = none, else 1
   C.zoneMask = C.roads.map(r => new Uint8Array(r.N));
   C.zoneOuter = C.roads.map(r => new Int8Array(r.N));
@@ -692,11 +765,11 @@ function buildCircuit(key) {
   }
   // gates: start line (+ 3 sector gates for the 'sectors' rule) on the start road
   const R0 = C.roads[C.start.road];
-  const gate = (R, i, extra) => { i = R.idx(i); const r = C.half + (extra.reach || 12); return Object.assign({ x1: R.X[i] - R.NX[i] * r, y1: R.Y[i] - R.NY[i] * r, x2: R.X[i] + R.NX[i] * r, y2: R.Y[i] + R.NY[i] * r, tx: R.TX[i], ty: R.TY[i], road: C.roads.indexOf(R), i }, extra); };
+  const gate = (R, i, extra) => { i = R.idx(i); const r = (extra.own ? C.hw[C.roads.indexOf(R)][i] : C.half) + (extra.reach || 12); return Object.assign({ x1: R.X[i] - R.NX[i] * r, y1: R.Y[i] - R.NY[i] * r, x2: R.X[i] + R.NX[i] * r, y2: R.Y[i] + R.NY[i] * r, tx: R.TX[i], ty: R.TY[i], road: C.roads.indexOf(R), i }, extra); };
   C.gates = [gate(R0, C.start.i, { timing: true, start: true })];
   if (C.lapRule === 'sectors') [1, 2, 3].forEach(k => C.gates.push(gate(R0, C.start.i + (k * R0.N / 4 | 0), { sec: k })));
   // extra timing lines (e.g. the figure-8 crossover) so every route crosses one; either direction counts
-  if (D.joker) { const R = C.roads[D.joker.road]; C.gates.push(gate(R, R.N >> 1, { joker: true, reach: 3 })); }
+  if (D.joker) { const R = C.roads[D.joker.road]; C.gates.push(gate(R, R.N >> 1, { joker: true, reach: 3, own: true })); }   // v1.18: the joker's own width (the widest road's reached the RX Figure-8 east straight)
   for (const lg of (D.lapGates || [])) { const R = C.roads[lg.road]; C.gates.push(gate(R, lg.at != null ? Math.round(lg.at * (R.N - 1)) : R.N >> 1, { timing: true, anyDir: true, reach: 6 })); }
   // walls (collision pillars) and their drawing paths
   C.walls = []; C.wallKind = null; C.wallLine = null;
@@ -779,7 +852,8 @@ const RACE_LAYOUTS = {
   // v1.16: rallycross races. alts are alternative routes: the joker (once per race, +10 s without it) and on RX
   // Crossover the shortcut gap jump (legal, never a cut)
   rx: [{ key: 'rx', name: 'Rallycross', blurb: 'Asphalt start, then dirt and two jumps. Take the joker loop once per race or get +10 s.', start: null, pieces: [[0, 1, 'all']], alts: [{ kind: 'joker', path: [1] }] }],
-  rxc: [{ key: 'rxc', name: 'RX Crossover', blurb: 'The crossover jump, the joker once per race (+10 s without it), and a legal 30 m shortcut gap jump over the small loop.', start: null, pieces: [[0, 1, 'all']], alts: [{ kind: 'joker', path: [1] }, { kind: 'short', path: [2, 3] }] }]
+  rxc: [{ key: 'rxc', name: 'RX Crossover', blurb: 'The crossover jump, the joker once per race (+10 s without it), and a legal 30 m shortcut gap jump over the small loop.', start: null, pieces: [[0, 1, 'all']], alts: [{ kind: 'joker', path: [1] }, { kind: 'short', path: [2, 3] }] }],
+  rxf8: [{ key: 'rxf8', name: 'RX Figure-8', blurb: 'Two loops, two diagonals and a crossover jump at the X, so nobody gets T-boned. The joker once per race (+10 s without it).', start: null, pieces: [[0, 1, 'all']], alts: [{ kind: 'joker', path: [1] }] }]
 };
 // Alternative routes (v1.16). The variant V is the main route with its a..b section swapped for the alt's roads (a gap
 // between two roads is a jump). toMain maps each V sample to a main route index; on the alt it slides from a to b in
@@ -854,20 +928,20 @@ function routeSurf(C, R) {
   }
   // jump lips on this route: CPUs straighten for them and plan a lip speed whose flight lands on the road
   R.jumps = [];
-  for (const j of (C.jumps || [])) {
+  for (const j of (C.launch || [])) {
     const r = C.roads[j.road], lx = r.X[j.i], ly = r.Y[j.i];
     let b = 1e18, k = -1; for (let i = 0; i < R.N; i++) { const dd = (R.X[i] - lx) ** 2 + (R.Y[i] - ly) ** 2; if (dd < b) { b = dd; k = i; } }
     if (b < 4 && R.TX[k] * j.tx + R.TY[k] * j.ty > 0.9) {
       const lr = j.land ? C.roads[j.land.road] : null, li = lr ? lr.idx(j.land.i) : 0;
-      R.jumps.push({ J: k, tx: j.tx, ty: j.ty, landD: lr ? (lr.X[li] - lx) * j.tx + (lr.Y[li] - ly) * j.ty : 0 });   // a gap or a landing ramp: fly at least this far
+      R.jumps.push({ J: k, tx: j.tx, ty: j.ty, h0: j.h0 || 0, kick: j.kick, landD: lr ? (lr.X[li] - lx) * j.tx + (lr.Y[li] - ly) * j.ty : 0 });   // a gap or a landing ramp: fly at least this far
     }
   }
   return R;
 }
 // Jumps for CPUs (v1.16). A straight flight off a lip at v m/s; does it land on the route, 2.5 m inside the edge?
-function flightDist(v) { const vz = Math.min(JUMP.maxVz, v * JUMP.slope), t = 2 * vz / JUMP.g; return v * t * (1 - 0.025 * t); }
+function flightDist(v, h0, kick) { const vz = Math.min(JUMP.maxVz, v * (kick || JUMP.slope)), t = (vz + Math.sqrt(vz * vz + 2 * JUMP.g * (h0 || 0))) / JUMP.g; return v * t * (1 - 0.025 * t); }   // h0: lip height, kick: launch slope (v1.18)
 function jumpLands(line, jp, v) {
-  const R = line.R, d = flightDist(v), x = line.LX[jp.J] + jp.tx * d, y = line.LY[jp.J] + jp.ty * d;
+  const R = line.R, d = flightDist(v, jp.h0, jp.kick), x = line.LX[jp.J] + jp.tx * d, y = line.LY[jp.J] + jp.ty * d;
   if (d < jp.landD + 1.5) return false;
   let b = 1e18, k = -1;
   for (let q = Math.floor(d * 0.6), n = Math.ceil(d) + 40; q <= n; q++) { const i = R.idx(jp.J + q), dd = (R.X[i] - x) ** 2 + (R.Y[i] - y) ** 2; if (dd < b) { b = dd; k = i; } }
@@ -1301,7 +1375,7 @@ function speedPlan(line, T) {
   for (let it = 0; it < 2; it++) {
     lip.fill(-1); air.fill(0);
     J.forEach((jp, k) => {
-      const v = it ? V[jp.J] : Math.min(V0[jp.J], line.jr[k].vMax || V0[jp.J]), F = Math.max(2, Math.round(flightDist(v)));
+      const v = it ? V[jp.J] : Math.min(V0[jp.J], line.jr[k].vMax || V0[jp.J]), F = Math.max(2, Math.round(flightDist(v, jp.h0, jp.kick)));
       lip[jp.J] = k; land[k] = (jp.J + F) % N; for (let q = 1; q < F; q++) air[(jp.J + q) % N] = 1;
     });
     if (it) V.set(V0);
@@ -1536,9 +1610,9 @@ const SURF_GRIP = { dirt: 0.68, grass: 0.6 };
 // ---- air time: ramps launch the car; in the air there is no grip and no steering
 const JUMP = { slope: 0.28, maxVz: 8.5, g: 14 };
 // v1.16: any car (CPUs jump too); the camera, rumble and dust are yours only
-function launch(along, c) {
+function launch(along, c, j) {
   c = c || car;
-  c.air = true; c.z = 0.05; c.vz = Math.min(JUMP.maxVz, along * JUMP.slope);
+  c.air = true; c.z = (j && j.h0) || 0.05; c.vz = Math.min(JUMP.maxVz, along * ((j && j.kick) || JUMP.slope)); c.xj = !!(j && j.cross);
   if (c === car) Rumble.pulse(0.2, 0.3, 80);
 }
 function airStep(h, c) {
@@ -1548,8 +1622,11 @@ function airStep(h, c) {
   c.w *= Math.exp(-0.6 * h); c.th += c.w * h;
   c.x += c.vx * h; c.y += c.vy * h;
   c.speed = Math.hypot(c.vx, c.vy);
-  if (c.z <= 0) {
-    c.z = 0; c.air = false;
+  // v1.18: off the RX Figure-8 crossover lip, a car comes down on the deck (Safe), or into the crossing (Drop)
+  const inX = c.xj && TRK && TRK.xing && inXing(c.x, c.y), fl = inX && TRK.deck ? TRK.deck.h : 0;
+  if (c.z <= fl) {
+    c.z = fl; c.air = false; c.xj = false;
+    if (fl > 0) c.onDeck = true; else if (inX) c.drop = c.drop || 1e-3;
     const fx = Math.cos(c.th), fy = Math.sin(c.th);
     const u = c.vx * fx + c.vy * fy, v = -c.vx * fy + c.vy * fx;
     const mis = c.speed > 1 ? Math.abs(Math.atan2(v, Math.abs(u))) : 0;      // 0 = landed straight
@@ -1564,7 +1641,57 @@ function airStep(h, c) {
     car.vz = 0;
   }
 }
-function getCircuit(k) { return CIRCUITS[k] || (CIRCUITS[k] = buildCircuit(k)); }
+// ---- RX Figure-8 crossing (v1.18). The deck is the jump leg between the two ramp faces. Safe and Bridge: a car on it
+// rides at deck height (no contact with the road below), rails keep it on, and it steps off at either face. Drop: no
+// deck; a car that comes down in the crossing (or rolls off the takeoff ramp) is in the traffic below, can't climb
+// the landing ramp, and is put back before the takeoff ramp after DROP_T s.
+const DROP_T = 2.5;
+function inXing(x, y) {
+  const k = TRK.xing; if (!k) return false;
+  const l = (x - k.Xx) * k.nx + (y - k.Xy) * k.ny, e = (x - k.Ux) * k.ux + (y - k.Uy) * k.uy;
+  return Math.abs(l) <= k.hj + 0.6 && Math.abs(e) <= k.hu;
+}
+function overTakeoff(c) {          // on the ground over the takeoff face, going forward
+  if (!TRK.xing) return;
+  if (TRK.deck) { c.onDeck = true; c.z = TRK.deck.h; } else c.drop = c.drop || 1e-3;
+}
+function deckStep(c, h) {
+  if (c.onDeck) {
+    const k = TRK.deck;
+    if (!k) { c.onDeck = false; c.z = 0; return; }
+    const l = (c.x - k.Xx) * k.nx + (c.y - k.Xy) * k.ny, e = (c.x - k.Ux) * k.ux + (c.y - k.Uy) * k.uy, lim = k.hj - 1.1;
+    if (Math.abs(e) > k.hu) { c.onDeck = false; c.z = 0; }       // off the end: down the ramp
+    else if (Math.abs(l) > lim) {                                 // the rails
+      const sg = Math.sign(l), vn = c.vx * k.nx + c.vy * k.ny;
+      c.x -= (Math.abs(l) - lim) * sg * k.nx; c.y -= (Math.abs(l) - lim) * sg * k.ny;
+      if (vn * sg > 0) { c.vx -= 1.3 * vn * k.nx; c.vy -= 1.3 * vn * k.ny; c.w *= 0.6; if (c === car && Math.abs(vn) > 2) onImpact(Math.abs(vn)); }
+    }
+  }
+  if (c.drop) { c.drop += h; if (c.drop > DROP_T) dropRespawn(c); }
+  if (c === car && c.ghost > 0) c.ghost -= h;
+}
+// Back on the jump leg, 110 m before the takeoff lip, rolling at about the speed a car has there (so a slow car isn't
+// stuck dropping again); ghosted for 2.5 s in a race and counted as a respawn.
+function dropRespawn(c) {
+  const X = TRK.xing; c.drop = 0; c.onDeck = false; c.xj = false; c.z = 0; c.air = false;
+  if (!X) return;
+  const r = TRK.roads[X.road], li = r.idx(X.lip - 110);
+  if (RACE) {
+    const R = RACE.R, k = nearestOnRoad(R, r.X[li], r.Y[li]), rt = c === car ? car.rt : c.ai.rt;
+    if (c.alt) c.alt = null;
+    placeOnRoute(c, k, RACE.line.O[k]);
+    const v = Math.min(22, RACE.plan[k]); c.vx = Math.cos(c.th) * v; c.vy = Math.sin(c.th) * v; c.speed = v; c.u = v;
+    if (k > rt.i + R.N / 2) rt.lap--; else if (rt.i > k + R.N / 2) rt.lap++;
+    rt.i = k; rt.lost = false; rt.prog = rt.lap * R.N + k; c.onAlt = null; c.ghost = 2.5;
+    c.respawns = (c.respawns || 0) + 1;
+    if (c.ai) { c.ai.stuck = 0; c.ai.rev = 0; c.ai.backs = 0; c.ai.side = 0; c.ai.ob = 0; }
+  } else {
+    c.x = r.X[li]; c.y = r.Y[li]; c.th = Math.atan2(r.TY[li], r.TX[li]);
+    c.vx = r.TX[li] * 20; c.vy = r.TY[li] * 20; c.w = 0; c.speed = 20; c.u = 20; c.lat = 0; c.beta = 0; c.slideLatch = false;
+  }
+  if (c === car) { trk.xover = null; popup('DROPPED IN: BACK TO THE RAMP', '#ff9f43'); if (chain) bustChain(); }
+}
+function getCircuit(k) { const v = circVariant(k), ck = v ? k + '|' + v.surf + '|' + v.jump : k; return CIRCUITS[ck] || (CIRCUITS[ck] = buildCircuit(k)); }
 let trk = null;
 function resetTrackState(ri, i0) {
   trk = { road: ri, ti: i0, d: 0, off: false, offT: 0, lap: 0, lapT: 0, lapScore: 0, sec: [false, false, false], laps: [], bestLapT: null, lastLap: null, dist: 0, offDist: 0, jokerDone: false, jokers: 0 };
@@ -1589,19 +1716,21 @@ function trackStep(px, py, h) {
     trk.offT += h;
     if (trk.offT > OFF_GRACE && chain) { if (chain.pts > 5) popup('OFF TRACK', '#ff5b5b'); chain = null; }
   } else trk.offT = 0;
-  if (!car.air) for (const j of TRK.jumps) {
+  if (!car.air && !car.onDeck) for (const j of TRK.launch) {
     if (!segX(px, py, car.x, car.y, j.x1, j.y1, j.x2, j.y2)) continue;
     const along = car.vx * j.tx + car.vy * j.ty;
-    if (along > 6) { launch(along); if (j.cross) trk.xover = simClock; }
+    if (along > 6) { launch(along, car, j); if (j.cross) trk.xover = simClock; }
   }
-  if (!car.air) for (const f of TRK.faces) {
+  if (!car.air && !car.onDeck) for (const f of TRK.faces) {
     if (!segX(px, py, car.x, car.y, f.x1, f.y1, f.x2, f.y2)) continue;
     const along = car.vx * f.tx + car.vy * f.ty;
-    if (along > 0 && f.kind === 'takeoff') { trk.xover = simClock; continue; }
-    if (along > 0 && trk.xover != null && simClock - trk.xover < 15) { trk.xover = null; continue; }
-    car.x = px; car.y = py; car.vx -= 1.5 * along * f.tx; car.vy -= 1.5 * along * f.ty; car.w *= 0.5;   // hit the ramp face
-    onImpact(Math.abs(along) + 2); break;
+    if (along > 0 && f.kind === 'takeoff') { trk.xover = simClock; overTakeoff(car); continue; }
+    if (along > 0 && trk.xover != null && simClock - trk.xover < 15 && !car.drop) { trk.xover = null; continue; }
+    const side = f.nx != null && Math.abs(along) < 0.7 * car.speed, fx = side ? f.nx : f.tx, fy = side ? f.ny : f.ty, vn = car.vx * fx + car.vy * fy;   // v1.18: grazing a skewed face slides along it
+    car.x = px; car.y = py; car.vx -= 1.5 * vn * fx; car.vy -= 1.5 * vn * fy; car.w *= 0.5;   // hit the ramp face
+    onImpact(Math.abs(vn) + 2); break;
   }
+  deckStep(car, h);
   for (const g of TRK.gates) {
     if (!segX(px, py, car.x, car.y, g.x1, g.y1, g.x2, g.y2)) continue;
     const fwd = car.vx * g.tx + car.vy * g.ty > 0;
@@ -1675,7 +1804,8 @@ const store = { rumble: true, model: 'momentum', map: 'gym', mode: 'laps', car: 
   race: { layout: 'roval', opp: 5, diff: 'med', laps: 5, qual: true, clip: false, line: 'auto', start: 'standing', pen: 'time', forgive: 'back', you: 'both', secPop: false, secTab: true, secMap: true }, lines: {},
   // v1.17 Passing mode settings and best scores (pb, keyed by map, layout, model and every rule)
   pass: { limit: 'time', time: 180, laps: 5, n: 79, pace: 'mixed', fixed: 'med', def: 'some', contact: 'hits', drift: false, joker: false }, pb: {},
-  rb: {}, sb: {}, alien: { v: 0 }, custom: [] };
+  rb: {}, sb: {}, alien: { v: 0 }, custom: [],
+  f8: { surf: 'mixed', jump: 'safe' } };   // v1.18 RX Figure-8 settings
 function loadStore() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -1683,7 +1813,8 @@ function loadStore() {
       if (s.b) store.b = s.b;
       if (s.bests) { if (s.bests.tire) store.b['gym.tire'] = store.b['gym.tire'] || s.bests.tire; if (s.bests.momentum) store.b['gym.momentum'] = store.b['gym.momentum'] || s.bests.momentum; }
       else if (s.bestTime != null || s.bestScore) store.b['gym.tire'] = store.b['gym.tire'] || { time: s.bestTime, score: s.bestScore || 0 };
-      if (['gym', 'track', 'roval', 'rx', 'rxc'].includes(s.map)) store.map = s.map;
+      if (['gym', 'track', 'roval', 'rx', 'rxc', 'rxf8'].includes(s.map)) store.map = s.map;
+      if (s.f8 && typeof s.f8 === 'object') { if (['mixed', 'asphalt', 'dirt'].includes(s.f8.surf)) store.f8.surf = s.f8.surf; if (['safe', 'drop', 'bridge'].includes(s.f8.jump)) store.f8.jump = s.f8.jump; }
       if (s.mode === 'laps' || s.mode === 'free' || s.mode === 'race' || s.mode === 'pass') store.mode = s.mode;
       if (Array.isArray(s.custom)) for (const c of s.custom) if (c && typeof c.key === 'string' && Array.isArray(c.pieces) && Array.isArray(c.startW)) { store.custom.push(c); registerDrawn(c); }
       if (s.race && typeof s.race === 'object') {
@@ -1728,7 +1859,8 @@ function loadStore() {
     }
   } catch (e) {}
 }
-const mapKey = () => MAP + (CIRCUIT_DEFS[MAP] && CIRCUIT_DEFS[MAP].rev ? '~' + CIRCUIT_DEFS[MAP].rev : '');   // v1.16: Rallycross and RX Crossover widened, records fresh
+const mapKey = () => MAP === 'rxf8' ? 'rxf8~' + store.f8.surf + (store.f8.jump === 'bridge' ? '~br' : '')   // v1.18: records per surface; Safe and Drop share
+  : MAP + (CIRCUIT_DEFS[MAP] && CIRCUIT_DEFS[MAP].rev ? '~' + CIRCUIT_DEFS[MAP].rev : '');   // v1.16: Rallycross and RX Crossover widened, records fresh
 const best = () => { const k = mapKey() + '.' + P.key; return store.b[k] || (store.b[k] = MAP !== 'gym' ? { lap: null, lapScore: 0, run: 0, runTime: null } : { time: null, score: 0 }); };
 function writeStore() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(store)); } catch (e) {} }
 
@@ -2131,7 +2263,7 @@ function finishRun() {
 // engine power, so it is mostly slower in corners but top speed drops a little too (flat-out layouts need that);
 // s is found by simulating flying laps (skillFor).
 const CPU_VER = 14;
-const BUILD = 'v1.17';   // title-screen version label (update with every build)
+const BUILD = 'v1.18';   // title-screen version label (update with every build)
 const DIFF_LEVELS = [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard'], ['alien', 'Alien']];
 const DIFF_NAME = Object.fromEntries(DIFF_LEVELS);
 const DIFF_REL = { easy: 1.05, med: 1.015, hard: 0.995 };
@@ -2175,7 +2307,7 @@ const REC_KEY = SAVE_KEY + '.rec';
 const REPLAY = { momentum: { lead: 12, k: 1.01 }, hybrid: { lead: 0, k: 1 }, tire: { lead: 30, k: 1 }, rally: { lead: 0, k: 1 } };
 let RACE = null;
 const cpus = [];
-const raceMap = m => m === 'roval' || m === 'track' || m === 'rx' || m === 'rxc';
+const raceMap = m => m === 'roval' || m === 'track' || m === 'rx' || m === 'rxc' || m === 'rxf8';
 const jokers = c => c === car ? (trk ? trk.jokers : 0) : (c.jokers || 0);
 const isRace = () => (MODE === 'race' || MODE === 'pass') && raceMap(MAP);       // Passing (v1.17) runs on the race machinery
 function raceLayout() { const Ls = RACE_LAYOUTS[MAP], L = MAP === 'roval' && Ls.find(l => l.key === store.race.layout); return (L && (!L.drawn || L.sig === edSig()) && L) || Ls[0]; }
@@ -2205,7 +2337,7 @@ function cpuPreset() { return skillPreset(RACE.diff.power); }
 const bestKey = (L, m) => lineKey(L) + '.' + m;
 // Your best clean lap on a race layout and physics model: race and qualifying laps, and Drift Track free or 3-lap laps.
 function yourBest(L, m) {
-  const bk = (MAP === 'track' || MAP === 'rx' || MAP === 'rxc') ? mapKey() + '.' + m : null;     // v1.16.1: rally timed-mode bests count too
+  const bk = (MAP === 'track' || MAP === 'rx' || MAP === 'rxc' || MAP === 'rxf8') ? mapKey() + '.' + m : null;     // v1.16.1: rally timed-mode bests count too
   const a = store.rb[bestKey(L, m)], b = bk && store.b[bk] ? store.b[bk].lap : null;
   return a != null && b != null ? Math.min(a, b) : a != null ? a : b;
 }
@@ -2321,7 +2453,7 @@ function diffText(d) {
 function placeOnRoute(c, i, off, R) {
   R = R || RACE.R; i = R.idx(i);
   c.x = R.X[i] + R.NX[i] * off; c.y = R.Y[i] + R.NY[i] * off; c.th = Math.atan2(R.TY[i], R.TX[i]);
-  c.vx = 0; c.vy = 0; c.w = 0; c.rev = 0; c.steer = 0; c.speed = 0; c.u = 0; c.lat = 0; c.beta = 0; c.slideLatch = false; c.air = false; c.z = 0;
+  c.vx = 0; c.vy = 0; c.w = 0; c.rev = 0; c.steer = 0; c.speed = 0; c.u = 0; c.lat = 0; c.beta = 0; c.slideLatch = false; c.air = false; c.z = 0; c.onDeck = false; c.drop = 0; c.xj = false;
 }
 function newAI(pace, rt) { return { rt, pace, side: 0, sideT: 0, stuck: 0, rev: 0, revSteer: 0, backs: 0, lastSteer: 0 }; }
 
@@ -2332,6 +2464,7 @@ function beginRaceSession() {
   RACE = { L, R: ro.R, line: ln.line, mineLine: ln.mine, T, plan: speedPlan(ln.line, T), phys: P, laps: PASS ? 1e9 : store.race.laps, nOpp: PASS ? passCount(ro.R) : store.race.opp, pass: PASS, wrap: PASS,
     diff: null, phase: 'qual', qsims: [], grid: null, t: 0, cd: 0, goAt: 3, lights: 0, order: [], finishOrder: [],
     rec: new Float32Array(ro.R.N).fill(NaN), recV: new Float32Array(ro.R.N).fill(NaN), raceLaps: [], cutLap: false, wrongT: 0, lapT0: 0, pLaps: [], bestQ: null, drivers: [] };
+  RACE.xLip = TRK.xing && !TRK.deck && ro.R.jumps.length ? ro.R.jumps[0].J : null;   // v1.18 RX Figure-8 Drop: the crossover lip on the route
   const n = RACE.nOpp;
   const looks = CPU_LOOKS.filter(l => l[4] !== CAR_FAMILY[CAR.id]);
   RACE.pers = {};
@@ -2487,7 +2620,7 @@ function passContact(o) {       // you hit car o (o is the car you ran into: you
   o.youHitT = RACE.t;
   if (store.pass.contact === 'hits' && (o.youHitCd || 0) <= RACE.t) { o.youHitCd = RACE.t + 1; RACE.score -= 1; RACE.ps.hits++; passEv('-1 HIT', '#ff5b5b'); }
 }
-const passKey = () => { const S = store.pass; return ['pass', mapKey(), RACE ? RACE.L.key : raceLayout().key, P.key, S.limit === 'time' ? 't' + S.time : 'l' + S.laps, 'n' + S.n, S.pace === 'fixed' ? 'fixed-' + S.fixed : S.pace, 'def-' + S.def, S.contact, S.drift ? 'drift' : '', TRK.rally && S.joker ? 'joker' : ''].join('.'); };
+const passKey = () => { const S = store.pass; return ['pass', mapKey() + (MAP === 'rxf8' && store.f8.jump === 'drop' ? '~drop' : ''), RACE ? RACE.L.key : raceLayout().key, P.key, S.limit === 'time' ? 't' + S.time : 'l' + S.laps, 'n' + S.n, S.pace === 'fixed' ? 'fixed-' + S.fixed : S.pace, 'def-' + S.def, S.contact, S.drift ? 'drift' : '', TRK.rally && S.joker ? 'joker' : ''].join('.'); };
 function finishPass(why) {
   if (RACE.phase !== 'race') return;
   RACE.phase = 'done';
@@ -2700,19 +2833,21 @@ function surfStep(c, h, px, py) {
   c.offTrack = off; c.onDirt = !off && nr.road >= 0 && TRK.surface[nr.road][nr.i] === 1;
   c.surf = off ? SURF_GRIP.grass : c.onDirt ? SURF_GRIP.dirt : 1;
   if (off && !c.air) { const k = Math.exp(-GRASS_DRAG * h); c.vx *= k; c.vy *= k; }
+  deckStep(c, h);
   if (px == null) return;
   // v1.16: jump lips, crossover ramp faces and the joker gate, as for you (trackStep)
-  if (!c.air) for (const j of TRK.jumps) {
+  if (!c.air && !c.onDeck) for (const j of TRK.launch) {
     if (!segX(px, py, c.x, c.y, j.x1, j.y1, j.x2, j.y2)) continue;
     const along = c.vx * j.tx + c.vy * j.ty;
-    if (along > 6) { launch(along, c); if (j.cross) c.xover = c.clk; }
+    if (along > 6) { launch(along, c, j); if (j.cross) c.xover = c.clk; }
   }
-  if (!c.air) for (const f of TRK.faces) {
+  if (!c.air && !c.onDeck) for (const f of TRK.faces) {
     if (!segX(px, py, c.x, c.y, f.x1, f.y1, f.x2, f.y2)) continue;
     const along = c.vx * f.tx + c.vy * f.ty;
-    if (along > 0 && f.kind === 'takeoff') { c.xover = c.clk; continue; }
-    if (along > 0 && c.xover != null && c.clk - c.xover < 15) { c.xover = null; continue; }
-    c.x = px; c.y = py; c.vx -= 1.5 * along * f.tx; c.vy -= 1.5 * along * f.ty; c.w *= 0.5; break;
+    if (along > 0 && f.kind === 'takeoff') { c.xover = c.clk; overTakeoff(c); continue; }
+    if (along > 0 && c.xover != null && c.clk - c.xover < 15 && !c.drop) { c.xover = null; continue; }
+    const side = f.nx != null && Math.abs(along) < 0.7 * c.speed, fx = side ? f.nx : f.tx, fy = side ? f.ny : f.ty, vn = c.vx * fx + c.vy * fy;
+    c.x = px; c.y = py; c.vx -= 1.5 * vn * fx; c.vy -= 1.5 * vn * fy; c.w *= 0.5; break;
   }
   for (const g of TRK.gates) if (g.joker && segX(px, py, c.x, c.y, g.x1, g.y1, g.x2, g.y2) && c.vx * g.tx + c.vy * g.ty > 0) c.jokers = (c.jokers || 0) + 1;
 }
@@ -2801,6 +2936,11 @@ function cpuStep(c, h, field) {
     ai.rt = { i: v.i, prog: srt.prog, d: v.d, lost: false };
     try { inp = cpuInput(c, ai, A.V, A.line, c.alt.plan, field, c.T || RACE.T, TRK.half, h); } finally { ai.rt = srt; ai.pace = sp; }
   }
+  else if (RACE.xLip != null && (RACE.xLip - ai.rt.i + R.N) % R.N < 250) {
+    // v1.18: RX Figure-8 Drop: full pace on the run to the crossover lip (slow traffic would fall in every lap)
+    const sp = ai.pace; ai.pace = 1;
+    try { inp = cpuInput(c, ai, R, c.line || c.pLine || RACE.line, c.plan || c.pPlan || RACE.plan, field, c.T || RACE.T, TRK.half, h); } finally { ai.pace = sp; }
+  }
   else inp = cpuInput(c, ai, R, c.line || c.pLine || RACE.line, c.plan || c.pPlan || RACE.plan, field, c.T || RACE.T, TRK.half, h);
   ai.lastSteer = inp.steer;
   if (c.air) airStep(h, c); else stepCar(c, inp, h, c.P);
@@ -2834,6 +2974,7 @@ function respawn(c) {
 // ---- cut pricing (v1.11): measured gain, forgiveness, and the small-oval detour
 // Route tracking with the time spent off course and why the car left (bumped, or avoiding a blocked line).
 function trackCar(c, rt, h) {
+  if (c.drop) return 0;          // v1.18: fallen into the RX Figure-8 crossing: progress waits for the put-back (never a cut)
   const was = rt.lost, det = c.det;
   // Driving an owed detour, the route isn't rejoined until the loop is done: on the Figure-8 the small oval
   // touches the other diagonal halfway round, and rejoining there would read as a cut.
@@ -3130,7 +3271,7 @@ function raceStep(h) {
     let A, B;
     if (pr) { A = pr[2 * q]; B = pr[2 * q + 1]; }
     else { A = field[a]; B = field[b]; if (++b >= field.length) { a++; b = a + 1; } }
-    if (A.ghost > 0 || B.ghost > 0 || Math.abs(A.x - B.x) > 6 || Math.abs(A.y - B.y) > 6 || (A.z || 0) > 0.5 || (B.z || 0) > 0.5) continue;   // one flies over the other
+    if (A.ghost > 0 || B.ghost > 0 || Math.abs(A.x - B.x) > 6 || Math.abs(A.y - B.y) > 6 || (A.air && B.air) || Math.abs((A.z || 0) - (B.z || 0)) > 0.5) continue;   // one flies over the other, or is on the deck above (v1.18)
     const v = carContact(A, B, cc0);
     if (v > 1.2) A.hitT = B.hitT = RACE.t;
     if (v > 1.2 && (A === car || B === car)) {
@@ -3235,8 +3376,9 @@ function drawRaceLine() {
     }
   }
 }
-function drawCpus() {
+function drawCpus(only, labels) {
   for (const c of cpus) {
+    if (only && !only(c)) continue;
     ctx.save(); if (c.ghost > 0) ctx.globalAlpha = 0.45; withCar(c, () => drawCar(c));
     if (c.num != null && !(c.z > 0.02)) {
       ctx.translate(c.x, c.y);
@@ -3246,7 +3388,7 @@ function drawCpus() {
     }
     ctx.restore();
   }
-  if (RACE && RACE.phase !== 'qual') {
+  if (RACE && RACE.phase !== 'qual' && labels !== false) {
     ctx.font = '900 1.3px ' + SANS; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if (!RACE.pass) for (const c of cpus) {
       const p = RACE.order.indexOf(c) + 1, lb = 'P' + p + (TRK.rally && c.jokers ? ' J' : '');
@@ -3737,14 +3879,27 @@ function makeTrackGround() {
     const r = TRK.roads[j.road], hf = TRK.hw[j.road][j.i];
     const band = (i0, i1, col) => { x.fillStyle = col; for (let i = i0; i < i1; i++) { const a = r.idx(i), b2 = r.idx(i + 1); x.beginPath(); x.moveTo(r.X[a] - r.NX[a] * hf, r.Y[a] - r.NY[a] * hf); x.lineTo(r.X[a] + r.NX[a] * hf, r.Y[a] + r.NY[a] * hf); x.lineTo(r.X[b2] + r.NX[b2] * hf, r.Y[b2] + r.NY[b2] * hf); x.lineTo(r.X[b2] - r.NX[b2] * hf, r.Y[b2] - r.NY[b2] * hf); x.closePath(); x.fill(); } };
     for (let k = 0; k < j.len; k++) band(j.i - j.len + k, j.i - j.len + k + 1, 'rgba(235,205,160,' + (0.08 + 0.5 * k / j.len).toFixed(3) + ')');
-    band(j.i, j.i + 1, 'rgba(60,40,20,0.7)');
+    if (!j.bridge) band(j.i, j.i + 1, 'rgba(60,40,20,0.7)');
     if (!j.land) band(j.i + 14, j.i + 26, 'rgba(70,50,30,0.25)');
+  }
+  // v1.18: RX Figure-8 ramp ends follow the crossing road's edges: ramp top from the lip to the takeoff face, and from
+  // the landing face to the landing ramp; a dark edge on each face. The gap (Drop) shows the road below; the deck
+  // (Safe, Bridge) is drawn over the cars below, every frame (drawDeck).
+  if (TRK.xing) {
+    const X = TRK.xing, r = TRK.roads[X.road], [ta, tb] = [X.quad[0], X.quad[1]], [lb, la] = [X.quad[2], X.quad[3]];
+    const across = i => { i = r.idx(i); const q = X.hj + 1; return [[r.X[i] - r.NX[i] * q, r.Y[i] - r.NY[i] * q], [r.X[i] + r.NX[i] * q, r.Y[i] + r.NY[i] * q]]; };
+    const J = TRK.jumps.find(q => q.cross), L0 = across(X.lip), L1 = across(J.land.i);
+    const quad = (P, col) => { x.fillStyle = col; x.beginPath(); P.forEach((q, k) => k ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); x.fill(); };
+    quad([L0[0], L0[1], tb, ta], 'rgba(235,205,160,0.55)');
+    quad([la, lb, L1[1], L1[0]], 'rgba(235,205,160,0.5)');
+    x.strokeStyle = 'rgba(40,28,14,0.9)'; x.lineWidth = 0.8;
+    for (const [a, b] of [[ta, tb], [la, lb]]) { x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
   }
   // landing ramps (v1.15): a dark face, then packed dirt falling away
   for (const j of TRK.jumps) if (j.land) {
     const r = TRK.roads[j.land.road], i0 = j.land.i, hf = TRK.hw[j.land.road][r.idx(i0)];
     const band = (a0, a1, col) => { x.fillStyle = col; for (let i = a0; i < a1; i++) { const a = r.idx(i), b2 = r.idx(i + 1); x.beginPath(); x.moveTo(r.X[a] - r.NX[a] * hf, r.Y[a] - r.NY[a] * hf); x.lineTo(r.X[a] + r.NX[a] * hf, r.Y[a] + r.NY[a] * hf); x.lineTo(r.X[b2] + r.NX[b2] * hf, r.Y[b2] + r.NY[b2] * hf); x.lineTo(r.X[b2] - r.NX[b2] * hf, r.Y[b2] - r.NY[b2] * hf); x.closePath(); x.fill(); } };
-    band(i0, i0 + 1, 'rgba(60,40,20,0.8)');
+    if (!(j.cross && j.cross.under != null)) band(i0, i0 + 1, 'rgba(60,40,20,0.8)');
     for (let k = 0; k < 12; k++) band(i0 + 1 + k, i0 + 2 + k, 'rgba(235,205,160,' + (0.5 - 0.4 * k / 12).toFixed(3) + ')');
   }
   x.restore();
@@ -3990,6 +4145,17 @@ function drawCones() {
   }
 }
 
+// v1.18: the RX Figure-8 deck (Safe, Bridge): its shadow on the road below, the deck, and rails along both sides.
+function drawDeck() {
+  const k = TRK.deck, Q = k.quad, poly = (P, dx, dy) => { ctx.beginPath(); P.forEach((q, i) => i ? ctx.lineTo(q[0] + dx, q[1] + dy) : ctx.moveTo(q[0] + dx, q[1] + dy)); ctx.closePath(); };
+  const r = TRK.roads[k.road], dirt = TRK.surface[k.road][k.xi] === 1;
+  ctx.fillStyle = 'rgba(0,0,0,0.32)'; poly(Q, 0.9, 1.3); ctx.fill();
+  ctx.globalAlpha = 0.86; ctx.fillStyle = dirt ? '#8f6f4b' : '#45474c'; poly(Q, 0, 0); ctx.fill(); ctx.globalAlpha = 1;   // cars below show through faintly
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 0.25;
+  for (let a = 0.15; a < 1; a += 0.17) { const p = [Q[0][0] + (Q[3][0] - Q[0][0]) * a, Q[0][1] + (Q[3][1] - Q[0][1]) * a], q = [Q[1][0] + (Q[2][0] - Q[1][0]) * a, Q[1][1] + (Q[2][1] - Q[1][1]) * a]; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+  ctx.strokeStyle = '#d6d8dc'; ctx.lineWidth = 0.45;
+  for (const [a, b] of [[Q[0], Q[3]], [Q[1], Q[2]]]) { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+}
 function drawCar(c) {
   const z = c.z || 0;
   if (z > 0.02) {
@@ -4184,8 +4350,14 @@ function render(now) {
   drawBarriers();
   drawIsland();
   drawCones();
-  if (RACE) { drawRaceLine(); drawCpus(); }
-  drawCar(car);
+  if (RACE) drawRaceLine();
+  if (MAP === 'rxf8' && TRK.deck) {         // v1.18: cars below the deck, the deck, then cars on it or in the air
+    if (RACE) drawCpus(c => !(c.z > 0.5), false);
+    if (!(car.z > 0.5)) drawCar(car);
+    drawDeck();
+    if (RACE) drawCpus(c => c.z > 0.5, true);
+    if (car.z > 0.5) drawCar(car);
+  } else { if (RACE) drawCpus(); drawCar(car); }
   drawFX();
   drawGuideArrow(now);
   drawRaceArrow(now);
@@ -4371,11 +4543,17 @@ function showTitle() {
     ? '<p class="muted"><b>Rallycross:</b> a 1.4 km mix of asphalt and dirt with two jumps, 16 to 28 m wide: wide on the start straight and the first sweeper, tight through the dirt S-bends. Dirt has less grip, and grass less again. In the air you can\'t steer, and landing crossed up costs speed. Once per race you must take the <b>joker</b>, the loop over the top: miss it and you get +10 s. ' + (MODE === 'laps' ? '4-lap race with a results screen.' : MODE === 'race' ? '' : 'Free laps: best lap time is saved.') + ' Best with a rally car. Records started fresh with the v1.16 widths.</p>'
     : MAP === 'rxc'
     ? '<p class="muted"><b>RX Crossover:</b> a 1.8 km rallycross with a crossover. The southbound straight jumps over the road below; the ramps wall off the crossing, so you can\'t turn there. Before the small loop, a spur on the right jumps a 30 m gap and skips it: you need about 65 mph to clear it, and landing short puts you in the grass. You can\'t steer in the air. Once per race take the joker over the top (10 s if you don\'t). Roads 16 to 28 m wide; records started fresh with the v1.16 widths.</p>'
+    : MAP === 'rxf8'
+    ? '<p class="muted"><b>RX Figure-8:</b> a 1.2 km figure-8 rallycross, two loops joined by two diagonals that cross in the middle. The southeast diagonal jumps over the crossing, so the traffic underneath can\'t hit you, and the ramps wall it off so nobody turns there. ' +
+      { safe: '<b>Jump: Safe.</b> Everyone gets over: too slow to fly it and you roll across the bridge deck. ', drop: '<b>Jump: Drop.</b> A real gap: you need about 52 mph at the lip. Too slow and you fall into the crossing traffic below; after ' + DROP_T + ' s you\'re put back on the approach, rolling. ', bridge: '<b>Jump: Bridge.</b> An overpass, no air: the diagonal just runs over the top. ' }[store.f8.jump] +
+      '<b>Surface: ' + { mixed: 'Mixed</b> (dirt loops, asphalt diagonals)', asphalt: 'Asphalt</b>', dirt: 'Dirt</b>' }[store.f8.surf] + '; records are kept per surface' + (store.f8.jump === 'bridge' ? ' and for the Bridge' : '') + '. Once per race take the joker, the bulge off the east straight (+10 s without it). ' + (MODE === 'laps' ? '4-lap race with a results screen.' : MODE === 'race' ? '' : 'Free laps: best lap time is saved.') + '</p>'
     : MAP === 'roval'
     ? '<p class="muted"><b>Roval:</b> a 2.3 km oval with a concrete outer wall. A figure-8 cuts across the middle, a small oval sits under the X on the front straight (its top corners touch the figure-8, so you can hop between them), and an infield road course hangs off the west turn: dive in from the oval or lap it on its own. A chicane dips off the back straight. Take any route: a lap counts at the start line or the figure-8 timing line once you\'ve covered a full lap\'s distance. ' + modeTxt + '</p>'
     : '<p class="muted"><b>Course:</b> 5 slalom gates → circle the pylon → north gate → rotate 360° in the spin box → 3 drift-zone gates → finish. The timer starts at the start line. Every cone you touch adds 2s.</p>';
   showOverlay('<div class="panel"><h1>DRIFT <span>GYMKHANA</span></h1><p class="sub">' + BUILD + (state === 'run' && paused ? ' · paused' : '') + '</p>' +
-    '<div class="opt"><b>Map</b>' + seg('map', [['gym', 'Gymkhana'], ['track', 'Drift Track'], ['roval', 'Roval'], ['rx', 'Rallycross'], ['rxc', 'RX Crossover']], MAP) + '<kbd>M</kbd></div>' +
+    '<div class="opt"><b>Map</b>' + seg('map', [['gym', 'Gymkhana'], ['track', 'Drift Track'], ['roval', 'Roval'], ['rx', 'Rallycross'], ['rxc', 'RX Crossover'], ['rxf8', 'RX Figure-8']], MAP) + '<kbd>M</kbd></div>' +
+    (MAP === 'rxf8' ? '<div class="opt"><b>Surface</b>' + seg('f8s', [['mixed', 'Mixed'], ['asphalt', 'Asphalt'], ['dirt', 'Dirt']], store.f8.surf) + '<span>records kept per surface</span></div>' +
+      '<div class="opt"><b>Jump</b>' + seg('f8j', [['safe', 'Safe'], ['drop', 'Drop'], ['bridge', 'Bridge']], store.f8.jump) + '<span>' + { safe: 'everyone gets over', drop: 'too slow: you fall into the traffic below', bridge: 'no air, just an overpass' }[store.f8.jump] + '</span></div>' : '') +
     (MAP !== 'gym' ? '<div class="opt"><b>Mode</b>' + seg('mode', [['laps', '3 laps'], ['free', 'Free laps']].concat(raceMap(MAP) ? [['race', 'Race'], ['pass', 'Passing']] : []), MODE) + '<kbd>N</kbd></div>'
       : '<div class="opt"><b>Mode</b>' + seg('mode', [['laps', 'Timed course'], ['race', 'Race (Roval)']], 'laps') + '<span>Race CPUs on the Roval</span></div>') +
     (isRace() ? (MODE === 'pass' ? passOptions() : raceOptions()) : '') +
@@ -4394,7 +4572,7 @@ function showTitle() {
       : '<div class="row"><button id="bStart">Start</button><span class="muted">or press <kbd>Enter</kbd> / <kbd>A</kbd></span></div></div>'));
   bind('bStart', () => (RACE && RACE.grid && RACE.phase !== 'qual') ? startRace() : startGame()); bind('bResume', togglePause); bind('bEndQ', endQualifying);
   if (isRace()) { if (MODE === 'pass') bindPassOptions(); else bindRaceOptions(); }
-  [['map', setMap, ['gym', 'track', 'roval', 'rx', 'rxc']], ['mode', setMode, ['laps', 'free', 'race', 'pass']], ['car', setCar, ['fd', 'hatch', 'rsedan', 'rhatch']], ['units', setUnits, ['mph', 'kmh']], ['phys', setModel, ['momentum', 'hybrid', 'tire', 'rally']], ['kda', setKda, ['on', 'off']]]
+  [['map', setMap, ['gym', 'track', 'roval', 'rx', 'rxc', 'rxf8']], ['f8s', v => setF8('surf', v), ['mixed', 'asphalt', 'dirt']], ['f8j', v => setF8('jump', v), ['safe', 'drop', 'bridge']], ['mode', setMode, ['laps', 'free', 'race', 'pass']], ['car', setCar, ['fd', 'hatch', 'rsedan', 'rhatch']], ['units', setUnits, ['mph', 'kmh']], ['phys', setModel, ['momentum', 'hybrid', 'tire', 'rally']], ['kda', setKda, ['on', 'off']]]
     .forEach(([id, fn, vals]) => vals.forEach(v => bind(id + '_' + v, () => fn(v))));
 }
 function showFinish() {
@@ -4466,7 +4644,7 @@ function action(a) {
     else if (state !== 'title') { if (RACE && RACE.phase === 'qual') startQualifying(); else again(); }
   } else if (a === 'units') { setUnits(store.units === 'mph' ? 'kmh' : 'mph');
   } else if (a === 'rumble') { actionRumble(a);
-  } else if (a === 'map') { if (state === 'title' || paused) { const ms = ['gym', 'track', 'roval', 'rx', 'rxc']; setMap(ms[(ms.indexOf(MAP) + 1) % ms.length]); }
+  } else if (a === 'map') { if (state === 'title' || paused) { const ms = ['gym', 'track', 'roval', 'rx', 'rxc', 'rxf8']; setMap(ms[(ms.indexOf(MAP) + 1) % ms.length]); }
   } else if (a === 'mode') { if ((state === 'title' || paused) && MAP !== 'gym') { const ms = raceMap(MAP) ? ['laps', 'free', 'race', 'pass'] : ['laps', 'free']; setMode(ms[(ms.indexOf(MODE) + 1) % ms.length]); }
   } else if (a === 'car') { if (state === 'title' || paused) { const cs = ['fd', 'hatch', 'rsedan', 'rhatch']; setCar(cs[(cs.indexOf(CAR.id) + 1) % cs.length]); }
   } else if (a === 'model') {
@@ -4475,6 +4653,7 @@ function action(a) {
 }
 // Changing map, mode or physics from the menu ends the paused run; the car is cosmetic, so it doesn't.
 function setMap(v) { if (MAP === v) return; leaveRun(); MAP = v; store.map = v; if ((MODE === 'race' || MODE === 'pass') && !raceMap(v)) { MODE = 'laps'; store.mode = 'laps'; } writeStore(); applyMap(); resetRun(); showTitle(); }
+function setF8(k, v) { if (store.f8[k] === v) return; leaveRun(); store.f8[k] = v; writeStore(); if (MAP === 'rxf8') { applyMap(); resetRun(); } showTitle(); }
 function setUnits(v) { store.units = v; writeStore(); if (state === 'title' || paused) showTitle(); }
 function setMode(v) {
   if ((v === 'race' || v === 'pass') && !raceMap(MAP)) { leaveRun(); MAP = 'roval'; store.map = 'roval'; applyMap(); resetRun(); }   // Race from the Gymkhana screen goes to the Roval
@@ -4572,6 +4751,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
   v1.14.5 (2026-12-04): Tiled ground layer. The ground (asphalt, paint, skid marks) is 512 px tiles: a skid mark draws only into the tiles it touches, and only the tiles in view are drawn, so a frame that lays rubber no longer re-uploads the whole map (about 4000 x 3600 px on the Roval).
   v1.14.6 (2026-12-04): Hairpins on drawn layouts (Sam: merged asphalt is fair). Where a drawn route turns back more than 100 deg and its two legs run within 30 m of each other (their asphalt joins, or only a verge up to about 8 m separates it), the race route turns where the legs first come together, with a U-turn from leg to leg. Crossing there is the line, not a cut; CPUs turn there too; the cut-off tip is run-off with no cones, and running into it is free.
   v1.14.7 (2026-12-04): Hybrid CPU racecraft re-tuned in mixed-personality fields with Turn 1 contact weighted four times (harness/ga/ga3). Turn 1 test, 40 standing starts, you last of 8 on the Roval: starts where a CPU hits you 18 to 14, CPU-to-CPU hits in the first 15 s 205 to 150, no respawns. Rally was tried too and left unchanged (fewer CPU-to-CPU hits but more hits on you).
+  v1.18 (2026-12-06): New map RX Figure-8 (PRD drift_gymkhana_rx_figure8_prd_v1.1, Sam: "go"): a 1.2 km figure-8 rallycross, two stadium loops joined by two 275 m diagonals crossing at 80 deg. The southeast diagonal jumps the crossing and its ramps wall it off, so nobody turns there. Map settings: Surface Mixed (dirt loops, asphalt diagonals; default) / Asphalt / Dirt, records per surface; Jump Safe (default: a deck under the flight, so a car too slow to fly it rolls across at deck height) / Drop (a real gap: about 52 mph at the lip clears it; too slow and you fall into the crossing traffic with contact on, then after 2.5 s you're put back 110 m before the lip, rolling; never a cut; Safe and Drop share records, Passing bests are kept apart) / Bridge (an overpass, no air; its own records). The lip is the ramp top (1.2 m) with a steeper kick than the other jumps. Joker: a bulge off the east straight, about 2.5 s. Car-to-car contact is height-aware: no contact between a car in the air or on the deck and one 0.5 m or more below it (and none between two cars in the air). The deck draws over the cars below it (slightly see-through). In Drop, CPUs and traffic run full pace on the approach to the lip. Fixes: the rally joker gate reached 17 m from the joker's centre line (it now spans the joker's own width), which on RX Figure-8 overlapped the east straight. Favicon. The tab title shows the right version again.
   v1.17 (2026-12-05): Passing mode (PRD drift_gymkhana_passing_mode_prd_v1.1, Sam: "go"). A fourth mode on every map with races: the track full of slower traffic, already moving; you join at speed on the start straight. Score = net cars passed: +1 a pass, lapping a car again counts again, a car that gets back past you takes back what its pass earned, passes while cutting don't count. Options: Limit Time 2/3/5 min or Laps 3/5/10; Traffic 15/39/79/Max (one car per 20 m of lap: Roval 119, RX Crossover 85, Drift Track 86, Rallycross 66); Traffic pace Mixed (60 to 95% of your pace) / Fixed (Easy 70, Medium 80, Hard 88, Alien 94%) / Ramp (70% +3% a minute or lap, to 98%); Defenders None/Some/All; Contact Free / Hits cost (-1 per car you run into) / Dirty voids (contact in the 2 s before a pass voids it); Drift pass bonus (a pass while sideways scores 2; drift scoring otherwise off); Joker on rally maps (-5 without it). Best score per map, layout, model and rule set. Traffic skill sets corner speed and engine power as in the difficulty calibration. Big fields: each car sees only cars within 70 m of route (traffic avoidance, drafting, blocking), contact pairs from an 8 m grid, crossing traffic passes through itself at the figure-8 X (you still hit everything); 119 cars about 3.4 ms of simulation per frame headless. Fixes: race car numbers over 98 cars looped forever; Best-lap qualifying and the clipping-zone setting weren't kept between visits.
   v1.16.1 (2026-12-05): Sam's race options. Clipping zones: a Race menu toggle, Off by default; off, race sessions (qualifying and the race) don't paint the zones, the minimap doesn't mark them and they don't double drift points (3 laps and Free laps unchanged). Qualifying: On / Best lap / Off; Best lap uses your saved best lap for the layout and physics model as your qualifying time (the CPUs' come from the usual simulated laps), with no saved lap you start at the back, and the grid screen offers Drive qualifying. Your 3-lap and Free-lap bests on Rallycross and RX Crossover now count as your best lap (as on the Drift Track), for Best lap and for difficulty.
   v1.16 (2026-12-04): Race mode on Rallycross and RX Crossover (PRD drift_gymkhana_rallycross_race_prd_v1.1, signed off by Sam). Both rally maps now vary in width (16 to 28 m, was a flat 18 m): wide start straight and first sweeper, tight dirt S-bends and small loop, 16 m joker and shortcut; records start fresh (old times kept under the old keys). The joker is a legal alternative route: never a cut, +10 s at the flag without it; the RX Crossover shortcut gap jump is legal too. CPUs: jumps with air time (no control in the air), a straight line through every lip and a lip speed whose flight lands on the road (in the air nothing slows the car, so the lip is no faster than the landing allows), squaring up the last 25 m before a lip, crossover ramp faces, dirt corner and braking limits per model (kDirt: Momentum 0.6, Hybrid 0.6, Tire 0.8, Rally 0.8). Joker lap by personality (Charger early, Steady mid, Defender late, Drafter mid and following the car ahead in), earlier when stuck behind a slower car, always on the last lap; the shortcut by personality and level (Easy: Chargers; Medium: plus Drafters; Hard: plus Defenders; Alien: everyone), only with the speed to clear the gap (about 66 mph). Race HUD on rally maps: a standings tower with a joker mark per car (check when done, arrow when heading in), "J" on each CPU's label once done, joker status in the panel, "no joker" in the results. Standing grids fit the gently curving rally straights. Your drivers are off on rally maps (recordings don't include the joker). Difficulty calibration steps down when the lap-time fit misses (lap time isn't always monotonic near full pace on dirt).
