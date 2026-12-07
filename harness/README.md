@@ -1,9 +1,9 @@
 ---
 file: README.md
-version: 1.7
+version: 1.8
 author: Sam Cao
 created: 2026-12-03
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 description: Headless Playwright test harness for Drift Gymkhana builds.
 ai_update: Update last_updated and version. Append changelog at bottom.
 ---
@@ -25,6 +25,7 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - `tests/race_options.js` v1.1 reads the ground painter's clip flag (v1.19 paints the ground on demand).
 - `tests/jumps.js` (v1.20, standalone; window.JMARGS maps/models/parts/f8jump): per rally lip, a speed sweep (flight distance, height, landing on the road), the autopilot flat out over every lip on the no-jump speed plan (does each flight land on the road), and two cars at a lip (side by side and in one lane, one faster): contacts between them and who leads after landing.
 - Chromium: set `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers` in the cloud workspace (ev.py does this).
+- `tests/hwy_wrong.js` (v1.20, standalone; window.HWARGS parts/secs/dens/model): wrong-way driving on the Highway. `oncoming`: a ghost against the traffic down one lane of each carriageway per lane-change setting (cars that slowed under 2 m/s for it, how far they moved over); `headon`: impact against closing speed; `cross`: both median crossovers there and back, the barrier and the far guardrail elsewhere; `score`: wrong-way runs with contact on (score must equal stacks plus bank minus hits plus close calls; nothing appears or vanishes in view; cost). `tests/ui_wrong.py build.html prefix`: screenshots of the crossover, both sides and the results rows. `hwy_pass.js` and `hwy_traffic.js` take `traffic` (default 'whole').
 
 ## CHANGELOG
 - v1.0 (2026-12-03): Rebuilt in the v1.11 session and added to the repo.
@@ -35,3 +36,4 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - v1.5 (2026-12-06): rxf8.js and rx_race v1.1 (RX Figure-8).
 - v1.6 (2026-12-06): Highway tests (hwy_traffic, hwy_pass, ui_hwy, perf_hwy); race_options v1.1.
 - v1.7 (2026-12-06): jumps.js (v1.20 jumps that reward speed).
+- v1.8 (2026-12-07): hwy_wrong.js and ui_wrong.py (v1.20 step 6); hwy_pass.js and hwy_traffic.js take a traffic argument; score checks count the bank and close calls.

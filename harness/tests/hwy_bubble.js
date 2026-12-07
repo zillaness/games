@@ -1,5 +1,5 @@
 // file: hwy_bubble.js
-// version: 1.0
+// version: 1.1
 // author: Sam Cao
 // created: 2026-12-07
 // last_updated: 2026-12-07
@@ -73,9 +73,10 @@ for (const set of A.sets) {
   const p = RACE.ps; let stackSum = 0; for (const c of cpus) for (const v of c.ps) if (v !== 'd') stackSum += v;
   // cars that went by you while you were stopped: passes of you (debt markers and re-passes) in the stop window
   out.push(JSON.stringify({ dens, packed: packed || null, carsInBubble: Math.round(live / liveN), pool: RACE.ht.pool.length, spawns, removals: outs, nearestSpawnOrRemovalM: Math.round(minD), insideView: inView, overlaps: overl, passedYouWhileStoppedPerMin: Math.round(stopPass * 60 / A.stop),
-    score: RACE.score, events: p.passes + (p.close || 0) - p.hits - (p.re || 0), stacksPlusBank: stackSum + (p.bank || 0) - p.hits, ok: stackSum + (p.bank || 0) - p.hits === RACE.score,
+    score: RACE.score, stacksPlusBank: stackSum + (p.bank || 0) + 2 * (p.near || 0) - p.hits, ok: stackSum + (p.bank || 0) + 2 * (p.near || 0) - p.hits === RACE.score,
     msPerSimSec: +(simMs / (A.secs + A.stop)).toFixed(1), st: { bubIn: RACE.ht.st.bubIn, bubOut: RACE.ht.st.bubOut, ramps: RACE.ht.st.spawns - (RACE.ht.st.bubIn || 0), exits: RACE.ht.st.exits, knocked: RACE.ht.st.knocked } }));
 }
 return out.join('\n');
 // CHANGELOG
 // v1.0 (2026-12-07): Initial release (v1.20).
+// v1.1 (2026-12-07): Dropped the loose 'events' figure; the score check counts wrong-way close calls (step 6).
