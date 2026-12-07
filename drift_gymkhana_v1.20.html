@@ -1728,6 +1728,9 @@ const CPU_TUNE = {
 Object.assign(CPU_TUNE.momentum, { kDirt: 0.6 }); Object.assign(CPU_TUNE.hybrid, { kDirt: 0.6 }); Object.assign(CPU_TUNE.tire, { kDirt: 0.8 }); Object.assign(CPU_TUNE.rally, { kDirt: 0.8 });
 // v1.20: CPU trucks start from the Rally AWD driver (both are Hybrid underneath), lower grip; tuned in the v1.20 truck GA run
 CPU_TUNE.truck = Object.assign({}, CPU_TUNE.rally, { aLat: 8.7, aBrake: 13.5, kDirt: 0.73 });
+// v1.20 stage 1 (harness/ga/gat.py, 40 generations x 20, laps on Stadium, Shoreline, Rallycross, RX Figure-8; state in
+// harness/ga/state/truck_s1_v120.json): 0.7% faster laps than the starting driver. The Turn 1 stage is still to run.
+Object.assign(CPU_TUNE.truck, {"aBrake": 15.6794, "vLookK": 0.0198, "look0": 8.9582, "lookK": 0.3535, "kw": 0.3412, "thrMin": 0.1091, "thrLock": 2.0266, "slideLift": 0.1123, "passLook": 17.0479, "corridor": 3.7497, "passDelta": 0.3789, "passGap": 3.2, "followGap": 4.5789, "closeK": 0.7447, "sideRate": 3.8906});
 Object.assign(CPU_TUNE.hybrid, {"passLook": 12, "corridor": 4.0249, "passDelta": 1.8053, "passGap": 5.6016, "followGap": 8, "closeK": 1.3557, "sideRate": 2.9003, "sideGap": 3.0738, "latTau": 1.0507, "squeeze": 0.0291, "ovFwd": 5.0621, "ovBack": 5.5929});   // v1.14.7: stage-3 racecraft (mixed-personality sprints, Turn 1 contact x4)
 Object.assign(CPU_TUNE.rally, {"passLook": 19.0735, "corridor": 2.8484, "passDelta": 0.3, "passGap": 3.4709, "followGap": 4.8942, "closeK": 0.5113, "sideRate": 3.5982, "sideGap": 3.0923, "latTau": 0.9064, "squeeze": 0.031, "ovFwd": 6.1908, "ovBack": 6.1671});   // v1.15: stage-3P racecraft (stage 3 plus a scripted player starting last)
 // One CPU decision: steer toward a point ahead on the racing line (shifted sideways to pass traffic),
