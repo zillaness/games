@@ -652,25 +652,42 @@ const HW = {
     { name: 'Miramar', exit: 1, street: 'GOOSE AVE', ex: [110, 150], sd: 380, sx: 600, sj: 800, acc: [960, 1020] },
     { name: 'Fightertown', exit: 2, street: 'MAVERICK BLVD', ex: [4040, 4080], sd: 4270, sx: 4450, sj: 4620, acc: [4780, 4840] }
   ],
-  rampD: 62, rampHw: 5, deckHalf: 9, deckFrom: -62, deckTo: 118
+  rampD: 62, rampHw: 5, deckHalf: 9, deckFrom: -62, deckTo: 118,
+  // v1.20 open exits (traffic PRD v1.4, Sam: "exit one way and enter another", Tokyo expressway look; original layout).
+  // Each interchange gets two one-way loop roads with concrete walls: from our off-ramp a 270 degree spiral (radius r)
+  // climbs to h, a bridge crosses both carriageways, and a curve (radius r2) comes down onto the other carriageway's
+  // on-ramp; the same from their off-ramp to our on-ramp. Our on-ramp, merge lane and its end move r + r2 down the road
+  // to make room, and the cross street's overpass is gone.
+  loop: { r: 30, r2: 30, h: 5, hw: 6.5 }
 };
+HW.ix.forEach(I => { I.on0 = I.sx + 10; });                      // where the on-ramp starts
+HW.ixClosed = HW.ix;
+HW.ixOpen = HW.ix.map(I => { const sh = HW.loop.r + HW.loop.r2; return Object.assign({}, I, { sj: I.sj + sh, acc: [I.acc[0] + sh, I.acc[1] + sh], on0: I.on0 + sh }); });
+HW.open = false;
+function hwSetExits(open) { HW.open = !!open; HW.ix = open ? HW.ixOpen : HW.ixClosed; }
 const smooth01 = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 const hwXo = s => HW.xo.some(g => s >= g[0] && s <= g[1]);
 const HW_RAMPS = 4;                          // roads 1..4 are the ramps; road 5 is the other carriageway (v1.20)
 // A ramp's offset from the main road's centre line at s: it leaves lane 4 at sd and runs out to rampD beyond it by the
 // overpass; the on-ramp is the mirror image, back into lane 4 at sj.
 function hwOffD(I, s) { return 8 + HW.rampD * smooth01((s - I.sd) / ((I.sx - 10 - I.sd) * 0.85)); }
-function hwOnD(I, s) { return 8 + HW.rampD * smooth01((I.sj - s) / ((I.sj - I.sx - 10) * 0.85)); }
+function hwOnD(I, s) { return 8 + HW.rampD * smooth01((I.sj - s) / ((I.sj - I.on0) * 0.85)); }
 // Lane 3 and lane 4 widths as a share of a full lane at s (0 = not there).
 function hwLaneW(k, s) {
   if (k < 3) return 1;
   if (k === 3) { const D = HW.drop; return s < D[0] || s >= D[3] ? 1 : s < D[1] ? 1 - (s - D[0]) / (D[1] - D[0]) : s < D[2] ? 0 : (s - D[2]) / (D[3] - D[2]); }
-  for (const I of HW.ix) {
-    if (s >= I.ex[0] && s < I.sd) return s < I.ex[1] ? (s - I.ex[0]) / (I.ex[1] - I.ex[0]) : 1;
-    if (s >= I.sj && s < I.acc[1]) return s < I.acc[0] ? 1 : 1 - (s - I.acc[0]) / (I.acc[1] - I.acc[0]);
-  }
+  for (const I of HW.ix) { const w = hwW4I(I, s); if (w) return w; }
   return 0;
 }
+// One interchange's exit lane and merge lane width at s.
+function hwW4I(I, s) {
+  if (s >= I.ex[0] && s < I.sd) return s < I.ex[1] ? (s - I.ex[0]) / (I.ex[1] - I.ex[0]) : 1;
+  if (s >= I.sj && s < I.acc[1]) return s < I.acc[0] ? 1 : 1 - (s - I.acc[0]) / (I.acc[1] - I.acc[0]);
+  return 0;
+}
+// v1.20 open exits: the other carriageway's exit and merge lanes are ours mirrored through each interchange's centre
+// ((s, d) -> (2 sx - s, 2 med - d)); this is their extra lane's width at s (0 with the exits closed).
+function hwOppW4(s) { if (!HW.open) return 0; for (const I of HW.ix) { const w = hwW4I(I, 2 * I.sx - s); if (w) return w; } return 0; }
 // Right edge of the lanes, the asphalt's edge (a 2.5 m shoulder) and the guardrail, at s.
 function hwEdge(s) { const w4 = hwLaneW(4, s); return w4 > 0 ? 6 + 4 * w4 : 2 + 4 * hwLaneW(3, s); }
 function hwPts() {
@@ -698,13 +715,47 @@ function hwRoads() {
   for (const I of HW.ix) {
     const off = [], on = [];
     for (let s = I.sd; s <= I.sx - 10 + 1e-6; s += 1) off.push(hwAt(m, s, hwOffD(I, s)));
-    for (let s = I.sx + 10; s <= I.sj + 1e-6; s += 1) on.push(hwAt(m, s, hwOnD(I, s)));
+    for (let s = I.on0; s <= I.sj + 1e-6; s += 1) on.push(hwAt(m, s, hwOnD(I, s)));
     out.push(sampleRoad(off, false), sampleRoad(on, false));
   }
   // v1.20: the other carriageway is a road too (index 5), so driving on it isn't off the track
   const op = []; for (let s = 0; s < m.L - 0.5; s += 1) op.push(hwAt(m, s, HW.opp.mid));
   out.push(sampleRoad(op, true));
+  if (HW.open) for (const I of HW.ix) out.push(...hwLoopRoads(m, I));     // roads 6.. (v1.20 open exits)
   return out;
+}
+// The two loop roads of one interchange, laid out in (s, d) with a height and a half width at every point:
+// A (ours to theirs): spiral, bridge, curve, then their on-ramp and merge lane; B (theirs to ours): their exit lane and
+// off-ramp, then the same spiral, bridge and curve mirrored, ending where our on-ramp starts. Each road carries
+// r.lp = { kind, I, S, D (the main road's s and d at each sample), Z (height), HWd (half width), and where its parts
+// start (q indices) }.
+function hwLoopRoads(m, I) {
+  const G = HW.loop, r = G.r, r2 = G.r2, d0 = 8 + HW.rampD, s0 = I.sx - 10, sB = s0 - r, rw = HW.rampHw;
+  const mir = p => [2 * I.sx - p[0], 2 * HW.med - p[1], p[2], p[3]];
+  const turn = [];
+  for (let a = 0; a <= 270; a += 1) { const q = a * Math.PI / 180; turn.push([s0 + r * Math.sin(q), d0 + r - r * Math.cos(q), G.h * smooth01((a - 20) / 190), rw + (G.hw - rw) * smooth01(a / 30)]); }
+  const dEnd = 2 * HW.med - d0 + r2, bl = d0 + r - dEnd, flat = bl - 24, down = 24 + r2 * Math.PI / 2, zDn = u => G.h * (1 - smooth01(u / down));
+  for (let u = 1; u < bl; u += 1) turn.push([sB, d0 + r - u, zDn(u - flat), G.hw - (G.hw - rw) * smooth01(u / 40)]);
+  for (let a = 0; a <= 90; a += 2) { const q = a * Math.PI / 180; turn.push([sB - r2 + r2 * Math.cos(q), dEnd - r2 * Math.sin(q), zDn(24 + r2 * q), rw]); }
+  const onr = [], lane = [], exl = [], off = [];
+  for (let s = I.on0 + 1; s <= I.sj; s += 1) onr.push([s, hwOnD(I, s), 0, rw]);
+  for (let s = I.sj + 1; s <= I.acc[1]; s += 1) lane.push([s, 6 + 2 * hwW4I(I, s), 0, rw]);
+  for (let s = I.ex[0]; s < I.sd; s += 1) exl.push([s, 6 + 2 * hwW4I(I, s), 0, rw]);
+  for (let s = I.sd; s <= s0; s += 1) off.push([s, hwOffD(I, s), 0, rw]);
+  const mk = (kind, parts) => {
+    const pts = [], marks = [];
+    for (const [part, mirror] of parts) { marks.push(pts.length); for (const p of part) { const q = mirror ? mir(p) : p, w = hwAt(m, q[0], q[1]); pts.push([w[0], w[1], q[0], q[1], q[2], q[3]]); } }
+    const R = sampleRoad(pts.map(p => [p[0], p[1]]), false), cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const L = cum[cum.length - 1], A = [2, 3, 4, 5].map(() => new Float32Array(R.N));
+    for (let k = 0, j = 0; k < R.N; k++) {
+      const sv = k * L / (R.N - 1); while (j < cum.length - 2 && cum[j + 1] < sv) j++;
+      const f = (sv - cum[j]) / ((cum[j + 1] - cum[j]) || 1); A.forEach((a, n) => { a[k] = pts[j][n + 2] + (pts[j + 1][n + 2] - pts[j][n + 2]) * f; });
+    }
+    R.lp = { kind, I, S: A[0], D: A[1], Z: A[2], HWd: A[3], marks: marks.map(i => Math.round(cum[Math.min(i, cum.length - 1)] / L * (R.N - 1))) };
+    return R;
+  };
+  return [mk('A', [[turn, false], [onr, true], [lane, true]]), mk('B', [[exl, true], [off, true], [turn.slice(1), true]])];
 }
 // Signs (Sam: "just highway and have some references, and top gun references on the highway signs"). Text only: no
 // logos, no movie art, no lyrics. kind: gantry (over the lanes), green (roadside), vms (electronic message board),
@@ -733,13 +784,38 @@ function hwyBuild(C) {
   for (let i = 0; i < N; i++) { const s = i * ds; w3[i] = hwLaneW(3, s); w4[i] = hwLaneW(4, s); edge[i] = hwEdge(s); }
   C.hwy = { ds, L: m.L, edge, w3, w4 };
   const walls = [];
-  const rampCover = (x, y, m2) => { for (let ri = 1; ri <= HW_RAMPS; ri++) { const r = C.roads[ri]; for (let q = 0; q < r.N; q += 1) { const dx = x - r.X[q], dy = y - r.Y[q]; if (dx * dx + dy * dy < (HW.rampHw + m2) ** 2) return true; } } return false; };
+  // v1.20 open exits: the loop roads' own widths, a speed for the traffic at every sample (5.5 m/s2 across, 20 m/s on
+  // the ramps and loops, lane speed on the exit and merge lanes), and the part of each that opens the guardrails
+  const loops = C.hwy.loops = [];
+  C.roads.forEach((r, ri) => {
+    const Q = r.lp; if (!Q) return;
+    C.hw[ri] = Q.HWd; Q.ri = ri; Q.r = r; Q.N = r.N; Q.j = HW.ix.indexOf(Q.I);
+    if (Q.kind === 'A') { Q.qRamp = Q.marks[1]; Q.qLane = Q.marks[2]; Q.qStop = Q.S.findIndex((s, q) => q > Q.qLane && s <= 2 * Q.I.sx - Q.I.acc[0]); Q.c0 = 0; Q.c1 = Q.qLane; }   /* qStop: where the merge lane starts to narrow */ else { Q.qOff = Q.marks[1]; Q.qTurn = Q.marks[2]; Q.c0 = Q.qOff; Q.c1 = r.N - 1; }
+    const V = Q.V = new Float32Array(r.N), step = r.L / (r.N - 1);
+    for (let q = 0; q < r.N; q++) { const lane = Q.kind === 'A' ? q >= Q.qLane : q < Q.qOff; V[q] = Math.min(lane ? 31 : 20, Math.sqrt(5.5 / Math.max(1e-4, Math.abs(r.K[q]) / step))); }
+    for (let q = r.N - 2; q >= 0; q--) V[q] = Math.min(V[q], Math.sqrt(V[q + 1] * V[q + 1] + 2 * 1.8 * step));
+    for (let q = 1; q < r.N; q++) V[q] = Math.min(V[q], Math.sqrt(V[q - 1] * V[q - 1] + 2 * 1.5 * step));
+    Q.step = step; Q.li = loops.length;
+    Q.x0 = Math.min(...r.X) - 8; Q.x1 = Math.max(...r.X) + 8; Q.y0 = Math.min(...r.Y) - 8; Q.y1 = Math.max(...r.Y) + 8;
+    loops.push(Q);
+  });
+  const rampCover = (x, y, m2, own) => {
+    for (let ri = 1; ri <= HW_RAMPS; ri++) { const r = C.roads[ri]; for (let q = 0; q < r.N; q += 1) { const dx = x - r.X[q], dy = y - r.Y[q]; if (dx * dx + dy * dy < (HW.rampHw + m2) ** 2) return true; } }
+    for (const Q of loops) {      // a loop road where it's on the ground and clear of its exit or merge lane
+      if (Q.ri === own || x < Q.x0 || x > Q.x1 || y < Q.y0 || y > Q.y1) continue;
+      const r = Q.r; for (let q = Q.c0; q <= Q.c1; q++) { if (Q.Z[q] >= 1.5) continue; const dx = x - r.X[q], dy = y - r.Y[q], hh = Q.HWd[q] + m2; if (dx * dx + dy * dy < hh * hh) return true; }
+    }
+    return false;
+  };
+  const nearOpp = s => HW.open && HW.ix.some(I => s > 2 * I.sx - I.acc[1] - 30 && s < 2 * I.sx - I.ex[0] + 30);
   const nearRamp = s => HW.ix.some(I => s > I.sd - 30 && s < I.sj + 30);
   // median: a concrete barrier the whole way round; right side: guardrail 0.6 m past the shoulder, open where a ramp joins
-  C.hwy.guard = [];
+  C.hwy.guard = []; C.hwy.orail = [];
   for (let i = 0; i < N; i++) {
     const s = i * ds, [mx, my] = hwAt(m, s, HW.med); if (!hwXo(s)) walls.push({ x: mx, y: my, r: 0.5 });   // v1.20: open at the crossovers
-    const [fx, fy] = hwAt(m, s, HW.opp.rail); walls.push({ x: fx, y: fy, r: 0.5 });                          // v1.20: guardrail beyond the other carriageway
+    const rd = HW.opp.rail - 4 * hwOppW4(s), [fx, fy] = hwAt(m, s, rd), oOpen = nearOpp(s) && rampCover(fx, fy, 0.6);   // v1.20: guardrail beyond the other carriageway (round its exit and merge lanes, open where a ramp joins)
+    C.hwy.orail.push(oOpen ? null : rd);
+    if (!oOpen) walls.push({ x: fx, y: fy, r: 0.5 });
     const gd = edge[i] + 3.1, [gx, gy] = hwAt(m, s, gd);
     const open = nearRamp(s) && rampCover(gx, gy, 0.6);
     C.hwy.guard.push(open ? null : gd);
@@ -752,7 +828,7 @@ function hwyBuild(C) {
   for (let ri = 1; ri <= HW_RAMPS; ri++) {
     const r = C.roads[ri], I = HW.ix[(ri - 1) >> 1], off = (ri - 1) % 2 === 0, rails = [[], []];
     for (let q = 0; q < r.N; q++) {
-      const s = off ? I.sd + q * ((I.sx - 10 - I.sd) / (r.N - 1)) : I.sx + 10 + q * ((I.sj - I.sx - 10) / (r.N - 1));
+      const s = off ? I.sd + q * ((I.sx - 10 - I.sd) / (r.N - 1)) : I.on0 + q * ((I.sj - I.on0) / (r.N - 1));
       for (const [k, sg] of [[0, -1], [1, 1]]) {
         const o = sg * (HW.rampHw + 0.6), x = r.X[q] + r.NX[q] * o, y = r.Y[q] + r.NY[q] * o;
         const dMain = (x - hwAt(m, s, 0)[0]) * m.NX[m.idx(Math.round(s / ds))] + (y - hwAt(m, s, 0)[1]) * m.NY[m.idx(Math.round(s / ds))];
@@ -762,12 +838,27 @@ function hwyBuild(C) {
       }
     }
     const e = off ? r.N - 1 : 0;
-    for (let o = -HW.rampHw; o <= HW.rampHw; o += 1) walls.push({ x: r.X[e] + r.NX[e] * o, y: r.Y[e] + r.NY[e] * o, r: 0.6 });
+    if (!HW.open) for (let o = -HW.rampHw; o <= HW.rampHw; o += 1) walls.push({ x: r.X[e] + r.NX[e] * o, y: r.Y[e] + r.NY[e] * o, r: 0.6 });
     C.hwy.rampRails.push(rails);
+  }
+  // v1.20 loop roads: a concrete wall along both sides, at the road's height there (a car only touches walls near its
+  // own height, so the bridge's walls don't stop the traffic underneath). None where it would stand on other asphalt.
+  for (const Q of loops) {
+    const r = Q.r, wl = Q.wl = [[], []];
+    for (let q = 0; q < r.N; q++) for (const [k, sg] of [[0, -1], [1, 1]]) {
+      const o = sg * (Q.HWd[q] + 0.6), x = r.X[q] + r.NX[q] * o, y = r.Y[q] + r.NY[q] * o;
+      let skip = q < Q.c0 || q > Q.c1;            // along the exit or merge lane the carriageway's own guardrail is the edge
+      if (!skip && Q.Z[q] < 1.5) {
+        const s = Q.S[q], i = m.idx(Math.round(s / ds)), c0 = hwAt(m, s, 0), dM = (x - c0[0]) * m.NX[i] + (y - c0[1]) * m.NY[i];
+        skip = (dM > HW.med && dM < hwEdge(s) + 3.0) || (dM <= HW.med && dM > HW.opp.rail + 0.1 - 4 * hwOppW4(s)) || rampCover(x, y, 0.3, Q.ri);
+      }
+      wl[k].push(skip ? null : [x, y]);
+      if (!skip) walls.push({ x, y, r: 0.5, z: Q.Z[q] });
+    }
   }
   C.walls = walls; C.wallKind = 'hwy'; C.wallLine = null;
   // overpasses: a cross street over both carriageways at each interchange
-  C.hwy.decks = HW.ix.map(I => {
+  C.hwy.decks = (HW.open ? [] : HW.ix).map(I => {
     const i = m.idx(Math.round(I.sx / ds)), tx = m.TX[i], ty = m.TY[i], nx = m.NX[i], ny = m.NY[i], [cx, cy] = hwAt(m, I.sx, 0), h = HW.deckHalf;
     const P = (d, t) => [cx + nx * d + tx * t, cy + ny * d + ty * t];
     return { I, quad: [P(HW.deckFrom, -h), P(HW.deckTo, -h), P(HW.deckTo, h), P(HW.deckFrom, h)], cx, cy, tx, ty, nx, ny };
@@ -935,9 +1026,10 @@ const F8 = fig8Pts(250, 150, 137.4, 50, 50), F8X = Math.round(F8.at.d1 + F8.half
 function rxp(pts) { return pts.map(p => [p[0] * CSCALE - 40, (p[1] + 15) * CSCALE]); }
 
 // Map settings that change the circuit (v1.18: RX Figure-8 surface and jump), as a cache tag
-function circVariant(key) { return key === 'rxf8' ? { surf: store.f8.surf, jump: store.f8.jump } : null; }
+function circVariant(key) { return key === 'rxf8' ? { surf: store.f8.surf, jump: store.f8.jump } : key === 'hwy' && store.hwy.exits === 'open' ? { tag: 'open' } : null; }
 function buildCircuit(key) {
-  const V = circVariant(key), D = V ? CIRCUIT_DEFS[key].variant(V) : CIRCUIT_DEFS[key];
+  const V = circVariant(key), D = V && CIRCUIT_DEFS[key].variant ? CIRCUIT_DEFS[key].variant(V) : CIRCUIT_DEFS[key];
+  if (key === 'hwy') hwSetExits(!!V);
   const C = { key, name: D.name, rally: !!D.rally, steel: !!D.steel, city: !!D.city, decor: D.decor || [], W: D.W, H: D.H, half: D.half, lapRule: D.lapRule, minLap: D.minLap || 0, maxOff: D.maxOff || 1e9, curbs: !!D.curbs, laps: D.laps || 3 };
   C.roads = D.roads();
   C.start = D.start;
@@ -1696,7 +1788,9 @@ function routeTrack(R, rt, x, y, half, moved) {
       const dx = x - R.X[j], dy = y - R.Y[j], dd = dx * dx + dy * dy;
       if (dd < md) md = dd;
       const hj = (R.hw ? R.hw[j] : half) + 2;
-      if (dd > hj * hj) continue;
+      if (dd > hj * hj) {          // v1.20 open exits: coming down a loop onto the Highway's other carriageway is back on the lap (wideL), square to the road
+        if (!R.wideL || dd > (R.wideL - 2) * (R.wideL - 2) || dx * R.NX[j] + dy * R.NY[j] > 0 || Math.abs(dx * R.TX[j] + dy * R.TY[j]) > 1) continue;
+      }
       const f = ((j - rt.i) % N + N) % N, sc = f < N / 2 ? f : (N - f) * 1.5;
       if (sc < bs) { bs = sc; bj = j; }
     }
@@ -2057,7 +2151,7 @@ function dropRespawn(c) {
   }
   if (c === car) { trk.xover = null; popup('DROPPED IN: BACK TO THE RAMP', '#ff9f43'); if (chain) bustChain(); }
 }
-function getCircuit(k) { const v = circVariant(k), ck = v ? k + '|' + v.surf + '|' + v.jump : k; return CIRCUITS[ck] || (CIRCUITS[ck] = buildCircuit(k)); }
+function getCircuit(k) { const v = circVariant(k), ck = v ? k + '|' + (v.tag || v.surf + '|' + v.jump) : k; if (k === 'hwy') hwSetExits(!!v); return CIRCUITS[ck] || (CIRCUITS[ck] = buildCircuit(k)); }   // v1.20: the Highway's exits (Closed / Open) are a variant too
 let trk = null;
 function resetTrackState(ri, i0) {
   trk = { road: ri, ti: i0, d: 0, off: false, offT: 0, lap: 0, lapT: 0, lapScore: 0, sec: [false, false, false], laps: [], bestLapT: null, lastLap: null, dist: 0, offDist: 0, jokerDone: false, jokers: 0 };
@@ -2167,12 +2261,12 @@ function objTarget(o) {
 // ---------------------------------------------------------------- storage
 const SAVE_KEY = 'driftGymkhana.v1';
 const store = { rumble: true, model: 'momentum', map: 'gym', mode: 'laps', car: 'fd', units: 'mph', b: {}, airCtl: 'manual',
-  race: { layout: 'roval', opp: 5, diff: 'med', laps: 5, qual: true, clip: false, line: 'auto', start: 'standing', pen: 'time', forgive: 'back', you: 'both', secPop: false, secTab: true, secMap: true }, lines: {},
+  race: { layout: 'roval', opp: 5, diff: 'med', laps: 5, qual: 'best', qualDef: 2, clip: false, line: 'auto', start: 'standing', pen: 'time', forgive: 'back', you: 'both', secPop: false, secTab: true, secMap: true }, lines: {},
   // v1.17 Passing mode settings and best scores (pb, keyed by map, layout, model and every rule)
   pass: { limit: 'time', time: 180, laps: 5, n: 79, pace: 'mixed', fixed: 'med', def: 'some', contact: 'hits', drift: false, joker: false, close: false }, pb: {},
   rb: {}, sb: {}, alien: { v: 0 }, custom: [],
   f8: { surf: 'mixed', jump: 'safe' },    // v1.18 RX Figure-8 settings
-  hwy: { dens: 'med', lc: 'normal', rush: false, close: true, traffic: 'around', packed: 'tail' } };   // v1.19 Highway traffic settings (and its close pass bonus); v1.20 the bubble
+  hwy: { dens: 'med', lc: 'normal', rush: false, close: true, traffic: 'around', packed: 'tail', exits: 'closed' } };   // v1.19 Highway traffic settings (and its close pass bonus); v1.20 the bubble
 function loadStore() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -2181,7 +2275,7 @@ function loadStore() {
       if (s.bests) { if (s.bests.tire) store.b['gym.tire'] = store.b['gym.tire'] || s.bests.tire; if (s.bests.momentum) store.b['gym.momentum'] = store.b['gym.momentum'] || s.bests.momentum; }
       else if (s.bestTime != null || s.bestScore) store.b['gym.tire'] = store.b['gym.tire'] || { time: s.bestTime, score: s.bestScore || 0 };
       if (['gym', 'track', 'roval', 'rx', 'rxc', 'rxf8', 'stadium', 'shore', 'hwy'].includes(s.map)) store.map = s.map;
-      if (s.hwy && typeof s.hwy === 'object') { const q = s.hwy, d = store.hwy; if (HT_DENS[q.dens] || q.dens === 'packed') d.dens = q.dens; if (q.traffic === 'around' || q.traffic === 'whole') d.traffic = q.traffic; if (q.packed === 'tail' || q.packed === 'jam') d.packed = q.packed; if (HT_LC[q.lc]) d.lc = q.lc; if (typeof q.rush === 'boolean') d.rush = q.rush; if (typeof q.close === 'boolean') d.close = q.close; }
+      if (s.hwy && typeof s.hwy === 'object') { const q = s.hwy, d = store.hwy; if (HT_DENS[q.dens] || q.dens === 'packed') d.dens = q.dens; if (q.traffic === 'around' || q.traffic === 'whole') d.traffic = q.traffic; if (q.packed === 'tail' || q.packed === 'jam') d.packed = q.packed; if (HT_LC[q.lc]) d.lc = q.lc; if (typeof q.rush === 'boolean') d.rush = q.rush; if (typeof q.close === 'boolean') d.close = q.close; if (q.exits === 'open' || q.exits === 'closed') d.exits = q.exits; }
       if (s.f8 && typeof s.f8 === 'object') { if (['mixed', 'asphalt', 'dirt'].includes(s.f8.surf)) store.f8.surf = s.f8.surf; if (['safe', 'drop', 'bridge'].includes(s.f8.jump)) store.f8.jump = s.f8.jump; }
       if (s.mode === 'laps' || s.mode === 'free' || s.mode === 'race' || s.mode === 'pass' || s.mode === 'cruise') store.mode = s.mode;
       if (Array.isArray(s.custom)) for (const c of s.custom) if (c && typeof c.key === 'string' && Array.isArray(c.pieces) && Array.isArray(c.startW)) { store.custom.push(c); registerDrawn(c); }
@@ -2192,7 +2286,7 @@ function loadStore() {
         if (['off', 'lap', 'race', 'both'].includes(r.you)) d.you = r.you;
         if (['easy', 'med', 'hard', 'alien'].includes(r.diff)) d.diff = r.diff;
         if ([3, 5, 10].includes(r.laps)) d.laps = r.laps;
-        if (typeof r.qual === 'boolean' || r.qual === 'best') d.qual = r.qual;
+        if (typeof r.qual === 'boolean' || r.qual === 'best') d.qual = r.qual === true && !r.qualDef ? 'best' : r.qual;   // v1.20 (Sam: "best lap should be default"): a saved On from before the change becomes Best lap once; Off and later choices are kept
         if (typeof r.clip === 'boolean') d.clip = r.clip;
         if (r.line === 'auto' || r.line === 'mine') d.line = r.line;
         if (r.start === 'standing' || r.start === 'rolling') d.start = r.start;
@@ -2446,8 +2540,10 @@ function collideWorld(c) {
       }
     }
   }
+  const lz = c.lz || 0;
   for (const Q of pillarsNear(c.x, c.y)) {
     if (Math.abs(Q.x - c.x) > Q.r + 3 || Math.abs(Q.y - c.y) > Q.r + 3) continue;
+    if (Q.z !== undefined ? Math.abs(Q.z - lz) > 1.5 : lz > 1.5) continue;       // v1.20 loop roads: only walls near your own height
     const l = toLocal(c, Q.x, Q.y);
     const cx = clamp(l.x, -CAR.hl, CAR.hl), cy = clamp(l.y, -CAR.hw, CAR.hw);
     const d = Math.hypot(l.x - cx, l.y - cy);
@@ -3002,7 +3098,7 @@ function passContact(o) {       // you hit car o (o is the car you ran into: you
   o.youHitT = RACE.t;
   if (store.pass.contact === 'hits' && (o.youHitCd || 0) <= RACE.t) { o.youHitCd = RACE.t + 1; RACE.score -= 1; RACE.ps.hits++; passEv('-1 HIT', '#ff5b5b'); }
 }
-const passKey = () => { const S = store.pass; if (MAP === 'hwy') { const Q = store.hwy; return ['pass', 'hwy', P.key, S.limit === 'time' ? 't' + S.time : 'l' + S.laps, Q.dens, Q.lc, Q.rush ? 'rush' : '', S.contact, S.drift ? 'drift' : '', Q.close ? 'close' : '', Q.traffic !== 'whole' ? 'bub' + (Q.dens === 'packed' ? '-' + Q.packed : '') : ''].join('.'); } return ['pass', mapKey() + (MAP === 'rxf8' && store.f8.jump === 'drop' ? '~drop' : ''), RACE ? RACE.L.key : raceLayout().key, P.key, S.limit === 'time' ? 't' + S.time : 'l' + S.laps, 'n' + S.n, S.pace === 'fixed' ? 'fixed-' + S.fixed : S.pace, 'def-' + S.def, S.contact, S.drift ? 'drift' : '', TRK.rally && S.joker ? 'joker' : ''].concat(S.close ? ['close'] : []).join('.'); };
+const passKey = () => { const S = store.pass; if (MAP === 'hwy') { const Q = store.hwy; return ['pass', 'hwy', P.key, S.limit === 'time' ? 't' + S.time : 'l' + S.laps, Q.dens, Q.lc, Q.rush ? 'rush' : '', S.contact, S.drift ? 'drift' : '', Q.close ? 'close' : '', Q.traffic !== 'whole' ? 'bub' + (Q.dens === 'packed' ? '-' + Q.packed : '') : ''].concat(Q.exits === 'open' ? ['open'] : []).join('.'); } return ['pass', mapKey() + (MAP === 'rxf8' && store.f8.jump === 'drop' ? '~drop' : ''), RACE ? RACE.L.key : raceLayout().key, P.key, S.limit === 'time' ? 't' + S.time : 'l' + S.laps, 'n' + S.n, S.pace === 'fixed' ? 'fixed-' + S.fixed : S.pace, 'def-' + S.def, S.contact, S.drift ? 'drift' : '', TRK.rally && S.joker ? 'joker' : ''].concat(S.close ? ['close'] : []).join('.'); };
 function finishPass(why) {
   if (RACE.phase !== 'race') return;
   RACE.phase = 'done';
@@ -3025,7 +3121,7 @@ function drawCruisePanel(x0, y0, S) {
   row(lt == null ? '--:--.---' : fmtTime(lt), 42, '#fff', '800 ' + (34 * S) + 'px ' + MONO);
   row('Cruise · lap ' + Math.max(1, car.maxLap) + (L.length ? '   last ' + fmtTime(L[L.length - 1]) + '   best ' + fmtTime(Math.min(...L)) : ''), 66, '#ddd', '700 ' + (14 * S) + 'px ' + SANS);
   const ww = htWarn(true);
-  row(car.rt.lost ? 'Off the lap: back onto the highway' : ww || (cpus.length - RACE.ht.pool.length) + ' cars on the road · ' + HT_NAMES[store.hwy.dens], 92, car.rt.lost || ww ? '#ff5b5b' : '#9aa0a8', '700 ' + (14 * S) + 'px ' + SANS);
+  row(car.rt.lost ? (car.lp ? 'Exit loop: it comes down on the other side' : 'Off the lap: back onto the highway') : ww || (cpus.length - RACE.ht.pool.length) + ' cars on the road · ' + HT_NAMES[store.hwy.dens], 92, car.rt.lost || ww ? '#ff5b5b' : '#9aa0a8', '700 ' + (14 * S) + 'px ' + SANS);
 }
 function drawPassPanel(x0, y0, S) {
   const st = store.pass, row = (txt, y, col, font) => { ctx.font = font; ctx.fillStyle = col; ctx.fillText(txt, x0 + 14 * S, y0 + y * S); };
@@ -3039,7 +3135,7 @@ function drawPassPanel(x0, y0, S) {
   const p = RACE.ps;
   row('passed ' + p.passes + (p.close ? '   close ' + p.close : '') + '   re-passed ' + p.re + (st.contact !== 'free' ? '   ' + (st.contact === 'hits' ? 'hits ' + p.hits : 'void ' + p.voids) : '') + (st.drift ? '   drift ' + p.drift : ''), 70, '#ddd', '700 ' + (13 * S) + 'px ' + SANS);
   const hww = RACE.hwy ? htWarn(false) : null;
-  const warn = car.rt.lost ? ['OFF COURSE: passes don\'t count until you rejoin', '#ff5b5b'] : hww ? [hww, '#ff5b5b'] : RACE.wrongT > 1 ? ['WRONG WAY', '#ff5b5b'] : null;
+  const warn = car.rt.lost ? [RACE.hwy && car.lp ? 'EXIT LOOP · passes paused' : 'OFF COURSE: passes don\'t count until you rejoin', '#ff5b5b'] : hww ? [hww, '#ff5b5b'] : RACE.wrongT > 1 ? ['WRONG WAY', '#ff5b5b'] : null;
   const ev = RACE.lastEv && RACE.t - RACE.lastEv.t < 2.5 ? [RACE.lastEv.txt, RACE.lastEv.col] : null;
   const jk = TRK.rally && st.joker && !trk.jokers ? ['Joker due: once per run, -5 without it', '#ffd166'] : null;
   const s2 = RACE.phase === 'done' ? ['Finished', '#fff'] : warn || ev || jk || (RACE.hwy ? [(cpus.length - RACE.ht.pool.length) + ' cars on the road · ' + HT_NAMES[store.hwy.dens], '#9aa0a8'] : null) || [cpus.length + ' cars of traffic' + (st.pace === 'ramp' ? ', ramp ' + Math.round(Math.min(0.98, 0.70 + 0.03 * RACE.rampK) * 100) + '%' : ''), '#9aa0a8'];
@@ -3090,7 +3186,7 @@ function bindPassOptions() {
 }
 const closeTxt = on => on ? 'by with under about 1 m between you, 30 mph faster: +1 more' : 'a close pass scores like any other';
 // Highway options (v1.19): Passing's limit and contact rules, plus the traffic's density, lane changes and rush hour.
-function setHwy(k, v) { if (store.hwy[k] === v) return; store.hwy[k] = v; writeStore(); leaveRun(); showTitle(); }
+function setHwy(k, v) { if (store.hwy[k] === v) return; store.hwy[k] = v; writeStore(); leaveRun(); if (k === 'exits' && MAP === 'hwy') { applyMap(); resetRun(); } showTitle(); }
 function hwyOptions() {
   const S = store.pass, Q = store.hwy, cruise = MODE === 'cruise', pb = cruise ? null : store.pb[passKey()];
   const bub = Q.traffic !== 'whole', dn = htDensNow(), n = Math.round(dn * (bub ? (HTB.back + HTB.front) / 1000 : 5.127) * 3.9);
@@ -3099,6 +3195,7 @@ function hwyOptions() {
     '<div class="opt"><b>Density</b>' + seg('hden', [['light', 'Light'], ['med', 'Medium'], ['heavy', 'Heavy']].concat(bub ? [['packed', 'Packed']] : []), Q.dens) + '<span>about ' + n + ' cars' + (bub ? ' around you' : '') + ' (' + dn + ' per km per lane)' + (bub && Q.dens === 'heavy' ? ', following closer to keep moving' : '') + '</span></div>' +
     (bub && Q.dens === 'packed' ? '<div class="opt"><b>Packed</b>' + seg('hpack', [['tail', 'Tailgating'], ['jam', 'Jam']], Q.packed) + '<span>' + (Q.packed === 'tail' ? 'about 0.6 s gaps, near full speed' : 'normal gaps, so it crawls at about 45 to 55 mph in stop-and-go waves') + '</span></div>' : '') +
     '<div class="opt"><b>Lane changes</b>' + seg('hlc', [['calm', 'Calm'], ['normal', 'Normal'], ['erratic', 'Erratic']], Q.lc) + '<span>' + { calm: 'rare, always signalled', normal: 'when held up or for an exit, signalled', erratic: 'often, into tighter gaps; 1 in 5 drivers don\'t signal' }[Q.lc] + '</span></div>' +
+    '<div class="opt"><b>Exits</b>' + seg('hex', [['closed', 'Closed'], ['open', 'Open']], Q.exits === 'open' ? 'open' : 'closed') + '<span>' + (Q.exits === 'open' ? 'each exit climbs a walled spiral, crosses over the highway and comes down on the other side; traffic uses them too' : 'the ramps end at a barrier under the overpass') + '</span></div>' +
     '<div class="opt"><b>Rush hour</b>' + seg('hrush', [['off', 'Off'], ['on', 'On']], Q.rush ? 'on' : 'off') + '<span>' + (Q.rush ? 'traffic builds and thins over 2.5 min, with jams that form and clear' : 'steady traffic') + '</span></div>' +
     (cruise ? '' : '<div class="opt"><b>Contact</b>' + seg('pcon', [['free', 'Free'], ['hits', 'Hits cost'], ['void', 'Dirty voids']], S.contact) + '<span>' + (S.contact === 'free' ? 'bumping costs nothing' : S.contact === 'hits' ? 'each car you run into costs a point' : 'a pass with contact on that car in the 2 s before it doesn\'t count') + '</span></div>' +
     '<div class="opt"><b>Close pass bonus</b>' + seg('hclose', [['off', 'Off'], ['on', 'On']], Q.close ? 'on' : 'off') + '<span>' + closeTxt(Q.close) + '</span></div>' +
@@ -3111,12 +3208,13 @@ function bindHwyOptions() {
   ['light', 'med', 'heavy', 'packed'].forEach(v => bind('hden_' + v, () => setHwy('dens', v)));
   bind('htraf_around', () => setHwy('traffic', 'around')); bind('htraf_whole', () => { if (store.hwy.dens === 'packed') store.hwy.dens = 'heavy'; setHwy('traffic', 'whole'); });
   bind('hpack_tail', () => setHwy('packed', 'tail')); bind('hpack_jam', () => setHwy('packed', 'jam')); ['calm', 'normal', 'erratic'].forEach(v => bind('hlc_' + v, () => setHwy('lc', v)));
+  bind('hex_closed', () => setHwy('exits', 'closed')); bind('hex_open', () => setHwy('exits', 'open'));
   bind('hrush_off', () => setHwy('rush', false)); bind('hrush_on', () => setHwy('rush', true));
   ['free', 'hits', 'void'].forEach(v => bind('pcon_' + v, () => setPass('contact', v)));
   bind('hclose_off', () => setHwy('close', false)); bind('hclose_on', () => setHwy('close', true));
   bind('pdrift_off', () => setPass('drift', false)); bind('pdrift_on', () => setPass('drift', true));
 }
-const hwyTxt = () => '<p class="muted"><b>Highway:</b> a 5.1 km freeway loop, four lanes and a concrete median, with the other carriageway across it. Commuters do about 55 to 80 mph, slowest on the right; trucks keep to the right two lanes. They keep their distance, signal and change lanes when they\'re held up, merge when their lane ends and leave by the exits. Through <b>the Danger Zone</b> the right lane ends and the road bends hard left. The ramps aren\'t part of the lap: take one and your passes don\'t count until you\'re back. <b>Wrong way:</b> nothing stops you turning round, and two gaps in the median (on the two long straights) let you onto the other carriageway. Oncoming drivers brake a little and move over in their lane at the last moment; they don\'t stop for you. ' +
+const hwyTxt = () => '<p class="muted"><b>Highway:</b> a 5.1 km freeway loop, four lanes and a concrete median, with the other carriageway across it. Commuters do about 55 to 80 mph, slowest on the right; trucks keep to the right two lanes. They keep their distance, signal and change lanes when they\'re held up, merge when their lane ends and leave by the exits. Through <b>the Danger Zone</b> the right lane ends and the road bends hard left. The ramps aren\'t part of the lap: take one and your passes don\'t count until you\'re back. ' + (store.hwy.exits === 'open' ? '<b>Open exits:</b> each exit climbs a walled spiral, crosses over the highway on a bridge and comes down onto the other carriageway, going the other way; the same from the other side brings you back. Traffic uses them too. ' : '') + '<b>Wrong way:</b> nothing stops you turning round, and two gaps in the median (on the two long straights) let you onto the other carriageway. Oncoming drivers brake a little and move over in their lane at the last moment; they don\'t stop for you. ' +
   (store.hwy.traffic !== 'whole' ? '<b>Traffic around you:</b> cars only exist from about 150 m behind you to 500 m ahead; they join off screen at the speed of their lane and drop out of sight behind, so the road can be packed. ' : '') + (MODE === 'cruise' ? '<b>Cruise:</b> just drive it with the traffic; no score, lap times shown.' : '<b>Passing:</b> you join at 65 mph in the second lane. +1 a car you get past, taken back if it gets past you again' + (store.hwy.close ? '; a close pass (under about 1 m between you, 30 mph faster) scores 2' : '') + '. Against the traffic or on the other side, passes are paused and a close call with an oncoming car (under about 1 m, closing at over 100 mph) scores 2. ' + (store.pass.limit === 'time' ? (store.pass.time / 60) + ' minutes.' : store.pass.laps + ' laps.')) + '</p>';
 const passTxt = () => '<p class="muted"><b>Passing: ' + raceLayout().name + '.</b> The track is full of slower traffic, already moving; you join at speed on the start straight. Get past as many cars as you can in the ' + (store.pass.limit === 'time' ? 'time' : 'laps') + '. Each pass is +1 (lapping a car again counts again); a car that gets back past you takes its point back; passes made cutting the course don\'t count. Traffic drives on your physics model and still races itself.</p>';
 // ---- Highway traffic (v1.19). Each car holds a lane, keeps its gap to the car ahead (IDM: Treiber's intelligent driver
@@ -3225,7 +3323,8 @@ function htBegin() {
   RACE.ps.near = 0;
   const odn = htOppDens(), og = () => [0, 0, 0, 0].map(() => 1000 / odn * (0.55 + 0.9 * Math.random()));
   RACE.ht = { dir: 1, dirT: 0, side: 0, onc: false, pp: false, meV: 29, oc: [], opool: [], olanes: [[], [], [], []], odn, ogapF: og(), ogapB: og(), ot: 0,
-    bub, gapF: [0, 0, 0, 0].map(() => 1000 / dn * (0.55 + 0.9 * Math.random())), gapB: [0, 0, 0, 0].map(() => 1000 / dn * (0.55 + 0.9 * Math.random())), bt: 0, L: Lm, base, total, lanes: [[], [], [], [], []], ramps: [[], [], [], []], pool: [], spawnT: [0, 0], tick: 0, jamT: 25, P: HT_LC[S.lc], opp: null, free: 0, st: { lc: 0, left: 0, right: 0, must: 0, keepR: 0, noBlink: 0, short: 0, exits: 0, spawns: 0, knocked: 0, gaveUp: 0, unstuck: 0 } };
+    bub, gapF: [0, 0, 0, 0].map(() => 1000 / dn * (0.55 + 0.9 * Math.random())), gapB: [0, 0, 0, 0].map(() => 1000 / dn * (0.55 + 0.9 * Math.random())), bt: 0, L: Lm, base, total, xfer: [], lcars: TRK.hwy.loops.map(() => []), loopA: [], loopB: [], lanes: [[], [], [], [], []], ramps: [[], [], [], []], pool: [], spawnT: [0, 0], tick: 0, jamT: 25, P: HT_LC[S.lc], opp: null, free: 0, st: { lc: 0, left: 0, right: 0, must: 0, keepR: 0, noBlink: 0, short: 0, exits: 0, spawns: 0, knocked: 0, gaveUp: 0, unstuck: 0 } };
+  for (const Q of TRK.hwy.loops) (Q.kind === 'A' ? RACE.ht.loopA : RACE.ht.loopB)[Q.j] = Q;
   cpus.length = 0;
   // you: lane 1, rolling at 65 mph, 150 m before the line
   const s0 = Lm - 150, i0 = R.idx(Math.round(s0 * R.N / Lm));
@@ -3255,6 +3354,7 @@ function htBegin() {
   }
   for (const c of cpus) c.pm = Math.floor((car.rt.prog - c.rt.prog) / R.N);
   htOppInit();
+  RACE.ht.uT = Math.max(RACE.ht.total, cpus.length - RACE.ht.pool.length); RACE.ht.oT = RACE.ht.oc.length - RACE.ht.opool.length; RACE.ht.uN = RACE.ht.uT; RACE.ht.oN = RACE.ht.oT;   // v1.20 open exits, Whole road: each side's share of the cars is held near where it started
   cones = []; cam.x = car.x; cam.y = car.y;
   started = true; state = 'run'; paused = false; runStartAt = performance.now(); hideOverlay();
   popup(cruise ? 'CRUISE' : 'PASS ' + (store.pass.limit === 'time' ? 'FOR ' + (store.pass.time / 60) + ' MIN' : 'IN ' + store.pass.laps + ' LAPS'), '#5ef08a', true);
@@ -3268,10 +3368,33 @@ function htSetLc(c) {
 }
 // The next interchange whose exit lane starts ahead of s.
 function htNextIx(s) { let best = -1, bd = 1e9; HW.ix.forEach((I, j) => { const d = ((I.ex[0] - s) % RACE.ht.L + RACE.ht.L) % RACE.ht.L; if (d > 400 && d < bd) { bd = d; best = j; } }); return best; }
+// v1.20 open exits: which loop road you're on (car.lp) and how high (car.lz). You get onto one where it's on the
+// ground (its ramps, the foot of the spiral, the exit and merge lanes) and stay on it while you're within its walls,
+// so on the bridge you're over the traffic and under it you aren't on the bridge.
+function hwLoopTrack(c) {
+  const LS = TRK.hwy.loops; if (!LS.length) return;
+  let lp = c.lp;
+  if (lp) {
+    const Q = lp.Q, r = Q.r; let best = 1e18, bq = lp.q;
+    for (let k = -15; k <= 15; k++) { const q = lp.q + k; if (q < 0 || q >= Q.N) continue; const dx = c.x - r.X[q], dy = c.y - r.Y[q], dd = dx * dx + dy * dy; if (dd < best) { best = dd; bq = q; } }
+    if (best > (Q.HWd[bq] + 3) ** 2) lp = c.lp = null; else lp.q = bq;
+  }
+  if (!lp) for (const Q of LS) {
+    if (c.x < Q.x0 || c.x > Q.x1 || c.y < Q.y0 || c.y > Q.y1) continue;
+    const r = Q.r; let best = 1e18, bq = -1;
+    for (let q = 0; q < Q.N; q++) { if (Q.Z[q] > 0.6) continue; const dx = c.x - r.X[q], dy = c.y - r.Y[q], dd = dx * dx + dy * dy; if (dd < best) { best = dd; bq = q; } }
+    if (bq >= 0 && best < Q.HWd[bq] * Q.HWd[bq]) { lp = c.lp = { Q, q: bq }; break; }
+  }
+  if (!lp) { c.lz = 0; return; }
+  const Q = lp.Q, r = Q.r, q = lp.q, t = (c.x - r.X[q]) * r.TX[q] + (c.y - r.Y[q]) * r.TY[q], q2 = Math.max(0, Math.min(Q.N - 1, q + (t > 0 ? 1 : -1)));
+  lp.d = (c.x - r.X[q]) * r.NX[q] + (c.y - r.Y[q]) * r.NY[q]; lp.f = q + clamp(t, -1, 1);
+  c.lz = Q.Z[q] + (Q.Z[q2] - Q.Z[q]) * Math.min(1, Math.abs(t));
+}
 // ---- per step
 function htStep(h) {
   const HT = RACE.ht, S = store.hwy;
   HT.tick++;
+  hwLoopTrack(car);
   htMe(h);
   if (HT.tick % 4 === 1) htThink(h * 4); else if (HT.tick % 4 === 3) htOppThink(h * 4);
   for (const c of cpus) {
@@ -3281,10 +3404,11 @@ function htStep(h) {
     k.v = Math.max(0, k.v + k.a * h);
     k.s += k.v * h;
     // never into the car ahead: an emergency stop that IDM's braking limit couldn't make ends bumper to bumper, not inside it
-    const ld = k.lead; if (ld && !ld.hid && ld.kin) { let g = ld.k.s - k.s; if (g < -HT.L / 2) g += HT.L; g -= ld.def.hl + c.def.hl; if (g < 0.3 && g > -12) { k.s -= 0.3 - g; k.v = Math.min(k.v, ld.k.v); } }
+    const ld = k.lead; if (ld && !ld.hid && ld.kin && !ld.k.lp) { let g = ld.k.s - k.s; if (g < -HT.L / 2) g += HT.L; g -= ld.def.hl + c.def.hl; if (g < 0.3 && g > -12) { k.s -= 0.3 - g; k.v = Math.min(k.v, ld.k.v); } }
     if (k.lc) { k.lc.t += h / k.lc.dur * clamp(k.v / 8, 0.1, 1); if (k.lc.t >= 1) { k.d = k.lc.to; k.lc = null; } }
     if (k.blink > 0) k.blink -= h;
-    if (k.ramp && k.ramp.off && k.s >= k.ramp.I.sx - 14) { htHide(c); continue; }
+    if (k.ramp && k.ramp.off && HW.open) { if (k.s >= k.ramp.I.sx - 10) HT.xfer.push(c); }      // v1.20 open exits: on round the loop (moved after this pass)
+    else if (k.ramp && k.ramp.off && k.s >= k.ramp.I.sx - 14) { htHide(c); continue; }
     if (k.ramp && !k.ramp.off && k.s >= k.ramp.I.sj) { k.ramp = null; k.lane = 4; k.d = HW.lc(4); }
     if (!k.ramp && k.lane === 4 && k.exit >= 0) { const I = HW.ix[k.exit]; if (k.s >= I.sd && k.s < I.sd + 30) { k.ramp = { I, off: true }; k.lc = null; } }
     htPose(c, h);
@@ -3295,8 +3419,9 @@ function htStep(h) {
     HT.spawnT[j] -= h;
     const want = S.rush ? Math.round(HT.base * (0.75 + 0.5 * htRush())) : HT.total;
     if (HT.spawnT[j] > 0 || !HT.pool.length || (!HT.bub && cpus.length - HT.pool.length >= want)) continue;
-    const I = HW.ix[j], s = I.sx + 12;
+    const I = HW.ix[j], s = I.on0 + 2;
     if (HT.bub) { const r = HT.dir * htRel(s); if (r < -HTB.back || r > HTB.front - 20) continue; }
+    if (HW.open) { const QB = HT.loopB[j], p = hwAt(RACE.R, s, 70); if (Math.hypot(p[0] - car.x, p[1] - car.y) < 190 || HT.lcars[QB.li].some(e => e.q > QB.N - 45)) continue; }   // no barrier to appear from behind: only out of sight, and not into a car coming off the loop
     if (HT.ramps[j * 2 + 1].some(o => o.s < s + 26)) continue;
     const c = HT.pool.shift(); c.hid = false; c.kin = true; c.ghost = 0;
     htDesired(c, c.k.truck ? 3 : 1 + Math.floor(Math.random() * 3)); htPlace(c, s, 4, 17);
@@ -3314,6 +3439,7 @@ function htStep(h) {
       if (cand.length) { const o = cand[Math.floor(Math.random() * cand.length)]; o.k.slow = 12; }
     }
   }
+  if (HT.xfer.length) htXfer();
   if (HT.bub) htBubble(h);
 }
 const htRush = () => 0.5 - 0.5 * Math.cos(RACE.t * TAU / 150);
@@ -3347,7 +3473,7 @@ function htBubble(h) {
     for (let l = 0; l <= 3; l++) {
       let fr = -1e9, br = 1e9, fv = null, bv = null;
       for (const c of list) {
-        if (c.hid || !c.kin || c.k.ramp) continue;
+        if (c.hid || !c.kin || c.k.ramp || c.k.lp) continue;
         const k = c.k, inL = k.lane === l || (!side && k.lc && (Math.round((k.lc.to + 8) / 4) === l || Math.round((k.lc.from + 8) / 4) === l)); if (!inL) continue;
         const r = dir * htRel(k.s); if (r > fr) { fr = r; fv = k.v; } if (r < br) { br = r; bv = k.v; }
       }
@@ -3393,11 +3519,11 @@ function htMe(h) {
   if (want !== HT.dir) { HT.dirT += h; if (HT.dirT > 0.4) { HT.dir = want; HT.dirT = 0; } } else HT.dirT = 0;
   const side = HT.side = !lost && car.rt.d < HW.med ? 1 : 0, flow = side ? -1 : 1;
   HT.onc = !lost && v * flow < -3;
-  HT.pp = side === 1 || HT.dir < 0;
+  HT.pp = side === 1 || HT.dir < 0 || (HW.open && lost);      // open exits: paused on the ramps and loops too (cars going by your frozen place on the lap cost nothing)
   if (!HT.onc || RACE.phase !== 'race') return;
   const ds = HT.L / R.N, list = side ? HT.oc : cpus, tk = HT.tick;
   for (const c of list) {
-    if (c.hid) continue;
+    if (c.hid || c.k.lp) continue;
     const r = htRel(c.kin ? c.k.s : c.rt.i * ds) * flow;        // + once it has gone by
     const was = c._ok === tk - 1 ? c._or : null; c._or = r; c._ok = tk;
     if (was == null || was >= 0 || r < 0 || r > 15 || c.nm || !c.kin) continue;
@@ -3433,7 +3559,7 @@ function htDodge(c, flow, h, on) {
   k.sw = Math.abs(tgt - sw) <= stp ? tgt : sw + Math.sign(tgt - sw) * stp;
 }
 function htHide(c) {
-  if (c.opp) { c.hid = true; c.kin = true; c.x = -1e5; c.y = -1e5; c.vx = 0; c.vy = 0; c.k.sw = 0; RACE.ht.opool.push(c); return; }
+  if (c.opp) { c.hid = true; c.kin = true; c.x = -1e5; c.y = -1e5; c.vx = 0; c.vy = 0; c.k.sw = 0; c.k.lp = null; c.k.mo = 0; c.k.moT = 0; c.k.xit = -1; c.lz = 0; RACE.ht.opool.push(c); return; }
   c.k.exitedRamp = !!(c.k.ramp && c.k.ramp.off); if (c.k.ramp && c.k.ramp.off) RACE.ht.st.exits++; c.hid = true; c.kin = true; c.x = -1e5; c.y = -1e5; c.vx = 0; c.vy = 0; c.k.lc = null; c.k.ramp = null; c.k.want = -1; RACE.ht.pool.push(c); }
 // A car that starts moving into a lane is in that lane's list at once, so another car deciding in the same pass sees it.
 function htInsert(arr, e) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m].s < e.s) lo = m + 1; else hi = m; } arr.splice(lo, 0, e); }
@@ -3466,6 +3592,10 @@ function htThink(h) {
     me = { s, c: car, hl: CAR.hl, v };
     if (!HT.onc) for (let l = 0; l <= 4; l++) if (Math.abs(car.rt.d - HW.lc(l)) < 2 + CAR.hw + 0.35) lanes[l].push(me);   // v1.20: not while you come at them the wrong way (htDodge)
     if (car.rt.d > 9) for (let j = 0; j < 4; j++) ramps[j].push(me);
+  }
+  if (HW.open) {            // v1.20: the first cars round each exit loop are still ahead of the cars on its off-ramp
+    for (const c of HT.oc) { const lp = c.k.lp; if (!c.hid && lp && lp.Q.kind === 'A' && lp.q < 70) ramps[lp.Q.j * 2].push({ s: lp.Q.I.sx - 10 + lp.q * lp.Q.step, c, hl: c.def.hl, v: c.k.v }); }
+    const lp = car.lp; if (lp && lp.Q.kind === 'A' && lp.q < 70 && RACE.phase === 'race') ramps[lp.Q.j * 2].push({ s: lp.Q.I.sx - 10 + lp.q * lp.Q.step, c: car, hl: CAR.hl, v: Math.max(0, car.vx * lp.Q.r.TX[lp.q] + car.vy * lp.Q.r.TY[lp.q]) });
   }
   for (const a of lanes) a.sort((p, q) => p.s - q.s);
   for (const a of ramps) a.sort((p, q) => p.s - q.s);
@@ -3513,7 +3643,7 @@ function htThink(h) {
     if (k.ramp) {
       look(ramps[HW.ix.indexOf(k.ramp.I) * 2 + (k.ramp.off ? 0 : 1)]);
       if (!k.ramp.off && k.ramp.I.sj - k.s < 60) look(lanes[4]);
-      if (k.ramp.off) k.vd = Math.min(k.vd, 20);
+      if (k.ramp.off) k.vd = Math.min(k.vd, 20, HW.open ? Math.sqrt(170 + 3.6 * Math.max(0, k.ramp.I.sx - 10 - k.s)) : 99);     // open exits: down to the spiral's speed by the end of the ramp
     } else {
       look(lanes[k.lane]);
       if (k.lc) { const fl = Math.round((k.lc.from + 8) / 4); if (fl >= 0 && fl <= 4) look(lanes[fl]); }
@@ -3539,6 +3669,7 @@ function htThink(h) {
     // must: the lane ends, or the exit is coming up
     const end = htEndAhead(c, k.lane, k.s);
     if (end < Infinity && end - k.s < 320) { if (go(k.lane - 1, true, end)) HT.st.must++; continue; }
+    if (HW.open && !HT.bub && k.exit >= 0 && k.lane < 4 && HT.oN > HT.oT * 1.1 + 3) k.exit = -1;      // open exits: the other side has had its share for now
     if (k.exit >= 0) {
       const I = HW.ix[k.exit], dx = ((I.sd - k.s) % L + L) % L;
       if (dx < 1400 && dx > 25) { const t = k.lane < 3 ? k.lane + 1 : k.s >= I.ex[1] ? 4 : -1; if (t >= 0 && go(t, dx < 500)) HT.st.right++; continue; }   // heading for the exit: no passing on the way
@@ -3585,8 +3716,9 @@ function htAfterContact() {
   const pr = RACE.pairs;
   for (let q = 0; q < pr.length; q++) {
     const c = pr[q]; if (c === car || !c.kin || c.kvx == null) continue;
+    if (c.k.lp) { htLoopPose(c); c.kvx = null; continue; }            // v1.20: between a loop road's walls a car keeps its line
     const dv = Math.hypot(c.vx - c.kvx, c.vy - c.kvy);
-    if (dv > 1.4 || Math.abs(c.w) > 0.35) { c.kin = false; c.free = { t: 0, ok: 0 }; c.k.lc = null; c.k.want = -1; c.k.ramp = null; c.rt.lost = false; RACE.ht.free++; RACE.ht.st.knocked++; }
+    if (dv > 1.4 || Math.abs(c.w) > 0.35) { c.kin = false; c.free = { t: 0, ok: 0 }; c.k.lc = null; c.k.want = -1; c.k.ramp = null; c.k.mo = 0; c.k.moT = 0; c.k.xit = -1; c.rt.lost = false; RACE.ht.free++; RACE.ht.st.knocked++; }
     else if (c.opp) htOppPose(c); else htPose(c, 0);                       // a nudge: back on its line
     c.kvx = null;
   }
@@ -3623,12 +3755,13 @@ function htFreeStep(c, h) {
 // passing score never sees them. A hard hit knocks one onto the physics like any other car.
 function htOppPlace(c, s, l, v) {
   const k = c.k; k.s = s; k.lane = l; k.d = HW.opp.lanes[l]; k.v = v; k.a = 0; k.sw = 0; k.lc = null; k.want = -1; k.blink = 0; k.ramp = null; k.slow = 0; k.lead = null;
+  k.lp = null; k.mo = 0; k.moT = 0; c.lz = 0; k.xit = HW.open && l === 3 && Math.random() < 0.35 ? htOppNextIx(s) : -1;      // v1.20 open exits: some of the right lane is leaving
   c.nm = false; c._ok = -9; c.hid = false; c.kin = true; c.ghost = 0; c.free = null; htOppPose(c);
 }
 function htOppPose(c) {
   const k = c.k, R = RACE.R, L = RACE.ht.L, ds = L / R.N;
   if (k.s < 0) k.s += L; else if (k.s >= L) k.s -= L;
-  const f = k.s / ds, i0 = Math.floor(f), t = f - i0, a = R.idx(i0), b = R.idx(i0 + 1), d = k.d + (k.sw || 0), v = k.v;
+  const f = k.s / ds, i0 = Math.floor(f), t = f - i0, a = R.idx(i0), b = R.idx(i0 + 1), d = k.d + (k.sw || 0) + (k.mo || 0), v = k.v;
   const tx = R.TX[a] + (R.TX[b] - R.TX[a]) * t, ty = R.TY[a] + (R.TY[b] - R.TY[a]) * t;
   c.x = R.X[a] + (R.X[b] - R.X[a]) * t + (R.NX[a] + (R.NX[b] - R.NX[a]) * t) * d;
   c.y = R.Y[a] + (R.Y[b] - R.Y[a]) * t + (R.NY[a] + (R.NY[b] - R.NY[a]) * t) * d;
@@ -3652,9 +3785,10 @@ function htOppInit() {
 function htOppThink(h) {
   const HT = RACE.ht, L = HT.L, R = RACE.R, ds = L / R.N, lanes = HT.olanes, OL = HW.opp.lanes;
   for (const a of lanes) a.length = 0;
+  if (HW.open) { let n = 0; for (const c of HT.oc) if (!c.hid) n++; HT.oN = n; n = 0; for (const c of cpus) if (!c.hid) n++; HT.uN = n; }
   const vmul = store.hwy.rush ? 1 - 0.35 * htRush() : 1;
   const block = c => { const i = c.rt.i, s = (i + 0.5) * ds, v = Math.max(0, -(c.vx * R.TX[i] + c.vy * R.TY[i])); for (let l = 0; l < 4; l++) if (Math.abs(c.rt.d - OL[l]) < 2 + c.def.hw + 0.5) lanes[l].push({ s, c, hl: c.def.hl, v }); };
-  for (const c of HT.oc) { if (c.hid) continue; if (!c.kin) block(c); else lanes[c.k.lane].push({ s: c.k.s, c, hl: c.def.hl, v: c.k.v }); }
+  for (const c of HT.oc) { if (c.hid) continue; if (!c.kin) block(c); else if (!c.k.lp) lanes[c.k.lane].push({ s: c.k.s, c, hl: c.def.hl, v: c.k.v }); }
   if (HT.free) for (const c of cpus) if (!c.hid && !c.kin && c.rt.d < HW.med) block(c);      // a car knocked over from our side
   const onc = HT.onc && HT.side === 1;
   if (HT.side === 1 && !onc && RACE.phase === 'race') { const me = { s: car.rt.i * ds, c: car, hl: CAR.hl, v: Math.max(0, -HT.meV) }; for (let l = 0; l < 4; l++) if (Math.abs(car.rt.d - OL[l]) < 2 + CAR.hw + 0.35) lanes[l].push(me); }
@@ -3669,8 +3803,94 @@ function htOppThink(h) {
       k.a = htIdm(c, k.v, k.vd, gap, ld ? k.v - ld.v : 0);
       k.lead = ld && ld.c !== car && ld.c.opp && ld.c.kin ? ld.c : null;
       htDodge(c, -1, h, onc);
+      if (HW.open && k.lane === 3) {                 // v1.20 open exits: move over into the exit lane once it's there; past the ramp, it's missed
+        const full = !HT.bub && HT.uN > HT.uT + 4, short = !HT.bub && HT.uN < HT.uT * 0.93;
+        if (k.xit >= 0 && full && !k.moT) k.xit = -1;
+        if (k.xit < 0) { if (!full && Math.random() < (short ? 0.02 : 0.002)) k.xit = htOppNextIx(k.s); }
+        else { const I = HW.ix[k.xit], sOff = 2 * I.sx - I.sd; if (k.s <= 2 * I.sx - I.ex[1] && k.s > sOff + 30) k.moT = -4; else if (k.s <= sOff + 30 && k.s > sOff - 300) { k.moT = 0; k.xit = -1; } }
+      }
     }
   }
+  htLoopThink(h);
+}
+// ---- v1.20 open exits: traffic on the loop roads. A car on one (c.k.lp = { Q, q }) follows the road's centre line at
+// the road's own speed, behind the next car on it (and you, when you're on it). All of them live in the other
+// carriageway's list, so the passing score never sees them: a car of ours joins it at the end of its off-ramp (its
+// pass stack is banked), rides loop A and merges into their right lane from the merge lane when there's a gap; one of
+// theirs moves into the exit lane, rides loop B and joins our list at the start of our on-ramp, as a new car.
+// The next interchange whose exit lane is far enough ahead of a car on the other carriageway at s (it heads toward lower s).
+function htOppNextIx(s) { const L = RACE.ht.L; let best = -1, bd = 2500; HW.ix.forEach((I, j) => { const d = ((s - (2 * I.sx - I.ex[1])) % L + L) % L; if (d > 60 && d < bd) { bd = d; best = j; } }); return best; }
+function htLoopPose(c) {
+  const k = c.k, lp = k.lp, Q = lp.Q, r = Q.r, q0 = Math.max(0, Math.min(Q.N - 2, Math.floor(lp.q))), t = Math.max(0, Math.min(1, lp.q - q0)), q1 = q0 + 1, v = k.v;
+  const mix = A => A[q0] + (A[q1] - A[q0]) * t, tx = mix(r.TX), ty = mix(r.TY);
+  c.x = mix(r.X); c.y = mix(r.Y); c.th = Math.atan2(ty, tx); c.vx = tx * v; c.vy = ty * v; c.w = r.K[q0] * v / Q.step; c.speed = v; c.u = v; c.lat = 0; c.beta = 0; c.steer = 0;
+  c.braking = k.a < -1.2; c.lz = mix(Q.Z); k.s = mix(Q.S); k.d = mix(Q.D);
+  const R = RACE.R, rt = c.rt; rt.i = R.idx(Math.round(k.s * R.N / RACE.ht.L)); rt.prog = rt.i; rt.d = k.d; rt.lost = false;
+}
+function htLoopThink(h) {
+  const HT = RACE.ht, LS = TRK.hwy.loops; if (!LS.length) return;
+  const lists = HT.lcars, L = HT.L, OL = HW.opp.lanes[3];
+  for (const a of lists) a.length = 0;
+  for (const c of HT.oc) if (!c.hid && c.k.lp) lists[c.k.lp.Q.li].push({ q: c.k.lp.q, c, hl: c.def.hl, v: c.k.v });
+  const mp = car.lp;
+  if (mp && RACE.phase === 'race' && Math.abs(mp.d) < 2 + CAR.hw + 0.35) lists[mp.Q.li].push({ q: mp.f, c: car, hl: CAR.hl, v: Math.max(0, car.vx * mp.Q.r.TX[mp.q] + car.vy * mp.Q.r.TY[mp.q]) });
+  for (const c of cpus) { const k = c.k; if (c.hid || !c.kin || !k.ramp || k.ramp.off || k.s - k.ramp.I.on0 > 60) continue; const Q = HT.loopB[HW.ix.indexOf(k.ramp.I)]; lists[Q.li].push({ q: Q.N - 1 + (k.s - k.ramp.I.on0) / Q.step, c, hl: c.def.hl, v: k.v }); }   // the on-ramp's first cars are ahead of loop B's last
+  // their right lane, for the cars merging into it: nearest car ahead (lower s) and behind
+  const lane = HT.olanes[3];
+  const near = (s, c) => { let A = null, B = null, ad = 1e9, bd = 1e9; for (const e of lane) { if (e.c === c) continue; let d = s - e.s; d -= Math.round(d / L) * L; if (d >= 0 && d < ad) { ad = d; A = e; } else if (d < 0 && -d < bd) { bd = -d; B = e; } } return { A, ad, B, bd }; };
+  for (const Q of LS) {
+    const a = lists[Q.li]; a.sort((p, q) => p.q - q.q);
+    for (let i = 0; i < a.length; i++) {
+      const e = a[i], c = e.c; if (c === car) continue;
+      const k = c.k, lp = k.lp; if (!lp || lp.Q !== Q) continue;
+      const qi = Math.min(Q.N - 1, Math.round(lp.q));
+      k.vd = Math.min(k.vd0, Q.V[qi]);
+      let gap = 1e6, vl = k.v, lead = null;
+      const nx = a[i + 1]; if (nx) { gap = (nx.q - e.q) * Q.step - nx.hl - e.hl; vl = nx.v; lead = nx.c !== car && nx.c.k.lp ? nx.c : null; }
+      if (Q.kind === 'A') {
+        if (lp.q >= Q.qLane + 4) {
+          lp.wait = k.v < 1 ? (lp.wait || 0) + h : 0;
+          const n = near(k.s, c), hl = c.def.hl, gA = n.A ? n.ad - n.A.hl - hl : 1e9, gB = n.B ? n.bd - n.B.hl - hl : 1e9;
+          const ok = (gA > 2 + 0.4 * k.v && gA > 2 + Math.max(0, k.v - (n.A ? n.A.v : 0)) ** 2 / 8 && gB > 3 + 0.5 * (n.B ? n.B.v : 0) && gB > 3 + Math.max(0, (n.B ? n.B.v : 0) - k.v) ** 2 / 6) || (lp.wait > 8 && gA > 1 && gB > 2);
+          if (ok) {                                 // into their right lane, gliding the last 4 m over
+            k.mo = Q.D[qi] - OL; k.moT = 0; k.lp = null; k.lane = 3; k.d = OL; k.a = 0; k.lead = null; k.sw = 0; c.lz = 0; c.nm = false; c._ok = -9;
+            k.xit = Math.random() < 0.25 ? htOppNextIx(k.s) : -1; htOppPose(c); htInsert(lane, { s: k.s, c, hl, v: k.v }); HT.st.mergeA = (HT.st.mergeA || 0) + 1; continue;
+          }
+        }
+        const gEnd = (Q.qStop - lp.q) * Q.step - c.def.hl - 2; if (gEnd < gap) { gap = gEnd; vl = 0; lead = null; }     // the merge lane ends: wait where it's still a full lane wide
+      }
+      k.a = htIdm(c, k.v, k.vd, gap, k.v - vl); k.lead = lead;
+    }
+  }
+}
+function htLoopStep(c, h) {
+  const k = c.k, lp = k.lp, Q = lp.Q;
+  k.v = Math.max(0, k.v + k.a * h); lp.q += k.v * h / Q.step;
+  const ld = k.lead; if (ld && !ld.hid && ld.k.lp && ld.k.lp.Q === Q) { const g = (ld.k.lp.q - lp.q) * Q.step - ld.def.hl - c.def.hl; if (g < 0.3 && g > -12) { lp.q -= (0.3 - g) / Q.step; k.v = Math.min(k.v, ld.k.v); } }
+  if (lp.q >= Q.N - 1) { lp.q = Q.N - 1; if (Q.kind === 'B') RACE.ht.xfer.push(c); else k.v = 0; }
+  htLoopPose(c);
+}
+// Cars changing lists, after the step's passes over them.
+function htXfer() {
+  const HT = RACE.ht, R = RACE.R;
+  for (const c of HT.xfer) {
+    if (c.hid) continue;
+    const k = c.k;
+    if (!c.opp) {                                   // ours, at the end of its off-ramp: onto loop A
+      if (!k.ramp) continue;
+      const I = k.ramp.I, Q = HT.loopA[HW.ix.indexOf(I)], i = cpus.indexOf(c); if (i < 0) continue;
+      cpus.splice(i, 1); HT.oc.push(c); c.opp = true; htBank(c); c.ps = []; c.nb = null;
+      k.lp = { Q, q: Math.max(0, (k.s - (I.sx - 10)) / Q.step), wait: 0 }; k.ramp = null; k.lc = null; k.want = -1; k.exit = -1; k.blink = 0; k.sw = 0; k.mo = 0; k.moT = 0; k.xit = -1; k.lead = null; k.merge = false;
+      HT.st.exits++; HT.st.loopA = (HT.st.loopA || 0) + 1; htLoopPose(c);
+    } else if (k.lp) {                              // theirs, at the end of loop B: a new car on our on-ramp
+      const Q = k.lp.Q, I = Q.I, i = HT.oc.indexOf(c), v = k.v; if (i < 0) continue;
+      HT.oc.splice(i, 1); cpus.push(c); c.opp = false; k.lp = null; c.lz = 0;
+      htPlace(c, I.on0 + 0.01, 4, v); k.ramp = { I, off: false }; k.exit = Math.random() < 0.3 ? htNextIx(I.sj + 50) : -1; k.slow = 0; k.a = 0; k.lead = null;
+      k.lap = Math.round((car.rt.prog - k.s * R.N / HT.L) / R.N); htPose(c, 0);
+      htBank(c); c.pm = Math.floor((car.rt.prog - c.rt.prog) / R.N); c.ps = []; c.nb = null; HT.st.loopB = (HT.st.loopB || 0) + 1;
+    }
+  }
+  HT.xfer.length = 0;
 }
 function htOppStep(h) {
   const HT = RACE.ht, L = HT.L;
@@ -3678,6 +3898,15 @@ function htOppStep(h) {
     if (c.hid) continue;
     if (!c.kin) { htFreeStep(c, h); continue; }
     const k = c.k;
+    if (k.lp) { htLoopStep(c, h); continue; }
+    const mt = k.moT || 0, mo = k.mo || 0;            // v1.20: sliding into the exit lane, or in from the merge lane
+    if (mo !== mt) { const stp = 1.6 * h; k.mo = Math.abs(mt - mo) <= stp ? mt : mo + Math.sign(mt - mo) * stp; }
+    else if (mt && k.xit >= 0) {                      // in the exit lane: from here it follows loop B's road
+      const Q = HT.loopB[k.xit]; if (k.s < Q.S[Q.qOff] + 5 || k.s > Q.S[0]) { k.moT = 0; k.xit = -1; continue; }
+      let q = Math.max(0, Math.min(Q.qOff, Math.round(Q.S[0] - k.s)));
+      while (q < Q.qOff && Q.S[q] > k.s) q++; while (q > 0 && Q.S[q] < k.s) q--;
+      k.lp = { Q, q, wait: 0 }; k.mo = 0; k.moT = 0; k.xit = -1; k.sw = 0; k.lead = null; HT.st.exitB = (HT.st.exitB || 0) + 1; htLoopPose(c); continue;
+    }
     k.v = Math.max(0, k.v + k.a * h); k.s -= k.v * h;
     const ld = k.lead; if (ld && !ld.hid && ld.kin) { let g = k.s - ld.k.s; if (g < -L / 2) g += L; g -= ld.def.hl + c.def.hl; if (g < 0.3 && g > -12) { k.s += 0.3 - g; k.v = Math.min(k.v, ld.k.v); } }
     htOppPose(c);
@@ -3715,7 +3944,8 @@ function drawTrafficCar(c, now) {
   }
   // lights: brakes red, blinkers amber (blinking while signalling or changing lanes)
   ctx.fillStyle = c.braking ? '#ff2a2a' : '#7a1010'; ctx.fillRect(-hl, -hw + 0.08, 0.12, 0.32); ctx.fillRect(-hl, hw - 0.4, 0.12, 0.32);
-  const dir = k ? (k.want >= 0 && !k.noBlink ? Math.sign(HW.lc(k.want) - k.d) : k.lc && !k.noBlink ? Math.sign(k.lc.to - k.lc.from) : k.ramp && k.ramp.off ? 1 : 0) : 0;
+  let dir = k ? (k.want >= 0 && !k.noBlink ? Math.sign(HW.lc(k.want) - k.d) : k.lc && !k.noBlink ? Math.sign(k.lc.to - k.lc.from) : k.ramp && k.ramp.off ? 1 : 0) : 0;
+  if (!dir && k && c.opp) { const lp = k.lp; dir = k.moT < 0 ? 1 : k.mo < -0.2 ? -1 : lp ? (lp.Q.kind === 'B' && lp.q < lp.Q.qOff ? 1 : lp.Q.kind === 'A' && lp.q >= lp.Q.qLane ? -1 : 0) : 0; }   // v1.20: into the exit lane, in from the merge lane
   if (dir && Math.floor(now / 330) % 2 === 0) {
     ctx.fillStyle = '#ffb020'; const y = dir > 0 ? hw - 0.3 : -hw;
     ctx.fillRect(-hl - 0.05, y, 0.3, 0.3); ctx.fillRect(hl - 0.25, y, 0.3, 0.3);
@@ -3723,9 +3953,9 @@ function drawTrafficCar(c, now) {
   }
   ctx.restore();
 }
-function drawTraffic(now) {
-  for (const o of RACE.ht.oc) if (!o.hid && inView(o.x, o.y, 18)) drawTrafficCar(o, now);
-  for (const c of cpus) if (!c.hid && inView(c.x, c.y, 18)) drawTrafficCar(c, now);
+function drawTraffic(now, top) {      // top (v1.20): false, only the cars on the ground; true, only those up on a loop road
+  for (const o of RACE.ht.oc) if (!o.hid && inView(o.x, o.y, 18) && (top === undefined || (o.lz > 0.3) === top)) drawTrafficCar(o, now);
+  if (top !== true) for (const c of cpus) if (!c.hid && inView(c.x, c.y, 18)) drawTrafficCar(c, now);
 }
 // Qualifying "Best lap" (v1.16.1, Sam): your saved best lap for this layout and physics model is your qualifying time;
 // the CPUs' come from the usual simulated laps, run now. No saved lap: the back of the grid.
@@ -4307,7 +4537,7 @@ function raceStep(h) {
     if (pr) { A = pr[2 * q]; B = pr[2 * q + 1]; }
     else { A = field[a]; B = field[b]; if (++b >= field.length) { a++; b = a + 1; } }
     const lim = A.def.hl + B.def.hl + 1.6;     // v1.19: trucks are longer than 6 m
-    if (A.ghost > 0 || B.ghost > 0 || A.hid || B.hid || Math.abs(A.x - B.x) > lim || Math.abs(A.y - B.y) > lim || (A.air && B.air) || Math.abs((A.z || 0) - (B.z || 0)) > 0.5) continue;   // one flies over the other, or is on the deck above (v1.18)
+    if (A.ghost > 0 || B.ghost > 0 || A.hid || B.hid || Math.abs(A.x - B.x) > lim || Math.abs(A.y - B.y) > lim || (A.air && B.air) || Math.abs((A.z || 0) + (A.lz || 0) - (B.z || 0) - (B.lz || 0)) > 0.5) continue;   // one flies over the other, or is on the deck above (v1.18)
     const v = carContact(A, B, cc0);
     if (v > 1.2) A.hitT = B.hitT = RACE.t;
     if (v > 1.2 && (A === car || B === car)) {
@@ -4415,7 +4645,7 @@ function drawRaceLine() {
   }
 }
 function drawCpus(only, labels) {
-  if (RACE && RACE.hwy) { drawTraffic(performance.now()); return; }
+  if (RACE && RACE.hwy) { drawTraffic(performance.now(), false); return; }
   for (const c of cpus) {
     if (only && !only(c)) continue;
     ctx.save(); if (c.ghost > 0) ctx.globalAlpha = 0.45; withCar(c, () => drawCar(c));
@@ -4439,7 +4669,7 @@ function drawCpus(only, labels) {
 function detouring() { return !!(RACE && RACE.det && car.det && car.det.owe.length && car.rt.lost && car.det.cov > 0); }
 function drawRaceArrow(now) {
   if (!RACE || state !== 'run' || finished || !(car.rt.lost || RACE.wrongT > 1)) return;
-  if (RACE.hwy && RACE.ht.side) return;          // v1.20: on the other carriageway the lap direction is against the traffic, so no arrow
+  if (RACE.hwy && (RACE.ht.side || car.lp)) return;          // v1.20: on the other carriageway the lap direction is against the traffic, so no arrow; none on an exit loop either
   const R = RACE.R, t = R.idx(car.rt.i + (car.rt.lost ? Math.round((car.rt.lostRun || 0) + CUT.free) : 12)), dx = R.X[t] - car.x, dy = R.Y[t] - car.y;
   let a = car.rt.lost ? Math.atan2(dy, dx) : Math.atan2(R.TY[t], R.TX[t]);
   if (detouring()) { const o = TRK.roads[1], q = car.det.oi, sg = car.vx * o.TX[q] + car.vy * o.TY[q] >= 0 ? 1 : -1, u = o.idx(q + 25 * sg); a = Math.atan2(o.Y[u] - car.y, o.X[u] - car.x); }
@@ -4716,11 +4946,12 @@ function hwyPainter() {
     const sa = ch.s, sb = Math.min(L, ch.s + 40), P = () => new Path2D();
     const verge = P(), asph = P(), med = P(), white = P(), yellow = P(), shadow = P(), xo = P();
     for (const g of HW.xo) { const a = Math.max(sa, g[0]), b = Math.min(sb, g[1]); if (b > a) band(xo, a, b, c(HW.opp.inner - 0.05), c(-12.45)); }   // v1.20 crossovers
-    band(verge, sa, sb, c(-37.6), s => hwEdge(s) + 4.4);
-    band(asph, sa, sb, c(HW.opp.outer), c(HW.opp.inner)); band(asph, sa, sb, c(-12.5), s => hwEdge(s) + 2.5);
+    band(verge, sa, sb, s => -37.6 - 4 * hwOppW4(s), s => hwEdge(s) + 4.4);
+    band(asph, sa, sb, s => HW.opp.outer - 4 * hwOppW4(s), c(HW.opp.inner)); band(asph, sa, sb, c(-12.5), s => hwEdge(s) + 2.5);
     band(med, sa, sb, c(HW.opp.inner), c(-12.5));
     // the other carriageway: yellow by the median, dashed dividers, white right edge
-    solid(yellow, sa, sb, c(-16.7), 0.15); solid(white, sa, sb, c(-32.9), 0.15);
+    solid(yellow, sa, sb, c(-16.7), 0.15); solid(white, sa, sb, s => -32.9 - 4 * hwOppW4(s), 0.15);
+    if (HW.open) dashes(white, sa, sb, -32.8, 0.3, 1, 3, s => hwOppW4(s) > 0.05 && hwOppW4(s + 1) > 0.05);     // v1.20: their exit and merge lanes
     for (const d of [-20.8, -24.8, -28.8]) dashes(white, sa, sb, d, 0.15, 3, 9);
     // ours: yellow left edge, dashed dividers (lane 2|3 only where lane 3 is there), the right edge follows the lanes
     solid(yellow, sa, sb, c(-10.1), 0.15);
@@ -4742,6 +4973,17 @@ function hwyPainter() {
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let q = 0; q < r.N; q++) { x0 = Math.min(x0, r.X[q]); x1 = Math.max(x1, r.X[q]); y0 = Math.min(y0, r.Y[q]); y1 = Math.max(y1, r.Y[q]); }
     return (H2.rp[ri] = { verge, asph, white, yellow, x0: x0 - 8, y0: y0 - 8, x1: x1 + 8, y1: y1 + 8 });
   };
+  // v1.20 loop roads: what's on the ground (ramps, the foot of the spiral) is painted here, with the shadow of what
+  // isn't; the raised part is drawn over the cars every frame (drawHwyLoops)
+  const loopGround = Q => {
+    if (Q.gp) return Q.gp;
+    const verge = new Path2D(), asph = new Path2D(), white = new Path2D(), yellow = new Path2D(), shadow = new Path2D();
+    const lo = q => Q.Z[q] < 0.3;
+    hwRib(verge, Q, q => -Q.HWd[q] - 1.9, q => Q.HWd[q] + 1.9, lo); hwRib(asph, Q, q => -Q.HWd[q], q => Q.HWd[q], lo);
+    hwRib(yellow, Q, q => -Q.HWd[q] + 0.55, q => -Q.HWd[q] + 0.7, q => lo(q) && Q.wl[0][q]); hwRib(white, Q, q => Q.HWd[q] - 0.7, q => Q.HWd[q] - 0.55, q => lo(q) && Q.wl[1][q]);
+    hwRib(shadow, Q, q => -Q.HWd[q] - 1.1, q => Q.HWd[q] + 1.1, q => Q.Z[q] >= 0.2, q => [0.8 * Q.Z[q], 1.1 * Q.Z[q]]);
+    return (Q.gp = { verge, asph, white, yellow, shadow, x0: Q.x0, y0: Q.y0, x1: Q.x1 + 4, y1: Q.y1 + 4 });
+  };
   // trees: scattered once (seeded), kept clear of the roads
   if (!H2.trees) {
     const rnd = seeded(31), T = [];
@@ -4760,6 +5002,7 @@ function hwyPainter() {
     x.fillStyle = 'rgba(255,255,255,0.03)'; for (let i = Math.floor(X0 / 24) * 24; i < X1; i += 24) x.fillRect(i, Y0, 12, Y1 - Y0);
     const vis = H2.chunks.filter(q => q.x1 > X0 && q.x0 < X1 && q.y1 > Y0 && q.y0 < Y1).map(chunkPaths);
     const rps = []; for (let ri = 1; ri <= HW_RAMPS; ri++) { const p = rampPaths(ri); if (p.x1 > X0 && p.x0 < X1 && p.y1 > Y0 && p.y0 < Y1) rps.push(p); }
+    const lps = H2.loops.map(loopGround).filter(p => p.x1 > X0 && p.x0 < X1 && p.y1 > Y0 && p.y0 < Y1); for (const p of lps) rps.push(p);
     x.fillStyle = '#6d644f'; vis.forEach(p => x.fill(p.verge)); rps.forEach(p => x.fill(p.verge));
     x.fillStyle = '#35373c'; vis.forEach(p => x.fill(p.asph)); rps.forEach(p => x.fill(p.asph));
     x.fillStyle = '#8b8d92'; vis.forEach(p => x.fill(p.med));
@@ -4786,6 +5029,7 @@ function hwyPainter() {
     // overpass shadows (the decks are drawn over the cars every frame)
     x.fillStyle = 'rgba(0,0,0,0.3)';
     for (const dk of H2.decks) { x.beginPath(); dk.quad.forEach((q, j) => j ? x.lineTo(q[0] + 2.2, q[1] + 3.2) : x.moveTo(q[0] + 2.2, q[1] + 3.2)); x.closePath(); x.fill(); }
+    for (const p of lps) x.fill(p.shadow);
     // trees
     for (const [tx, ty, r, v] of H2.trees) {
       if (tx + r + 3 < X0 || tx - r > X1 || ty + r + 3 < Y0 || ty - r > Y1) continue;
@@ -4796,6 +5040,46 @@ function hwyPainter() {
     x.restore();
     try { const img = x.getImageData(0, 0, pw, ph), d = img.data; for (let i = 0; i < d.length; i += 4) { const n = (Math.random() * 18 - 9) | 0; d[i] += n; d[i + 1] += n; d[i + 2] += n; } x.putImageData(img, 0, 0); } catch (e) {}
   };
+}
+// A ribbon along a loop road between two offsets from its centre line (functions of the sample), over the runs of
+// samples where on(q) holds; sh(q) shifts it (a shadow).
+function hwRib(p, Q, f0, f1, on, sh) {
+  const r = Q.r, F = [], B = [];
+  const flush = () => { if (F.length > 1) { F.forEach((q, j) => j ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); for (let j = B.length - 1; j >= 0; j--) p.lineTo(B[j][0], B[j][1]); p.closePath(); } F.length = 0; B.length = 0; };
+  for (let q = 0; q < Q.N; q++) {
+    if (on && !on(q)) { flush(); continue; }
+    const o = sh ? sh(q) : [0, 0], a = f0(q), b = f1(q);
+    F.push([r.X[q] + r.NX[q] * a + o[0], r.Y[q] + r.NY[q] * a + o[1]]); B.push([r.X[q] + r.NX[q] * b + o[0], r.Y[q] + r.NY[q] * b + o[1]]);
+  }
+  flush();
+}
+// A loop road's walls as lines, over the samples where on(q) holds.
+function hwWallPath(Q, on) {
+  const p = new Path2D();
+  for (const side of Q.wl) { let open = false; side.forEach((w, q) => { if (!w || !on(q)) { open = false; return; } open ? p.lineTo(w[0], w[1]) : p.moveTo(w[0], w[1]); open = true; }); }
+  return p;
+}
+// v1.20 open exits, over the cars on the ground: the raised part of each loop road (concrete deck, asphalt, edge lines,
+// walls). Cars on it are drawn after this.
+function drawHwyLoops() {
+  for (const Q of TRK.hwy.loops) {
+    if (Q.x1 < VIEW.x0 || Q.x0 > VIEW.x1 || Q.y1 < VIEW.y0 || Q.y0 > VIEW.y1) continue;
+    if (!Q.tp) {
+      const hi = q => Q.Z[q] >= 0.2, conc = new Path2D(), asph = new Path2D(), white = new Path2D(), yellow = new Path2D(), joints = new Path2D();
+      hwRib(conc, Q, q => -Q.HWd[q] - 1.1, q => Q.HWd[q] + 1.1, hi); hwRib(asph, Q, q => -Q.HWd[q], q => Q.HWd[q], hi);
+      hwRib(yellow, Q, q => -Q.HWd[q] + 0.55, q => -Q.HWd[q] + 0.7, hi); hwRib(white, Q, q => Q.HWd[q] - 0.7, q => Q.HWd[q] - 0.55, hi);
+      const r = Q.r; for (let q = 0; q < Q.N; q += 12) if (hi(q)) { const h = Q.HWd[q]; joints.moveTo(r.X[q] - r.NX[q] * h, r.Y[q] - r.NY[q] * h); joints.lineTo(r.X[q] + r.NX[q] * h, r.Y[q] + r.NY[q] * h); }
+      Q.tp = { conc, asph, white, yellow, joints, walls: hwWallPath(Q, hi) };
+    }
+    const T = Q.tp;
+    ctx.fillStyle = '#8f9196'; ctx.fill(T.conc);
+    ctx.fillStyle = '#3c3e44'; ctx.fill(T.asph);
+    ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 0.12; ctx.stroke(T.joints);
+    ctx.fillStyle = '#e6e6e6'; ctx.fill(T.white); ctx.fillStyle = '#e8c547'; ctx.fill(T.yellow);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+    ctx.strokeStyle = '#74777d'; ctx.lineWidth = 1.0; ctx.stroke(T.walls);
+    ctx.strokeStyle = '#c9ccd1'; ctx.lineWidth = 0.55; ctx.stroke(T.walls);
+  }
 }
 // Is any sample of road ri (0: the main road; 1: any ramp) within rad of (x, y)?
 function roadWithin(C, x, y, ri, rad) {
@@ -4818,7 +5102,8 @@ function drawHwyWalls() {
     const sa = ch.s, sb = Math.min(H2.L, ch.s + 40);
     let mo = false;
     for (let s = sa; s <= sb; s += 2) { if (hwXo(s)) { mo = false; continue; } const q = hwAt(m, s, HW.med); mo ? med.lineTo(q[0], q[1]) : med.moveTo(q[0], q[1]); mo = true; }
-    for (let s = sa; s <= sb; s += 2) { const q = hwAt(m, s, HW.opp.rail); s === sa ? rail.moveTo(q[0], q[1]) : rail.lineTo(q[0], q[1]); if (s % 4 === 0) { posts.moveTo(q[0] + 0.22, q[1]); posts.arc(q[0], q[1], 0.22, 0, TAU); } }
+    let oo = false;
+    for (let s = sa; s <= sb; s += 2) { const g = H2.orail[Math.min(H2.orail.length - 1, Math.round(s / H2.ds))]; if (g == null) { oo = false; continue; } const q = hwAt(m, s, g); oo ? rail.lineTo(q[0], q[1]) : rail.moveTo(q[0], q[1]); oo = true; if (s % 4 === 0) { posts.moveTo(q[0] + 0.22, q[1]); posts.arc(q[0], q[1], 0.22, 0, TAU); } }
     let on = false;
     for (let s = sa; s <= sb; s += 1) {
       const i = Math.min(H2.guard.length - 1, Math.round(s / H2.ds)), g = H2.guard[i];
@@ -4831,6 +5116,7 @@ function drawHwyWalls() {
     let on = false; side.forEach((q, j) => { if (!q || !inView(q[0], q[1], 6)) { on = false; return; } on ? rail.lineTo(q[0], q[1]) : rail.moveTo(q[0], q[1]); on = true; if (j % 4 === 0) { posts.moveTo(q[0] + 0.22, q[1]); posts.arc(q[0], q[1], 0.22, 0, TAU); } });
   }
   ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+  for (const Q of H2.loops) if (Q.x1 > VIEW.x0 && Q.x0 < VIEW.x1 && Q.y1 > VIEW.y0 && Q.y0 < VIEW.y1) med.addPath(Q.lowWalls || (Q.lowWalls = hwWallPath(Q, q => Q.Z[q] < 0.3)));   // v1.20: the loop roads' walls where they're on the ground
   ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.0; ctx.save(); ctx.translate(0.3, 0.45); ctx.stroke(med); ctx.stroke(rail); ctx.restore();
   ctx.strokeStyle = '#a7a9ae'; ctx.lineWidth = 0.8; ctx.stroke(med);
   ctx.strokeStyle = '#d3d5d9'; ctx.lineWidth = 0.25; ctx.stroke(med);
@@ -4842,7 +5128,7 @@ function drawHwyWalls() {
     const q = hwAt(m, s, HW.med); if (!inView(q[0], q[1], 6)) continue; const i = m.idx(Math.round(s / H2.ds));
     ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(Math.atan2(m.TY[i], m.TX[i])); ctx.fillRect(-1.2, -0.65, 2.4, 1.3); ctx.restore();
   }
-  for (let ri = 1; ri <= HW_RAMPS; ri++) { const r = TRK.roads[ri], e = (ri - 1) % 2 === 0 ? r.N - 1 : 0; if (!inView(r.X[e], r.Y[e], 10)) continue; ctx.save(); ctx.translate(r.X[e], r.Y[e]); ctx.rotate(Math.atan2(r.TY[e], r.TX[e])); ctx.fillRect(-0.6, -HW.rampHw, 1.2, HW.rampHw * 2); ctx.restore(); }
+  if (!HW.open) for (let ri = 1; ri <= HW_RAMPS; ri++) { const r = TRK.roads[ri], e = (ri - 1) % 2 === 0 ? r.N - 1 : 0; if (!inView(r.X[e], r.Y[e], 10)) continue; ctx.save(); ctx.translate(r.X[e], r.Y[e]); ctx.rotate(Math.atan2(r.TY[e], r.TX[e])); ctx.fillRect(-0.6, -HW.rampHw, 1.2, HW.rampHw * 2); ctx.restore(); }
 }
 // Over the cars: the overpass decks, the sign gantries and the roadside signs.
 function signPanel(cx, cy, lines, o) {
@@ -4859,6 +5145,7 @@ function signPanel(cx, cy, lines, o) {
 }
 function drawHwyTop(now) {
   const H2 = TRK.hwy, m = TRK.roads[0];
+  if (H2.loops.length) { drawHwyLoops(); if (RACE && RACE.hwy) drawTraffic(now, true); if (car.lz > 0.3) drawCar(car); }      // v1.20: the raised loop roads, then the cars on them
   // overpass decks: a cross street on a bridge over both carriageways (cars below show through faintly)
   for (const dk of H2.decks) {
     if (!inView(dk.cx, dk.cy, 140)) continue;
@@ -5700,7 +5987,7 @@ function render(now) {
     for (const X of TRK.xings) if (X.h) drawDeck(X);
     if (RACE) drawCpus(c => c.z > 0.5, true);
     if (car.z > 0.5) drawCar(car);
-  } else { if (RACE) drawCpus(); drawCar(car); }
+  } else { if (RACE) drawCpus(); if (!(MAP === 'hwy' && car.lz > 0.3)) drawCar(car); }
   if (MAP === 'hwy') drawHwyTop(now);
   drawFX();
   drawGuideArrow(now);

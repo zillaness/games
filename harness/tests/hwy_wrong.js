@@ -1,5 +1,5 @@
 // file: hwy_wrong.js
-// version: 1.0
+// version: 1.1
 // author: Sam Cao
 // created: 2026-12-07
 // last_updated: 2026-12-07
@@ -9,7 +9,7 @@ const A = Object.assign({ parts: ['oncoming', 'headon', 'cross', 'score'], secs:
 const out = [], wrap = a => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
 const OL = HW.opp.lanes, ML = [-8, -4, 0, 4];
 function begin(dens, lc, traffic) {
-  setMap('hwy'); MODE = 'pass'; Object.assign(store.hwy, { dens, packed: 'tail', lc, rush: false, close: true, traffic: traffic || 'around' });
+  setMap('hwy'); MODE = 'pass'; Object.assign(store.hwy, { dens, packed: 'tail', lc, rush: false, close: true, traffic: traffic || 'around', exits: A.exits || 'closed' }); applyMap();
   Object.assign(store.pass, { limit: 'time', time: 3600, contact: 'hits', drift: false });
   setModel(A.model); startGame(); paused = true;
 }
@@ -159,3 +159,4 @@ if (A.parts.includes('score')) for (const [dens, lc, traffic] of [[A.dens, 'norm
 return out.join('\n');
 // CHANGELOG
 // v1.0 (2026-12-07): Initial release (v1.20 step 6).
+// v1.1 (2026-12-07): Takes exits (window args, default closed) for the v1.20 open exits.

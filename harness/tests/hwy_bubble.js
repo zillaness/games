@@ -1,5 +1,5 @@
 // file: hwy_bubble.js
-// version: 1.1
+// version: 1.2
 // author: Sam Cao
 // created: 2026-12-07
 // last_updated: 2026-12-07
@@ -39,7 +39,7 @@ function weaver(st) {
 const VW = 2560, VH = 1080;
 for (const set of A.sets) {
   const [dens, packed] = set;
-  setMap('hwy'); MODE = 'pass'; Object.assign(store.hwy, { dens, packed: packed || 'tail', lc: A.lc, rush: !!A.rush, close: true, traffic: 'around' });
+  setMap('hwy'); MODE = 'pass'; Object.assign(store.hwy, { dens, packed: packed || 'tail', lc: A.lc, rush: !!A.rush, close: true, traffic: 'around', exits: A.exits || 'closed' }); applyMap();
   Object.assign(store.pass, { limit: 'time', time: 900, contact: 'hits', drift: false });
   setModel(A.model); startGame(); paused = true;
   const st = { dec: 0, lane: 1, room: 160, vmax: 60, park: false }, R = RACE.R, ds = RACE.ht.L / R.N;
@@ -80,3 +80,4 @@ return out.join('\n');
 // CHANGELOG
 // v1.0 (2026-12-07): Initial release (v1.20).
 // v1.1 (2026-12-07): Dropped the loose 'events' figure; the score check counts wrong-way close calls (step 6).
+// v1.2 (2026-12-07): Takes exits (window args, default closed) for the v1.20 open exits.

@@ -1,5 +1,5 @@
 // file: hwy_traffic.js
-// version: 1.1
+// version: 1.2
 // author: Sam Cao
 // created: 2026-12-06
 // last_updated: 2026-12-07
@@ -19,7 +19,7 @@ const obb = (a, b) => {          // separating axis test on the two bodies
   return true;
 };
 for (const [dens, lc] of sets) {
-  setMap('hwy'); MODE = 'cruise'; Object.assign(store.hwy, { dens, lc, rush: !!A.rush, traffic: A.traffic || 'whole' }); startGame();
+  setMap('hwy'); MODE = 'cruise'; Object.assign(store.hwy, { dens, lc, rush: !!A.rush, traffic: A.traffic || 'whole', exits: A.exits || 'closed' }); applyMap(); startGame();
   paused = true;
   car.x = W / 2; car.y = H / 2; car.vx = 0; car.vy = 0; car.rt.lost = true;
   const t0 = performance.now(); let stuckAt = null, ovDet = [], overl = 0, ovPairs = new Set(), stuck = new Map(), stuckMax = 0, dropQ = 0, steps = 0, minV = 99;
@@ -46,3 +46,4 @@ return out;
 // CHANGELOG
 // v1.0 (2026-12-06): Initial release (v1.19).
 // v1.1 (2026-12-07): Sets Traffic (window args traffic, default 'whole': this suite is the v1.19 whole-road traffic; the bubble has hwy_bubble.js).
+// v1.2 (2026-12-07): Takes exits (window args, default closed) for the v1.20 open exits.

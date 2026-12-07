@@ -1,6 +1,6 @@
 ---
 file: README.md
-version: 1.9
+version: 2.0
 author: Sam Cao
 created: 2026-12-03
 last_updated: 2026-12-07
@@ -27,6 +27,8 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - Chromium: set `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers` in the cloud workspace (ev.py does this).
 - `tests/hwy_wrong.js` (v1.20, standalone; window.HWARGS parts/secs/dens/model): wrong-way driving on the Highway. `oncoming`: a ghost against the traffic down one lane of each carriageway per lane-change setting (cars that slowed under 2 m/s for it, how far they moved over); `headon`: impact against closing speed; `cross`: both median crossovers there and back, the barrier and the far guardrail elsewhere; `score`: wrong-way runs with contact on (score must equal stacks plus bank minus hits plus close calls; nothing appears or vanishes in view; cost). `tests/ui_wrong.py build.html prefix`: screenshots of the crossover, both sides and the results rows. `hwy_pass.js` and `hwy_traffic.js` take `traffic` (default 'whole').
 - `tests/jump_land.js` (v1.20, standalone; window.JLARGS parts/maps/models/opp/laps/races/detail): jump landings. `drop`: a car parked exactly where a flight off each lip comes down at four speeds, then the flight (you onto a CPU and a CPU onto you): landings that came down on the parked car, pairs locked inside each other, how long the flier rode over the roof. `race`: full CPU races per jump map: landings on another car, landings under a deck, locked pairs, cars crawling inside a deck crossing, stalls.
+- `tests/hwy_exits.js` (v1.20, prepend `lib.js`; window.HEARGS parts/secs/sets/models): the Highway's open exits. `closed`: the Closed map against the numbers of the build before open exits (roads, walls, guardrail gaps). `traffic`: traffic alone with the exits open, per density and lane-change setting: overlapping cars at the same height (checked 8 times a second, both carriageways and the loops), the longest any car sat still, cars round each loop (onto loop A, merged on the other side, into the exit lane on the other side, arrived on our on-ramp), each side's car count at the start and end. `drive`: the autopilot from our exit lane round loop A to the other carriageway and from theirs round loop B back, per physics model (arrived, height reached, off-road steps, wall touches and where). `under`: along both carriageways under every bridge in each lane and along the edges (nothing may touch you, and you stay on the ground). `tests/ui_exits.py build.html prefix`: the Exits menu row, record key, and screenshots on the spiral, the bridge, the other side and from above. `hwy_pass.js`, `hwy_traffic.js`, `hwy_wrong.js` and `hwy_bubble.js` take `exits` (default 'closed'); `perf_hwy.py build.html [dens] [exits] [traffic]`.
+- Known: `hwy_wrong.js` `headon` is noisy (about 1 run in 5 fails its spread check on any build: the car it picks can change lanes before the hit, or be a heavier kind).
 
 ## CHANGELOG
 - v1.0 (2026-12-03): Rebuilt in the v1.11 session and added to the repo.
@@ -39,3 +41,4 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - v1.7 (2026-12-06): jumps.js (v1.20 jumps that reward speed).
 - v1.8 (2026-12-07): hwy_wrong.js and ui_wrong.py (v1.20 step 6); hwy_pass.js and hwy_traffic.js take a traffic argument; score checks count the bank and close calls.
 - v1.9 (2026-12-07): jump_land.js (cars landing on each other, Sam's report).
+- v2.0 (2026-12-07): hwy_exits.js and ui_exits.py (v1.20 step 7, open exits); exits argument on the other Highway tests; perf_hwy.py v1.1.

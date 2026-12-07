@@ -1,5 +1,5 @@
 // file: hwy_pass.js
-// version: 1.2
+// version: 1.3
 // author: Sam Cao
 // created: 2026-12-06
 // last_updated: 2026-12-07
@@ -31,7 +31,7 @@ function weaver(st) {
   if (st.ram && st.ramT > 0) { st.ramT -= STEP; input.throttle = 1; input.brake = 0; }
 }
 for (const model of (A.models || ['hybrid'])) {
-  setMap('hwy'); MODE = 'pass'; Object.assign(store.hwy, { dens: A.dens || 'med', lc: A.lc || 'normal', rush: !!A.rush, close: true, traffic: A.traffic || 'whole' }); Object.assign(store.pass, { limit: 'time', time: 600, contact: 'hits', drift: false });
+  setMap('hwy'); MODE = 'pass'; Object.assign(store.hwy, { dens: A.dens || 'med', lc: A.lc || 'normal', rush: !!A.rush, close: true, traffic: A.traffic || 'whole', exits: A.exits || 'closed' }); applyMap(); Object.assign(store.pass, { limit: 'time', time: 600, contact: 'hits', drift: false });
   setModel(model); startGame(); paused = true;
   const st = { dec: 0, lane: 1, room: 160, vmax: 60, ram: !!A.ram, ramT: 0 }, ev = { pass: 0, re: 0, hit: 0 };
   let sum = 0, mism = 0, lastScore = 0, offT = 0, lost = 0, maxFree = 0, freeT = 0, rams = 0;
@@ -55,3 +55,4 @@ return out;
 // v1.0 (2026-12-06): Initial release (v1.19).
 // v1.1 (2026-12-07): Sets Traffic (window args traffic, default 'whole': this suite is the v1.19 whole-road traffic; the bubble has hwy_bubble.js).
 // v1.2 (2026-12-07): The score check counts the bank (a car that left by an exit and came back keeps what its passes earned, v1.20) and wrong-way close calls.
+// v1.3 (2026-12-07): Takes exits (window args, default closed) for the v1.20 open exits.
