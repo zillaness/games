@@ -1019,12 +1019,13 @@ const CIRCUIT_DEFS = {
     })(),
     tireWalls: ['LA', 'LB', 'LC'].map(k => [0, Math.round(ST.at[k]) + 12, Math.round(ST.at[k]) + 105])
   },
-  // Shoreline (v1.20): concrete walls both sides, no run-off. 22 m on the front straight, 15 m through the fountain S,
-  // 18 m elsewhere. Five steel ramps on the straights (two on the front straight, one on the run back east, two on the
+  // Shoreline (v1.20): concrete walls both sides, no run-off. 33 m on the front straight, 22 m through the fountain S,
+  // 27 m elsewhere (half again on the first draft's 22 / 15 / 18, Sam 2026-12-08: "shoreline is too narrow"; rev 2,
+  // records fresh). Five steel ramps on the straights (two on the front straight, one on the run back east, two on the
   // back straight), each with a long landing before the next corner.
   shore: {
-    name: 'Shoreline', steel: true, city: true, W: 1440, H: 560, half: 9, lapRule: 'distance', minLap: 2650, maxOff: 60, laps: 3,
-    widths: [[0, 2690, 3880, 11], [0, 785, 955, 7.5]],
+    name: 'Shoreline', steel: true, city: true, rev: 2, W: 1440, H: 560, half: 13.5, lapRule: 'distance', minLap: 2650, maxOff: 60, laps: 3,
+    widths: [[0, 2690, 3880, 16.5], [0, 785, 955, 11]],
     roads: () => [sampleRoad(catmull(SH_PTS, true), true)],
     start: { road: 0, i: 2950 },
     zones: [],
