@@ -37,7 +37,7 @@ td:first-child{color:#ffb070;white-space:nowrap}
 button{background:#ff7a1a;color:#111;border:0;border-radius:8px;padding:10px 18px;font-weight:800;font-size:15px;cursor:pointer}
 button.alt{background:#33363d;color:#eee}
 .opt{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px;color:#9aa0a8;flex-wrap:wrap}.opt b{width:92px;color:#ddd}
-.seg{display:inline-flex;flex-wrap:wrap;gap:6px}.seg button{padding:5px 11px;font-size:13px;background:#33363d;color:#eee}.seg button.on{background:#ff7a1a;color:#111}
+.seg{display:inline-flex;flex-wrap:wrap;gap:6px}.seg button.sw{width:24px;height:24px;padding:0;border:2px solid #555;border-radius:5px}.seg button.sw.on{border-color:#ff7a1a;box-shadow:0 0 0 2px #ff7a1a}.seg input[type=color]{width:34px;height:26px;padding:0;border:2px solid #555;border-radius:5px;background:#33363d;cursor:pointer}.seg button{padding:5px 11px;font-size:13px;background:#33363d;color:#eee}.seg button.on{background:#ff7a1a;color:#111}
 #menuBtn{position:fixed;left:14px;bottom:34px;padding:7px 14px;font-size:13px;background:rgba(10,11,14,.72);color:#eee;border:1px solid #444;display:none}
 #menuBtn:hover{background:#ff7a1a;color:#111}
 #ed{position:fixed;inset:0;background:#16181c;z-index:5}#ed.hidden{display:none}
@@ -459,6 +459,23 @@ const CARS = {
   // v1.20: a short-wheelbase stadium truck, about 5 m by 2.2 m over the tyres; starts on Truck physics
   truck: { id: 'truck', name: 'Stadium Truck', truck: true, hl: 2.5, hw: 1.1, wheelY: 1.05, color: '#2f9e44', dark: '#1f6e2f', stripe: '#f2f2f2' }
 };
+// v1.20 car colours (trucks PRD v1.1): 12 paints plus a free picker, for body and stripe, remembered per car (store.paint).
+// The painted look is written onto the car's entry in CARS; CAR_STOCK keeps the stock one for "Stock".
+const PAINTS = [['#f2c318', 'Yellow'], ['#ff8a1a', 'Orange'], ['#e8412c', 'Red'], ['#e64f9c', 'Pink'], ['#7b3fe4', 'Purple'], ['#1d4fb8', 'Blue'],
+  ['#2b8fd6', 'Sky'], ['#14b8a6', 'Teal'], ['#2f9e44', 'Green'], ['#f1f2f4', 'White'], ['#9aa1ab', 'Silver'], ['#1c1d21', 'Black']];
+const CAR_STOCK = {}; for (const k in CARS) CAR_STOCK[k] = { color: CARS[k].color, dark: CARS[k].dark, stripe: CARS[k].stripe };
+const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16); return '#' + [16, 8, 0].map(q => Math.round(((n >> q) & 255) * k).toString(16).padStart(2, '0')).join(''); }
+function applyPaint(id) { const s0 = CAR_STOCK[id], p = (store.paint || {})[id] || {}, c = CARS[id]; c.color = p.body || s0.color; c.dark = p.body ? shade(p.body, p.body === '#1c1d21' ? 1.6 : 0.72) : s0.dark; c.stripe = p.stripe || s0.stripe; }
+function setPaint(part, hex, redraw) {
+  const id = CAR.id, p = store.paint[id] = store.paint[id] || {};
+  if (hex) p[part] = hex.toLowerCase(); else delete p[part];
+  if (!p.body && !p.stripe) delete store.paint[id];
+  applyPaint(id); writeStore(); if (redraw) showTitle();
+}
+// How far apart two paints look (weighted RGB); CPU liveries closer than PAINT_NEAR to your body colour are left out.
+function colDist(a, b) { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), dr = ((p >> 16) & 255) - ((q >> 16) & 255), dg = ((p >> 8) & 255) - ((q >> 8) & 255), db = (p & 255) - (q & 255); return Math.sqrt(2 * dr * dr + 4 * dg * dg + 3 * db * db); }
+const PAINT_NEAR = 150;
 // Each car remembers its own physics; rally cars start on Rally AWD, drift cars on the last drift physics used
 function effectivePreset() { const k = store.carModel && store.carModel[CAR.id]; return PRESETS[k] || (CAR.rally ? PRESETS.rally : CAR.truck ? PRESETS.truck : (PRESETS[store.model] || PRESETS.momentum)); }
 let CAR = CARS.fd;
@@ -2266,7 +2283,7 @@ const store = { rumble: true, model: 'momentum', map: 'gym', mode: 'laps', car: 
   race: { layout: 'roval', opp: 5, diff: 'med', laps: 5, qual: 'best', qualDef: 2, clip: false, line: 'auto', start: 'standing', pen: 'time', forgive: 'back', you: 'both', secPop: false, secTab: true, secMap: true }, lines: {},
   // v1.17 Passing mode settings and best scores (pb, keyed by map, layout, model and every rule)
   pass: { limit: 'time', time: 180, laps: 5, n: 79, pace: 'mixed', fixed: 'med', def: 'some', contact: 'hits', drift: false, joker: false, close: false, traffic: 'whole', dens: 'med' }, pb: {},   // v1.20: traffic Whole road / Around you (the bubble) and its density
-  rb: {}, sb: {}, alien: { v: 0 }, custom: [],
+  rb: {}, sb: {}, alien: { v: 0 }, custom: [], paint: {},
   f8: { surf: 'mixed', jump: 'safe' },    // v1.18 RX Figure-8 settings
   hwy: { dens: 'med', lc: 'normal', rush: false, close: true, traffic: 'around', packed: 'tail', exits: 'closed' },
   street: { fmt: 'laps', laps: 2, opp: 3 }, sr: {} };   // v1.20 street race on the Highway: format, laps, rivals; best times (sr, keyed by srKey)   // v1.19 Highway traffic settings (and its close pass bonus); v1.20 the bubble
@@ -2321,6 +2338,7 @@ function loadStore() {
       if (s.race && typeof s.race === 'object') for (const q of ['secPop', 'secTab', 'secMap']) if (typeof s.race[q] === 'boolean') store.race[q] = s.race[q];
       if (s.alien && typeof s.alien === 'object' && s.alien.v === CPU_VER) store.alien = s.alien;
       if (CARS[s.car]) store.car = s.car;
+      if (s.paint && typeof s.paint === 'object') for (const k in s.paint) { const q = s.paint[k], o = {}; if (!CARS[k] || !q) continue; if (isHex(q.body)) o.body = q.body.toLowerCase(); if (isHex(q.stripe)) o.stripe = q.stripe.toLowerCase(); if (o.body || o.stripe) store.paint[k] = o; }
       if (s.rumble === false) store.rumble = false;
       if (s.units === 'mph' || s.units === 'kmh') store.units = s.units;
       if (s.kda === false) store.kda = false;
@@ -2767,7 +2785,8 @@ const hsl2hex = (h, s2, l) => { const f = n => { const k = (n + h / 30) % 12, a 
 // Looks for car k: the nine hand-picked liveries, then generated ones spread round the colour wheel.
 function cpuLook(k, looks) {
   if (k < looks.length) return looks[k];
-  const bodies = ['hatch', 'fd', 'rsedan', 'rhatch'], h = (k * 137.5) % 360, l = 0.42 + 0.12 * ((k * 7) % 3) / 2;
+  const bodies = ['hatch', 'fd', 'rsedan', 'rhatch'], l = 0.42 + 0.12 * ((k * 7) % 3) / 2; let h = (k * 137.5) % 360;
+  if (colDist(hsl2hex(h, 0.7, l), CAR.color) <= PAINT_NEAR) h = (h + 180) % 360;      // v1.20: never your colour
   return [bodies[k % 4], hsl2hex(h, 0.7, l), hsl2hex(h, 0.7, l * 0.68), k % 2 ? '#f2f2f2' : '#1a1a1a', 'gen'];
 }
 // [body, color, dark, stripe, colour family]; a family that matches your car's stock colour is left out so you never race your twin
@@ -2776,7 +2795,7 @@ const CPU_LOOKS = [
   ['rhatch', '#ff8a1a', '#c2620a', '#1a1a1a', 'orange'], ['fd', '#2b8fd6', '#1c62a0', '#f2f2f2', 'blue'], ['hatch', '#f2c318', '#c4960a', '#1a1a1a', 'yellow'],
   ['rsedan', '#d9dde3', '#a7adb6', '#e8412c', 'white'], ['fd', '#14b8a6', '#0e8577', '#1a1a1a', 'teal'], ['hatch', '#e64f9c', '#a8326d', '#f2f2f2', 'pink']
 ];
-const CAR_FAMILY = { fd: 'yellow', hatch: 'red', rsedan: 'blue', rhatch: 'white', truck: 'green' };
+const cpuLooks = () => CPU_LOOKS.filter(l => colDist(l[1], CAR.color) > PAINT_NEAR);     // v1.20: by your paint, not your car's stock family
 const QUAL_LAPS = 3;
 const REC_KEY = SAVE_KEY + '.rec';
 // per physics model, tuned headless on the Roval (follower lap within about 2.5% of the recorded lap)
@@ -2943,7 +2962,7 @@ function beginRaceSession() {
     rec: new Float32Array(ro.R.N).fill(NaN), recV: new Float32Array(ro.R.N).fill(NaN), raceLaps: [], cutLap: false, wrongT: 0, lapT0: 0, pLaps: [], bestQ: null, drivers: [] };
   RACE.xLip = TRK.xing && !TRK.deck && ro.R.jumps.length ? ro.R.jumps[0].J : null;   // v1.18 RX Figure-8 Drop: the crossover lip on the route
   const n = RACE.nOpp;
-  const looks = CPU_LOOKS.filter(l => l[4] !== CAR_FAMILY[CAR.id]);
+  const looks = cpuLooks();
   RACE.pers = {};
   for (const k of PERS_KEYS) {
     const pz = PERSONALITY[k], Tp = Object.assign({}, T);
@@ -3670,7 +3689,7 @@ function srBegin(SG) {
     RACE.pers[k] = { T: Tp, plan: speedPlan(lines[1], Tq) };
   }
   RACE.line = lines[1]; RACE.plan = RACE.pers.steady.plan;
-  const n = S.fmt === 'battle' ? 1 : S.opp, looks = CPU_LOOKS.filter(l => l[4] !== CAR_FAMILY[CAR.id]);
+  const n = S.fmt === 'battle' ? 1 : S.opp, looks = cpuLooks();
   const pk = []; for (let k = 0; k < n; k++) pk.push(PERS_KEYS[k % PERS_KEYS.length]); pk.sort(() => Math.random() - 0.5);
   const nums = []; while (nums.length < n) { const v = 2 + Math.floor(Math.random() * 98); if (!nums.includes(v)) nums.push(v); }
   const slots = SG.slots.filter(q => !q[2]), rv = HT.rv = [];
@@ -6574,6 +6593,19 @@ function showOverlay(html) { ov.innerHTML = html; ov.classList.remove('hidden');
 function hideOverlay() { ov.classList.add('hidden'); ov.innerHTML = ''; try { canvas.focus(); } catch (e) {} }
 function bind(id, fn) { const el = document.getElementById(id); if (el) el.addEventListener('click', e => { e.stopPropagation(); fn(); }); }
 
+function paintRow(part, label) {
+  const p = store.paint[CAR.id] || {}, cur = part === 'body' ? CAR.color : CAR.stripe, q = part === 'body' ? 'ptb' : 'pts';
+  return '<div class="opt"><b>' + label + '</b><span class="seg">' + PAINTS.map(([h, n], k) => '<button id="' + q + '_' + k + '" title="' + n + '" class="sw' + (p[part] === h ? ' on' : '') + '" style="background:' + h + '"></button>').join('') +
+    '<input type="color" id="' + q + '_pick" value="' + cur + '" title="Any colour"><button id="' + q + '_stock" class="' + (p[part] ? '' : 'on') + '">Stock</button></span></div>';
+}
+function bindPaint() {
+  for (const [part, q] of [['body', 'ptb'], ['stripe', 'pts']]) {
+    PAINTS.forEach(([h], k) => bind(q + '_' + k, () => setPaint(part, h, true)));
+    bind(q + '_stock', () => setPaint(part, null, true));
+    const el = document.getElementById(q + '_pick');
+    if (el) { el.addEventListener('click', e => e.stopPropagation()); el.addEventListener('input', e => setPaint(part, e.target.value, false)); el.addEventListener('change', e => setPaint(part, e.target.value, true)); }
+  }
+}
 function seg(id, opts, cur) {
   return '<span class="seg">' + opts.map(([v, l]) => '<button id="' + id + '_' + v + '" class="' + (v === cur ? 'on' : '') + '">' + l + '</button>').join('') + '</span>';
 }
@@ -6606,7 +6638,7 @@ function showTitle() {
     : MAP !== 'gym' ? '<div class="opt"><b>Mode</b>' + seg('mode', [['laps', '3 laps'], ['free', 'Free laps']].concat(raceMap(MAP) ? [['race', 'Race'], ['pass', 'Passing']] : []), MODE) + '<kbd>N</kbd></div>'
       : '<div class="opt"><b>Mode</b>' + seg('mode', [['laps', 'Timed course'], ['race', 'Race (Roval)']], 'laps') + '<span>Race CPUs on the Roval</span></div>') +
     (MAP === 'hwy' ? hwyOptions() : isRace() ? (MODE === 'pass' ? passOptions() : raceOptions()) : '') +
-    '<div class="opt"><b>Car</b>' + seg('car', [['fd', 'Rotary Coupe'], ['hatch', 'Hatch'], ['rsedan', 'Rally Sedan'], ['rhatch', 'Rally Hatch'], ['truck', 'Stadium Truck']], CAR.id) + '<kbd>C</kbd></div>' +
+    '<div class="opt"><b>Car</b>' + seg('car', [['fd', 'Rotary Coupe'], ['hatch', 'Hatch'], ['rsedan', 'Rally Sedan'], ['rhatch', 'Rally Hatch'], ['truck', 'Stadium Truck']], CAR.id) + '<kbd>C</kbd></div>' + paintRow('body', 'Colour') + paintRow('stripe', 'Stripe') +
     '<div class="opt"><b>Units</b>' + seg('units', [['mph', 'mph'], ['kmh', 'km/h']], store.units) + '<kbd>U</kbd></div>' +
     '<div class="opt"><b>Physics</b>' + seg('phys', [['momentum', 'Momentum'], ['hybrid', 'Hybrid'], ['tire', 'Tire'], ['rally', 'Rally AWD'], ['truck', 'Truck']], P.key) + '<kbd>T</kbd></div>' +
     (P.airCtl ? '<div class="opt"><b>Air control</b>' + seg('airc', [['manual', 'Manual'], ['easy', 'Easy']], store.airCtl === 'easy' ? 'easy' : 'manual') + '<span>' + (store.airCtl === 'easy' ? 'the truck levels itself in the air; records kept apart' : 'in the air, throttle lifts the nose and brake drops it: land level') + '</span></div>' : '') +
@@ -6622,6 +6654,7 @@ function showTitle() {
       : '<div class="row"><button id="bStart">Start</button><span class="muted">or press <kbd>Enter</kbd> / <kbd>A</kbd></span></div></div>'));
   bind('bStart', () => (RACE && RACE.grid && RACE.phase !== 'qual') ? startRace() : startGame()); bind('bResume', togglePause); bind('bEndQ', endQualifying);
   if (MAP === 'hwy') bindHwyOptions(); else if (isRace()) { if (MODE === 'pass') bindPassOptions(); else bindRaceOptions(); }
+  bindPaint();
   [['map', setMap, ['gym', 'track', 'roval', 'rx', 'rxc', 'rxf8', 'stadium', 'shore', 'hwy']], ['f8s', v => setF8('surf', v), ['mixed', 'asphalt', 'dirt']], ['f8j', v => setF8('jump', v), ['safe', 'drop', 'bridge']], ['mode', setMode, ['laps', 'free', 'race', 'pass', 'cruise', 'street']], ['car', setCar, ['fd', 'hatch', 'rsedan', 'rhatch', 'truck']], ['units', setUnits, ['mph', 'kmh']], ['phys', setModel, ['momentum', 'hybrid', 'tire', 'rally', 'truck']], ['kda', setKda, ['on', 'off']], ['airc', setAirCtl, ['manual', 'easy']]]
     .forEach(([id, fn, vals]) => vals.forEach(v => bind(id + '_' + v, () => fn(v))));
 }
@@ -6765,6 +6798,7 @@ function loop(now) {
 }
 
 loadStore();
+for (const k in CARS) applyPaint(k);
 MAP = store.map; MODE = store.mode; CAR = CARS[store.car] || CARS.fd;
 if ((MODE === 'race' || MODE === 'pass') && !raceMap(MAP)) MODE = 'laps';
 if (MAP === 'hwy' && MODE !== 'pass' && MODE !== 'cruise' && MODE !== 'street') MODE = 'pass'; else if (MAP !== 'hwy' && (MODE === 'cruise' || MODE === 'street')) MODE = 'laps';
