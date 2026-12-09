@@ -2265,7 +2265,7 @@ const SAVE_KEY = 'driftGymkhana.v1';
 const store = { rumble: true, model: 'momentum', map: 'gym', mode: 'laps', car: 'fd', units: 'mph', b: {}, airCtl: 'manual',
   race: { layout: 'roval', opp: 5, diff: 'med', laps: 5, qual: 'best', qualDef: 2, clip: false, line: 'auto', start: 'standing', pen: 'time', forgive: 'back', you: 'both', secPop: false, secTab: true, secMap: true }, lines: {},
   // v1.17 Passing mode settings and best scores (pb, keyed by map, layout, model and every rule)
-  pass: { limit: 'time', time: 180, laps: 5, n: 79, pace: 'mixed', fixed: 'med', def: 'some', contact: 'hits', drift: false, joker: false, close: false }, pb: {},
+  pass: { limit: 'time', time: 180, laps: 5, n: 79, pace: 'mixed', fixed: 'med', def: 'some', contact: 'hits', drift: false, joker: false, close: false, traffic: 'whole', dens: 'med' }, pb: {},   // v1.20: traffic Whole road / Around you (the bubble) and its density
   rb: {}, sb: {}, alien: { v: 0 }, custom: [],
   f8: { surf: 'mixed', jump: 'safe' },    // v1.18 RX Figure-8 settings
   hwy: { dens: 'med', lc: 'normal', rush: false, close: true, traffic: 'around', packed: 'tail', exits: 'closed' },
@@ -2304,6 +2304,8 @@ function loadStore() {
         if ([120, 180, 300].includes(q.time)) d.time = q.time;
         if ([3, 5, 10].includes(q.laps)) d.laps = q.laps;
         if ([15, 39, 79, 999].includes(q.n)) d.n = q.n;
+        if (q.traffic === 'whole' || q.traffic === 'around') d.traffic = q.traffic;
+        if (['light', 'med', 'heavy', 'packed'].includes(q.dens)) d.dens = q.dens;
         if (['mixed', 'fixed', 'ramp'].includes(q.pace)) d.pace = q.pace;
         if (['easy', 'med', 'hard', 'alien'].includes(q.fixed)) d.fixed = q.fixed;
         if (['none', 'some', 'all'].includes(q.def)) d.def = q.def;
@@ -3000,7 +3002,7 @@ function startQualifying() {
 const PASS_FIXED = { easy: 0.70, med: 0.80, hard: 0.88, alien: 0.94 };      // Fixed pace: share of your pace
 const PASS_GAP = 20;                                                         // at most one car per 20 m of lap
 const passCap = R => Math.max(5, Math.floor(R.N / PASS_GAP) - 3);
-function passCount(R) { return Math.min(passCap(R), store.pass.n); }
+function passCount(R) { return store.pass.traffic === 'around' ? pbPool(R) : Math.min(passCap(R), store.pass.n); }
 // A CPU's pace setting for a share of your pace: lap time goes roughly as 1 / pace, so pace = alien lap x share / your lap.
 function passPaceFor(pct) {
   const d = RACE.diff, La = d && d.alien, Ly = yourBest(RACE.L, RACE.phys.key) || (d && d.lap) || (La && La * 1.05);
@@ -3019,9 +3021,12 @@ function startPass() {
   placeOnRoute(car, i0, RACE.line.O[i0]); car.rt = makeRouteState(i0, 0); car.rt.prog = i0;     // (makeRouteState's prog is a placeholder until the first track step)
   const v0 = Math.min(30, RACE.plan[i0] * 0.8); car.vx = Math.cos(car.th) * v0; car.vy = Math.sin(car.th) * v0;
   const span = N - 100, gap = span / n;
+  RACE.bub = S.traffic === 'around' ? pbNew(R) : null;
   RACE.drivers.forEach((d, k) => {
     const i = R.idx(i0 + 60 + Math.round(k * gap + Math.random() * gap * 0.5)), c = makeCar(0, 0, 0);
-    c.def = d.def; c.name = d.name; c.num = d.num; c.pers = d.pers; c.replay = null; cpus.push(c);
+    c.def = d.def; c.name = d.name; c.num = d.num; c.pers = d.pers; c.replay = null;
+    if (RACE.bub) { c.x = c.y = -1e5; RACE.bub.pool.push(c); return; }       // v1.20 Around you: dropped in by pbFill
+    cpus.push(c);
     c.T = RACE.pers[c.pers].T; c.pLine = null; c.pPlan = RACE.pers[c.pers].plan;
     const off = clamp(RACE.line.O[i] + (k % 2 ? 2.5 : -2.5), -(R.hw[i] - 2), R.hw[i] - 2);
     placeOnRoute(c, i, off);
@@ -3039,6 +3044,7 @@ function startPass() {
   car.cutStats = { cuts: 0, forgiven: 0, served: 0, missed: 0, added: 0 }; car.det = newDetourState(); car.onAlt = null;
   for (const c of cpus) c.pm = Math.floor((car.rt.prog - c.rt.prog) / N);
   RACE.score = 0; RACE.ps = { passes: 0, re: 0, voids: 0, hits: 0, drift: 0, joker: 0 }; RACE.lastEv = null; RACE.rampK = 0; RACE.pairs = [];
+  if (RACE.bub) pbFill(true);
   cones = raceCones(); cam.x = car.x; cam.y = car.y;
   RACE.phase = 'race'; RACE.t = 0; started = true; RACE.grid = null;
   RACE.finishOrder = []; RACE.order = [car].concat(cpus); RACE.cutLap = false; RACE.altLap = false; RACE.wrongT = 0; RACE.raceLaps = [];
@@ -3105,7 +3111,7 @@ function passContact(o) {       // you hit car o (o is the car you ran into: you
   o.youHitT = RACE.t;
   if (store.pass.contact === 'hits' && (o.youHitCd || 0) <= RACE.t) { o.youHitCd = RACE.t + 1; RACE.score -= 1; RACE.ps.hits++; passEv('-1 HIT', '#ff5b5b'); }
 }
-const passKey = () => { const S = store.pass; if (MAP === 'hwy') { const Q = store.hwy; return ['pass', 'hwy', P.key, S.limit === 'time' ? 't' + S.time : 'l' + S.laps, Q.dens, Q.lc, Q.rush ? 'rush' : '', S.contact, S.drift ? 'drift' : '', Q.close ? 'close' : '', Q.traffic !== 'whole' ? 'bub' + (Q.dens === 'packed' ? '-' + Q.packed : '') : ''].concat(Q.exits === 'open' ? ['open'] : []).join('.'); } return ['pass', mapKey() + (MAP === 'rxf8' && store.f8.jump === 'drop' ? '~drop' : ''), RACE ? RACE.L.key : raceLayout().key, P.key, S.limit === 'time' ? 't' + S.time : 'l' + S.laps, 'n' + S.n, S.pace === 'fixed' ? 'fixed-' + S.fixed : S.pace, 'def-' + S.def, S.contact, S.drift ? 'drift' : '', TRK.rally && S.joker ? 'joker' : ''].concat(S.close ? ['close'] : []).join('.'); };
+const passKey = () => { const S = store.pass; if (MAP === 'hwy') { const Q = store.hwy; return ['pass', 'hwy', P.key, S.limit === 'time' ? 't' + S.time : 'l' + S.laps, Q.dens, Q.lc, Q.rush ? 'rush' : '', S.contact, S.drift ? 'drift' : '', Q.close ? 'close' : '', Q.traffic !== 'whole' ? 'bub' + (Q.dens === 'packed' ? '-' + Q.packed : '') : ''].concat(Q.exits === 'open' ? ['open'] : []).join('.'); } return ['pass', mapKey() + (MAP === 'rxf8' && store.f8.jump === 'drop' ? '~drop' : ''), RACE ? RACE.L.key : raceLayout().key, P.key, S.limit === 'time' ? 't' + S.time : 'l' + S.laps, S.traffic === 'around' ? 'bub-' + S.dens : 'n' + S.n, S.pace === 'fixed' ? 'fixed-' + S.fixed : S.pace, 'def-' + S.def, S.contact, S.drift ? 'drift' : '', TRK.rally && S.joker ? 'joker' : ''].concat(S.close ? ['close'] : []).join('.'); };
 function finishPass(why) {
   if (RACE.phase !== 'race') return;
   RACE.phase = 'done';
@@ -3116,8 +3122,113 @@ function finishPass(why) {
   finished = true; result = { type: 'pass' }; finishAt = performance.now();
   popup(why, '#ffffff', true); Rumble.pulse(0.5, 0.8, 320);
 }
+// ---- v1.20 the bubble on the circuits (traffic PRD v1.4, release plan step 9). Traffic: Around you keeps race CPUs
+// only from HTB.back m behind you to HTB.front m ahead round the lap (less on a short lap); a car past either edge goes
+// back to a pool, and a car from the pool is dropped onto the racing line at the edge ahead (or behind, when the
+// traffic would be catching you), at the speed its personality and pace do there. Both happen only out of sight, and
+// never on a jump or where the lap crosses itself. You never meet the same car twice, so nothing is lapped.
+const PB_GAP = { light: 40, med: 28, heavy: 20, packed: 14 };       // a car every N m of road on average (first guesses)
+function pbWin(R) { return { front: Math.min(HTB.front, Math.round(0.45 * R.N)), back: Math.min(HTB.back, Math.round(0.15 * R.N)) }; }
+const pbTarget = R => { const w = pbWin(R); return Math.round((w.front + w.back) / PB_GAP[store.pass.dens]); };   // cars kept round you
+function pbPool(R) { return pbTarget(R) + 8; }
+// Route samples where a car may be dropped in: not from 40 m before a jump's lip to 90 m after it, and not within
+// 18 m of another part of the lap (crossings, decks, the X).
+function pbSpots(R) {
+  if (R.pbOK) return R.pbOK;
+  const N = R.N, ok = new Uint8Array(N).fill(1);
+  for (const j of R.jumps) for (let q = -40; q <= 90; q++) ok[R.idx(j.J + q)] = 0;
+  const C = 20, g = new Map();
+  for (let i = 0; i < N; i++) { const k = Math.floor(R.X[i] / C) * 65536 + Math.floor(R.Y[i] / C); let a = g.get(k); if (!a) g.set(k, a = []); a.push(i); }
+  for (let i = 0; i < N; i++) {
+    if (!ok[i]) continue;
+    const gx = Math.floor(R.X[i] / C), gy = Math.floor(R.Y[i] / C);
+    out: for (let ax = gx - 1; ax <= gx + 1; ax++) for (let ay = gy - 1; ay <= gy + 1; ay++) {
+      const a = g.get(ax * 65536 + ay); if (!a) continue;
+      for (const j of a) { const d = Math.abs(i - j); if (Math.min(d, N - d) > 80 && (R.X[i] - R.X[j]) ** 2 + (R.Y[i] - R.Y[j]) ** 2 < 324) { ok[i] = 0; break out; } }
+    }
+  }
+  return (R.pbOK = ok);
+}
+function pbNew(R) {
+  const w = pbWin(R);
+  return { pool: [], front: w.front, back: w.back, gap: PB_GAP[store.pass.dens], n: pbTarget(R), ok: pbSpots(R), t: 0, vr: new Float32Array(Math.ceil(R.N / 5)).fill(1), st: { inF: 0, inB: 0, out: 0, skip: 0 } };
+}
+// In sight: the screen at its current zoom (any shape up to 2.4:1, round the camera and round you), or the real view.
+function pbSeen(x, y, m) {
+  const r = 1.2 * Math.max(Math.min(vw, vh) / Math.max(cam.z, 1e-3), 44 * (1 + car.speed / 45)) + m;
+  return inView(x, y, m) || (Math.abs(x - cam.x) < r && Math.abs(y - cam.y) < r) || (Math.abs(x - car.x) < r && Math.abs(y - car.y) < r);
+}
+// A car's place relative to you round the lap: metres ahead (+) or behind (-).
+function pbRel(c) { const B = RACE.bub, N = RACE.R.N, a = ((c.rt.i - car.rt.i) % N + N) % N; return a <= B.front + 100 ? a : a - N; }
+// The speed a car of pace p does at sample i: its plan, scaled down where the traffic has been running slower than its
+// plans (power-limited straights), learned as the session goes.
+const pbV = (c, i) => c.pPlan[i] * c.ai.pace * Math.min(1, RACE.bub.vr[Math.floor(i / 5)]);
+function pbRoll(c) {            // pace and personality data for a car about to be dropped in
+  const S = store.pass;
+  c.T = RACE.pers[c.pers].T; c.pLine = null; c.pPlan = RACE.pers[c.pers].plan;
+  c.pct0 = S.pace === 'mixed' ? 0.60 + 0.35 * Math.random() : S.pace === 'fixed' ? PASS_FIXED[S.fixed] + (Math.random() - 0.5) * 0.02 : 0.70 + (Math.random() - 0.5) * 0.04;
+  c.pct = S.pace === 'ramp' ? Math.min(0.98, c.pct0 + 0.03 * (RACE.rampK || 0)) : c.pct0;
+  c.ai = newAI(passPaceFor(c.pct), null); c.P = skillPreset(Math.pow(c.ai.pace, SKILL_POW));
+}
+function pbDrop(c, r, v, kind) {
+  const B = RACE.bub, R = RACE.R, N = R.N, prog = car.rt.prog + Math.round(r), lap = Math.floor(prog / N), i = R.idx(prog - lap * N);
+  B.pool.splice(B.pool.indexOf(c), 1); cpus.push(c);
+  placeOnRoute(c, i, clamp(RACE.line.O[i], -(R.hw[i] - 2), R.hw[i] - 2));
+  c.rt = makeRouteState(i, lap); c.rt.prog = lap * N + i; c.ai.rt = c.rt;
+  c.vx = Math.cos(c.th) * v; c.vy = Math.sin(c.th) * v; c.pt = v;
+  c.laps = []; c.lapT0 = 0; c.fin = null; c.best = null; c.ghost = 0; c.sx = null; c.bestSec = null; c.cutN = 0; c.skidPrev = null; c.maxLap = lap; c.prog0 = c.rt.prog;
+  c.line = null; c.plan = null; c.hitT = null; c.blockT = null; c.cutStats = { cuts: 0, forgiven: 0, served: 0, missed: 0, added: 0 };
+  c.jokers = 0; c.onAlt = null; c.alt = null; c.clk = 0; c.xover = null; c.landMis = []; c.youHitT = null; c.youHitCd = 0; c.draftS = 0; c.nb = null; c.lastCross = 0;
+  c.ps = []; c.pm = Math.floor((car.rt.prog - c.rt.prog) / N); c.bubT = RACE.t; c.bubK = kind;
+}
+function pbLift(c) {             // back to the pool; what its passes earned stays in the score (as on the Highway)
+  htBank(c); c.ps = [];
+  cpus.splice(cpus.indexOf(c), 1); c.x = c.y = -1e5; c.vx = c.vy = 0; RACE.bub.pool.push(c); RACE.bub.st.out++;
+}
+// Top up ahead (the edge first, then inward down to where the traffic is, never in sight) and behind (when a car would
+// be catching you). init: the first fill at the start, in sight or not, from 60 m ahead and 40 m behind outward.
+function pbFill(init) {
+  const B = RACE.bub, R = RACE.R, N = R.N, me = car.rt.i;
+  // room for a car dropped at r doing v: every car within 300 m ahead of it that it would catch, and behind it that would
+  // catch it, is at least a gap plus the distance to match speeds at 4 m/s2 (and a second of the difference) away
+  const room = (r, v, g) => { for (const o of cpus) { const d = pbRel(o) - r, dv = d > 0 ? v - o.speed : o.speed - v; if (Math.abs(d) < g || (Math.abs(d) < 300 && dv > 0 && Math.abs(d) < g + dv * dv / 8 + dv)) return false; } return true; };
+  const gap = () => B.gap * (0.6 + 0.8 * Math.random());
+  const ix = r => R.idx(Math.round(me + r)), can = r => { const i = ix(r); return B.ok[i] && (init || !pbSeen(R.X[i], R.Y[i], 30)); };
+  if (init) {
+    for (let r = 60; r < B.front && B.pool.length; r += gap()) { if (!can(r)) continue; const c = B.pool[B.pool.length - 1]; pbRoll(c); pbDrop(c, r, pbV(c, ix(r)), 'I'); }
+    for (let r = -40; r > -B.back && B.pool.length; r -= gap()) { if (!can(r)) continue; const c = B.pool[B.pool.length - 1]; pbRoll(c); pbDrop(c, r, pbV(c, ix(r)), 'I'); }
+    return;
+  }
+  // behind first, and only when a new car there would be catching you (you're stopped or slower than the traffic)
+  if (B.pool.length && cpus.length < B.n) {
+    const r = -B.back + Math.random() * 12, i = ix(r), vMe = car.vx * R.TX[car.rt.i] + car.vy * R.TY[car.rt.i];
+    if (can(r)) {
+      const c = B.pool[B.pool.length - 1]; pbRoll(c);
+      const v = pbV(c, i);
+      if (v > vMe + 1.5 && room(r, v, gap())) { pbDrop(c, r, v, 'B'); B.st.inB++; }
+    } else B.st.skip++;
+  }
+  // ahead: from the edge inward, into any gap out of sight from 200 m out (faster cars spread out ahead of you when
+  // you're slower than the traffic, and the middle of the window would thin out); two at most each time
+  let g = gap();
+  for (let r = B.front - Math.random() * 12, n = 0, k = 0; B.pool.length && cpus.length < B.n && n < 80 && k < 2 && r > 200; n++) {
+    if (!can(r)) { r -= 8; B.st.skip++; continue; }
+    const c = B.pool[B.pool.length - 1]; pbRoll(c);
+    const v = pbV(c, ix(r));
+    if (!room(r, v, g)) { r -= 8; continue; }
+    pbDrop(c, r, v, 'F'); B.st.inF++; k++; g = gap(); r -= g;
+  }
+}
+// Ten times a second: learn the traffic's speed against its plans, lift cars past the edges, top up.
+function pbStep(h) {
+  const B = RACE.bub; B.t -= h; if (B.t > 0) return; B.t = 0.1;
+  for (const c of cpus) { if (c.rt.lost || c.air || RACE.t - (c.bubT || 0) < 3) continue; const i = c.rt.i, p = c.pPlan[i] * c.ai.pace; if (p > 5) { const k = Math.floor(i / 5); B.vr[k] += 0.05 * (Math.min(1.2, c.speed / p) - B.vr[k]); } }
+  for (let k = cpus.length - 1; k >= 0; k--) { const c = cpus[k], r = pbRel(c); if ((r < -B.back - 30 || r > B.front + 60) && !pbSeen(c.x, c.y, 30)) pbLift(c); }
+  pbFill(false);
+}
 function passStepRace(h, field, cutNow) {
   passStep(cutNow);
+  if (RACE.bub) pbStep(h);
   const S = store.pass;
   if (S.pace === 'ramp' && S.limit === 'time' && Math.floor(RACE.t / 60) > RACE.rampK) { RACE.rampK = Math.floor(RACE.t / 60); passRamp(); popup('TRAFFIC FASTER', '#ffd166'); }
   if (S.limit === 'time' && RACE.t >= S.time) finishPass('TIME');
@@ -3145,12 +3256,12 @@ function drawPassPanel(x0, y0, S) {
   const warn = car.rt.lost ? [RACE.hwy && car.lp ? 'EXIT LOOP · passes paused' : 'OFF COURSE: passes don\'t count until you rejoin', '#ff5b5b'] : hww ? [hww, '#ff5b5b'] : RACE.wrongT > 1 ? ['WRONG WAY', '#ff5b5b'] : null;
   const ev = RACE.lastEv && RACE.t - RACE.lastEv.t < 2.5 ? [RACE.lastEv.txt, RACE.lastEv.col] : null;
   const jk = TRK.rally && st.joker && !trk.jokers ? ['Joker due: once per run, -5 without it', '#ffd166'] : null;
-  const s2 = RACE.phase === 'done' ? ['Finished', '#fff'] : warn || ev || jk || (RACE.hwy ? [(cpus.length - RACE.ht.pool.length) + ' cars on the road · ' + HT_NAMES[store.hwy.dens], '#9aa0a8'] : null) || [cpus.length + ' cars of traffic' + (st.pace === 'ramp' ? ', ramp ' + Math.round(Math.min(0.98, 0.70 + 0.03 * RACE.rampK) * 100) + '%' : ''), '#9aa0a8'];
+  const s2 = RACE.phase === 'done' ? ['Finished', '#fff'] : warn || ev || jk || (RACE.hwy ? [(cpus.length - RACE.ht.pool.length) + ' cars on the road · ' + HT_NAMES[store.hwy.dens], '#9aa0a8'] : null) || [(RACE.bub ? cpus.length + ' cars round you · ' + HT_NAMES[st.dens] : cpus.length + ' cars of traffic') + (st.pace === 'ramp' ? ', ramp ' + Math.round(Math.min(0.98, 0.70 + 0.03 * RACE.rampK) * 100) + '%' : ''), '#9aa0a8'];
   row(s2[0], 96, s2[1], '700 ' + (14 * S) + 'px ' + SANS);
 }
 function showPassResults() {
   const p = RACE.ps, S = store.pass, best = store.pb[passKey()];
-  showOverlay('<div class="panel"><h2>' + RACE.score + ' passes' + (RACE.newBest ? ' <span style="color:#5ef08a">new best</span>' : '') + '</h2><p class="sub">' + RACE.L.name + ' · ' + RACE.phys.name + ' · ' + (S.limit === 'time' ? (S.time / 60) + ' min' : S.laps + ' laps') + ' · ' + cpus.length + ' cars · ' + passPaceText() + '</p>' +
+  showOverlay('<div class="panel"><h2>' + RACE.score + ' passes' + (RACE.newBest ? ' <span style="color:#5ef08a">new best</span>' : '') + '</h2><p class="sub">' + RACE.L.name + ' · ' + RACE.phys.name + ' · ' + (S.limit === 'time' ? (S.time / 60) + ' min' : S.laps + ' laps') + ' · ' + (RACE.bub ? HT_NAMES[S.dens] + ' traffic round you' : cpus.length + ' cars') + ' · ' + passPaceText() + '</p>' +
     '<div class="res"><div>Passes</div><div class="v">' + p.passes + (p.drift ? ' (' + p.drift + ' drifting, +' + p.drift + ')' : '') + '</div>' +
     (p.close ? '<div>Close passes</div><div class="v">' + p.close + ' (+' + p.close + ')</div>' : '') +
     (p.near ? '<div>Close calls, wrong way</div><div class="v">' + p.near + ' (+' + 2 * p.near + ')</div>' : '') +
@@ -3171,7 +3282,9 @@ function passOptions() {
   return (MAP === 'roval' ? '<div class="opt"><b>Layout</b>' + seg('lay', RACE_LAYOUTS.roval.filter(l => !l.drawn).map(l => [l.key, l.name]), L.key) + '</div>' +
     (drawn.length ? '<div class="opt"><b>Drawn</b>' + seg('lay', drawn.map(l => [l.key, l.name]), L.key) + '</div>' : '') : '') +
     '<div class="opt"><b>Limit</b>' + seg('plim', [['time', 'Time'], ['laps', 'Laps']], S.limit) + (S.limit === 'time' ? seg('ptime', [['120', '2 min'], ['180', '3 min'], ['300', '5 min']], String(S.time)) : seg('plaps', [['3', '3'], ['5', '5'], ['10', '10']], String(S.laps))) + '</div>' +
-    '<div class="opt"><b>Traffic</b>' + seg('pn', [['15', '15'], ['39', '39'], ['79', '79'], ['999', 'Max']], String(S.n)) + '<span>' + Math.min(cap, S.n) + ' cars here (max ' + cap + ' on this layout, one per ' + PASS_GAP + ' m)</span></div>' +
+    '<div class="opt"><b>Traffic</b>' + seg('ptraf', [['around', 'Around you'], ['whole', 'Whole road']], S.traffic) + '<span>' + (S.traffic === 'around' ? 'cars only from ' + pbWin(ro.R).back + ' m behind you to ' + pbWin(ro.R).front + ' m ahead, so it can be denser; never the same car twice' : 'cars all round the lap; you lap the same cars') + '</span></div>' +
+    (S.traffic === 'around' ? '<div class="opt"><b>Density</b>' + seg('pden', [['light', 'Light'], ['med', 'Medium'], ['heavy', 'Heavy'], ['packed', 'Packed']], S.dens) + '<span>about ' + pbTarget(ro.R) + ' cars round you, one every ' + PB_GAP[S.dens] + ' m or so</span></div>'
+      : '<div class="opt"><b>Cars</b>' + seg('pn', [['15', '15'], ['39', '39'], ['79', '79'], ['999', 'Max']], String(S.n)) + '<span>' + Math.min(cap, S.n) + ' cars here (max ' + cap + ' on this layout, one per ' + PASS_GAP + ' m)</span></div>') +
     '<div class="opt"><b>Traffic pace</b>' + seg('ppace', [['mixed', 'Mixed'], ['fixed', 'Fixed'], ['ramp', 'Ramp']], S.pace) + (S.pace === 'fixed' ? seg('pfix', DIFF_LEVELS, S.fixed) : '') + '<span>' + passPaceText() + '</span></div>' +
     '<div class="opt"><b>Defenders</b>' + seg('pdef', [['none', 'None'], ['some', 'Some'], ['all', 'All']], S.def) + '<span>' + (S.def === 'none' ? 'no car covers the inside' : S.def === 'all' ? 'every car covers the inside when you close' : 'a quarter of the traffic covers the inside when you close') + '</span></div>' +
     '<div class="opt"><b>Contact</b>' + seg('pcon', [['free', 'Free'], ['hits', 'Hits cost'], ['void', 'Dirty voids']], S.contact) + '<span>' + (S.contact === 'free' ? 'bumping costs nothing' : S.contact === 'hits' ? 'each car you run into costs a point' : 'a pass with contact on that car in the 2 s before it doesn\'t count') + '</span></div>' +
@@ -3185,6 +3298,7 @@ function bindPassOptions() {
   bind('plim_time', () => setPass('limit', 'time')); bind('plim_laps', () => setPass('limit', 'laps'));
   ['120', '180', '300'].forEach(v => bind('ptime_' + v, () => setPass('time', +v))); ['3', '5', '10'].forEach(v => bind('plaps_' + v, () => setPass('laps', +v)));
   ['15', '39', '79', '999'].forEach(v => bind('pn_' + v, () => setPass('n', +v)));
+  ['around', 'whole'].forEach(v => bind('ptraf_' + v, () => setPass('traffic', v))); ['light', 'med', 'heavy', 'packed'].forEach(v => bind('pden_' + v, () => setPass('dens', v)));
   ['mixed', 'fixed', 'ramp'].forEach(v => bind('ppace_' + v, () => setPass('pace', v))); DIFF_LEVELS.forEach(([v]) => bind('pfix_' + v, () => setPass('fixed', v)));
   ['none', 'some', 'all'].forEach(v => bind('pdef_' + v, () => setPass('def', v))); ['free', 'hits', 'void'].forEach(v => bind('pcon_' + v, () => setPass('contact', v)));
   bind('pdrift_off', () => setPass('drift', false)); bind('pdrift_on', () => setPass('drift', true));
@@ -3224,7 +3338,7 @@ function bindHwyOptions() {
 }
 const hwyTxt = () => '<p class="muted"><b>Highway:</b> a 5.1 km freeway loop, four lanes and a concrete median, with the other carriageway across it. Commuters do about 55 to 80 mph, slowest on the right; trucks keep to the right two lanes. They keep their distance, signal and change lanes when they\'re held up, merge when their lane ends and leave by the exits. Through <b>the Danger Zone</b> the right lane ends and the road bends hard left. The ramps aren\'t part of the lap: take one and your passes don\'t count until you\'re back. ' + (store.hwy.exits === 'open' ? '<b>Open exits:</b> each exit climbs a walled spiral, crosses over the highway on a bridge and comes down onto the other carriageway, going the other way; the same from the other side brings you back. Traffic uses them too. ' : '') + '<b>Wrong way:</b> nothing stops you turning round, and two gaps in the median (on the two long straights) let you onto the other carriageway. Oncoming drivers brake a little and move over in their lane at the last moment; they don\'t stop for you. ' +
   (store.hwy.traffic !== 'whole' ? '<b>Traffic around you:</b> cars only exist from about 150 m behind you to 500 m ahead; they join off screen at the speed of their lane and drop out of sight behind, so the road can be packed. ' : '') + (MODE === 'street' ? srTxt() : MODE === 'cruise' ? '<b>Cruise:</b> just drive it with the traffic; no score, lap times shown.' : '<b>Passing:</b> you join at 65 mph in the second lane. +1 a car you get past, taken back if it gets past you again' + (store.hwy.close ? '; a close pass (under about 1 m between you, 30 mph faster) scores 2' : '') + '. Against the traffic or on the other side, passes are paused and a close call with an oncoming car (under about 1 m, closing at over 100 mph) scores 2. ' + (store.pass.limit === 'time' ? (store.pass.time / 60) + ' minutes.' : store.pass.laps + ' laps.')) + '</p>';
-const passTxt = () => '<p class="muted"><b>Passing: ' + raceLayout().name + '.</b> The track is full of slower traffic, already moving; you join at speed on the start straight. Get past as many cars as you can in the ' + (store.pass.limit === 'time' ? 'time' : 'laps') + '. Each pass is +1 (lapping a car again counts again); a car that gets back past you takes its point back; passes made cutting the course don\'t count. Traffic drives on your physics model and still races itself.</p>';
+const passTxt = () => '<p class="muted"><b>Passing: ' + raceLayout().name + '.</b> The track is full of slower traffic, already moving; you join at speed on the start straight. Get past as many cars as you can in the ' + (store.pass.limit === 'time' ? 'time' : 'laps') + '. Each pass is +1 (' + (store.pass.traffic === 'around' ? 'with Around you traffic you never meet the same car twice, so lapping doesn\'t come up' : 'lapping a car again counts again') + '); a car that gets back past you takes its point back; passes made cutting the course don\'t count. Traffic drives on your physics model and still races itself.</p>';
 // ---- Highway traffic (v1.19). Each car holds a lane, keeps its gap to the car ahead (IDM: Treiber's intelligent driver
 // model), changes lanes with a blinker when it's held up, when its lane ends or to take its exit, and leaves by an
 // off-ramp and comes back down an on-ramp. It moves along the route without physics (cheap, so hundreds run) until a

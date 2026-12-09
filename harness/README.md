@@ -1,6 +1,6 @@
 ---
 file: README.md
-version: 2.1
+version: 2.2
 author: Sam Cao
 created: 2026-12-03
 last_updated: 2026-12-08
@@ -30,6 +30,7 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - `tests/hwy_exits.js` (v1.20, prepend `lib.js`; window.HEARGS parts/secs/sets/models): the Highway's open exits. `closed`: the Closed map against the numbers of the build before open exits (roads, walls, guardrail gaps). `traffic`: traffic alone with the exits open, per density and lane-change setting: overlapping cars at the same height (checked 8 times a second, both carriageways and the loops), the longest any car sat still, cars round each loop (onto loop A, merged on the other side, into the exit lane on the other side, arrived on our on-ramp), each side's car count at the start and end. `drive`: the autopilot from our exit lane round loop A to the other carriageway and from theirs round loop B back, per physics model (arrived, height reached, off-road steps, wall touches and where). `under`: along both carriageways under every bridge in each lane and along the edges (nothing may touch you, and you stay on the ground). `tests/ui_exits.py build.html prefix`: the Exits menu row, record key, and screenshots on the spiral, the bridge, the other side and from above. `hwy_pass.js`, `hwy_traffic.js`, `hwy_wrong.js` and `hwy_bubble.js` take `exits` (default 'closed'); `perf_hwy.py build.html [dens] [exits] [traffic]`.
 - `tests/hwy_race.js` (v1.20, prepend `lib.js`; window.HRARGS sets [[fmt, dens, lc]] / runs / model / opp / laps / vmax / exits / diff / traffic / maxT): the Highway street race. A scripted weaver races CPU rivals through the traffic; per run: each rival's finish (counted on after you finish), the longest it was held behind traffic (within 30 m, not faster than that car) and where, respawns, lane changes, traffic hits, rival/traffic overlaps left after the contact step (`ovMax`, in 1/20 s samples) with details (`ovWhy`), why a rival was held over 15 s (`blkWhy`), your finish, place and held time, Battle's end (gap or time) and simulation cost. `tests/ui_race.py build.html prefix`: the Street race menu rows and record key, rolling start, race and Battle HUDs, results, and your reset (Backspace) on the Highway and the Drift Track.
 - Stuck CPUs (v1.20): no 5 m of route progress in 6 s now respawns a CPU (`c.noProg` counts them). `tests/stuck_wedge.js` (standalone): a Stadium truck half on and half off the end of each ramp face, 216 placements; every one must drive out or be respawned.
+- `tests/pass_bubble.js` (v1.20, standalone; window.PBARGS runs [{ map, layout, model, dens, opts, f8 }] / secs / stop / pp): Passing on the circuits with Traffic Around you. A scripted driver, then stopped on the line: cars round you (and while driving), drops and lifts and how many fell inside a 2560x1080 view, crash incidents of dropped-in CPUs in their first 5 s against the field's (contact with another CPU over 3 m/s, off the course, respawn; per drop kind F ahead / B behind), cars that went by you while stopped, overlaps, the score against stacks plus banked, cost. `opts: { traffic: 'whole' }` gives the Whole road baseline. `tests/ui_pass_bubble.py build.html prefix`: the Traffic and Density rows, menu text, record keys, HUD and results.
 - Known: `hwy_wrong.js` `headon` is noisy on any build (about 1 run in 3 fails: on our side at the slowest closing speed the car it picks often isn't hit at all, likely an Erratic lane change before impact). It needs a target that holds its lane.
 
 ## CHANGELOG
@@ -44,4 +45,5 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - v1.8 (2026-12-07): hwy_wrong.js and ui_wrong.py (v1.20 step 6); hwy_pass.js and hwy_traffic.js take a traffic argument; score checks count the bank and close calls.
 - v1.9 (2026-12-07): jump_land.js (cars landing on each other, Sam's report).
 - v2.0 (2026-12-07): hwy_exits.js and ui_exits.py (v1.20 step 7, open exits); exits argument on the other Highway tests; perf_hwy.py v1.1.
+- v2.2 (2026-12-08): pass_bubble.js and ui_pass_bubble.py (v1.20 step 9, the bubble on the circuits).
 - v2.1 (2026-12-08): hwy_race.js and ui_race.py (v1.20 step 8, street race; your reset); the CPU no-progress respawn.
