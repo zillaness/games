@@ -1,9 +1,9 @@
 ---
 file: README.md
-version: 2.0
+version: 2.1
 author: Sam Cao
 created: 2026-12-03
-last_updated: 2026-12-07
+last_updated: 2026-12-08
 description: Headless Playwright test harness for Drift Gymkhana builds.
 ai_update: Update last_updated and version. Append changelog at bottom.
 ---
@@ -28,6 +28,8 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - `tests/hwy_wrong.js` (v1.20, standalone; window.HWARGS parts/secs/dens/model): wrong-way driving on the Highway. `oncoming`: a ghost against the traffic down one lane of each carriageway per lane-change setting (cars that slowed under 2 m/s for it, how far they moved over); `headon`: impact against closing speed; `cross`: both median crossovers there and back, the barrier and the far guardrail elsewhere; `score`: wrong-way runs with contact on (score must equal stacks plus bank minus hits plus close calls; nothing appears or vanishes in view; cost). `tests/ui_wrong.py build.html prefix`: screenshots of the crossover, both sides and the results rows. `hwy_pass.js` and `hwy_traffic.js` take `traffic` (default 'whole').
 - `tests/jump_land.js` (v1.20, standalone; window.JLARGS parts/maps/models/opp/laps/races/detail): jump landings. `drop`: a car parked exactly where a flight off each lip comes down at four speeds, then the flight (you onto a CPU and a CPU onto you): landings that came down on the parked car, pairs locked inside each other, how long the flier rode over the roof. `race`: full CPU races per jump map: landings on another car, landings under a deck, locked pairs, cars crawling inside a deck crossing, stalls.
 - `tests/hwy_exits.js` (v1.20, prepend `lib.js`; window.HEARGS parts/secs/sets/models): the Highway's open exits. `closed`: the Closed map against the numbers of the build before open exits (roads, walls, guardrail gaps). `traffic`: traffic alone with the exits open, per density and lane-change setting: overlapping cars at the same height (checked 8 times a second, both carriageways and the loops), the longest any car sat still, cars round each loop (onto loop A, merged on the other side, into the exit lane on the other side, arrived on our on-ramp), each side's car count at the start and end. `drive`: the autopilot from our exit lane round loop A to the other carriageway and from theirs round loop B back, per physics model (arrived, height reached, off-road steps, wall touches and where). `under`: along both carriageways under every bridge in each lane and along the edges (nothing may touch you, and you stay on the ground). `tests/ui_exits.py build.html prefix`: the Exits menu row, record key, and screenshots on the spiral, the bridge, the other side and from above. `hwy_pass.js`, `hwy_traffic.js`, `hwy_wrong.js` and `hwy_bubble.js` take `exits` (default 'closed'); `perf_hwy.py build.html [dens] [exits] [traffic]`.
+- `tests/hwy_race.js` (v1.20, prepend `lib.js`; window.HRARGS sets [[fmt, dens, lc]] / runs / model / opp / laps / vmax / exits / diff / traffic / maxT): the Highway street race. A scripted weaver races CPU rivals through the traffic; per run: each rival's finish (counted on after you finish), the longest it was held behind traffic (within 30 m, not faster than that car) and where, respawns, lane changes, traffic hits, rival/traffic overlaps left after the contact step (`ovMax`, in 1/20 s samples) with details (`ovWhy`), why a rival was held over 15 s (`blkWhy`), your finish, place and held time, Battle's end (gap or time) and simulation cost. `tests/ui_race.py build.html prefix`: the Street race menu rows and record key, rolling start, race and Battle HUDs, results, and your reset (Backspace) on the Highway and the Drift Track.
+- Stuck CPUs (v1.20): no 5 m of route progress in 6 s now respawns a CPU (`c.noProg` counts them). `tests/stuck_wedge.js` (standalone): a Stadium truck half on and half off the end of each ramp face, 216 placements; every one must drive out or be respawned.
 - Known: `hwy_wrong.js` `headon` is noisy on any build (about 1 run in 3 fails: on our side at the slowest closing speed the car it picks often isn't hit at all, likely an Erratic lane change before impact). It needs a target that holds its lane.
 
 ## CHANGELOG
@@ -42,3 +44,4 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - v1.8 (2026-12-07): hwy_wrong.js and ui_wrong.py (v1.20 step 6); hwy_pass.js and hwy_traffic.js take a traffic argument; score checks count the bank and close calls.
 - v1.9 (2026-12-07): jump_land.js (cars landing on each other, Sam's report).
 - v2.0 (2026-12-07): hwy_exits.js and ui_exits.py (v1.20 step 7, open exits); exits argument on the other Highway tests; perf_hwy.py v1.1.
+- v2.1 (2026-12-08): hwy_race.js and ui_race.py (v1.20 step 8, street race; your reset); the CPU no-progress respawn.

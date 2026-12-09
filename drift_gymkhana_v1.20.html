@@ -1839,6 +1839,7 @@ Object.assign(CPU_TUNE.rally, {"passLook": 19.0735, "corridor": 2.8484, "passDel
 // throttle and brake toward the planned speed. others = every car on track with .rt.
 function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
   const sp = c.speed, i = ai.rt.i, lim = (R.hw ? R.hw[i] : half) - 1.5;
+  const bLo = R.bLo ? R.bLo[i] : -lim, bHi = R.bHi ? R.bHi[i] : lim;     // v1.20: where the car's centre may go (street race: the Highway's lanes, not symmetric)
   let vt = plan[R.idx(i + Math.round(T.vLook0 + sp * T.vLookK))] * ai.pace;
   // v1.16: a car on another way (joker, shortcut, or the main road while I'm on one) is ignored unless it's close
   const away = o => (o.onAlt || c.onAlt) && (o.onAlt && o.onAlt.A) !== (c.onAlt && c.onAlt.A) && (o.x - c.x) ** 2 + (o.y - c.y) ** 2 > 225;
@@ -1846,7 +1847,7 @@ function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
   let blk = null, bd = 1e9;
   const myD = ai.rt.d;
   for (const o of others) {
-    if (o === c || o.ghost > 0 || !o.rt || away(o)) continue;
+    if (o === c || o.ghost > 0 || !o.rt || away(o) || (T.street && o.k)) continue;     // v1.20 street race: traffic is the lane picker's and the speed cap's (srStep)
     const dp = progGap(o, ai);
     if (dp <= 0 || dp > T.passLook) continue;
     if (Math.abs(o.rt.d - myD) < T.corridor && dp < bd) { bd = dp; blk = o; }
@@ -1854,9 +1855,9 @@ function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
   if (blk && blk.speed < sp + T.passDelta) {
     const lo = line.O[i], od = blk.rt.d;
     const left = od - T.passGap, right = od + T.passGap;                          // pass on the side with room, nearer my line
-    const okL = left > -lim, okR = right < lim;
+    const okL = left > bLo, okR = right < bHi;
     const tgt = okL && okR ? (Math.abs(left - lo) < Math.abs(right - lo) ? left : right) : okL ? left : right;
-    ai.sideT = clamp(tgt, -lim, lim) - lo;
+    ai.sideT = clamp(tgt, bLo, bHi) - lo;
     if (bd < T.followGap + Math.max(0, sp - blk.speed) * T.closeK && Math.abs(od - myD) < 2.4) { vt = Math.min(vt, blk.speed - 1.5); ai.blkT = (ai.blkT || 0) + dt; }
     else ai.blkT = Math.max(0, (ai.blkT || 0) - 0.5 * dt);
   } else { ai.sideT = 0; ai.blkT = Math.max(0, (ai.blkT || 0) - 0.5 * dt); }
@@ -1866,15 +1867,15 @@ function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
   if (T.drafter && !line.form) {
     ai.pullT = Math.max(0, (ai.pullT || 0) - dt);
     let ld = null, ldd = 1e9;
-    for (const o of others) { if (o === c || o.ghost > 0 || !o.rt || o.rt.lost) continue; const dp = progGap(o, ai); if (dp > 3 && dp < 40 && dp < ldd) { ldd = dp; ld = o; } }
+    for (const o of others) { if (o === c || o.ghost > 0 || !o.rt || o.rt.lost || (T.street && o.k)) continue; const dp = progGap(o, ai); if (dp > 3 && dp < 40 && dp < ldd) { ldd = dp; ld = o; } }
     const lo = line.O[i];
     if (ai.pullT > 0) ai.sideT = ai.pullD - lo;
     else if (ld && sp > 15) {
       let run = 0; const look = Math.min(160, sp * 3); while (run < look && plan[R.idx(i + run)] >= sp * 0.95) run += 4;
-      if (run >= sp * 1.3 && ld.speed > sp - 4) { ai.sideT = clamp(ld.rt.d, -lim, lim) - lo; if (ldd < 9) vt = Math.min(vt, ld.speed + 0.3); ai.drafting = true; }
+      if (run >= sp * 1.3 && ld.speed > sp - 4) { ai.sideT = clamp(ld.rt.d, bLo, bHi) - lo; if (ldd < 9) vt = Math.min(vt, ld.speed + 0.3); ai.drafting = true; }
       else if (ai.drafting) {
-        const od = ld.rt.d, left = od - T.passGap, right = od + T.passGap, okL = left > -lim, okR = right < lim;
-        ai.pullD = clamp(okL && okR ? (Math.abs(left - lo) < Math.abs(right - lo) ? left : right) : okL ? left : right, -lim, lim);
+        const od = ld.rt.d, left = od - T.passGap, right = od + T.passGap, okL = left > bLo, okR = right < bHi;
+        ai.pullD = clamp(okL && okR ? (Math.abs(left - lo) < Math.abs(right - lo) ? left : right) : okL ? left : right, bLo, bHi);
         ai.pullT = 2.5; ai.drafting = false; ai.pulls = (ai.pulls || 0) + 1; ai.sideT = ai.pullD - lo;
       }
     } else ai.drafting = false;
@@ -1887,14 +1888,14 @@ function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
       if (o === c || o.ghost > 0 || !o.rt || o.rt.lost) continue;
       const dp = progGap(o, ai);
       if (dp < -15 || dp > -2 || o.speed < sp + 0.3) continue;
-      ai.defD = clamp(o.rt.d, -lim, lim); ai.defHold = 2.5; ai.defCd = 6.5; ai.defends = (ai.defends || 0) + 1; break;
+      ai.defD = clamp(o.rt.d, bLo, bHi); ai.defHold = 2.5; ai.defCd = 6.5; ai.defends = (ai.defends || 0) + 1; break;
     }
   }
   if (line.form) ai.sideT = 0;          // rolling-start formation: hold the lane, never pull out to pass
   ai.side += clamp(ai.sideT - ai.side, -T.sideRate * dt, T.sideRate * dt);
   // steering: pure pursuit on the direction of travel, damped by yaw rate
-  const t = R.idx(i + Math.round(T.look0 + T.lookK * sp)), limT = (R.hw ? R.hw[t] : half) - 1.5;
-  let off = clamp(line.O[t] + ai.side + (ai.ob || 0), -limT, limT);
+  const t = R.idx(i + Math.round(T.look0 + T.lookK * sp)), limT = (R.hw ? R.hw[t] : half) - 1.5, tLo = R.bLo ? R.bLo[t] : -limT, tHi = R.bHi ? R.bHi[t] : limT;
+  let off = clamp(line.O[t] + ai.side + (ai.ob || 0), tLo, tHi);
   if (ai.ob) ai.ob *= Math.exp(-dt / 0.8);              // v1.16: a line switch (joker, shortcut) eases over about a second
   // Side awareness (v1.10): never steer into a car alongside. Any car overlapping me (about a car length ahead
   // or behind) keeps sideGap of room, so a CPU doesn't turn in through you. A wider line than planned costs
@@ -1908,13 +1909,14 @@ function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
     if (dp < -T.ovBack || dp > T.ovFwd) continue;
     const dd = o.rt.d - myD;
     if (Math.abs(dd) < 1.2 || Math.abs(dd) > T.sideSee) continue;
-    if (dd > 0) { const m = o.rt.d - T.sideGap; if (off > m) { off = m; if (m < -limT && dp > 0) boxed = o; } if (pred > m) off = Math.min(off, m - (pred - m)); }
-    else { const m = o.rt.d + T.sideGap; if (off < m) { off = m; if (m > limT && dp > 0) boxed = o; } if (pred < m) off = Math.max(off, m + (m - pred)); }
+    if (dd > 0) { const m = o.rt.d - T.sideGap; if (off > m) { off = m; if (m < tLo && dp > 0) boxed = o; } if (pred > m) off = Math.min(off, m - (pred - m)); }
+    else { const m = o.rt.d + T.sideGap; if (off < m) { off = m; if (m > tHi && dp > 0) boxed = o; } if (pred < m) off = Math.max(off, m + (m - pred)); }
   }
-  off = clamp(off, -limT, limT);
+  off = clamp(off, tLo, tHi);
   const pushed = Math.abs(off - want);
   if (pushed > 1.5 && plan[t] < (T.vTop || 80) * 0.97) vt *= Math.max(0.85, 1 - T.squeeze * (pushed - 1.5));
   if (boxed) vt = Math.min(vt, boxed.speed - 2);
+  if (ai.vCap != null) vt = Math.min(vt, ai.vCap);       // v1.20 street race: braking for the traffic ahead (srStep)
   const tx = R.X[t] + R.NX[t] * off, ty = R.Y[t] + R.NY[t] * off;
   const hd = sp > 4 && c.u > 0 ? Math.atan2(c.vy, c.vx) : c.th;
   let a = Math.atan2(ty - c.y, tx - c.x) - hd;
@@ -2266,7 +2268,8 @@ const store = { rumble: true, model: 'momentum', map: 'gym', mode: 'laps', car: 
   pass: { limit: 'time', time: 180, laps: 5, n: 79, pace: 'mixed', fixed: 'med', def: 'some', contact: 'hits', drift: false, joker: false, close: false }, pb: {},
   rb: {}, sb: {}, alien: { v: 0 }, custom: [],
   f8: { surf: 'mixed', jump: 'safe' },    // v1.18 RX Figure-8 settings
-  hwy: { dens: 'med', lc: 'normal', rush: false, close: true, traffic: 'around', packed: 'tail', exits: 'closed' } };   // v1.19 Highway traffic settings (and its close pass bonus); v1.20 the bubble
+  hwy: { dens: 'med', lc: 'normal', rush: false, close: true, traffic: 'around', packed: 'tail', exits: 'closed' },
+  street: { fmt: 'laps', laps: 2, opp: 3 }, sr: {} };   // v1.20 street race on the Highway: format, laps, rivals; best times (sr, keyed by srKey)   // v1.19 Highway traffic settings (and its close pass bonus); v1.20 the bubble
 function loadStore() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -2277,7 +2280,9 @@ function loadStore() {
       if (['gym', 'track', 'roval', 'rx', 'rxc', 'rxf8', 'stadium', 'shore', 'hwy'].includes(s.map)) store.map = s.map;
       if (s.hwy && typeof s.hwy === 'object') { const q = s.hwy, d = store.hwy; if (HT_DENS[q.dens] || q.dens === 'packed') d.dens = q.dens; if (q.traffic === 'around' || q.traffic === 'whole') d.traffic = q.traffic; if (q.packed === 'tail' || q.packed === 'jam') d.packed = q.packed; if (HT_LC[q.lc]) d.lc = q.lc; if (typeof q.rush === 'boolean') d.rush = q.rush; if (typeof q.close === 'boolean') d.close = q.close; if (q.exits === 'open' || q.exits === 'closed') d.exits = q.exits; }
       if (s.f8 && typeof s.f8 === 'object') { if (['mixed', 'asphalt', 'dirt'].includes(s.f8.surf)) store.f8.surf = s.f8.surf; if (['safe', 'drop', 'bridge'].includes(s.f8.jump)) store.f8.jump = s.f8.jump; }
-      if (s.mode === 'laps' || s.mode === 'free' || s.mode === 'race' || s.mode === 'pass' || s.mode === 'cruise') store.mode = s.mode;
+      if (s.mode === 'laps' || s.mode === 'free' || s.mode === 'race' || s.mode === 'pass' || s.mode === 'cruise' || s.mode === 'street') store.mode = s.mode;
+      if (s.street && typeof s.street === 'object') { const q = s.street, d = store.street; if (SR_FMT[q.fmt]) d.fmt = q.fmt; if ([2, 3].includes(q.laps)) d.laps = q.laps; if ([3, 5, 7].includes(q.opp)) d.opp = q.opp; }
+      if (s.sr && typeof s.sr === 'object') store.sr = s.sr;
       if (Array.isArray(s.custom)) for (const c of s.custom) if (c && typeof c.key === 'string' && Array.isArray(c.pieces) && Array.isArray(c.startW)) { store.custom.push(c); registerDrawn(c); }
       if (s.race && typeof s.race === 'object') {
         const r = s.race, d = store.race;
@@ -2384,7 +2389,7 @@ const input = { steer: 0, throttle: 0, brake: 0, handbrake: false };
 let kSteer = 0, kThr = 0, padPrev = [], padSeen = false;
 const kda = { on: false };
 const KEY_BASE = 0.5;          // arrow-key steering as a share of full lock
-const BLOCK = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
+const BLOCK = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Backspace'];
 addEventListener('keydown', e => {
   if (ED.open) { edKey(e); return; }
   if (BLOCK.includes(e.code)) e.preventDefault();
@@ -2392,6 +2397,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.code === 'Enter') action('confirm');
   else if (e.code === 'KeyR') action('restart');
+  else if (e.code === 'Backspace') action('reset');
   else if (e.code === 'Escape' || e.code === 'KeyP') action('pause');
   else if (e.code === 'KeyV') action('rumble');
   else if (e.code === 'KeyT') action('model');
@@ -2443,6 +2449,7 @@ function pollInput(dt) {
       if (edge(8) || edge(3)) action('restart');
       if (edge(4)) action('model');
       if (edge(0)) action('confirm');
+      if (state === 'run' && edge(2)) action('reset');
       if (state === 'title') { if (edge(2)) action('map'); if (edge(3)) action('car'); if (edge(13)) action('mode'); }
       padPrev = now;
     } catch (e) {}
@@ -2776,7 +2783,7 @@ let RACE = null;
 const cpus = [];
 const raceMap = m => m === 'roval' || m === 'track' || m === 'rx' || m === 'rxc' || m === 'rxf8' || m === 'stadium' || m === 'shore' || m === 'hwy';
 const jokers = c => c === car ? (trk ? trk.jokers : 0) : (c.jokers || 0);
-const isRace = () => (MODE === 'race' || MODE === 'pass' || MODE === 'cruise') && raceMap(MAP);   // v1.19: Cruise (Highway) too       // Passing (v1.17) runs on the race machinery
+const isRace = () => (MODE === 'race' || MODE === 'pass' || MODE === 'cruise' || MODE === 'street') && raceMap(MAP);   // v1.19: Cruise (Highway) too       // Passing (v1.17) runs on the race machinery
 function raceLayout() { const Ls = RACE_LAYOUTS[MAP], L = MAP === 'roval' && Ls.find(l => l.key === store.race.layout); return (L && (!L.drawn || L.sig === edSig()) && L) || Ls[0]; }
 function routeFor(L) {
   TRK.routes = TRK.routes || {};
@@ -3188,9 +3195,9 @@ const closeTxt = on => on ? 'by with under about 1 m between you, 30 mph faster:
 // Highway options (v1.19): Passing's limit and contact rules, plus the traffic's density, lane changes and rush hour.
 function setHwy(k, v) { if (store.hwy[k] === v) return; store.hwy[k] = v; writeStore(); leaveRun(); if (k === 'exits' && MAP === 'hwy') { applyMap(); resetRun(); } showTitle(); }
 function hwyOptions() {
-  const S = store.pass, Q = store.hwy, cruise = MODE === 'cruise', pb = cruise ? null : store.pb[passKey()];
+  const S = store.pass, Q = store.hwy, street = MODE === 'street', cruise = MODE === 'cruise' || street, pb = cruise ? null : store.pb[passKey()];
   const bub = Q.traffic !== 'whole', dn = htDensNow(), n = Math.round(dn * (bub ? (HTB.back + HTB.front) / 1000 : 5.127) * 3.9);
-  return (cruise ? '' : '<div class="opt"><b>Limit</b>' + seg('plim', [['time', 'Time'], ['laps', 'Laps']], S.limit) + (S.limit === 'time' ? seg('ptime', [['120', '2 min'], ['180', '3 min'], ['300', '5 min']], String(S.time)) : seg('plaps', [['3', '3'], ['5', '5'], ['10', '10']], String(S.laps))) + '<span>a lap is 5.1 km</span></div>') +
+  return (street ? srOptions() : '') + (cruise ? '' : '<div class="opt"><b>Limit</b>' + seg('plim', [['time', 'Time'], ['laps', 'Laps']], S.limit) + (S.limit === 'time' ? seg('ptime', [['120', '2 min'], ['180', '3 min'], ['300', '5 min']], String(S.time)) : seg('plaps', [['3', '3'], ['5', '5'], ['10', '10']], String(S.laps))) + '<span>a lap is 5.1 km</span></div>') +
     '<div class="opt"><b>Traffic</b>' + seg('htraf', [['around', 'Around you'], ['whole', 'Whole road']], bub ? 'around' : 'whole') + '<span>' + (bub ? 'cars only from 150 m behind you to 500 m ahead, so it can be far denser' : 'cars all round the 5.1 km loop (v1.19)') + '</span></div>' +
     '<div class="opt"><b>Density</b>' + seg('hden', [['light', 'Light'], ['med', 'Medium'], ['heavy', 'Heavy']].concat(bub ? [['packed', 'Packed']] : []), Q.dens) + '<span>about ' + n + ' cars' + (bub ? ' around you' : '') + ' (' + dn + ' per km per lane)' + (bub && Q.dens === 'heavy' ? ', following closer to keep moving' : '') + '</span></div>' +
     (bub && Q.dens === 'packed' ? '<div class="opt"><b>Packed</b>' + seg('hpack', [['tail', 'Tailgating'], ['jam', 'Jam']], Q.packed) + '<span>' + (Q.packed === 'tail' ? 'about 0.6 s gaps, near full speed' : 'normal gaps, so it crawls at about 45 to 55 mph in stop-and-go waves') + '</span></div>' : '') +
@@ -3200,7 +3207,7 @@ function hwyOptions() {
     (cruise ? '' : '<div class="opt"><b>Contact</b>' + seg('pcon', [['free', 'Free'], ['hits', 'Hits cost'], ['void', 'Dirty voids']], S.contact) + '<span>' + (S.contact === 'free' ? 'bumping costs nothing' : S.contact === 'hits' ? 'each car you run into costs a point' : 'a pass with contact on that car in the 2 s before it doesn\'t count') + '</span></div>' +
     '<div class="opt"><b>Close pass bonus</b>' + seg('hclose', [['off', 'Off'], ['on', 'On']], Q.close ? 'on' : 'off') + '<span>' + closeTxt(Q.close) + '</span></div>' +
     '<div class="opt"><b>Drift pass bonus</b>' + seg('pdrift', [['off', 'Off'], ['on', 'On']], S.drift ? 'on' : 'off') + '<span>' + (S.drift ? 'a pass while you\'re sideways scores 1 more' : 'drift scoring is off in Passing') + '</span></div>' +
-    '<div class="opt"><b>Best</b><span>' + (pb == null ? 'no score yet for these rules' : pb + ' with these rules') + '</span></div>');
+    '<div class="opt"><b>Best</b><span>' + (pb == null ? 'no score yet for these rules' : pb + ' with these rules') + '</span></div>') + (street ? srBestRow() : '');
 }
 function bindHwyOptions() {
   bind('plim_time', () => setPass('limit', 'time')); bind('plim_laps', () => setPass('limit', 'laps'));
@@ -3213,9 +3220,10 @@ function bindHwyOptions() {
   ['free', 'hits', 'void'].forEach(v => bind('pcon_' + v, () => setPass('contact', v)));
   bind('hclose_off', () => setHwy('close', false)); bind('hclose_on', () => setHwy('close', true));
   bind('pdrift_off', () => setPass('drift', false)); bind('pdrift_on', () => setPass('drift', true));
+  if (MODE === 'street') bindSrOptions();
 }
 const hwyTxt = () => '<p class="muted"><b>Highway:</b> a 5.1 km freeway loop, four lanes and a concrete median, with the other carriageway across it. Commuters do about 55 to 80 mph, slowest on the right; trucks keep to the right two lanes. They keep their distance, signal and change lanes when they\'re held up, merge when their lane ends and leave by the exits. Through <b>the Danger Zone</b> the right lane ends and the road bends hard left. The ramps aren\'t part of the lap: take one and your passes don\'t count until you\'re back. ' + (store.hwy.exits === 'open' ? '<b>Open exits:</b> each exit climbs a walled spiral, crosses over the highway on a bridge and comes down onto the other carriageway, going the other way; the same from the other side brings you back. Traffic uses them too. ' : '') + '<b>Wrong way:</b> nothing stops you turning round, and two gaps in the median (on the two long straights) let you onto the other carriageway. Oncoming drivers brake a little and move over in their lane at the last moment; they don\'t stop for you. ' +
-  (store.hwy.traffic !== 'whole' ? '<b>Traffic around you:</b> cars only exist from about 150 m behind you to 500 m ahead; they join off screen at the speed of their lane and drop out of sight behind, so the road can be packed. ' : '') + (MODE === 'cruise' ? '<b>Cruise:</b> just drive it with the traffic; no score, lap times shown.' : '<b>Passing:</b> you join at 65 mph in the second lane. +1 a car you get past, taken back if it gets past you again' + (store.hwy.close ? '; a close pass (under about 1 m between you, 30 mph faster) scores 2' : '') + '. Against the traffic or on the other side, passes are paused and a close call with an oncoming car (under about 1 m, closing at over 100 mph) scores 2. ' + (store.pass.limit === 'time' ? (store.pass.time / 60) + ' minutes.' : store.pass.laps + ' laps.')) + '</p>';
+  (store.hwy.traffic !== 'whole' ? '<b>Traffic around you:</b> cars only exist from about 150 m behind you to 500 m ahead; they join off screen at the speed of their lane and drop out of sight behind, so the road can be packed. ' : '') + (MODE === 'street' ? srTxt() : MODE === 'cruise' ? '<b>Cruise:</b> just drive it with the traffic; no score, lap times shown.' : '<b>Passing:</b> you join at 65 mph in the second lane. +1 a car you get past, taken back if it gets past you again' + (store.hwy.close ? '; a close pass (under about 1 m between you, 30 mph faster) scores 2' : '') + '. Against the traffic or on the other side, passes are paused and a close call with an oncoming car (under about 1 m, closing at over 100 mph) scores 2. ' + (store.pass.limit === 'time' ? (store.pass.time / 60) + ' minutes.' : store.pass.laps + ' laps.')) + '</p>';
 const passTxt = () => '<p class="muted"><b>Passing: ' + raceLayout().name + '.</b> The track is full of slower traffic, already moving; you join at speed on the start straight. Get past as many cars as you can in the ' + (store.pass.limit === 'time' ? 'time' : 'laps') + '. Each pass is +1 (lapping a car again counts again); a car that gets back past you takes its point back; passes made cutting the course don\'t count. Traffic drives on your physics model and still races itself.</p>';
 // ---- Highway traffic (v1.19). Each car holds a lane, keeps its gap to the car ahead (IDM: Treiber's intelligent driver
 // model), changes lanes with a blinker when it's held up, when its lane ends or to take its exit, and leaves by an
@@ -3312,13 +3320,13 @@ function htPose(c, h) {
 }
 function htBegin() {
   const L = raceLayout(), ro = routeFor(L), ln = { line: null }, T = Object.assign({}, CPU_RACECRAFT, CPU_TUNE[P.key] || CPU_TUNE.hybrid), cruise = MODE === 'cruise';
-  RACE = { L, R: ro.R, line: ln.line, mineLine: false, T, plan: null, phys: P, laps: 1e9, nOpp: 0, pass: true, wrap: true, hwy: true, cruise,
+  RACE = { L, R: ro.R, line: ln.line, mineLine: false, T, plan: null, phys: P, laps: 1e9, nOpp: 0, pass: true, wrap: true, hwy: true, cruise, street: MODE === 'street',
     diff: null, phase: 'race', qsims: [], grid: null, t: 0, cd: 0, goAt: 3, lights: 0, order: [], finishOrder: [], alts: null, det: null, xLip: null, tt: null,
     rec: new Float32Array(ro.R.N).fill(NaN), recV: new Float32Array(ro.R.N).fill(NaN), raceLaps: [], cutLap: false, wrongT: 0, lapT0: 0, pLaps: [], bestQ: null, drivers: [],
     sec: { cpu: [null, null, null], mine: [null, null, null] }, pairs: [], score: 0, ps: { passes: 0, re: 0, voids: 0, hits: 0, drift: 0, close: 0, joker: 0 }, lastEv: null, rampK: 0, cruiseLaps: [] };   // ht.st: counters for the harness
   resetRun();
   const S = store.hwy, R = RACE.R, Lm = R.L, bub = htBub(), dn = htDensNow(), span = bub ? HTB.back + HTB.front : Lm;
-  const base = Math.round(dn * span / 1000 * 3.9), total = bub ? Math.round(base * 1.6) + 16 : S.rush ? Math.round(base * 1.3) : base + Math.round(base * 0.06);
+  const base = Math.round(dn * span / 1000 * 3.9), total = bub ? Math.round(base * 1.6 * (RACE.street ? 2.8 : 1)) + 16 : S.rush ? Math.round(base * 1.3) : base + Math.round(base * 0.06);
   R.wideL = 38;                                   // v1.20: the other carriageway (to its guardrail) is on the lap for position along the road
   RACE.ps.near = 0;
   const odn = htOppDens(), og = () => [0, 0, 0, 0].map(() => 1000 / odn * (0.55 + 0.9 * Math.random()));
@@ -3326,10 +3334,11 @@ function htBegin() {
     bub, gapF: [0, 0, 0, 0].map(() => 1000 / dn * (0.55 + 0.9 * Math.random())), gapB: [0, 0, 0, 0].map(() => 1000 / dn * (0.55 + 0.9 * Math.random())), bt: 0, L: Lm, base, total, xfer: [], lcars: TRK.hwy.loops.map(() => []), loopA: [], loopB: [], lanes: [[], [], [], [], []], ramps: [[], [], [], []], pool: [], spawnT: [0, 0], tick: 0, jamT: 25, P: HT_LC[S.lc], opp: null, free: 0, st: { lc: 0, left: 0, right: 0, must: 0, keepR: 0, noBlink: 0, short: 0, exits: 0, spawns: 0, knocked: 0, gaveUp: 0, unstuck: 0 } };
   for (const Q of TRK.hwy.loops) (Q.kind === 'A' ? RACE.ht.loopA : RACE.ht.loopB)[Q.j] = Q;
   cpus.length = 0;
-  // you: lane 1, rolling at 65 mph, 150 m before the line
-  const s0 = Lm - 150, i0 = R.idx(Math.round(s0 * R.N / Lm));
+  // you: lane 1, rolling at 65 mph, 150 m before the line (street race: your grid slot)
+  const SG = RACE.street ? srGrid(Lm) : null, me0 = SG && SG.slots.find(q => q[2]);
+  const s0 = SG ? me0[0] : Lm - 150, i0 = R.idx(Math.round(s0 * R.N / Lm));
   car.def = CAR; car.P = P; car.name = 'You';
-  placeOnRoute(car, i0, HW.lc(1)); car.rt = makeRouteState(i0, 0); car.rt.prog = i0;
+  placeOnRoute(car, i0, SG ? me0[1] : HW.lc(1)); car.rt = makeRouteState(i0, 0); car.rt.prog = i0;
   car.vx = Math.cos(car.th) * 29; car.vy = Math.sin(car.th) * 29;
   car.laps = []; car.lapT0 = 0; car.fin = null; car.best = null; car.ghost = 0; car.sx = null; car.maxLap = 0; car.prog0 = car.rt.prog;
   car.cutStats = { cuts: 0, forgiven: 0, served: 0, missed: 0, added: 0 }; car.det = null; car.onAlt = null;
@@ -3340,6 +3349,7 @@ function htBegin() {
     const s = ((u % Lm) + Lm) % Lm;
     if (l === 3 && s > HW.drop[0] - 160 && s < HW.drop[3] + 10) continue;
     const ds0 = ((s - s0) % Lm + Lm) % Lm; if ((ds0 < 90 || ds0 > Lm - 70) && l <= 2) continue;
+    if (SG && ((s - SG.c0) % Lm + Lm) % Lm < SG.cl) continue;          // street race: the grid's stretch of road starts clear
     slots.push([s, l]);
   }
   slots.sort(() => Math.random() - 0.5);
@@ -3354,10 +3364,11 @@ function htBegin() {
   }
   for (const c of cpus) c.pm = Math.floor((car.rt.prog - c.rt.prog) / R.N);
   htOppInit();
+  if (SG) srBegin(SG);
   RACE.ht.uT = Math.max(RACE.ht.total, cpus.length - RACE.ht.pool.length); RACE.ht.oT = RACE.ht.oc.length - RACE.ht.opool.length; RACE.ht.uN = RACE.ht.uT; RACE.ht.oN = RACE.ht.oT;   // v1.20 open exits, Whole road: each side's share of the cars is held near where it started
   cones = []; cam.x = car.x; cam.y = car.y;
   started = true; state = 'run'; paused = false; runStartAt = performance.now(); hideOverlay();
-  popup(cruise ? 'CRUISE' : 'PASS ' + (store.pass.limit === 'time' ? 'FOR ' + (store.pass.time / 60) + ' MIN' : 'IN ' + store.pass.laps + ' LAPS'), '#5ef08a', true);
+  popup(RACE.street ? 'ROLLING START' : cruise ? 'CRUISE' : 'PASS ' + (store.pass.limit === 'time' ? 'FOR ' + (store.pass.time / 60) + ' MIN' : 'IN ' + store.pass.laps + ' LAPS'), '#5ef08a', true);
 }
 function htSetLc(c) {
   const P = RACE.ht.P, S = store.hwy; c.k.noBlink = Math.random() < P.noBlink;
@@ -3414,13 +3425,14 @@ function htStep(h) {
     htPose(c, h);
   }
   htOppStep(h);
+  if (RACE.sr) srStep(h);
   // spawn from the pool down the on-ramps
   for (let j = 0; j < HW.ix.length; j++) {
     HT.spawnT[j] -= h;
     const want = S.rush ? Math.round(HT.base * (0.75 + 0.5 * htRush())) : HT.total;
     if (HT.spawnT[j] > 0 || !HT.pool.length || (!HT.bub && cpus.length - HT.pool.length >= want)) continue;
     const I = HW.ix[j], s = I.on0 + 2;
-    if (HT.bub) { const r = HT.dir * htRel(s); if (r < -HTB.back || r > HTB.front - 20) continue; }
+    if (HT.bub) { const W = htWin(), r = (RACE.sr ? 1 : HT.dir) * htRel(s); if (r < W.lo || r > W.hi - 20) continue; }
     if (HW.open) { const QB = HT.loopB[j], p = hwAt(RACE.R, s, 70); if (Math.hypot(p[0] - car.x, p[1] - car.y) < 190 || HT.lcars[QB.li].some(e => e.q > QB.N - 45)) continue; }   // no barrier to appear from behind: only out of sight, and not into a car coming off the loop
     if (HT.ramps[j * 2 + 1].some(o => o.s < s + 26)) continue;
     const c = HT.pool.shift(); c.hid = false; c.kin = true; c.ghost = 0;
@@ -3455,15 +3467,15 @@ function htRel(s) { const L = RACE.ht.L; let d = s - htMeS(); d -= Math.round(d 
 // you turn round, the road that is now ahead is filled from the last car outward, never nearer than 210 m.
 function htBubble(h) {
   const HT = RACE.ht; HT.bt -= h; if (HT.bt > 0) return; HT.bt = 0.1;
-  const R = RACE.R, L = HT.L, ds = L / R.N, S = store.hwy, st = HT.st, dir = HT.dir;
-  const rk = S.rush ? 0.65 + 0.7 * htRush() : 1, vMe = HT.meV, me = htMeS();
+  const R = RACE.R, L = HT.L, ds = L / R.N, S = store.hwy, st = HT.st, W = htWin(), dir = RACE.sr ? 1 : HT.dir;    // street race: the bubble runs the way the race goes
+  const rk = S.rush ? 0.65 + 0.7 * htRush() : 1, vMe = W.vLo, me = htMeS();
   for (let side = 0; side < 2; side++) {
     const list = side ? HT.oc : cpus, pool = side ? HT.opool : HT.pool, flow = side ? -1 : 1, dn = side ? HT.odn : htDensNow();
     const gF = side ? HT.ogapF : HT.gapF, gB = side ? HT.ogapB : HT.gapB;
     for (const c of list) {
       if (c.hid) continue;
       const r = dir * htRel(c.kin ? c.k.s : c.rt.i * ds);
-      if (r < -HTB.back - 40 || r > HTB.front + 60) {
+      if (r < W.lo - 40 || r > W.hi + 60) {
         if (!c.kin) { c.kin = true; c.free = null; HT.free--; }
         c.k.ramp = null; htHide(c); if (side) st.oOut = (st.oOut || 0) + 1; else st.bubOut = (st.bubOut || 0) + 1;
       }
@@ -3496,18 +3508,256 @@ function htBubble(h) {
         gk[l] = 1000 / dn * (0.55 + 0.9 * Math.random());
         return true;
       };
-      for (let n = 0, r = HTB.front - Math.random() * 12; n < 14 && pool.length; n++) {       // the edge first, then inward
-        if (r - fr < gF[l] / rk || (n && r < 210)) break;
+      for (let n = 0, r = W.hi - Math.random() * 12; n < 14 && pool.length; n++) {       // the edge first, then inward
+        if (r - fr < gF[l] / rk || (n && r < W.hiR + 210)) break;
         spawn(r, !n && fv != null && fr > r - 160 ? fv : vLane, gF);
         r -= gF[l] / rk;
       }
       if (dir * (flow * vLane - vMe) > 1.5 && pool.length) {
-        const rB = -HTB.back + Math.random() * 12;
-        if (br - rB >= gB[l] / rk) spawn(rB, bv != null && br < -HTB.back + 120 ? Math.min(bv + 1, vLane) : vLane, gB);
+        const rB = W.lo + Math.random() * 12;
+        if (br - rB >= gB[l] / rk) spawn(rB, bv != null && br < W.lo + 120 ? Math.min(bv + 1, vLane) : vLane, gB);
       }
     }
   }
 }
+// ---- v1.20 street race (traffic PRD v1.4, release plan step 8). You against race CPUs through the Highway traffic.
+// The rivals (RACE.ht.rv) are race CPUs on the car physics (cpuStep), each driving a lane line on the main road with
+// its personality's speed plan; a lane picker moves each one to the lane with the most clear road ahead, and the race
+// CPU's own passing and side awareness do the rest. They see the traffic near them the way they see each other; the
+// traffic sees them the way it sees you. Formats: Laps (2 or 3 laps from the start line), Sprint (Exit 1 to Exit 2
+// the long way, s 600 to 4450) and Battle (one rival: pull 300 m clear, or lead at the time limit). Rolling start:
+// everyone held at 65 mph until the front of the grid reaches the line. Rivals stay on the lap (no exits).
+const SR = { pace: 29, sprint: [600, 4450], gap: 300, limit: 180, cap: 5, spread: 600, row: 12, lead: 120, laneT: 0.25, laneK: 0.2, side: 7 };   // laneK: how much better (s before catching a slower car) another lane must be
+const SR_DIFF = { easy: [0.9, 0.85], med: [0.95, 0.93], hard: [1, 1], alien: [1, 1.08] };     // [pace, power] (first guesses)
+const SR_FMT = { laps: 'Laps', sprint: 'Sprint', battle: 'Battle' };
+const srKey = () => { const S = store.street, Q = store.hwy; return ['street', P.key, S.fmt === 'laps' ? 'l' + S.laps : S.fmt, S.fmt === 'battle' ? 1 : S.opp, store.race.diff, Q.dens, Q.lc, Q.rush ? 'rush' : '', Q.traffic !== 'whole' ? 'bub' + (Q.dens === 'packed' ? '-' + Q.packed : '') : ''].concat(Q.exits === 'open' ? ['open'] : []).join('.'); };
+// The grid: two abreast in lanes 1 and 2, rows 12 m apart, the front row 120 m before the line; you at the back
+// (Battle: side by side, you on the left). slots: [s, d, you]; c0, cl: the stretch of road kept clear of traffic.
+function srGrid(Lm) {
+  const S = store.street, n = S.fmt === 'battle' ? 2 : S.opp + 1, line = S.fmt === 'laps' ? 0 : SR.sprint[0];
+  const front = line - SR.lead, slots = [];
+  for (let k = 0; k < n; k++) slots.push([((front - Math.floor(k / 2) * SR.row) % Lm + Lm) % Lm, HW.lc(1 + (k % 2)), S.fmt === 'battle' ? k === 0 : k === n - 1]);
+  const back = front - Math.floor((n - 1) / 2) * SR.row - 60;
+  return { line, slots, c0: ((back % Lm) + Lm) % Lm, cl: line + 160 - back };
+}
+function srBegin(SG) {
+  const S = store.street, HT = RACE.ht, R = RACE.R, N = R.N, ds = HT.L / N, T = RACE.T, dv = SR_DIFF[store.race.diff] || SR_DIFF.med;
+  // a line held in each lane, and where a rival's centre may go: the left shoulder to the right edge of lane 3 (never
+  // the exit, merge or ramp lanes; lane 3 narrows to nothing at the Danger Zone pinch)
+  const lines = [0, 1, 2, 3].map(l => buildLine(R, TRK.half, 1.2, new Float64Array(N).fill(HW.lc(l))));
+  R.bLo = new Float32Array(N).fill(-11.2); R.bHi = new Float32Array(N);
+  for (let i = 0; i < N; i++) R.bHi[i] = 1 + 4 * hwLaneW(3, i * ds);
+  RACE.pers = {};
+  for (const k of PERS_KEYS) {
+    const pz = PERSONALITY[k], Tp = Object.assign({}, T);
+    for (const q in pz.T) Tp[q] = q === 'defend' || q === 'drafter' ? pz.T[q] : T[q] * pz.T[q];
+    Tp.street = true;                                     // traffic is left to the lane picker and the speed cap (srStep)
+    const Tq = Object.assign({}, T); for (const q in pz.plan) Tq[q] = (T[q] == null ? 1 : T[q]) * pz.plan[q];
+    RACE.pers[k] = { T: Tp, plan: speedPlan(lines[1], Tq) };
+  }
+  RACE.line = lines[1]; RACE.plan = RACE.pers.steady.plan;
+  const n = S.fmt === 'battle' ? 1 : S.opp, looks = CPU_LOOKS.filter(l => l[4] !== CAR_FAMILY[CAR.id]);
+  const pk = []; for (let k = 0; k < n; k++) pk.push(PERS_KEYS[k % PERS_KEYS.length]); pk.sort(() => Math.random() - 0.5);
+  const nums = []; while (nums.length < n) { const v = 2 + Math.floor(Math.random() * 98); if (!nums.includes(v)) nums.push(v); }
+  const slots = SG.slots.filter(q => !q[2]), rv = HT.rv = [];
+  for (let k = 0; k < n; k++) {
+    const lk = cpuLook(k, looks), base = CAR.truck ? CARS.truck : CARS[lk[0]], c = makeCar(0, 0, 0), i = R.idx(Math.round(slots[k][0] / ds));
+    c.def = Object.assign({}, base, { color: lk[1], dark: lk[2], stripe: lk[3] }); c.name = n === 1 ? 'Rival' : CPU_NAMES[k % CPU_NAMES.length]; c.num = nums[k];
+    c.pers = pk[k]; c.P = skillPreset(dv[1]); c.T = RACE.pers[c.pers].T; c.rv = true;
+    placeOnRoute(c, i, slots[k][1]); c.vx = Math.cos(c.th) * SR.pace; c.vy = Math.sin(c.th) * SR.pace;
+    c.rt = makeRouteState(i, 0); c.ai = newAI(dv[0] * (n > 1 ? 1 - 0.03 * k / (n - 1) : 1) * (0.995 + 0.01 * Math.random()), c.rt);
+    c.lane = slots[k][1] === HW.lc(1) ? 1 : 2; c.line = Object.assign({}, lines[c.lane], { form: true }); c.plan = new Float64Array(N).fill(SR.pace / c.ai.pace);
+    c.laps = []; c.lapT0 = 0; c.fin = null; c.best = null; c.ghost = 0; c.hitT = null; c.blockT = null; c.maxLap = 0; c.clk = 0; c.lz = 0;
+    c.cutStats = { cuts: 0, forgiven: 0, served: 0, missed: 0, added: 0 }; c.srFin = null; c.srBlk = 0; c.srBlkMax = 0; c.lnT = 0; c.lanes = 0;
+    rv.push(c);
+  }
+  const iL = Math.round(SG.line / ds);
+  RACE.sr = { lines, green: false, t0: 0, done: false, order: [], win: null, gap: 0,
+    gP: S.fmt === 'laps' ? N : iL, fP: S.fmt === 'laps' ? N * (1 + S.laps) : S.fmt === 'sprint' ? Math.round(SR.sprint[1] / ds) : Infinity };
+}
+// The bubble's window relative to you (htBubble, on-ramp spawns): in a street race it stretches from 150 m behind the
+// last car to 500 m ahead of the leader (racers more than SR.spread m from you are left out); vLo: the speed of the
+// back of the window, which decides whether traffic has to come from behind.
+function htWin() {
+  const HT = RACE.ht;
+  if (!RACE.sr) return { lo: -HTB.back, hi: HTB.front, hiR: 0, vLo: HT.meV };
+  const R = RACE.R, ds = HT.L / R.N; let lo = 0, hi = 0, vLo = HT.meV;
+  for (const c of HT.rv) {
+    const r = htRel(c.rt.i * ds); if (r > SR.spread || r < -SR.spread) continue;
+    if (r > hi) hi = r;
+    if (r < lo) { lo = r; vLo = c.vx * R.TX[c.rt.i] + c.vy * R.TY[c.rt.i]; }
+  }
+  return { lo: lo - HTB.back, hi: hi + HTB.front, hiR: hi, vLo };
+}
+// Lane choice, four times a second: the lane (own or next to it) with the longest time before the rival catches a
+// slower car in it, kept unless another is clearly better and nothing is alongside in it.
+function srLane(c, s, h) {
+  c.lnT -= h; if (c.lnT > 0) return; c.lnT = SR.laneT;
+  const HT = RACE.ht, L = HT.L, sp = Math.max(c.speed, c.plan[c.rt.i] * c.ai.pace, 12), cur = c.lane, lines = RACE.sr.lines;   // the speed it wants, not the one it's held to
+  // value of lane l: seconds before it catches a slower car there (8 at most); side: a car alongside in it (a car of
+  // the traffic that it could drop back behind), or a racer coming up fast behind it there (no go)
+  const val = l => {
+    if (l < 0 || l > 3 || (l === 3 && !htLaneOK({ k: { truck: false, exit: -1 } }, 3, s))) return { t: -1e9 };
+    let t = 8, side = null;
+    for (const e of HT.lanes[l]) {
+      if (e.c === c) continue;
+      let g = e.s - s; g -= Math.round(g / L) * L;
+      if (l !== cur && g > -SR.side - Math.max(0, e.v - c.speed) * 1.2 && g < SR.side) { if (e.c === car || e.c.rv || e.c.k == null || g < -SR.side) return { t: -1e9 }; if (!side || g > side.g) side = { c: e.c, g }; continue; }
+      if (g <= 0 || g > 300) continue;
+      if (e.v < sp - 1.5) t = Math.min(t, (g - e.hl - c.def.hl) / (sp - e.v));
+    }
+    return { t, side };
+  };
+  // the best lane of all four (its own lane gets laneK of benefit), reached one lane at a time: move to the next lane
+  // toward it when nothing is alongside there and that lane is no worse than this one; boxed in (a car of the traffic
+  // alongside in it), ease off and drop in behind that car
+  const V = [0, 1, 2, 3].map(val), vc = V[cur].t;
+  let tgt = cur, tv = vc < -1e8 ? -1e9 : vc + SR.laneK;
+  for (let l = 0; l <= 3; l++) if (l !== cur && V[l].t > tv) { tgt = l; tv = V[l].t; }
+  c.slot = null;
+  if (tgt === cur) return;
+  const best = cur + Math.sign(tgt - cur), nb = V[best];
+  if (nb.t < -1e8) return;
+  if (nb.side) { if (tv > vc + 2 * SR.laneK) c.slot = { c: nb.side.c, until: RACE.t + 1.5 }; return; }
+  if (best !== tgt && nb.t < Math.min(vc, 0.6)) return;
+  const i = c.rt.i;
+  c.ai.ob = (c.ai.ob || 0) + lines[cur].O[i] - lines[best].O[i];          // ease over, as a line switch does
+  c.lane = best; c.line = lines[best]; c.lanes++;
+}
+function srOrder() {
+  const SRr = RACE.sr;
+  return [car].concat(RACE.ht.rv).sort((p, q) => (p.srFin != null) !== (q.srFin != null) ? (p.srFin != null ? -1 : 1) : p.srFin != null ? p.srFin - q.srFin : q.rt.prog - p.rt.prog);
+}
+function srStep(h) {
+  const HT = RACE.ht, SRr = RACE.sr, R = RACE.R, N = R.N, L = HT.L, ds = L / N, rv = HT.rv;
+  if (!SRr.green) {
+    const sp = Math.hypot(car.vx, car.vy); if (sp > SR.pace + 0.5) { const k = (SR.pace + 0.5) / sp; car.vx *= k; car.vy *= k; }   // the rolling start: held at the pace
+    let lead = car.rt.prog; for (const c of rv) lead = Math.max(lead, c.rt.prog);
+    if (lead >= SRr.gP) {
+      SRr.green = true; SRr.t0 = RACE.t;
+      for (const c of rv) { c.line = SRr.lines[c.lane]; c.plan = RACE.pers[c.pers].plan; }
+      popup('GO!', '#5ef08a', true); Rumble.pulse(0, 0.5, 120);
+    }
+  }
+  const t = RACE.t - SRr.t0;
+  for (const c of rv) {
+    const s = c.rt.i * ds, others = [car], i = c.rt.i, aB = c.T.aBrake * 0.75, dl = c.line.O[i];
+    for (const o of rv) if (o !== c) others.push(o);
+    // traffic near it (side awareness, drafting) and the speed it can carry to stop SR.cap m short of the slowest
+    // car ahead in its path: where it is now or where its lane line runs
+    let cap = null;
+    for (const o of cpus) {
+      if (o.hid) continue;
+      let d = (o.kin ? o.k.s : o.rt.i * ds) - s; d -= Math.round(d / L) * L;
+      if (d > -15 && d < 70) others.push(o);
+      if (d <= 0 || d > 220 || (Math.abs(o.rt.d - c.rt.d) > 2.7 && Math.abs(o.rt.d - dl) > 2.7)) continue;
+      const v = Math.sqrt(o.speed * o.speed + 2 * aB * Math.max(0, d - o.def.hl - c.def.hl - SR.cap));
+      if (cap == null || v < cap) cap = v;
+    }
+    if (c.slot && RACE.t < c.slot.until && !c.slot.c.hid) { const v = Math.max(5, c.slot.c.speed - 3); if (cap == null || v < cap) cap = v; }
+    c.ai.vCap = SRr.green ? cap : null; c.nb = others;
+    if (SRr.green && c.srFin == null && !c.rt.lost) srLane(c, s, h);
+    // held up close behind something isn't stuck (no reversing into the traffic); time stuck behind traffic for the harness
+    let close = false, held = false;
+    for (const o of others) {
+      if (o.ghost > 0 || !o.rt || o.rt.lost) continue;
+      const dp = progGap(o, c.ai) * ds, dd = Math.abs(o.rt.d - c.rt.d);
+      if (dp > 0 && dp < 14 && dd < 2.8) close = true;
+      if (!o.rv && o !== car && dp > 0 && dp < 30 && dd < 2.4 && c.speed < o.speed + 3) held = true;
+    }
+    if (close) { c.ai.stuck = 0; c.ai.npT = 0; }       // waiting in a jam isn't stuck either
+    if (SRr.green && c.srFin == null && held) { c.srBlk += h; if (c.srBlk > c.srBlkMax) { c.srBlkMax = c.srBlk; c.srBlkAt = Math.round(s); } } else c.srBlk = 0;
+    cpuStep(c, h, others);
+    c.rt.cut = null;
+  }
+  draftStep(rv, h);
+  if (!SRr.green || SRr.done) return;
+  for (const c of [car].concat(rv)) if (c.srFin == null && c.rt.prog >= SRr.fP) {
+    c.srFin = t; SRr.order.push(c);
+    if (c === car) { srFinish(); return; }
+    c.plan = new Float64Array(N).fill(28 / c.ai.pace);                   // done: cruise on with the traffic
+    if (SRr.order.length === 1) popup(c.name.toUpperCase() + ' WINS', '#ffd166');
+  }
+  if (store.street.fmt === 'laps') { const lp = car.rt.lap; if (lp > (SRr.lapShown || 1) && lp <= store.street.laps) { SRr.lapShown = lp; popup(lp === store.street.laps ? 'FINAL LAP' : 'LAP ' + lp + '/' + store.street.laps, '#5ef08a', true); } }
+  if (store.street.fmt === 'battle') {
+    SRr.gap = (car.rt.prog - rv[0].rt.prog) * ds;
+    if (Math.abs(SRr.gap) >= SR.gap || t >= SR.limit) srFinish();
+  }
+}
+function srFinish() {
+  const SRr = RACE.sr, S = store.street; if (SRr.done) return;
+  SRr.done = true; RACE.phase = 'done';
+  const t = RACE.t - SRr.t0, k = srKey(), old = store.sr[k];
+  let rec = null, msg;
+  if (S.fmt === 'battle') { SRr.win = SRr.gap > 0; SRr.byGap = Math.abs(SRr.gap) >= SR.gap; SRr.t = t; if (SRr.win) rec = t; msg = SRr.win ? 'YOU WIN' : 'RIVAL WINS'; }
+  else { rec = car.srFin; const p = SRr.order.indexOf(car) + 1; msg = p === 1 ? 'YOU WIN' : 'P' + p; }
+  RACE.newBest = rec != null && (old == null || rec < old); RACE.oldBest = old;
+  if (RACE.newBest) { store.sr[k] = +rec.toFixed(3); writeStore(); }
+  finished = true; result = { type: 'street' }; finishAt = performance.now();
+  popup(msg, '#ffffff', true); Rumble.pulse(0.5, 0.8, 320);
+}
+function srGapTxt(a, b) { const d = (a.rt.prog - b.rt.prog) * RACE.ht.L / RACE.R.N; return '+' + (d / Math.max(12, b.speed)).toFixed(1); }
+function drawStreetPanel(x0, y0, S) {
+  const SRr = RACE.sr, st = store.street, ds = RACE.ht.L / RACE.R.N, row = (txt, y, col, font) => { ctx.font = font; ctx.fillStyle = col; ctx.fillText(txt, x0 + 14 * S, y0 + y * S); };
+  const t = !SRr.green ? 0 : SRr.done ? (st.fmt === 'battle' ? SRr.t : car.srFin) : RACE.t - SRr.t0, ord = srOrder(), pos = ord.indexOf(car) + 1;
+  if (st.fmt === 'battle') { const g = Math.round(SRr.green ? (car.rt.prog - RACE.ht.rv[0].rt.prog) * ds : 0); row((g > 0 ? '+' : '') + g + ' m', 42, g > 0 ? '#5ef08a' : g < 0 ? '#ff5b5b' : '#fff', '900 ' + (34 * S) + 'px ' + MONO); }
+  else row('P' + pos + '/' + ord.length, 42, '#fff', '900 ' + (34 * S) + 'px ' + MONO);
+  ctx.textAlign = 'right'; ctx.font = '800 ' + (18 * S) + 'px ' + MONO; ctx.fillStyle = '#ddd';
+  ctx.fillText(st.fmt === 'laps' ? 'Lap ' + clamp(car.rt.lap, 1, st.laps) + '/' + st.laps : st.fmt === 'sprint' ? Math.max(0, (SRr.fP - car.rt.prog) * ds / 1000).toFixed(1) + ' km' : fmtTime(Math.max(0, SR.limit - t)).replace(/\.\d+$/, ''), x0 + 276 * S, y0 + 30 * S);
+  ctx.font = '700 ' + (14 * S) + 'px ' + MONO; ctx.fillStyle = '#9aa0a8'; ctx.fillText(fmtTime(t), x0 + 276 * S, y0 + 50 * S);
+  ctx.textAlign = 'left';
+  if (st.fmt === 'battle') row('pull ' + SR.gap + ' m clear to win · ' + RACE.ht.rv[0].name + ' wins ' + SR.gap + ' m clear of you', 66, '#ddd', '700 ' + (13 * S) + 'px ' + SANS);
+  else { const a = ord[pos - 2], b = ord[pos]; row((a ? '▲ ' + a.name + ' ' + srGapTxt(a, car) : '▲ leading') + (b ? '   ▼ ' + b.name + ' ' + srGapTxt(car, b).replace('+', '-') : ''), 66, '#ddd', '700 ' + (13 * S) + 'px ' + SANS); }
+  const ww = htWarn(true);
+  const s2 = SRr.done ? ['Finished', '#fff'] : !SRr.green ? ['Rolling start: held at 65 mph until the line', '#ffd166'] : car.rt.lost ? [car.lp ? 'Exit loop: it comes down on the other side' : 'Off the road: back onto the highway', '#ff5b5b'] : ww ? [ww, '#ff5b5b'] : [(cpus.length - RACE.ht.pool.length) + ' cars on the road · ' + HT_NAMES[store.hwy.dens], '#9aa0a8'];
+  row(s2[0], 92, s2[1], '700 ' + (14 * S) + 'px ' + SANS);
+}
+function srDraw() {
+  const ord = srOrder();
+  ctx.font = '900 1.3px ' + SANS; ctx.textAlign = 'center';
+  for (const c of RACE.ht.rv) {
+    ctx.save(); if (c.ghost > 0) ctx.globalAlpha = 0.45; withCar(c, () => drawCar(c));
+    ctx.translate(c.x, c.y);
+    ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.arc(0, 0.15, 0.62, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.font = '900 0.8px ' + SANS; ctx.textBaseline = 'middle'; ctx.fillText(String(c.num), 0, 0.17);
+    const lb = store.street.fmt === 'battle' ? 'RIVAL' : 'P' + (ord.indexOf(c) + 1);
+    ctx.font = '900 1.3px ' + SANS; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillText(lb, 0.08, -3.1 + 0.08); ctx.fillStyle = '#fff'; ctx.fillText(lb, 0, -3.1);
+    ctx.textBaseline = 'alphabetic'; ctx.restore();
+  }
+  ctx.textAlign = 'left';
+}
+function showStreetResults() {
+  const SRr = RACE.sr, st = store.street, ds = RACE.ht.L / RACE.R.N, best = store.sr[srKey()], ord = srOrder();
+  const fmt = st.fmt === 'laps' ? st.laps + ' laps' : st.fmt === 'sprint' ? 'Sprint, Exit 1 to Exit 2' : 'Battle';
+  let head, rows = '';
+  if (st.fmt === 'battle') {
+    const g = Math.round(Math.abs(SRr.gap));
+    head = SRr.win ? 'You win' : 'Rival wins';
+    rows = '<div>' + (SRr.byGap ? 'Pulled clear' : 'Time limit, ahead by') + '</div><div class="v">' + g + ' m</div><div>Time</div><div class="v">' + fmtTime(SRr.t) + '</div>';
+  } else {
+    const p = ord.indexOf(car) + 1; head = p === 1 ? 'You win' : 'P' + p + ' of ' + ord.length;
+    rows = ord.map((c, k) => '<div>' + (k + 1) + '. ' + (c === car ? '<b>You</b>' : c.name) + '</div><div class="v">' + (c.srFin != null ? fmtTime(c.srFin) : Math.max(0, Math.round((SRr.fP - c.rt.prog) * ds)) + ' m to go') + '</div>').join('');
+  }
+  showOverlay('<div class="panel"><h2>' + head + (RACE.newBest ? ' <span style="color:#5ef08a">new best</span>' : '') + '</h2><p class="sub">Highway street race · ' + fmt + ' · ' + RACE.phys.name + ' · ' + DIFF_NAME[store.race.diff] + ' · ' + passPaceText() + '</p>' +
+    '<div class="res">' + rows + '<div>Best for these rules</div><div class="v">' + (best == null ? '--' : fmtTime(best)) + (RACE.oldBest != null && RACE.newBest ? ' (was ' + fmtTime(RACE.oldBest) + ')' : '') + '</div></div>' +
+    '<div class="row"><button id="bAgain">Again</button><button class="alt" id="bMenu">Menu</button><span class="muted"><kbd>Enter</kbd> / A again · <kbd>Esc</kbd> / B menu</span></div></div>');
+  bind('bAgain', startGame); bind('bMenu', toMenu);
+}
+function setStreet(k, v) { if (store.street[k] === v) return; store.street[k] = v; writeStore(); leaveRun(); showTitle(); }
+function srOptions() {
+  const S = store.street;
+  return '<div class="opt"><b>Format</b>' + seg('srf', [['laps', 'Laps'], ['sprint', 'Sprint'], ['battle', 'Battle']], S.fmt) + '<span>' + { laps: 'laps of the loop from the start line', sprint: 'Exit 1 to Exit 2 the long way, about 3.9 km', battle: 'one rival side by side: pull ' + SR.gap + ' m clear to win (' + (SR.limit / 60) + ' min limit, then whoever leads)' }[S.fmt] + '</span></div>' +
+    (S.fmt === 'laps' ? '<div class="opt"><b>Laps</b>' + seg('srl', [['2', '2'], ['3', '3']], String(S.laps)) + '<span>a lap is 5.1 km</span></div>' : '') +
+    (S.fmt !== 'battle' ? '<div class="opt"><b>Rivals</b>' + seg('sro', [['3', '3'], ['5', '5'], ['7', '7']], String(S.opp)) + '</div>' : '') +
+    '<div class="opt"><b>Difficulty</b>' + seg('srd', DIFF_LEVELS, store.race.diff) + '<span>the race CPUs at ' + Math.round((SR_DIFF[store.race.diff] || SR_DIFF.med)[0] * 100) + '% pace</span></div>';
+}
+function srBestRow() { const b = store.sr[srKey()]; return '<div class="opt"><b>Best</b><span>' + (b == null ? 'no time yet for these rules' : fmtTime(b) + (store.street.fmt === 'battle' ? ' (fastest win)' : '') + ' with these rules') + '</span></div>'; }
+function bindSrOptions() {
+  ['laps', 'sprint', 'battle'].forEach(v => bind('srf_' + v, () => setStreet('fmt', v)));
+  ['2', '3'].forEach(v => bind('srl_' + v, () => setStreet('laps', +v))); ['3', '5', '7'].forEach(v => bind('sro_' + v, () => setStreet('opp', +v)));
+  DIFF_LEVELS.forEach(([v]) => bind('srd_' + v, () => setRace('diff', v)));
+}
+const srTxt = () => '<b>Street race:</b> you against race CPUs through the traffic. Rolling start: everyone is held at 65 mph until the front of the grid reaches the line. <b>Laps</b> from the start line, <b>Sprint</b> from Exit 1 to Exit 2 the long way, or a <b>Battle</b> with one rival: pull ' + SR.gap + ' m clear (or lead when the ' + (SR.limit / 60) + ' min are up). The rivals pick their lanes and pass the traffic too, and they can hit it. Wrong way and the other carriageway are allowed; an exit loop isn\'t a shortcut. Contact with traffic just costs speed.';
 // ---- v1.20 wrong way. Where you are and which way you're going, every step: HT.side (1: on the other carriageway),
 // HT.dir (your direction of travel along the lap, with hysteresis), HT.onc (you're driving against the traffic on your
 // side), HT.pp (passes paused: on the other side, or going against the lap). Then the close calls: an oncoming car
@@ -3529,7 +3779,7 @@ function htMe(h) {
     if (was == null || was >= 0 || r < 0 || r > 15 || c.nm || !c.kin) continue;
     c.nm = true;
     const clear = Math.abs(car.rt.d - c.rt.d) - CAR.hw - c.def.hw, closing = c.k.v - v * flow;
-    if (RACE.cruise || clear < 0.05 || clear >= HT_NEAR.clear || closing < HT_NEAR.closing * MPH || (c.hitT != null && RACE.t - c.hitT < 1)) continue;
+    if (RACE.cruise || RACE.street || clear < 0.05 || clear >= HT_NEAR.clear || closing < HT_NEAR.closing * MPH || (c.hitT != null && RACE.t - c.hitT < 1)) continue;
     RACE.score += HT_NEAR.pts; RACE.ps.near++; passEv('+' + HT_NEAR.pts + ' CLOSE CALL', '#ff7ad9');
   }
 }
@@ -3593,6 +3843,11 @@ function htThink(h) {
     if (!HT.onc) for (let l = 0; l <= 4; l++) if (Math.abs(car.rt.d - HW.lc(l)) < 2 + CAR.hw + 0.35) lanes[l].push(me);   // v1.20: not while you come at them the wrong way (htDodge)
     if (car.rt.d > 9) for (let j = 0; j < 4; j++) ramps[j].push(me);
   }
+  if (RACE.sr) for (const c of HT.rv) {           // v1.20 street race: the rivals, in the lanes they overlap
+    if (c.rt.lost) continue;
+    const i = c.rt.i, e = { s: i * ds, c, hl: c.def.hl, v: c.vx * R.TX[i] + c.vy * R.TY[i] };
+    for (let l = 0; l <= 4; l++) if (Math.abs(c.rt.d - HW.lc(l)) < 2 + c.def.hw + 0.35) lanes[l].push(e);
+  }
   if (HW.open) {            // v1.20: the first cars round each exit loop are still ahead of the cars on its off-ramp
     for (const c of HT.oc) { const lp = c.k.lp; if (!c.hid && lp && lp.Q.kind === 'A' && lp.q < 70) ramps[lp.Q.j * 2].push({ s: lp.Q.I.sx - 10 + lp.q * lp.Q.step, c, hl: c.def.hl, v: c.k.v }); }
     const lp = car.lp; if (lp && lp.Q.kind === 'A' && lp.q < 70 && RACE.phase === 'race') ramps[lp.Q.j * 2].push({ s: lp.Q.I.sx - 10 + lp.q * lp.Q.step, c: car, hl: CAR.hl, v: Math.max(0, car.vx * lp.Q.r.TX[lp.q] + car.vy * lp.Q.r.TY[lp.q]) });
@@ -3619,7 +3874,7 @@ function htThink(h) {
     if (A && !A.e.ghost) { const gap = A.d - A.e.hl - c.def.hl; if (gap < 1.5 + 0.3 * g * k.v || (A.e.v < k.v - 3 && gap < 1.0 * k.v * g) || gap < 1.5 + Math.max(0, k.v - A.e.v) ** 2 / 12) return false; }
     if (B && !B.e.ghost) {
       const gap = B.d - B.e.hl - c.def.hl; if (gap < 2 + 0.4 * g * B.e.v || gap < 2 + Math.max(0, B.e.v - k.v) ** 2 / 12) return false;
-      if (B.e.c === car) { if (gap < 6 + 0.6 * B.e.v * g) return false; }
+      if (B.e.c === car || B.e.c.rv) { if (gap < 6 + 0.6 * B.e.v * g) return false; }
       else if (B.e.c.kin && htIdm(B.e.c, B.e.v, B.e.c.k.vd, gap, B.e.v - k.v) < -(P.bsafe + 3 * u)) return false;
     }
     return true;
@@ -3707,6 +3962,15 @@ function htPairs() {
     let d = (c.kin ? c.k.s : c.rt.i * ds) - me; if (d > L / 2) d -= L; if (d < -L / 2) d += L;
     if (Math.abs(d) < 26 || (Math.abs(c.x - car.x) < 26 && Math.abs(c.y - car.y) < 26)) { pr.push(car, c); c.kvx = c.vx; c.kvy = c.vy; }
     if (!c.kin) near.push(c);
+  }
+  if (RACE.sr) {                                   // v1.20 street race: rivals with you, each other and the traffic near them
+    const rv = HT.rv;
+    for (let a = 0; a < rv.length; a++) {
+      const r = rv[a];
+      if (Math.abs(r.x - car.x) < 26 && Math.abs(r.y - car.y) < 26) { pr.push(car, r); car.nb.push(r); }
+      for (let b = a + 1; b < rv.length; b++) if (Math.abs(r.x - rv[b].x) < 26 && Math.abs(r.y - rv[b].y) < 26) pr.push(r, rv[b]);
+      for (const c of cpus) if (!c.hid && Math.abs(c.x - r.x) < 22 && Math.abs(c.y - r.y) < 22) { pr.push(r, c); c.kvx = c.vx; c.kvy = c.vy; }
+    }
   }
   const all = near.length ? cpus.concat(HT.oc) : cpus;
   for (const f of near) for (const o of all) if (o !== f && !o.hid && Math.abs(o.x - f.x) < 20 && Math.abs(o.y - f.y) < 20 && (o.kin || o._k2 !== f)) { pr.push(f, o); o.kvx = o.vx; o.kvy = o.vy; f._k2 = o; }
@@ -4216,9 +4480,13 @@ function cpuStep(c, h, field) {
   if (!parked && (c.speed < 1.5 || ai.rt.lost)) ai.stuck += h; else ai.stuck = Math.max(0, ai.stuck - 2 * h);
   if (c.speed > 8) ai.backs = 0;
   if (ai.stuck > 1.6 && ai.rev <= 0 && !ai.rt.lost && ai.backs < 2) { ai.rev = 1.0; ai.revSteer = ai.lastSteer || 0; ai.backs++; }
-  if (ai.stuck > 4.5) respawn(c);
+  // v1.20 (Sam's Stadium report: a truck wedged against the side of a ramp, wheels spinning, never slow enough to
+  // count as stuck): 6 s without 5 m of progress round the route is stuck too
+  if (parked || c.drop || ai.rt.lost || ai.p0 == null || ai.rt.prog - ai.p0 >= 5) { ai.p0 = ai.rt.prog; ai.npT = 0; } else ai.npT = (ai.npT || 0) + h;
+  if (ai.stuck > 4.5 || ai.npT > CPU_NOPROG) { if (ai.npT > CPU_NOPROG) c.noProg = (c.noProg || 0) + 1; respawn(c); }
   if (c.ghost > 0) c.ghost -= h;
 }
+const CPU_NOPROG = 6;
 function respawn(c) {
   const ai = c.ai, R = RACE.R;
   if (c.alt) {                     // on a variant: back onto it, 6 m back
@@ -4226,13 +4494,13 @@ function respawn(c) {
     placeOnRoute(c, i, A.line.O[i], A.V);
     v.i = i; v.lost = false; ai.rt.i = A.toMain[i]; ai.rt.lost = false; ai.rt.prog = ai.rt.lap * R.N + ai.rt.i;
     c.onAlt = i >= A.n0 ? { A, k: i } : null;
-    ai.stuck = 0; ai.rev = 0; ai.backs = 0; ai.side = 0; ai.ob = 0; c.ghost = 2.5; c.respawns = (c.respawns || 0) + 1;
+    ai.stuck = 0; ai.rev = 0; ai.backs = 0; ai.side = 0; ai.ob = 0; ai.p0 = null; ai.npT = 0; c.ghost = 2.5; c.respawns = (c.respawns || 0) + 1;
     return;
   }
   if (ai.rt.i < 6) ai.rt.lap--;
   const i = R.idx(ai.rt.i - 6);
   placeOnRoute(c, i, RACE.line.O[i]);
-  ai.rt.i = i; ai.rt.lost = false; ai.rt.prog = ai.rt.lap * R.N + i; ai.stuck = 0; ai.rev = 0; ai.backs = 0; ai.side = 0; ai.ob = 0; c.ghost = 2.5; c.onAlt = null;
+  ai.rt.i = i; ai.rt.lost = false; ai.rt.prog = ai.rt.lap * R.N + i; ai.stuck = 0; ai.rev = 0; ai.backs = 0; ai.side = 0; ai.ob = 0; ai.p0 = null; ai.npT = 0; c.ghost = 2.5; c.onAlt = null;
   c.respawns = (c.respawns || 0) + 1;
 }
 // ---- cut pricing (v1.11): measured gain, forgiveness, and the small-oval detour
@@ -4523,12 +4791,12 @@ function raceStep(h) {
   if (car.onAlt) RACE.altLap = true;
   else if (started && !car.rt.lost) { RACE.rec[car.rt.i] = car.rt.d; RACE.recV[car.rt.i] = car.u; }
   const cutNow = !!car.rt.cut;
-  if (RACE.pass) { if (car.rt.cut) { car.rt.cut = null; passEv('CUT: passes void', '#ff9f43'); } }
+  if (RACE.pass) { if (car.rt.cut) { car.rt.cut = null; if (!RACE.street) passEv('CUT: passes void', '#ff9f43'); } }
   else if (car.rt.cut) handleCut(car);
   if (RACE.phase === 'race' || (RACE.phase === 'qual' && started)) sectorTrack(car, RACE.phase === 'qual' ? timer : RACE.t);
   if (RACE.phase !== 'qual' && !RACE.pass) detourStep(car, cutNow);
   if (x === 1) onCross(car);
-  if (RACE.pass && RACE.phase === 'race' && !RACE.cruise) passStepRace(h, field, cutNow);
+  if (RACE.pass && RACE.phase === 'race' && !RACE.cruise && !RACE.street) passStepRace(h, field, cutNow);
   const i = car.rt.i;
   RACE.wrongT = !car.rt.lost && !car.onAlt && car.vx * R.TX[i] + car.vy * R.TY[i] < -3 ? RACE.wrongT + h : 0;
   const pr = RACE.pass ? RACE.pairs : null, np = pr ? pr.length / 2 : field.length * (field.length - 1) / 2;
@@ -4542,7 +4810,7 @@ function raceStep(h) {
     if (v > 1.2) A.hitT = B.hitT = RACE.t;
     if (v > 1.2 && (A === car || B === car)) {
       lastContact = { x: cc0.x, y: cc0.y, nx: A === car ? cc0.nx : -cc0.nx, ny: A === car ? cc0.ny : -cc0.ny }; onImpact(v);
-      const o = A === car ? B : A; if (RACE.pass && RACE.phase === 'race' && car.speed > o.speed + 0.5) passContact(o);
+      const o = A === car ? B : A; if (RACE.pass && !RACE.street && RACE.phase === 'race' && car.speed > o.speed + 0.5) passContact(o);
     }
   }
   if (RACE.hwy) { htAfterContact(); return; }
@@ -4556,6 +4824,7 @@ function onCross(c) {
   if (lap <= (c.maxLap || 0)) return;
   c.maxLap = lap;
   if (RACE.pass) {               // Passing: only your laps matter (the first crossing starts lap 1)
+    if (RACE.street) return;     // v1.20 street race: laps and the finish are counted by progress (srStep)
     if (c !== car || RACE.phase !== 'race') return;
     if (RACE.cruise) { if (lap > 1) { const t = RACE.t - RACE.lapT0; RACE.cruiseLaps.push(t); popup('LAP ' + (lap - 1) + '  ' + fmtTime(t), '#5ef08a', true); } RACE.lapT0 = RACE.t; return; }
     const S = store.pass;
@@ -4645,7 +4914,7 @@ function drawRaceLine() {
   }
 }
 function drawCpus(only, labels) {
-  if (RACE && RACE.hwy) { drawTraffic(performance.now(), false); return; }
+  if (RACE && RACE.hwy) { drawTraffic(performance.now(), false); if (RACE.sr) srDraw(); return; }
   for (const c of cpus) {
     if (only && !only(c)) continue;
     ctx.save(); if (c.ghost > 0) ctx.globalAlpha = 0.45; withCar(c, () => drawCar(c));
@@ -4759,7 +5028,7 @@ function drawRaceMini(mx, my, k, S) {
     }
     ctx.textAlign = 'left';
   }
-  if (RACE.hwy) { ctx.fillStyle = 'rgba(230,232,236,0.35)'; for (const c of RACE.ht.oc) if (!c.hid) ctx.fillRect(mx + c.x * k - 0.7 * S, my + c.y * k - 0.7 * S, 1.4 * S, 1.4 * S); ctx.fillStyle = 'rgba(230,232,236,0.7)'; for (const c of cpus) if (!c.hid) ctx.fillRect(mx + c.x * k - 0.8 * S, my + c.y * k - 0.8 * S, 1.6 * S, 1.6 * S); return; }
+  if (RACE.hwy) { ctx.fillStyle = 'rgba(230,232,236,0.35)'; for (const c of RACE.ht.oc) if (!c.hid) ctx.fillRect(mx + c.x * k - 0.7 * S, my + c.y * k - 0.7 * S, 1.4 * S, 1.4 * S); ctx.fillStyle = 'rgba(230,232,236,0.7)'; for (const c of cpus) if (!c.hid) ctx.fillRect(mx + c.x * k - 0.8 * S, my + c.y * k - 0.8 * S, 1.6 * S, 1.6 * S); if (RACE.sr) for (const c of RACE.ht.rv) { ctx.fillStyle = c.def.color; ctx.strokeStyle = '#111'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(mx + c.x * k, my + c.y * k, 3.6 * S, 0, TAU); ctx.fill(); ctx.stroke(); } return; }
   for (const c of cpus) { ctx.fillStyle = c.def.color; ctx.strokeStyle = '#111'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(mx + c.x * k, my + c.y * k, 3.6 * S, 0, TAU); ctx.fill(); ctx.stroke(); }
 }
 function drawDraft(S) {
@@ -5193,6 +5462,22 @@ function drawHwyTop(now) {
 }
 
 // ---------------------------------------------------------------- simulation
+// v1.20 (Sam: "we need a stuck reset", "yes for my own car"): put your car back on the road, 6 m back from the last
+// place you were on the course, in your lane (mid-road if you'd left it), stopped and facing the way round, ghosted
+// for 2.5 s. Not on the Gymkhana (no course to put you back on), or before a race starts.
+function resetMe() {
+  if (state !== 'run' || paused || finished || MAP === 'gym' || (RACE && (RACE.phase === 'count' || RACE.phase === 'formation'))) return;
+  let R, i, d;
+  if (RACE && car.rt) { R = RACE.R; i = car.rt.i; d = car.rt.lost ? (RACE.hwy ? HW.lc(1) : 0) : car.rt.d; }
+  else if (trk && trk.last && TRK.roads[trk.last.road]) { R = TRK.roads[trk.last.road]; i = trk.last.ti; d = trk.last.d; }
+  else return;
+  const j = R.idx(i - 6), hw = (R.hw ? R.hw[j] : TRK.half) - 1.5;
+  d = RACE && RACE.hwy ? clamp(d, HW.opp.outer + 2, 1 + 4 * hwLaneW(3, j * RACE.ht.L / R.N)) : clamp(d, -hw, hw);
+  placeOnRoute(car, j, d, R);
+  if (RACE && RACE.hwy && d < HW.med) car.th += Math.PI;               // on the other carriageway: facing its traffic's way
+  car.lp = null; car.lz = 0; car.ghost = 2.5; car.resets = (car.resets || 0) + 1; chain = null;
+  popup('RESET', '#9aa0a8');
+}
 function simStep(h) {
   const px = car.x, py = car.y, pth = car.th;
   const frozen = RACE && RACE.phase === 'count';
@@ -5201,7 +5486,8 @@ function simStep(h) {
   if (imp > 1.2) onImpact(imp);
   collideCones(car);
   updateCones(h);
-  if (MAP !== 'gym') trackStep(px, py, h); else checkObjectives(px, py, pth);
+  if (car.ghost > 0) car.ghost -= h;
+  if (MAP !== 'gym') { trackStep(px, py, h); if (trk && trk.road >= 0 && !trk.off) trk.last = { road: trk.road, ti: trk.ti, d: trk.d }; } else checkObjectives(px, py, pth);   // trk.last: for resetMe
   if (RACE) raceStep(h);
   if (started && !finished) timer += h;
   scoreDrift(h);
@@ -6035,7 +6321,7 @@ function drawHUD(now) {
   panel(x0, y0, 290 * S, (RACE ? 150 : 108) * S, 10 * S);
   ctx.textAlign = 'left';
   if (RACE && TRK.rally && !RACE.pass && RACE.phase !== 'qual' && RACE.phase !== 'grid') drawJokerTower(x0, y0 + 158 * S, S);
-  if (RACE && RACE.cruise) drawCruisePanel(x0, y0, S); else if (RACE && RACE.pass) drawPassPanel(x0, y0, S); else if (RACE) drawRacePanel(x0, y0, S); else if (MAP !== 'gym') drawTrackPanel(x0, y0, S); else {
+  if (RACE && RACE.street) drawStreetPanel(x0, y0, S); else if (RACE && RACE.cruise) drawCruisePanel(x0, y0, S); else if (RACE && RACE.pass) drawPassPanel(x0, y0, S); else if (RACE) drawRacePanel(x0, y0, S); else if (MAP !== 'gym') drawTrackPanel(x0, y0, S); else {
   ctx.font = '800 ' + (34 * S) + 'px ' + MONO; ctx.fillStyle = started ? '#ffffff' : '#7d838c';
   ctx.fillText(fmtTime(timer), x0 + 14 * S, y0 + 42 * S);
   ctx.font = '600 ' + (14 * S) + 'px ' + SANS; ctx.fillStyle = penalties ? '#ff9f43' : '#7d838c';
@@ -6158,6 +6444,7 @@ function ctrlTable() {
     '<tr><td>Brake / reverse</td><td><kbd>S</kbd> or <kbd>↓</kbd></td><td>LT</td></tr>' +
     '<tr><td>Handbrake</td><td><kbd>Space</kbd></td><td>A or RB</td></tr>' +
     '<tr><td>Restart</td><td><kbd>R</kbd></td><td>View or Y</td></tr>' +
+    '<tr><td>Stuck? Back onto the road</td><td><kbd>Backspace</kbd></td><td>X</td></tr>' +
     '<tr><td>Menu / pause</td><td><kbd>Esc</kbd> or <kbd>P</kbd></td><td>Start (B goes back)</td></tr>' +
     '<tr><td>Switch physics</td><td><kbd>T</kbd></td><td>LB</td></tr>' +
     '<tr><td>Map / mode / car / units (menu)</td><td><kbd>M</kbd> <kbd>N</kbd> <kbd>C</kbd> <kbd>U</kbd></td><td>X / D-pad down / Y</td></tr>' +
@@ -6201,7 +6488,7 @@ function showTitle() {
     '<div class="opt"><b>Map</b>' + seg('map', [['gym', 'Gymkhana'], ['track', 'Drift Track'], ['roval', 'Roval'], ['rx', 'Rallycross'], ['rxc', 'RX Crossover'], ['rxf8', 'RX Figure-8'], ['stadium', 'Stadium'], ['shore', 'Shoreline'], ['hwy', 'Highway']], MAP) + '<kbd>M</kbd></div>' +
     (MAP === 'rxf8' ? '<div class="opt"><b>Surface</b>' + seg('f8s', [['mixed', 'Mixed'], ['asphalt', 'Asphalt'], ['dirt', 'Dirt']], store.f8.surf) + '<span>records kept per surface</span></div>' +
       '<div class="opt"><b>Jump</b>' + seg('f8j', [['safe', 'Safe'], ['drop', 'Drop'], ['bridge', 'Bridge']], store.f8.jump) + '<span>' + { safe: 'everyone gets over', drop: 'too slow: you fall into the traffic below', bridge: 'no air, just an overpass' }[store.f8.jump] + '</span></div>' : '') +
-    (MAP === 'hwy' ? '<div class="opt"><b>Mode</b>' + seg('mode', [['pass', 'Passing'], ['cruise', 'Cruise']], MODE) + '<kbd>N</kbd></div>'
+    (MAP === 'hwy' ? '<div class="opt"><b>Mode</b>' + seg('mode', [['pass', 'Passing'], ['cruise', 'Cruise'], ['street', 'Street race']], MODE) + '<kbd>N</kbd></div>'
     : MAP !== 'gym' ? '<div class="opt"><b>Mode</b>' + seg('mode', [['laps', '3 laps'], ['free', 'Free laps']].concat(raceMap(MAP) ? [['race', 'Race'], ['pass', 'Passing']] : []), MODE) + '<kbd>N</kbd></div>'
       : '<div class="opt"><b>Mode</b>' + seg('mode', [['laps', 'Timed course'], ['race', 'Race (Roval)']], 'laps') + '<span>Race CPUs on the Roval</span></div>') +
     (MAP === 'hwy' ? hwyOptions() : isRace() ? (MODE === 'pass' ? passOptions() : raceOptions()) : '') +
@@ -6221,7 +6508,7 @@ function showTitle() {
       : '<div class="row"><button id="bStart">Start</button><span class="muted">or press <kbd>Enter</kbd> / <kbd>A</kbd></span></div></div>'));
   bind('bStart', () => (RACE && RACE.grid && RACE.phase !== 'qual') ? startRace() : startGame()); bind('bResume', togglePause); bind('bEndQ', endQualifying);
   if (MAP === 'hwy') bindHwyOptions(); else if (isRace()) { if (MODE === 'pass') bindPassOptions(); else bindRaceOptions(); }
-  [['map', setMap, ['gym', 'track', 'roval', 'rx', 'rxc', 'rxf8', 'stadium', 'shore', 'hwy']], ['f8s', v => setF8('surf', v), ['mixed', 'asphalt', 'dirt']], ['f8j', v => setF8('jump', v), ['safe', 'drop', 'bridge']], ['mode', setMode, ['laps', 'free', 'race', 'pass', 'cruise']], ['car', setCar, ['fd', 'hatch', 'rsedan', 'rhatch', 'truck']], ['units', setUnits, ['mph', 'kmh']], ['phys', setModel, ['momentum', 'hybrid', 'tire', 'rally', 'truck']], ['kda', setKda, ['on', 'off']], ['airc', setAirCtl, ['manual', 'easy']]]
+  [['map', setMap, ['gym', 'track', 'roval', 'rx', 'rxc', 'rxf8', 'stadium', 'shore', 'hwy']], ['f8s', v => setF8('surf', v), ['mixed', 'asphalt', 'dirt']], ['f8j', v => setF8('jump', v), ['safe', 'drop', 'bridge']], ['mode', setMode, ['laps', 'free', 'race', 'pass', 'cruise', 'street']], ['car', setCar, ['fd', 'hatch', 'rsedan', 'rhatch', 'truck']], ['units', setUnits, ['mph', 'kmh']], ['phys', setModel, ['momentum', 'hybrid', 'tire', 'rally', 'truck']], ['kda', setKda, ['on', 'off']], ['airc', setAirCtl, ['manual', 'easy']]]
     .forEach(([id, fn, vals]) => vals.forEach(v => bind(id + '_' + v, () => fn(v))));
 }
 function showFinish() {
@@ -6229,6 +6516,7 @@ function showFinish() {
   const r = result;
   if (r.type === 'race') { showRaceResults(); return; }
   if (r.type === 'pass') { showPassResults(); return; }
+  if (r.type === 'street') { showStreetResults(); return; }
   if (r.type === 'track') {
     showOverlay('<div class="panel"><h2>Session complete</h2><div class="res">' +
       r.laps.map(l => '<div>Lap ' + l.n + (l.valid ? '' : ' (cut)') + '</div><div class="v">' + fmtTime(l.t) + ' \u00b7 ' + fmtInt(l.score) + '</div>').join('') +
@@ -6291,17 +6579,18 @@ function action(a) {
   } else if (a === 'restart') {
     if (state === 'grid') startRace();
     else if (state !== 'title') { if (RACE && RACE.phase === 'qual') startQualifying(); else again(); }
+  } else if (a === 'reset') { resetMe();
   } else if (a === 'units') { setUnits(store.units === 'mph' ? 'kmh' : 'mph');
   } else if (a === 'rumble') { actionRumble(a);
   } else if (a === 'map') { if (state === 'title' || paused) { const ms = ['gym', 'track', 'roval', 'rx', 'rxc', 'rxf8', 'stadium', 'shore', 'hwy']; setMap(ms[(ms.indexOf(MAP) + 1) % ms.length]); }
-  } else if (a === 'mode') { if ((state === 'title' || paused) && MAP !== 'gym') { const ms = MAP === 'hwy' ? ['pass', 'cruise'] : raceMap(MAP) ? ['laps', 'free', 'race', 'pass'] : ['laps', 'free']; setMode(ms[(ms.indexOf(MODE) + 1) % ms.length]); }
+  } else if (a === 'mode') { if ((state === 'title' || paused) && MAP !== 'gym') { const ms = MAP === 'hwy' ? ['pass', 'cruise', 'street'] : raceMap(MAP) ? ['laps', 'free', 'race', 'pass'] : ['laps', 'free']; setMode(ms[(ms.indexOf(MODE) + 1) % ms.length]); }
   } else if (a === 'car') { if (state === 'title' || paused) { const cs = ['fd', 'hatch', 'rsedan', 'rhatch', 'truck']; setCar(cs[(cs.indexOf(CAR.id) + 1) % cs.length]); }
   } else if (a === 'model') {
     const order = ['momentum', 'hybrid', 'tire', 'rally', 'truck']; setModel(order[(order.indexOf(P.key) + 1) % order.length], true);
   }
 }
 // Changing map, mode or physics from the menu ends the paused run; the car is cosmetic, so it doesn't.
-function setMap(v) { if (MAP === v) return; leaveRun(); MAP = v; store.map = v; if ((MODE === 'race' || MODE === 'pass') && !raceMap(v)) { MODE = 'laps'; store.mode = 'laps'; } if (v === 'hwy' && MODE !== 'cruise') { MODE = 'pass'; store.mode = 'pass'; } else if (v !== 'hwy' && MODE === 'cruise') { MODE = 'laps'; store.mode = 'laps'; } writeStore(); applyMap(); resetRun(); showTitle(); }
+function setMap(v) { if (MAP === v) return; leaveRun(); MAP = v; store.map = v; if ((MODE === 'race' || MODE === 'pass') && !raceMap(v)) { MODE = 'laps'; store.mode = 'laps'; } if (v === 'hwy' && MODE !== 'cruise' && MODE !== 'street') { MODE = 'pass'; store.mode = 'pass'; } else if (v !== 'hwy' && (MODE === 'cruise' || MODE === 'street')) { MODE = 'laps'; store.mode = 'laps'; } writeStore(); applyMap(); resetRun(); showTitle(); }
 function setF8(k, v) { if (store.f8[k] === v) return; leaveRun(); store.f8[k] = v; writeStore(); if (MAP === 'rxf8') { applyMap(); resetRun(); } showTitle(); }
 function setUnits(v) { store.units = v; writeStore(); if (state === 'title' || paused) showTitle(); }
 function setMode(v) {
@@ -6364,7 +6653,7 @@ function loop(now) {
 loadStore();
 MAP = store.map; MODE = store.mode; CAR = CARS[store.car] || CARS.fd;
 if ((MODE === 'race' || MODE === 'pass') && !raceMap(MAP)) MODE = 'laps';
-if (MAP === 'hwy' && MODE !== 'pass' && MODE !== 'cruise') MODE = 'pass'; else if (MAP !== 'hwy' && MODE === 'cruise') MODE = 'laps';
+if (MAP === 'hwy' && MODE !== 'pass' && MODE !== 'cruise' && MODE !== 'street') MODE = 'pass'; else if (MAP !== 'hwy' && (MODE === 'cruise' || MODE === 'street')) MODE = 'laps';
 P = effectivePreset();
 applyMap();
 Rumble.on = store.rumble !== false;
