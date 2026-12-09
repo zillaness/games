@@ -1,6 +1,6 @@
 """
 file: screen.py
-version: 1.0
+version: 1.1
 author: Sam Cao
 created: 2026-12-04
 last_updated: 2026-12-04
@@ -15,7 +15,8 @@ os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', '/opt/pw-browsers')
 from playwright.sync_api import sync_playwright
 build, model, sf, n = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
 sel = sys.argv[5] if len(sys.argv) > 5 else 'all'
-outf = sys.argv[6] if len(sys.argv) > 6 else None
+outf = sys.argv[6] if len(sys.argv) > 6 and sys.argv[6] != '-' else None
+maps = sys.argv[7].split(',') if len(sys.argv) > 7 else ['roval']     # v1.1: race maps for the starts (trucks: stadium,shore)
 d = os.path.dirname(os.path.abspath(__file__))
 lib = open(os.path.join(d, '..', 'lib.js')).read()
 t1 = open(os.path.join(d, '..', 'tests', 'turn1.js')).read()
@@ -40,15 +41,18 @@ with sync_playwright() as p:
         pg = b.new_page(viewport={'width': 800, 'height': 600})
         pg.goto('file://' + os.path.abspath(build)); pg.wait_for_timeout(600)
         t0 = time.time()
-        body = ('window.T3ARGS = %s;\n' % json.dumps({'models': [model], 'n': n, 'lay': 'roval'}))
-        if g: body += 'Object.assign(CPU_TUNE[%s], %s);\n' % (json.dumps(model), json.dumps(g))
-        out = pg.evaluate('async () => { %s\n%s\n%s }' % (lib, body, t1))
-        pg.close()
-        hs = int(out.split('you: ')[1].split('/')[0])
-        res.append({'cand': name, 'hitStarts': hs, 'n': n, 'line': out, 'g': g})
+        hs, outs = 0, []
+        for mp in maps:
+            body = ('window.T3ARGS = %s;\n' % json.dumps({'models': [model], 'n': n, 'lay': 'roval', 'map': mp, 'car': 'truck' if model == 'truck' else None}))
+            if g: body += 'Object.assign(CPU_TUNE[%s], %s);\n' % (json.dumps(model), json.dumps(g))
+            o = pg.evaluate('async () => { %s\n%s\n%s }' % (lib, body, t1))
+            hs += int(o.split('you: ')[1].split('/')[0]); outs.append(mp + ': ' + o)
+        pg.close(); out = ' | '.join(outs)
+        res.append({'cand': name, 'hitStarts': hs, 'n': n * len(maps), 'line': out, 'g': g})
         print('%-5s %4.0fs %s' % (name, time.time() - t0, out), flush=True)
         if outf: json.dump(res, open(outf, 'w'))
     b.close()
 
 # CHANGELOG
 # v1.0 (2026-12-04): Initial release (session 3), formalizing the v1.15 screening step.
+# v1.1 (2026-12-08): optional 7th argument, the race maps for the starts (trucks: stadium,shore); '-' skips the output file.

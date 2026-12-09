@@ -1,18 +1,18 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.19.html
-  version: 1.19
+  file: drift_gymkhana_v1.20.html
+  version: 1.20
   author: Sam Cao
   created: 2026-12-01
-  last_updated: 2026-12-06
-  description: Top-down arcade drift gymkhana with a timed cone course, circuits, CPU races (Roval, Drift Track, Rallycross, RX Crossover, RX Figure-8), Passing mode with a Highway full of lane-keeping traffic, drift-chain scoring, keyboard and gamepad input with rumble.
+  last_updated: 2026-12-08
+  description: Top-down arcade drift gymkhana with a timed cone course, circuits, CPU races (Roval, Drift Track, Rallycross, RX Crossover, RX Figure-8, and the Stadium and Shoreline for stadium trucks), Passing mode on every circuit and on a Highway full of lane-keeping traffic (around you, wrong way, open exits), street races through traffic, drift-chain scoring, car colours, keyboard and gamepad input with rumble.
   ai_update: Update last_updated and version. Rename file to match. Append changelog comment at bottom.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drift Gymkhana v1.20 draft</title>
+<title>Drift Gymkhana v1.20</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b1d22'/%3E%3Cpath d='M6 56C12 39 21 29 35 25' stroke='%23ff7a1a' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Cpath d='M15 61C20 47 28 38 40 35' stroke='%23ff7a1a' stroke-width='6' fill='none' stroke-linecap='round' opacity='.5'/%3E%3Cg transform='translate(44 25) rotate(-40)'%3E%3Crect x='-13' y='-8' width='26' height='16' rx='5' fill='%23f4f4f4'/%3E%3Crect x='0' y='-6' width='8' height='12' rx='2' fill='%232a2c31'/%3E%3Crect x='-12' y='-8' width='4' height='16' rx='1.5' fill='%23ff7a1a'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 html,body{margin:0;height:100%;background:#121316;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eee}
@@ -1004,7 +1004,7 @@ const CIRCUIT_DEFS = {
     name: 'Stadium', steel: true, W: 470, H: 430, half: 12, lapRule: 'distance', minLap: Math.round(ST.L * 0.85), maxOff: 80, laps: 3,
     widths: [[0, Math.round(ST.at.LA), Math.round(ST.at.B), 13], [0, Math.round(ST.at.LB), Math.round(ST.at.C), 13], [0, Math.round(ST.at.LC), Math.round(ST.L) - 1, 13]],
     roads: () => [sampleRoad(ST.pts, true)],
-    start: { road: 0, i: Math.round(ST.at.C) + 235 },
+    start: { road: 0, i: Math.round(ST.at.C) + 250 },     // v1.20 step 11: 15 m on, so the grid is clear of C's last rhythm kicker
     zones: [],
     surfaces: [[0, Math.round(ST.at.LA), Math.round(ST.at.B) - 1], [0, Math.round(ST.at.LB), Math.round(ST.at.C) - 1], [0, Math.round(ST.at.LC), Math.round(ST.L) - 1]],
     jumps: (() => {
@@ -2758,7 +2758,7 @@ function finishRun() {
 // engine power, so it is mostly slower in corners but top speed drops a little too (flat-out layouts need that);
 // s is found by simulating flying laps (skillFor).
 const CPU_VER = 14;
-const BUILD = 'v1.20 draft';   // title-screen version label (update with every build)
+const BUILD = 'v1.20';   // title-screen version label (update with every build)
 const DIFF_LEVELS = [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard'], ['alien', 'Alien']];
 const DIFF_NAME = Object.fromEntries(DIFF_LEVELS);
 const DIFF_REL = { easy: 1.05, med: 1.015, hard: 0.995 };
@@ -6813,6 +6813,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
 </script>
 </body>
 <!-- CHANGELOG
+  v1.20 (2026-12-08): One big release: stadium trucks (PRD drift_gymkhana_stadium_trucks_prd_v1.1) and the traffic package (PRD drift_gymkhana_traffic_bubble_prd_v1.4), Sam's answers in both. Jumps reward speed: the launch kick grows with lip speed (cap 8.5 to about 13 m/s), longer landings, CPUs carry speed over lips, two cars can pass in the air; rally records fresh. New vehicle Stadium Truck and a fifth physics model, Truck (heavy, rear drive, about 600 hp, long-travel landings), with Air control Manual (throttle pitches the nose up, brake down; land matched to the slope to keep your speed) or Easy (levels itself; own records). Rally AWD keeps more speed and grip off the road. New maps: Stadium (1.3 km, ten steel ramps, the lap crosses itself three times, each crossing a jump over the road below) and Shoreline (3.1 km street course modeled on the stadium trucks' Long Beach layout: walls both sides, five ramps on the straights; 33 m on the front straight, 22 m in the fountain S, 27 m elsewhere after Sam found it too narrow). CPU trucks tuned for the truck maps. Highway: Traffic Around you (the bubble: cars only from 150 m behind you to 500 m ahead, so it can be much denser; Light / Medium / Heavy / Packed, Packed as Tailgating or Jam); wrong-way driving (oncoming traffic doesn't stop for you, the other carriageway is real, two median crossovers, close calls with oncoming cars +2, passes paused); Exits Closed / Open (Tokyo-style elevated loops at both interchanges take you to the other carriageway, traffic uses them); Street race mode (Laps, Sprint or Battle against 3 / 5 / 7 CPU rivals, or one in Battle, through the traffic, rolling start, records per format). Passing on every circuit: Traffic Around you / Whole road with a Density row (race CPUs dropped in and lifted out of sight). Car colours: 12 paints plus a picker for body and stripe, per car; CPU liveries avoid your paint. Stuck? Backspace / gamepad X puts you back on the road; stuck CPUs are put back after 6 s without progress. Qualifying defaults to Best lap. Jump landings onto another car ride over it instead of locking together.
   v1.19 (2026-12-06): New map Highway (PRD drift_gymkhana_highway_prd_v1.1, Sam: "go"): a 5.1 km one-way freeway loop for Passing, and a new Cruise mode (drive it with the traffic, no score, lap times). Four lanes and a concrete median with the other carriageway across it (its own traffic, for looks); the right lane ends through the Danger Zone (a hard left bend), and two interchanges (Exit 1 Miramar, Exit 2 Fightertown) each have an exit lane, an off-ramp, an overpass and an on-ramp with a merge lane. Traffic is a new lane-keeping driver, not the race CPU: about 55 to 80 mph by lane (slowest on the right, trucks in the right two lanes), keeps its gap to the car ahead (IDM), signals and changes lanes when held up, merges where its lane ends (one car at a time, zipper style), takes the exits and comes back down the on-ramps. It moves without physics until a car knocks it off its line, then drives on the physics until it's back in a lane (or after 12 s comes back down an on-ramp). Options: Density Light / Medium / Heavy (about 120 / 200 / 300 cars), Lane changes Calm / Normal / Erratic (Erratic: tighter gaps, 1 in 5 drivers don't signal), Rush hour (traffic builds and thins over 2.5 min, with slowdowns). Close pass bonus (new, every map; on by default on the Highway): a pass with under about 1 m between you, at least 30 mph faster, scores 1 more. Top Gun and Kenny Loggins signs (text only, editable in HWY_SIGNS): YOU ARE NOW ENTERING THE DANGER ZONE, TALK TO ME GOOSE, SPEED LIMIT 65 / I FEEL THE NEED, HARD DECK 10,000 FT, VOLLEYBALL NEXT EXIT, PATTERN FULL, Goose Ave, Maverick Blvd, Iceman Pkwy, Viper Rd, Loggins Way, Footloose Ln. The camera leads further (about 2 s of road at top speed) on the Highway. Ground on demand (every map): tiles are painted from the map's geometry the first time they're in view and the least recently drawn go past 80 (Safari refuses canvases over about 16.7 M px; the Roval was 14.4 M), with a low-resolution overview when zoomed far out; close-up views match v1.18 in a headless pixel compare (under 0.003% of pixels differ).
   v1.0 (2026-12-01): Initial release. Arcade RWD physics (throttle powerslide, handbrake, countersteer assist, spin guard), one gymkhana course (slalom, donut pylon, spin box, drift zone), timer with cone penalties, drift chains with transition multipliers, keyboard + gamepad with rumble, saved bests. Physics presets and CAR config are structured for future Sim mode and car customization.
   v1.1 (2026-12-01): Steering and turning fix. Smart lock: at speed, full input steers to the angle where the front tire grips best instead of plowing at full lock (full lock still available at low speed and while sliding). Max lock 35 to 43 deg, faster wheel and keyboard steering, grip up (front 0.95 to 1.25, rear 1.05 to 1.32; about 0.8g to 1.17g cornering, 50 km/h turn radius 24m to 17m). Engine 7.2 to 11 kN, 180 kW so throttle powerslides still work up to about 60 km/h. Countersteer assist only engages once the car is actually sliding.

@@ -1,6 +1,6 @@
 ---
 file: README.md
-version: 2.3
+version: 2.4
 author: Sam Cao
 created: 2026-12-03
 last_updated: 2026-12-08
@@ -32,6 +32,7 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - Stuck CPUs (v1.20): no 5 m of route progress in 6 s now respawns a CPU (`c.noProg` counts them). `tests/stuck_wedge.js` (standalone): a Stadium truck half on and half off the end of each ramp face, 216 placements; every one must drive out or be respawned.
 - `tests/pass_bubble.js` (v1.20, standalone; window.PBARGS runs [{ map, layout, model, dens, opts, f8 }] / secs / stop / pp): Passing on the circuits with Traffic Around you. A scripted driver, then stopped on the line: cars round you (and while driving), drops and lifts and how many fell inside a 2560x1080 view, crash incidents of dropped-in CPUs in their first 5 s against the field's (contact with another CPU over 3 m/s, off the course, respawn; per drop kind F ahead / B behind), cars that went by you while stopped, overlaps, the score against stacks plus banked, cost. `opts: { traffic: 'whole' }` gives the Whole road baseline. `tests/ui_pass_bubble.py build.html prefix`: the Traffic and Density rows, menu text, record keys, HUD and results.
 - `tests/ui_colours.py build.html prefix` (v1.20): car colours. Colour and Stripe rows, a preset and the picker, saved per car and restored after a reload, Stock, and CPU liveries never within PAINT_NEAR of your body colour (every preset plus random colours, every car, 15-CPU Race, Passing at Max, street race).
+- `ga/ga3pt.py build.html gens pop state.json [full starts]` (v1.20): the Turn 1 stage (ga3p) for the Truck physics, sprints and starts on the Stadium and Shoreline in the truck body. `ga/screen.py` v1.1 takes a 7th argument, the maps for the starts (`stadium,shore`); `tests/turn1.js` takes `map` and `car` in window.T3ARGS. Note: ga3p's base is evaluated with more sprints than the candidates, so a generation's fit against 1.0 isn't meaningful; the ranking within a generation is.
 - Known: `hwy_wrong.js` `headon` is noisy on any build (about 1 run in 3 fails: on our side at the slowest closing speed the car it picks often isn't hit at all, likely an Erratic lane change before impact). It needs a target that holds its lane.
 
 ## CHANGELOG
@@ -46,6 +47,7 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - v1.8 (2026-12-07): hwy_wrong.js and ui_wrong.py (v1.20 step 6); hwy_pass.js and hwy_traffic.js take a traffic argument; score checks count the bank and close calls.
 - v1.9 (2026-12-07): jump_land.js (cars landing on each other, Sam's report).
 - v2.0 (2026-12-07): hwy_exits.js and ui_exits.py (v1.20 step 7, open exits); exits argument on the other Highway tests; perf_hwy.py v1.1.
+- v2.4 (2026-12-08): ga3pt.py, screen.py v1.1, turn1.js on any map (v1.20 step 11).
 - v2.3 (2026-12-08): ui_colours.py (v1.20 step 10, car colours).
 - v2.2 (2026-12-08): pass_bubble.js and ui_pass_bubble.py (v1.20 step 9, the bubble on the circuits).
 - v2.1 (2026-12-08): hwy_race.js and ui_race.py (v1.20 step 8, street race; your reset); the CPU no-progress respawn.
