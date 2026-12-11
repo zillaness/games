@@ -55,7 +55,7 @@ if (A.parts.includes('oncoming')) for (const lc of ['normal', 'erratic']) for (c
 if (A.parts.includes('headon')) {
   const rows = [];
   for (const side of [0, 1]) for (const vm of [5, 20, 40, 60]) {
-    begin('light', 'erratic');
+    begin('light', 'calm');
     const dirn = side ? 1 : -1, dT = side ? OL[1] : ML[1], R = RACE.R, L = RACE.ht.L, list = side ? RACE.ht.oc : cpus;
     put(meS(), dT, dirn, vm);
     const s0 = meS(), c = list.find(o => !o.hid && o.kin && o.def.kind === 'sedan') || list.find(o => !o.hid && o.kin);
@@ -63,10 +63,12 @@ if (A.parts.includes('headon')) {
     RACE.ht.pool.length = 0; RACE.ht.opool.length = 0;                     // nothing else joins
     const sc = ((s0 + dirn * 70) % L + L) % L;
     if (side) htOppPlace(c, sc, 1, 25); else { htPlace(c, sc, 1, 25); c.k.vd0 = 25; }
+    const kd0 = c.k.d, kl0 = c.k.lane;                                    // v1.1: the target holds its lane until the impact (it used to dodge or change lanes about 1 run in 3)
     let dv = 0, hit = false, pvx = car.vx, pvy = car.vy;
     for (let t = 0; t < 240 * 8 && !(hit && dv > 0 && t > 0 && car._after > 60); t++) {
       const i = car.rt.i;
       if (!hit) { car.vx = dirn * R.TX[i] * vm; car.vy = dirn * R.TY[i] * vm; car.th = Math.atan2(dirn * R.TY[i], dirn * R.TX[i]); car.w = 0; input.steer = 0; input.throttle = 0; input.brake = 0; }
+      if (!hit && c.kin && !c.hid) { c.k.lc = null; c.k.want = -1; c.k.blink = 0; c.k.lane = kl0; c.k.d = kd0; }
       pvx = car.vx; pvy = car.vy; step();
       const d = Math.hypot(car.vx - pvx, car.vy - pvy);
       if (d > 1.5) { hit = true; car._after = 0; } if (hit) { car._after++; dv = Math.max(dv, d); }
