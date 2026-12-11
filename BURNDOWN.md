@@ -90,9 +90,13 @@ Queue: v1.20.1 candidates 1 to 4 plus reverse races; checkpoint; then features (
 - 04:49 ~ Hybrid Turn 1, second ga3p run (8 gens x 10, 18 candidates at 100 starts): base 41, best 34 to 36 of 100: nothing to ship
 - 04:52 ✅ v1.21 Muscle Coupe, Roadster, Mountain Pass (tests/touge.js), exhaust pops; pushed: repo ef20146, gh-pages beta fb959d6
 - 05:00 ✅ backlog v1.17 (repo and project)
+- 05:06 ✅ sound mix measured offline (Medium about -9 dB peak; High lowered to stay under clipping); engine quiet under menus; pushed
+- 05:11 ✅ Storm weather (lightning, thunder, own records), wet-road lamp reflections, Lemons faults in results; storm races on 3 pairs all finished; pushed
+- 05:18 ✅ drag strip 2 players on one keyboard; found and fixed: you could not launch once the bot had left (it only showed against Hard and Alien bots); a red light now ends the run; pushed: repo d9f180b, gh-pages beta bd78716
+- 05:26 ✅ final battery on the build (20 headless tests, 11 UI tests): clean. Rallycross landings compared over 5 runs of 4 races: v1.20.1 19 resets, v1.21 21 (noise)
 
 ## Handoff (session 4)
-- Done: v1.20.1 (reverse races, K hotkey, your drivers on rally maps, Momentum and Tire Turn 1, deck placement fix, hwy_wrong head-on fix, menu favicon; perf and Shoreline rechecks closed with no change) and v1.21 (sound, rain and night, harder Alien, drag strip, damage, endurance with a pit box, Lemons, tunes, Muscle Coupe, Roadster, Mountain Pass). Both are in the repo; the gh-pages beta shows v1.21. The live page and the artifact still show v1.20.
+- Done: v1.20.1 (reverse races, K hotkey, your drivers on rally maps, Momentum and Tire Turn 1, deck placement fix, hwy_wrong head-on fix, menu favicon; perf and Shoreline rechecks closed with no change) and v1.21 (sound, rain and night, harder Alien, drag strip with 2 players, damage, endurance with a pit box, Lemons, tunes, Muscle Coupe, Roadster, Mountain Pass, Storm). Both are in the repo; the gh-pages beta shows v1.21. The live page and the artifact still show v1.20.
 - In flight: nothing. Tuner states for this session are in harness/ga/state (momentum_t1_v1201, tire_t1_v1201); the Hybrid run's state stayed in the cloud workspace (nothing shipped from it).
 - Next: Sam plays the beta and answers Open for Sam in backlog v1.17 (publish or not; sound by ear; the Alien edge; endurance numbers and pit box against a pit lane; what of the drag PRD to build next). No PRDs exist for the v1.21 features: write them from Sam's answers before building further on any of them.
 
