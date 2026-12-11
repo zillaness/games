@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.20.html
-  version: 1.20
+  file: drift_gymkhana_v1.20.1.html
+  version: 1.20.1
   author: Sam Cao
   created: 2026-12-01
-  last_updated: 2026-12-08
+  last_updated: 2026-12-11
   description: Top-down arcade drift gymkhana with a timed cone course, circuits, CPU races (Roval, Drift Track, Rallycross, RX Crossover, RX Figure-8, and the Stadium and Shoreline for stadium trucks), Passing mode on every circuit and on a Highway full of lane-keeping traffic (around you, wrong way, open exits), street races through traffic, drift-chain scoring, car colours, keyboard and gamepad input with rumble.
   ai_update: Update last_updated and version. Rename file to match. Append changelog comment at bottom.
 -->
@@ -12,7 +12,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drift Gymkhana v1.20</title>
+<title>Drift Gymkhana v1.20.1</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b1d22'/%3E%3Cpath d='M6 56C12 39 21 29 35 25' stroke='%23ff7a1a' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Cpath d='M15 61C20 47 28 38 40 35' stroke='%23ff7a1a' stroke-width='6' fill='none' stroke-linecap='round' opacity='.5'/%3E%3Cg transform='translate(44 25) rotate(-40)'%3E%3Crect x='-13' y='-8' width='26' height='16' rx='5' fill='%23f4f4f4'/%3E%3Crect x='0' y='-6' width='8' height='12' rx='2' fill='%232a2c31'/%3E%3Crect x='-12' y='-8' width='4' height='16' rx='1.5' fill='%23ff7a1a'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 html,body{margin:0;height:100%;background:#121316;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eee}
@@ -1277,6 +1277,7 @@ function buildRoute(C, L) {
   while (pts.length > 2 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.3) pts.pop();
   // Drawn layouts switch roads at crossings up to 1.2 m apart: ease each join over a few metres (v1.14)
   if (L.drawn) { const n = pts.length; for (const j of joins) for (let pass = 0; pass < 4; pass++) { const T = pts.map(p => p.slice()); for (let q = -6; q <= 6; q++) { const i = (j + q + n) % n, a = T[(i - 1 + n) % n], b = T[(i + 1) % n]; pts[i] = [(a[0] + 2 * T[i][0] + b[0]) / 4, (a[1] + 2 * T[i][1] + b[1]) / 4]; } } }
+  if (L.rev) pts.reverse();          // v1.20.1: the same roads the other way round
   const runoff = L.drawn ? seamHairpins(pts, C.half) : [];
   const r0 = C.roads[C.start.road], sp = L.startW ? L.startW : L.start ? routePt(L.start) : [r0.X[C.start.i], r0.Y[C.start.i]];
   let s0 = 0, bd = 1e18;
@@ -1676,6 +1677,7 @@ function edDraw() {
 }
 // Racing line: lateral offsets from the route centerline. Auto relaxes each point toward the midpoint of its
 // neighbours (minimum curvature), coarse to fine, inside the road less a margin. init = offsets from a driven lap.
+const LINE_PIN = { k: 0.3, max: 140 };      // through a jump: the lip offset as a share of the relaxed line's, and the longest pinned straight (m)
 function buildLine(R, half, margin, init) {
   const N = R.N, O = new Float64Array(N);
   const cl = (v, i) => { const lim = (R.hw ? R.hw[i] : half) - margin; return v < -lim ? -lim : v > lim ? lim : v; };
@@ -1706,10 +1708,10 @@ function buildLine(R, half, margin, init) {
     const pin = new Uint8Array(N), wins = [];
     for (const jp of J.slice().sort((p, q) => p.J - q.J)) {
       // a lip inside an earlier jump's straight (the Stadium's ramp pairs) carries that straight on rather than starting a new one
-      const o0 = pin[jp.J] ? O[jp.J] : cl(O[jp.J] * 0.3, jp.J), px = R.X[jp.J] + R.NX[jp.J] * o0, py = R.Y[jp.J] + R.NY[jp.J] * o0;
+      const o0 = pin[jp.J] ? O[jp.J] : cl(O[jp.J] * (R.pinK != null ? R.pinK : LINE_PIN.k), jp.J), px = R.X[jp.J] + R.NX[jp.J] * o0, py = R.Y[jp.J] + R.NY[jp.J] * o0;
       let S = 140;
       for (let q = 1; q <= 150; q++) { const i = R.idx(jp.J + q), dx = R.X[i] - px, dy = R.Y[i] - py; if (Math.abs(-dx * jp.ty + dy * jp.tx) > (R.hw ? R.hw[i] : half) - margin - 3) { S = q; break; } }
-      const qEnd = Math.max(45, Math.min(140, S - 8));
+      const qEnd = Math.max(45, Math.min(R.pinMax || LINE_PIN.max, S - 8));
       jp.qEnd = qEnd;
       for (let q = -30; q <= qEnd; q++) {
         const i = R.idx(jp.J + q);
@@ -1853,6 +1855,8 @@ CPU_TUNE.truck = Object.assign({}, CPU_TUNE.rally, { aLat: 8.7, aBrake: 13.5, kD
 Object.assign(CPU_TUNE.truck, {"aBrake": 15.6794, "vLookK": 0.0198, "look0": 8.9582, "lookK": 0.3535, "kw": 0.3412, "thrMin": 0.1091, "thrLock": 2.0266, "slideLift": 0.1123, "passLook": 17.0479, "corridor": 3.7497, "passDelta": 0.3789, "passGap": 3.2, "followGap": 4.5789, "closeK": 0.7447, "sideRate": 3.8906});
 Object.assign(CPU_TUNE.hybrid, {"passLook": 12, "corridor": 4.0249, "passDelta": 1.8053, "passGap": 5.6016, "followGap": 8, "closeK": 1.3557, "sideRate": 2.9003, "sideGap": 3.0738, "latTau": 1.0507, "squeeze": 0.0291, "ovFwd": 5.0621, "ovBack": 5.5929});   // v1.14.7: stage-3 racecraft (mixed-personality sprints, Turn 1 contact x4)
 Object.assign(CPU_TUNE.rally, {"passLook": 19.0735, "corridor": 2.8484, "passDelta": 0.3, "passGap": 3.4709, "followGap": 4.8942, "closeK": 0.5113, "sideRate": 3.5982, "sideGap": 3.0923, "latTau": 0.9064, "squeeze": 0.031, "ovFwd": 6.1908, "ovBack": 6.1671});   // v1.15: stage-3P racecraft (stage 3 plus a scripted player starting last)
+Object.assign(CPU_TUNE.momentum, {"passLook": 13.293, "corridor": 2.8191, "passDelta": 1.6172, "passGap": 3.7534, "followGap": 7.3103, "closeK": 1.141, "sideRate": 1.7137, "sideGap": 3, "latTau": 1.271, "squeeze": 0.0136, "ovFwd": 6.43, "ovBack": 6.3034});   // v1.20.1: stage-3P racecraft (ga3p, 6 gens x 10; Turn 1 hit-starts 34 to 3 of 400)
+Object.assign(CPU_TUNE.tire, {"passLook": 12.04, "corridor": 3.454, "passDelta": 3.2052, "passGap": 6.018, "followGap": 2.7058, "closeK": 1.6832, "sideRate": 1, "sideGap": 3.2834, "latTau": 1.1462, "squeeze": 0.0088, "ovFwd": 6.6638, "ovBack": 5.7614});   // v1.20.1: stage-3P racecraft (ga3p, 6 gens x 10; Turn 1 hit-starts 52 to 1 of 400, CPU-CPU hits 177 to 43)
 // One CPU decision: steer toward a point ahead on the racing line (shifted sideways to pass traffic),
 // throttle and brake toward the planned speed. others = every car on track with .rt.
 function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
@@ -2137,7 +2141,7 @@ function deckStep(c, h) {
     if (!k.quad) { c.onDeck = false; c.z = 0; return; }
     const l = (c.x - k.Xx) * k.nx + (c.y - k.Xy) * k.ny, e = (c.x - k.Ux) * k.ux + (c.y - k.Uy) * k.uy, lim = k.hj - 1.1;
     if (Math.abs(e) > k.hu) {                                    // off the end: down the ramp
-      c.onDeck = false;
+      c.onDeck = false; c.deckOff = k.jk;
       if (landBlock(c, 0)) { c.air = true; c.z = ROOF.z; c.vz = 0; c.xj = false; c.pitch = null; }     // v1.20: not into a car at the foot of the ramp
       else c.z = 0;
     }
@@ -2281,7 +2285,7 @@ function objTarget(o) {
 // ---------------------------------------------------------------- storage
 const SAVE_KEY = 'driftGymkhana.v1';
 const store = { rumble: true, model: 'momentum', map: 'gym', mode: 'laps', car: 'fd', units: 'mph', b: {}, airCtl: 'manual',
-  race: { layout: 'roval', opp: 5, diff: 'med', laps: 5, qual: 'best', qualDef: 2, clip: false, line: 'auto', start: 'standing', pen: 'time', forgive: 'back', you: 'both', secPop: false, secTab: true, secMap: true }, lines: {},
+  race: { layout: 'roval', dir: 'fwd', opp: 5, diff: 'med', laps: 5, qual: 'best', qualDef: 2, clip: false, line: 'auto', start: 'standing', pen: 'time', forgive: 'back', you: 'both', secPop: false, secTab: true, secMap: true }, lines: {},
   // v1.17 Passing mode settings and best scores (pb, keyed by map, layout, model and every rule)
   pass: { limit: 'time', time: 180, laps: 5, n: 79, pace: 'mixed', fixed: 'med', def: 'some', contact: 'hits', drift: false, joker: false, close: false, traffic: 'whole', dens: 'med' }, pb: {},   // v1.20: traffic Whole road / Around you (the bubble) and its density
   rb: {}, sb: {}, alien: { v: 0 }, custom: [], paint: {},
@@ -2306,6 +2310,7 @@ function loadStore() {
         const r = s.race, d = store.race;
         if (['roval', 'oval', 'fig8', 'short', 'infield'].includes(r.layout) || store.custom.some(c => c.key === r.layout)) d.layout = r.layout;
         if ([3, 5, 7, 15, 39].includes(r.opp)) d.opp = r.opp;
+        if (r.dir === 'rev' || r.dir === 'fwd') d.dir = r.dir;
         if (['off', 'lap', 'race', 'both'].includes(r.you)) d.you = r.you;
         if (['easy', 'med', 'hard', 'alien'].includes(r.diff)) d.diff = r.diff;
         if ([3, 5, 10].includes(r.laps)) d.laps = r.laps;
@@ -2426,6 +2431,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyN') action('mode');
   else if (e.code === 'KeyC') action('car');
   else if (e.code === 'KeyU') action('units');
+  else if (e.code === 'KeyK') action('kda');
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -2758,7 +2764,7 @@ function finishRun() {
 // engine power, so it is mostly slower in corners but top speed drops a little too (flat-out layouts need that);
 // s is found by simulating flying laps (skillFor).
 const CPU_VER = 14;
-const BUILD = 'v1.20';   // title-screen version label (update with every build)
+const BUILD = 'v1.20.1';   // title-screen version label (update with every build)
 const DIFF_LEVELS = [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard'], ['alien', 'Alien']];
 const DIFF_NAME = Object.fromEntries(DIFF_LEVELS);
 const DIFF_REL = { easy: 1.05, med: 1.015, hard: 0.995 };
@@ -2806,7 +2812,15 @@ const cpus = [];
 const raceMap = m => m === 'roval' || m === 'track' || m === 'rx' || m === 'rxc' || m === 'rxf8' || m === 'stadium' || m === 'shore' || m === 'hwy';
 const jokers = c => c === car ? (trk ? trk.jokers : 0) : (c.jokers || 0);
 const isRace = () => (MODE === 'race' || MODE === 'pass' || MODE === 'cruise' || MODE === 'street') && raceMap(MAP);   // v1.19: Cruise (Highway) too       // Passing (v1.17) runs on the race machinery
-function raceLayout() { const Ls = RACE_LAYOUTS[MAP], L = MAP === 'roval' && Ls.find(l => l.key === store.race.layout); return (L && (!L.drawn || L.sig === edSig()) && L) || Ls[0]; }
+// v1.20.1 Direction: Reverse runs the same layout the other way (Sam: "reverse rotation races"). A reversed layout is its
+// own layout (key + '~r'), so lines, records, your drivers and the Alien lap are all kept apart. Maps without jumps only.
+const revMap = m => m === 'roval' || m === 'track';
+const REV_L = {};
+function revLayout(L) { return REV_L[L.key] && REV_L[L.key].base === L ? REV_L[L.key] : (REV_L[L.key] = Object.assign({}, L, { key: L.key + '~r', name: L.name + ' (reverse)', rev: true, base: L })); }
+function baseLayout() { const Ls = RACE_LAYOUTS[MAP], L = MAP === 'roval' && Ls.find(l => l.key === store.race.layout); return (L && (!L.drawn || L.sig === edSig()) && L) || Ls[0]; }
+function raceLayout() { const L = baseLayout(); return store.race.dir === 'rev' && revMap(MAP) && (MODE === 'race' || MODE === 'pass') ? revLayout(L) : L; }
+function dirRow() { return revMap(MAP) ? '<div class="opt"><b>Direction</b>' + seg('rdir', [['fwd', 'Normal'], ['rev', 'Reverse']], store.race.dir === 'rev' ? 'rev' : 'fwd') + '<span>' + (store.race.dir === 'rev' ? 'the same roads the other way round; its own records and lines' : 'Reverse runs the layout the other way') + '</span></div>' : ''; }
+function bindDir() { bind('rdir_fwd', () => setRace('dir', 'fwd')); bind('rdir_rev', () => setRace('dir', 'rev')); }
 function routeFor(L) {
   TRK.routes = TRK.routes || {};
   const ro = TRK.routes[L.key] || (TRK.routes[L.key] = { R: buildRoute(TRK, L), auto: null });
@@ -2950,6 +2964,9 @@ function placeOnRoute(c, i, off, R) {
   R = R || RACE.R; i = R.idx(i);
   c.x = R.X[i] + R.NX[i] * off; c.y = R.Y[i] + R.NY[i] * off; c.th = Math.atan2(R.TY[i], R.TX[i]);
   c.vx = 0; c.vy = 0; c.w = 0; c.rev = 0; c.steer = 0; c.speed = 0; c.u = 0; c.lat = 0; c.beta = 0; c.slideLatch = false; c.air = false; c.z = 0; c.onDeck = false; c.drop = 0; c.xj = false;
+  // v1.20.1: a car placed on the jump leg between a crossover's two ramp faces stands on the deck, not under it (Passing traffic
+  // dealt round the Stadium, and stuck resets 6 m back, used to start inside the crossing and bounce off the landing ramp's back)
+  if (TRK && TRK.xings) for (const X of TRK.xings) if (X.h && X.quad && Math.abs(R.TX[i] * X.tx + R.TY[i] * X.ty) > 0.8 && inXingK(X, c.x, c.y)) { c.onDeck = X; c.z = X.h; if (c === car) { if (trk) trk.xover = { jk: X.jk, t: simClock }; } else c.xover = { jk: X.jk, t: c.clk || 0 }; break; }
 }
 function newAI(pace, rt) { return { rt, pace, side: 0, sideT: 0, stuck: 0, rev: 0, revSteer: 0, backs: 0, lastSteer: 0 }; }
 
@@ -3299,8 +3316,8 @@ function setPass(k, v) { if (store.pass[k] === v) return; store.pass[k] = v; wri
 function passOptions() {
   const S = store.pass, L = raceLayout(), ro = routeFor(L), cap = passCap(ro.R), pb = store.pb[passKey()];
   const drawn = RACE_LAYOUTS.roval.filter(l => l.drawn && l.sig === edSig());
-  return (MAP === 'roval' ? '<div class="opt"><b>Layout</b>' + seg('lay', RACE_LAYOUTS.roval.filter(l => !l.drawn).map(l => [l.key, l.name]), L.key) + '</div>' +
-    (drawn.length ? '<div class="opt"><b>Drawn</b>' + seg('lay', drawn.map(l => [l.key, l.name]), L.key) + '</div>' : '') : '') +
+  return (MAP === 'roval' ? '<div class="opt"><b>Layout</b>' + seg('lay', RACE_LAYOUTS.roval.filter(l => !l.drawn).map(l => [l.key, l.name]), (L.base || L).key) + '</div>' +
+    (drawn.length ? '<div class="opt"><b>Drawn</b>' + seg('lay', drawn.map(l => [l.key, l.name]), (L.base || L).key) + '</div>' : '') : '') + dirRow() +
     '<div class="opt"><b>Limit</b>' + seg('plim', [['time', 'Time'], ['laps', 'Laps']], S.limit) + (S.limit === 'time' ? seg('ptime', [['120', '2 min'], ['180', '3 min'], ['300', '5 min']], String(S.time)) : seg('plaps', [['3', '3'], ['5', '5'], ['10', '10']], String(S.laps))) + '</div>' +
     '<div class="opt"><b>Traffic</b>' + seg('ptraf', [['around', 'Around you'], ['whole', 'Whole road']], S.traffic) + '<span>' + (S.traffic === 'around' ? 'cars only from ' + pbWin(ro.R).back + ' m behind you to ' + pbWin(ro.R).front + ' m ahead, so it can be denser; never the same car twice' : 'cars all round the lap; you lap the same cars') + '</span></div>' +
     (S.traffic === 'around' ? '<div class="opt"><b>Density</b>' + seg('pden', [['light', 'Light'], ['med', 'Medium'], ['heavy', 'Heavy'], ['packed', 'Packed']], S.dens) + '<span>about ' + pbTarget(ro.R) + ' cars round you, one every ' + PB_GAP[S.dens] + ' m or so</span></div>'
@@ -3314,7 +3331,7 @@ function passOptions() {
     '<div class="opt"><b>Best</b><span>' + (pb == null ? 'no score yet for these rules' : pb + ' passes with these rules') + '</span></div>';
 }
 function bindPassOptions() {
-  RACE_LAYOUTS.roval.forEach(l => bind('lay_' + l.key, () => setRace('layout', l.key)));
+  RACE_LAYOUTS.roval.forEach(l => bind('lay_' + l.key, () => setRace('layout', l.key))); bindDir();
   bind('plim_time', () => setPass('limit', 'time')); bind('plim_laps', () => setPass('limit', 'laps'));
   ['120', '180', '300'].forEach(v => bind('ptime_' + v, () => setPass('time', +v))); ['3', '5', '10'].forEach(v => bind('plaps_' + v, () => setPass('laps', +v)));
   ['15', '39', '79', '999'].forEach(v => bind('pn_' + v, () => setPass('n', +v)));
@@ -4503,10 +4520,12 @@ function surfStep(c, h, px, py) {
     const along = c.vx * j.tx + c.vy * j.ty;
     if (along > 6) { launch(along, c, j); if (j.cross) c.xover = { jk: j.jk, t: c.clk }; }
   }
+  const dOff = c.deckOff; c.deckOff = null;       // v1.20.1: a car that stepped off the deck this step is over the landing ramp, whatever put it on the deck
   if (!c.air && !c.onDeck) for (const f of TRK.faces) {
     if (!segX(px, py, c.x, c.y, f.x1, f.y1, f.x2, f.y2)) continue;
     const along = c.vx * f.tx + c.vy * f.ty;
     if (along > 0 && f.kind === 'takeoff') { c.xover = { jk: f.jk, t: c.clk }; overTakeoff(c, f); continue; }
+    if (along > 0 && dOff === f.jk && f.kind === 'landing') continue;
     if (along > 0 && c.xover && c.xover.jk === f.jk && c.clk - c.xover.t < 15 && !c.drop) { c.xover = null; continue; }
     const side = f.nx != null && Math.abs(along) < 0.7 * c.speed, fx = side ? f.nx : f.tx, fy = side ? f.ny : f.ty, vn = c.vx * fx + c.vy * fy;
     c.x = px; c.y = py; c.vx -= 1.5 * vn * fx; c.vy -= 1.5 * vn * fy; c.w *= 0.5; break;
@@ -4587,7 +4606,7 @@ function altFollow(c, rt) {
 function cpuStep(c, h, field) {
   const ai = c.ai, R = RACE.R, px = c.x, py = c.y;
   c.clk = (c.clk || 0) + h;
-  if (RACE.alts && RACE.phase === 'race' && !RACE.pass && !c.replay && c.fin == null) altDecide(c);
+  if (RACE.alts && RACE.phase === 'race' && !RACE.pass && c.fin == null) altDecide(c);     // v1.20.1: your drivers joker too (their recordings are main-route laps)
   let inp;
   if (ai.rev > 0) { ai.rev -= h; inp = { steer: -ai.revSteer, throttle: 0, brake: 1, handbrake: false }; }
   else if (c.fin != null && RACE.t - c.fin > 4) inp = { steer: 0, throttle: 0, brake: 0.4, handbrake: false };   // cool-down after the flag
@@ -4852,7 +4871,7 @@ function packLap(t) {
 }
 function recordLap(t, dirty) {
   const p = packLap(t), k = recKey(RACE.L, RACE.phys.key);
-  if (RACE.phase === 'race') RACE.raceLaps.push(p);
+  if (RACE.phase === 'race') RACE.raceLaps.push(RACE.altLap ? null : p);     // v1.20.1: a joker or shortcut lap isn't a main-route recording
   if (p && !dirty) { recs().lap[k] = Object.assign({ n: RACE.R.N }, p); writeRecs(k); }
 }
 function saveRaceRec() {
@@ -4875,7 +4894,6 @@ function unpackLap(p, R) {
 }
 // The drivers made from your recordings for this layout and model, per the Your drivers setting.
 function yourDrivers(L, ro) {
-  if (TRK.rally) return [];               // v1.16: recordings don't include the joker yet
   const k = recKey(L, RACE.phys.key), w = store.race.you, out = [], r = recs(), N = ro.R.N;
   const lap = r.lap[k], race = r.race[k];
   if ((w === 'race' || w === 'both') && race && race.n === N && race.laps.length) {
@@ -4886,13 +4904,12 @@ function yourDrivers(L, ro) {
   return out;
 }
 function yourDriversText(L, ro) {
-  if (TRK.rally) return 'not on rally maps yet (recordings don\'t include the joker)';
   if (store.race.you === 'off') return 'only CPU drivers';
   const k = recKey(L, P.key), r = recs(), N = ro.R.N, lap = r.lap[k] && r.lap[k].n === N ? r.lap[k] : null, race = r.race[k] && r.race[k].n === N ? r.race[k] : null;
   const bits = [];
   if (store.race.you !== 'race') bits.push(lap ? 'last lap ' + fmtTime(lap.t) : 'no clean lap yet');
   if (store.race.you !== 'lap') bits.push(race ? 'last race ' + race.laps.length + ' laps' : 'no finished race yet');
-  return 'cars that drive your recordings (' + P.name + '): ' + bits.join(', ');
+  return 'cars that drive your recordings (' + P.name + '): ' + bits.join(', ') + (TRK.rally ? '; they take the joker once, mid-race, at CPU pace' : '');
 }
 function setReplayLap(c, lap) {
   const k = clamp(lap - 1, 0, c.laps2.length - 1);
@@ -5216,10 +5233,10 @@ function setRace(k, v) { if (store.race[k] === v) return; store.race[k] = v; wri
 function raceOptions() {
   const r = store.race, L = raceLayout(), ro = routeFor(L), saved = savedLine(L, ro.R.N);
   const drawn = RACE_LAYOUTS.roval.filter(l => l.drawn && l.sig === edSig());
-  return (MAP === 'roval' ? '<div class="opt"><b>Layout</b>' + seg('lay', RACE_LAYOUTS.roval.filter(l => !l.drawn).map(l => [l.key, l.name]), L.key) + '</div>' +
-    '<div class="opt"><b>Drawn</b>' + (drawn.length ? seg('lay', drawn.map(l => [l.key, l.name]), L.key) : '') +
+  return (MAP === 'roval' ? '<div class="opt"><b>Layout</b>' + seg('lay', RACE_LAYOUTS.roval.filter(l => !l.drawn).map(l => [l.key, l.name]), (L.base || L).key) + '</div>' +
+    '<div class="opt"><b>Drawn</b>' + (drawn.length ? seg('lay', drawn.map(l => [l.key, l.name]), (L.base || L).key) : '') +
     '<span class="seg"><button id="edNew">+ Draw</button>' + (L.drawn ? '<button id="edOpen">Rename / delete</button>' : '') + '</span>' +
-    (drawn.length ? '' : '<span>draw your own route over the Roval roads</span>') + '</div>' : '') +
+    (drawn.length ? '' : '<span>draw your own route over the Roval roads</span>') + '</div>' : '') + dirRow() +
     '<div class="opt"><b>Opponents</b>' + seg('opp', [['3', '3'], ['5', '5'], ['7', '7'], ['15', '15'], ['39', '39']], String(r.opp)) + '<span>' + (gridFits(r.opp + 1, ro) ? 'personalities: Charger, Defender, Steady, Drafter' : 'too many for a standing grid here: rolling start') + '</span></div>' +
     '<div class="opt"><b>Your drivers</b>' + seg('ryou', [['off', 'Off'], ['lap', 'Last lap'], ['race', 'Last race'], ['both', 'Both']], r.you) + '<span>' + yourDriversText(L, ro) + '</span></div>' +
     '<div class="opt"><b>Difficulty</b>' + seg('diff', DIFF_LEVELS, r.diff) + '<span>' + diffMenuText(L, ro) + '</span></div>' +
@@ -5243,7 +5260,7 @@ function diffMenuText(L, ro) {
 }
 function bindRaceOptions() {
   RACE_LAYOUTS.roval.forEach(l => bind('lay_' + l.key, () => setRace('layout', l.key)));
-  bind('edNew', () => edOpen(null)); bind('edOpen', () => edOpen(raceLayout().key));
+  bind('edNew', () => edOpen(null)); bind('edOpen', () => edOpen(baseLayout().key)); bindDir();
   ['3', '5', '7', '15', '39'].forEach(v => bind('opp_' + v, () => setRace('opp', +v)));
   ['off', 'lap', 'race', 'both'].forEach(v => bind('ryou_' + v, () => setRace('you', v)));
   DIFF_LEVELS.forEach(([v]) => bind('diff_' + v, () => setRace('diff', v)));
@@ -6582,6 +6599,7 @@ function ctrlTable() {
     '<tr><td>Menu / pause</td><td><kbd>Esc</kbd> or <kbd>P</kbd></td><td>Start (B goes back)</td></tr>' +
     '<tr><td>Switch physics</td><td><kbd>T</kbd></td><td>LB</td></tr>' +
     '<tr><td>Map / mode / car / units (menu)</td><td><kbd>M</kbd> <kbd>N</kbd> <kbd>C</kbd> <kbd>U</kbd></td><td>X / D-pad down / Y</td></tr>' +
+    '<tr><td>Drift assist on/off</td><td><kbd>K</kbd> (works mid-run)</td><td></td></tr>' +
     '<tr><td>Rumble on/off</td><td><kbd>V</kbd></td><td></td></tr></table>';
 }
 function bestLine() {
@@ -6729,6 +6747,7 @@ function action(a) {
     else if (state !== 'title') { if (RACE && RACE.phase === 'qual') startQualifying(); else again(); }
   } else if (a === 'reset') { resetMe();
   } else if (a === 'units') { setUnits(store.units === 'mph' ? 'kmh' : 'mph');
+  } else if (a === 'kda') { setKda(store.kda === false ? 'on' : 'off'); if (state === 'run' && !paused) popup('DRIFT ASSIST ' + (store.kda === false ? 'OFF' : 'ON'), '#9aa0a8');   // v1.20.1: mid-run toggle
   } else if (a === 'rumble') { actionRumble(a);
   } else if (a === 'map') { if (state === 'title' || paused) { const ms = ['gym', 'track', 'roval', 'rx', 'rxc', 'rxf8', 'stadium', 'shore', 'hwy']; setMap(ms[(ms.indexOf(MAP) + 1) % ms.length]); }
   } else if (a === 'mode') { if ((state === 'title' || paused) && MAP !== 'gym') { const ms = MAP === 'hwy' ? ['pass', 'cruise', 'street'] : raceMap(MAP) ? ['laps', 'free', 'race', 'pass'] : ['laps', 'free']; setMode(ms[(ms.indexOf(MODE) + 1) % ms.length]); }
@@ -6813,6 +6832,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
 </script>
 </body>
 <!-- CHANGELOG
+  v1.20.1 (2026-12-11): Burndown fixes and small items. Direction Normal / Reverse in Race and Passing on the Roval (every layout, drawn ones too) and the Drift Track (Sam: "reverse rotation races where you go the opposite direction"): the same roads the other way round, as its own layout with its own lines, records, Alien lap and your drivers; maps with jumps keep one direction. K toggles drift assist mid-run. Your drivers now race on the rally maps: they follow your main-route recordings and take the joker once, mid-race, at CPU pace; joker and shortcut laps are left out of a race recording. Fix: a car placed on the jump leg inside a crossover (Passing traffic dealt round the Stadium, or a stuck reset 6 m back) stood under the deck and bounced off the back of the landing ramp until it was reset; it now stands on the deck and drives off over the landing ramp (Stadium Passing, Whole road, 62 trucks: about 30 resets in 120 s down to 0 to 1). CPU Turn 1 racecraft for Momentum and Tire (ga3p, approved; screened at 100 starts, confirmed at 400): starts where a CPU hits you in the first 15 s, Momentum 34 to 3 of 400 and Tire 52 to 1 of 400 (Tire CPU-to-CPU hits 177 to 43), race pace unchanged. Rechecks: 39-CPU frame cost alone, v1.19 1.19 ms against v1.20 1.21 ms (12 runs each, noise); the Shoreline line already uses the width (a sweep of the jump-pin settings found nothing faster, so nothing changed).
   v1.20 (2026-12-08): One big release: stadium trucks (PRD drift_gymkhana_stadium_trucks_prd_v1.1) and the traffic package (PRD drift_gymkhana_traffic_bubble_prd_v1.4), Sam's answers in both. Jumps reward speed: the launch kick grows with lip speed (cap 8.5 to about 13 m/s), longer landings, CPUs carry speed over lips, two cars can pass in the air; rally records fresh. New vehicle Stadium Truck and a fifth physics model, Truck (heavy, rear drive, about 600 hp, long-travel landings), with Air control Manual (throttle pitches the nose up, brake down; land matched to the slope to keep your speed) or Easy (levels itself; own records). Rally AWD keeps more speed and grip off the road. New maps: Stadium (1.3 km, ten steel ramps, the lap crosses itself three times, each crossing a jump over the road below) and Shoreline (3.1 km street course modeled on the stadium trucks' Long Beach layout: walls both sides, five ramps on the straights; 33 m on the front straight, 22 m in the fountain S, 27 m elsewhere after Sam found it too narrow). CPU trucks tuned for the truck maps. Highway: Traffic Around you (the bubble: cars only from 150 m behind you to 500 m ahead, so it can be much denser; Light / Medium / Heavy / Packed, Packed as Tailgating or Jam); wrong-way driving (oncoming traffic doesn't stop for you, the other carriageway is real, two median crossovers, close calls with oncoming cars +2, passes paused); Exits Closed / Open (Tokyo-style elevated loops at both interchanges take you to the other carriageway, traffic uses them); Street race mode (Laps, Sprint or Battle against 3 / 5 / 7 CPU rivals, or one in Battle, through the traffic, rolling start, records per format). Passing on every circuit: Traffic Around you / Whole road with a Density row (race CPUs dropped in and lifted out of sight). Car colours: 12 paints plus a picker for body and stripe, per car; CPU liveries avoid your paint. Stuck? Backspace / gamepad X puts you back on the road; stuck CPUs are put back after 6 s without progress. Qualifying defaults to Best lap. Jump landings onto another car ride over it instead of locking together.
   v1.19 (2026-12-06): New map Highway (PRD drift_gymkhana_highway_prd_v1.1, Sam: "go"): a 5.1 km one-way freeway loop for Passing, and a new Cruise mode (drive it with the traffic, no score, lap times). Four lanes and a concrete median with the other carriageway across it (its own traffic, for looks); the right lane ends through the Danger Zone (a hard left bend), and two interchanges (Exit 1 Miramar, Exit 2 Fightertown) each have an exit lane, an off-ramp, an overpass and an on-ramp with a merge lane. Traffic is a new lane-keeping driver, not the race CPU: about 55 to 80 mph by lane (slowest on the right, trucks in the right two lanes), keeps its gap to the car ahead (IDM), signals and changes lanes when held up, merges where its lane ends (one car at a time, zipper style), takes the exits and comes back down the on-ramps. It moves without physics until a car knocks it off its line, then drives on the physics until it's back in a lane (or after 12 s comes back down an on-ramp). Options: Density Light / Medium / Heavy (about 120 / 200 / 300 cars), Lane changes Calm / Normal / Erratic (Erratic: tighter gaps, 1 in 5 drivers don't signal), Rush hour (traffic builds and thins over 2.5 min, with slowdowns). Close pass bonus (new, every map; on by default on the Highway): a pass with under about 1 m between you, at least 30 mph faster, scores 1 more. Top Gun and Kenny Loggins signs (text only, editable in HWY_SIGNS): YOU ARE NOW ENTERING THE DANGER ZONE, TALK TO ME GOOSE, SPEED LIMIT 65 / I FEEL THE NEED, HARD DECK 10,000 FT, VOLLEYBALL NEXT EXIT, PATTERN FULL, Goose Ave, Maverick Blvd, Iceman Pkwy, Viper Rd, Loggins Way, Footloose Ln. The camera leads further (about 2 s of road at top speed) on the Highway. Ground on demand (every map): tiles are painted from the map's geometry the first time they're in view and the least recently drawn go past 80 (Safari refuses canvases over about 16.7 M px; the Roval was 14.4 M), with a low-resolution overview when zoomed far out; close-up views match v1.18 in a headless pixel compare (under 0.003% of pixels differ).
   v1.0 (2026-12-01): Initial release. Arcade RWD physics (throttle powerslide, handbrake, countersteer assist, spin guard), one gymkhana course (slalom, donut pylon, spin box, drift zone), timer with cone penalties, drift chains with transition multipliers, keyboard + gamepad with rumble, saved bests. Physics presets and CAR config are structured for future Sim mode and car customization.
