@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.20.html
-  version: 1.20
+  file: drift_gymkhana_v1.20.1.html
+  version: 1.20.1
   author: Sam Cao
   created: 2026-12-01
-  last_updated: 2026-12-08
+  last_updated: 2026-12-11
   description: Top-down arcade drift gymkhana with a timed cone course, circuits, CPU races (Roval, Drift Track, Rallycross, RX Crossover, RX Figure-8, and the Stadium and Shoreline for stadium trucks), Passing mode on every circuit and on a Highway full of lane-keeping traffic (around you, wrong way, open exits), street races through traffic, drift-chain scoring, car colours, keyboard and gamepad input with rumble.
   ai_update: Update last_updated and version. Rename file to match. Append changelog comment at bottom.
 -->
@@ -1677,6 +1677,7 @@ function edDraw() {
 }
 // Racing line: lateral offsets from the route centerline. Auto relaxes each point toward the midpoint of its
 // neighbours (minimum curvature), coarse to fine, inside the road less a margin. init = offsets from a driven lap.
+const LINE_PIN = { k: 0.3, max: 140 };      // through a jump: the lip offset as a share of the relaxed line's, and the longest pinned straight (m)
 function buildLine(R, half, margin, init) {
   const N = R.N, O = new Float64Array(N);
   const cl = (v, i) => { const lim = (R.hw ? R.hw[i] : half) - margin; return v < -lim ? -lim : v > lim ? lim : v; };
@@ -1707,10 +1708,10 @@ function buildLine(R, half, margin, init) {
     const pin = new Uint8Array(N), wins = [];
     for (const jp of J.slice().sort((p, q) => p.J - q.J)) {
       // a lip inside an earlier jump's straight (the Stadium's ramp pairs) carries that straight on rather than starting a new one
-      const o0 = pin[jp.J] ? O[jp.J] : cl(O[jp.J] * 0.3, jp.J), px = R.X[jp.J] + R.NX[jp.J] * o0, py = R.Y[jp.J] + R.NY[jp.J] * o0;
+      const o0 = pin[jp.J] ? O[jp.J] : cl(O[jp.J] * (R.pinK != null ? R.pinK : LINE_PIN.k), jp.J), px = R.X[jp.J] + R.NX[jp.J] * o0, py = R.Y[jp.J] + R.NY[jp.J] * o0;
       let S = 140;
       for (let q = 1; q <= 150; q++) { const i = R.idx(jp.J + q), dx = R.X[i] - px, dy = R.Y[i] - py; if (Math.abs(-dx * jp.ty + dy * jp.tx) > (R.hw ? R.hw[i] : half) - margin - 3) { S = q; break; } }
-      const qEnd = Math.max(45, Math.min(140, S - 8));
+      const qEnd = Math.max(45, Math.min(R.pinMax || LINE_PIN.max, S - 8));
       jp.qEnd = qEnd;
       for (let q = -30; q <= qEnd; q++) {
         const i = R.idx(jp.J + q);
@@ -1854,6 +1855,8 @@ CPU_TUNE.truck = Object.assign({}, CPU_TUNE.rally, { aLat: 8.7, aBrake: 13.5, kD
 Object.assign(CPU_TUNE.truck, {"aBrake": 15.6794, "vLookK": 0.0198, "look0": 8.9582, "lookK": 0.3535, "kw": 0.3412, "thrMin": 0.1091, "thrLock": 2.0266, "slideLift": 0.1123, "passLook": 17.0479, "corridor": 3.7497, "passDelta": 0.3789, "passGap": 3.2, "followGap": 4.5789, "closeK": 0.7447, "sideRate": 3.8906});
 Object.assign(CPU_TUNE.hybrid, {"passLook": 12, "corridor": 4.0249, "passDelta": 1.8053, "passGap": 5.6016, "followGap": 8, "closeK": 1.3557, "sideRate": 2.9003, "sideGap": 3.0738, "latTau": 1.0507, "squeeze": 0.0291, "ovFwd": 5.0621, "ovBack": 5.5929});   // v1.14.7: stage-3 racecraft (mixed-personality sprints, Turn 1 contact x4)
 Object.assign(CPU_TUNE.rally, {"passLook": 19.0735, "corridor": 2.8484, "passDelta": 0.3, "passGap": 3.4709, "followGap": 4.8942, "closeK": 0.5113, "sideRate": 3.5982, "sideGap": 3.0923, "latTau": 0.9064, "squeeze": 0.031, "ovFwd": 6.1908, "ovBack": 6.1671});   // v1.15: stage-3P racecraft (stage 3 plus a scripted player starting last)
+Object.assign(CPU_TUNE.momentum, {"passLook": 13.293, "corridor": 2.8191, "passDelta": 1.6172, "passGap": 3.7534, "followGap": 7.3103, "closeK": 1.141, "sideRate": 1.7137, "sideGap": 3, "latTau": 1.271, "squeeze": 0.0136, "ovFwd": 6.43, "ovBack": 6.3034});   // v1.20.1: stage-3P racecraft (ga3p, 6 gens x 10; Turn 1 hit-starts 34 to 3 of 400)
+Object.assign(CPU_TUNE.tire, {"passLook": 12.04, "corridor": 3.454, "passDelta": 3.2052, "passGap": 6.018, "followGap": 2.7058, "closeK": 1.6832, "sideRate": 1, "sideGap": 3.2834, "latTau": 1.1462, "squeeze": 0.0088, "ovFwd": 6.6638, "ovBack": 5.7614});   // v1.20.1: stage-3P racecraft (ga3p, 6 gens x 10; Turn 1 hit-starts 52 to 1 of 400, CPU-CPU hits 177 to 43)
 // One CPU decision: steer toward a point ahead on the racing line (shifted sideways to pass traffic),
 // throttle and brake toward the planned speed. others = every car on track with .rt.
 function cpuInput(c, ai, R, line, plan, others, T, half, dt) {
@@ -4603,7 +4606,7 @@ function altFollow(c, rt) {
 function cpuStep(c, h, field) {
   const ai = c.ai, R = RACE.R, px = c.x, py = c.y;
   c.clk = (c.clk || 0) + h;
-  if (RACE.alts && RACE.phase === 'race' && !RACE.pass && !c.replay && c.fin == null) altDecide(c);
+  if (RACE.alts && RACE.phase === 'race' && !RACE.pass && c.fin == null) altDecide(c);     // v1.20.1: your drivers joker too (their recordings are main-route laps)
   let inp;
   if (ai.rev > 0) { ai.rev -= h; inp = { steer: -ai.revSteer, throttle: 0, brake: 1, handbrake: false }; }
   else if (c.fin != null && RACE.t - c.fin > 4) inp = { steer: 0, throttle: 0, brake: 0.4, handbrake: false };   // cool-down after the flag
@@ -4868,7 +4871,7 @@ function packLap(t) {
 }
 function recordLap(t, dirty) {
   const p = packLap(t), k = recKey(RACE.L, RACE.phys.key);
-  if (RACE.phase === 'race') RACE.raceLaps.push(p);
+  if (RACE.phase === 'race') RACE.raceLaps.push(RACE.altLap ? null : p);     // v1.20.1: a joker or shortcut lap isn't a main-route recording
   if (p && !dirty) { recs().lap[k] = Object.assign({ n: RACE.R.N }, p); writeRecs(k); }
 }
 function saveRaceRec() {
@@ -4891,7 +4894,6 @@ function unpackLap(p, R) {
 }
 // The drivers made from your recordings for this layout and model, per the Your drivers setting.
 function yourDrivers(L, ro) {
-  if (TRK.rally) return [];               // v1.16: recordings don't include the joker yet
   const k = recKey(L, RACE.phys.key), w = store.race.you, out = [], r = recs(), N = ro.R.N;
   const lap = r.lap[k], race = r.race[k];
   if ((w === 'race' || w === 'both') && race && race.n === N && race.laps.length) {
@@ -4902,13 +4904,12 @@ function yourDrivers(L, ro) {
   return out;
 }
 function yourDriversText(L, ro) {
-  if (TRK.rally) return 'not on rally maps yet (recordings don\'t include the joker)';
   if (store.race.you === 'off') return 'only CPU drivers';
   const k = recKey(L, P.key), r = recs(), N = ro.R.N, lap = r.lap[k] && r.lap[k].n === N ? r.lap[k] : null, race = r.race[k] && r.race[k].n === N ? r.race[k] : null;
   const bits = [];
   if (store.race.you !== 'race') bits.push(lap ? 'last lap ' + fmtTime(lap.t) : 'no clean lap yet');
   if (store.race.you !== 'lap') bits.push(race ? 'last race ' + race.laps.length + ' laps' : 'no finished race yet');
-  return 'cars that drive your recordings (' + P.name + '): ' + bits.join(', ');
+  return 'cars that drive your recordings (' + P.name + '): ' + bits.join(', ') + (TRK.rally ? '; they take the joker once, mid-race, at CPU pace' : '');
 }
 function setReplayLap(c, lap) {
   const k = clamp(lap - 1, 0, c.laps2.length - 1);
@@ -6831,6 +6832,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
 </script>
 </body>
 <!-- CHANGELOG
+  v1.20.1 (2026-12-11): Burndown fixes and small items. Direction Normal / Reverse in Race and Passing on the Roval (every layout, drawn ones too) and the Drift Track (Sam: "reverse rotation races where you go the opposite direction"): the same roads the other way round, as its own layout with its own lines, records, Alien lap and your drivers; maps with jumps keep one direction. K toggles drift assist mid-run. Your drivers now race on the rally maps: they follow your main-route recordings and take the joker once, mid-race, at CPU pace; joker and shortcut laps are left out of a race recording. Fix: a car placed on the jump leg inside a crossover (Passing traffic dealt round the Stadium, or a stuck reset 6 m back) stood under the deck and bounced off the back of the landing ramp until it was reset; it now stands on the deck and drives off over the landing ramp (Stadium Passing, Whole road, 62 trucks: about 30 resets in 120 s down to 0 to 1). CPU Turn 1 racecraft for Momentum and Tire (ga3p, approved; screened at 100 starts, confirmed at 400): starts where a CPU hits you in the first 15 s, Momentum 34 to 3 of 400 and Tire 52 to 1 of 400 (Tire CPU-to-CPU hits 177 to 43), race pace unchanged. Rechecks: 39-CPU frame cost alone, v1.19 1.19 ms against v1.20 1.21 ms (12 runs each, noise); the Shoreline line already uses the width (a sweep of the jump-pin settings found nothing faster, so nothing changed).
   v1.20 (2026-12-08): One big release: stadium trucks (PRD drift_gymkhana_stadium_trucks_prd_v1.1) and the traffic package (PRD drift_gymkhana_traffic_bubble_prd_v1.4), Sam's answers in both. Jumps reward speed: the launch kick grows with lip speed (cap 8.5 to about 13 m/s), longer landings, CPUs carry speed over lips, two cars can pass in the air; rally records fresh. New vehicle Stadium Truck and a fifth physics model, Truck (heavy, rear drive, about 600 hp, long-travel landings), with Air control Manual (throttle pitches the nose up, brake down; land matched to the slope to keep your speed) or Easy (levels itself; own records). Rally AWD keeps more speed and grip off the road. New maps: Stadium (1.3 km, ten steel ramps, the lap crosses itself three times, each crossing a jump over the road below) and Shoreline (3.1 km street course modeled on the stadium trucks' Long Beach layout: walls both sides, five ramps on the straights; 33 m on the front straight, 22 m in the fountain S, 27 m elsewhere after Sam found it too narrow). CPU trucks tuned for the truck maps. Highway: Traffic Around you (the bubble: cars only from 150 m behind you to 500 m ahead, so it can be much denser; Light / Medium / Heavy / Packed, Packed as Tailgating or Jam); wrong-way driving (oncoming traffic doesn't stop for you, the other carriageway is real, two median crossovers, close calls with oncoming cars +2, passes paused); Exits Closed / Open (Tokyo-style elevated loops at both interchanges take you to the other carriageway, traffic uses them); Street race mode (Laps, Sprint or Battle against 3 / 5 / 7 CPU rivals, or one in Battle, through the traffic, rolling start, records per format). Passing on every circuit: Traffic Around you / Whole road with a Density row (race CPUs dropped in and lifted out of sight). Car colours: 12 paints plus a picker for body and stripe, per car; CPU liveries avoid your paint. Stuck? Backspace / gamepad X puts you back on the road; stuck CPUs are put back after 6 s without progress. Qualifying defaults to Best lap. Jump landings onto another car ride over it instead of locking together.
   v1.19 (2026-12-06): New map Highway (PRD drift_gymkhana_highway_prd_v1.1, Sam: "go"): a 5.1 km one-way freeway loop for Passing, and a new Cruise mode (drive it with the traffic, no score, lap times). Four lanes and a concrete median with the other carriageway across it (its own traffic, for looks); the right lane ends through the Danger Zone (a hard left bend), and two interchanges (Exit 1 Miramar, Exit 2 Fightertown) each have an exit lane, an off-ramp, an overpass and an on-ramp with a merge lane. Traffic is a new lane-keeping driver, not the race CPU: about 55 to 80 mph by lane (slowest on the right, trucks in the right two lanes), keeps its gap to the car ahead (IDM), signals and changes lanes when held up, merges where its lane ends (one car at a time, zipper style), takes the exits and comes back down the on-ramps. It moves without physics until a car knocks it off its line, then drives on the physics until it's back in a lane (or after 12 s comes back down an on-ramp). Options: Density Light / Medium / Heavy (about 120 / 200 / 300 cars), Lane changes Calm / Normal / Erratic (Erratic: tighter gaps, 1 in 5 drivers don't signal), Rush hour (traffic builds and thins over 2.5 min, with slowdowns). Close pass bonus (new, every map; on by default on the Highway): a pass with under about 1 m between you, at least 30 mph faster, scores 1 more. Top Gun and Kenny Loggins signs (text only, editable in HWY_SIGNS): YOU ARE NOW ENTERING THE DANGER ZONE, TALK TO ME GOOSE, SPEED LIMIT 65 / I FEEL THE NEED, HARD DECK 10,000 FT, VOLLEYBALL NEXT EXIT, PATTERN FULL, Goose Ave, Maverick Blvd, Iceman Pkwy, Viper Rd, Loggins Way, Footloose Ln. The camera leads further (about 2 s of road at top speed) on the Highway. Ground on demand (every map): tiles are painted from the map's geometry the first time they're in view and the least recently drawn go past 80 (Safari refuses canvases over about 16.7 M px; the Roval was 14.4 M), with a low-resolution overview when zoomed far out; close-up views match v1.18 in a headless pixel compare (under 0.003% of pixels differ).
   v1.0 (2026-12-01): Initial release. Arcade RWD physics (throttle powerslide, handbrake, countersteer assist, spin guard), one gymkhana course (slalom, donut pylon, spin box, drift zone), timer with cone penalties, drift chains with transition multipliers, keyboard + gamepad with rumble, saved bests. Physics presets and CAR config are structured for future Sim mode and car customization.

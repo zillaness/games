@@ -1,0 +1,4 @@
+base    91s roval: momentum starts with a CPU hit on you: 34/400, hits on you 42, CPU-CPU hits 4, CPU respawns 0
+3       86s roval: momentum starts with a CPU hit on you: 27/400, hits on you 30, CPU-CPU hits 1, CPU respawns 0
+5       85s roval: momentum starts with a CPU hit on you: 16/400, hits on you 16, CPU-CPU hits 4, CPU respawns 0
+10      84s roval: momentum starts with a CPU hit on you: 3/400, hits on you 3, CPU-CPU hits 2, CPU respawns 0

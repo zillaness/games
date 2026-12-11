@@ -66,7 +66,21 @@ Queue (Sam: "do all of it"): 1 v1.14 drawn Roval layouts; 2 Rally your-lap Figur
 - In flight: nothing. ga3p_hybrid state is in the cloud workspace only.
 - Next: Sam plays Rallycross / RX Crossover races (widths, joker tower, shortcut takers); joker balance (Rallycross joker costs nothing, RX Crossover about 7 s); ga3p for Momentum and Tire Turn 1; track editor PRD sign-off.
 
+## Session 4 (2026-12-11 03:25 to 07:00, Sam: "Token burndown ... ship any finished ones as v1.20.1 ... then continue")
+Queue: v1.20.1 candidates 1 to 4 plus reverse races; checkpoint; then features (sound, weather, Alien, drag strip, damage and endurance) as v1.21 on the beta.
+- 03:32 ✅ recheck: 39-CPU frame cost alone, 12 runs each: v1.19 1.19 ms, v1.20 1.21 ms (noise; the 1.23 against 1.07 was load)
+- 03:36 ✅ Direction Normal / Reverse on the Roval (all layouts, drawn too) and the Drift Track: tests/reverse.js, 24 races, every car finished, 0 respawns
+- 03:38 ✅ hwy_wrong.js head-on: the target holds its lane until impact; 6 of 6 runs pass (was about 2 of 3)
+- 03:43 ✅ Stadium Passing Whole road respawns: not slow trucks on ramps; cars dealt (or reset) onto the jump leg inside a crossover stood under the deck and bounced off the landing ramp's back. Placed on the deck now: about 30 resets in 120 s down to 0 to 1 — committed 23647aa
+- 03:47 ✅ Shoreline line: already uses the width (corner samples 62% of the allowed offset on average, 100% at the limits); a 7-way sweep of the jump-pin settings was slower or hit walls every time (83.3 s shipped against 84.6 to 89.0). No change
+- 03:49 ✅ your drivers on the rally maps (tests/rally_yours.js: all three maps, each took the joker exactly once, 0 respawns)
+- 03:50 ✅ K toggles drift assist mid-run; games menu favicon (gh-pages index v1.2.12)
+- 04:03 ✅ Momentum and Tire Turn 1 (ga3p 6 gens x 10 each): Momentum cand 10, 34 to 3 of 400; Tire cand 0, 52 to 1 of 400; race pace within noise on 10 layouts, 0 respawns. Shipped in v1.20.1
+- 04:05 ✅ v1.20.1 battery (jump_land, stuck_wedge, pass_bubble, race_options, rx_race, drawn_laps, replay_acc, turn1, ui_v1201): clean
+- 04:06 ▶ NEXT: push v1.20.1 (repo, gh-pages beta), then v1.21 units: sound, weather, Alien, drag strip, damage and endurance
+
 ## CHANGELOG
 - v1.0 (2026-12-03): Ledger opened.
 - v1.1 (2026-12-04): Session 2 ledger and handoff.
 - v1.2 (2026-12-04): Session 3 ledger and handoff.
+- v1.3 (2026-12-11): Session 4 ledger.

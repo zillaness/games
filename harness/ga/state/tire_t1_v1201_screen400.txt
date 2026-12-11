@@ -1,0 +1,3 @@
+base   111s roval: tire starts with a CPU hit on you: 52/400, hits on you 56, CPU-CPU hits 177, CPU respawns 0
+0      102s roval: tire starts with a CPU hit on you: 1/400, hits on you 1, CPU-CPU hits 43, CPU respawns 0
+2      108s roval: tire starts with a CPU hit on you: 10/400, hits on you 12, CPU-CPU hits 33, CPU respawns 0
