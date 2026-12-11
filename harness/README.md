@@ -1,9 +1,9 @@
 ---
 file: README.md
-version: 2.4
+version: 2.5
 author: Sam Cao
 created: 2026-12-03
-last_updated: 2026-12-08
+last_updated: 2026-12-11
 description: Headless Playwright test harness for Drift Gymkhana builds.
 ai_update: Update last_updated and version. Append changelog at bottom.
 ---
@@ -33,7 +33,8 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - `tests/pass_bubble.js` (v1.20, standalone; window.PBARGS runs [{ map, layout, model, dens, opts, f8 }] / secs / stop / pp): Passing on the circuits with Traffic Around you. A scripted driver, then stopped on the line: cars round you (and while driving), drops and lifts and how many fell inside a 2560x1080 view, crash incidents of dropped-in CPUs in their first 5 s against the field's (contact with another CPU over 3 m/s, off the course, respawn; per drop kind F ahead / B behind), cars that went by you while stopped, overlaps, the score against stacks plus banked, cost. `opts: { traffic: 'whole' }` gives the Whole road baseline. `tests/ui_pass_bubble.py build.html prefix`: the Traffic and Density rows, menu text, record keys, HUD and results.
 - `tests/ui_colours.py build.html prefix` (v1.20): car colours. Colour and Stripe rows, a preset and the picker, saved per car and restored after a reload, Stock, and CPU liveries never within PAINT_NEAR of your body colour (every preset plus random colours, every car, 15-CPU Race, Passing at Max, street race).
 - `ga/ga3pt.py build.html gens pop state.json [full starts]` (v1.20): the Turn 1 stage (ga3p) for the Truck physics, sprints and starts on the Stadium and Shoreline in the truck body. `ga/screen.py` v1.1 takes a 7th argument, the maps for the starts (`stadium,shore`); `tests/turn1.js` takes `map` and `car` in window.T3ARGS. Note: ga3p's base is evaluated with more sprints than the candidates, so a generation's fit against 1.0 isn't meaningful; the ranking within a generation is.
-- Known: `hwy_wrong.js` `headon` is noisy on any build (about 1 run in 3 fails: on our side at the slowest closing speed the car it picks often isn't hit at all, likely an Erratic lane change before impact). It needs a target that holds its lane.
+- v1.20.1 tests: `tests/reverse.js` (prepend `lib.js`; window.RVARGS models/opp/laps): every Roval layout and the Drift Track, Normal and Reverse: the grid faces the route, the reversed route runs opposite the normal one, finishers, respawns. `tests/rally_yours.js` (standalone; window.RYARGS maps/models/laps): your drivers on the rally maps: a recording race, then a race with Your drivers Both; each must take the joker exactly once. `tests/stadium_pass_respawns.js` (standalone): Stadium Passing, Whole road, 120 s: resets and where they happened. `tests/ui_v1201.py build.html prefix`: Direction row, a reversed race start, K toggles drift assist, Your drivers text on a rally map. `hwy_wrong.js` v1.1: the head-on target holds its lane until the impact (6 of 6 runs pass). `ga/state/momentum_t1_v1201.json` and `tire_t1_v1201.json` with their 400-start screens.
+- v1.21 tests: `tests/weather.js` (standalone; window.WXARGS runs/opp/laps): CPU races Clear then Rain per map and model: finishers, respawns, best lap, your grip on the road, the record key. `tests/alien_race.js` (standalone; window.AAARGS runs/opp/laps/diff): a CPU race at a level: finishers, respawns, off-road seconds, contact, best and slowest best lap, the level's pace, power and edge (runs on older builds too). `tests/drag.js` (standalone): drag strip: each car's run on both distances, lights against a scripted press (must match to the millisecond; early presses must be red; deep staging gives a shorter rollout and a slower ET), 200 trees per bot level. `tests/ui_drag.py build.html prefix`: the drag strip with real keys (stage, launch on the tree, manual shifts, results, rematch, back to the tracks). `tests/endurance.js` (standalone; window.ENARGS runs [[map, layout, model, car, format]] / opp / dist): endurance and Lemons races with a scripted player who pits when the car calls for it: stops per car, respawns, service times, wear reached, traits and failures; then a sprint with Damage on (a scripted wall hit). `tests/ui_endurance.py build.html prefix`: Format and Distance rows, the pit box and map marker, the wear bars, a pit stop by you, the results line. `tests/tune.js` (standalone): Stock / Street / Race on every physics model: finishers, best laps, record keys. `tests/ui_sound.py build.html`: the Web Audio graph is built on the first gesture, engine gain and pitch follow the throttle, the event log shows light beeps, the go tone, a hit and UI ticks (Sound.log = [] records events without audio).
 
 ## CHANGELOG
 - v1.0 (2026-12-03): Rebuilt in the v1.11 session and added to the repo.
@@ -51,3 +52,4 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - v2.3 (2026-12-08): ui_colours.py (v1.20 step 10, car colours).
 - v2.2 (2026-12-08): pass_bubble.js and ui_pass_bubble.py (v1.20 step 9, the bubble on the circuits).
 - v2.1 (2026-12-08): hwy_race.js and ui_race.py (v1.20 step 8, street race; your reset); the CPU no-progress respawn.
+- v2.5 (2026-12-11): v1.20.1 tests (reverse, rally_yours, stadium_pass_respawns, ui_v1201; hwy_wrong head-on fixed) and v1.21 tests (weather, alien_race, drag, ui_drag, endurance, ui_endurance, tune, ui_sound).
