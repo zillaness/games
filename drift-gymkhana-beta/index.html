@@ -2379,7 +2379,7 @@ function loadStore() {
       if (s.drag && typeof s.drag === 'object') { const q = s.drag, d = store.drag; if (q.tree === 'pro' || q.tree === 'sportsman') d.tree = q.tree; if (DRAG_BOT[q.bot]) d.bot = q.bot; if (DRAG_DIST[q.dist]) d.dist = q.dist; if (q.shift === 'auto' || q.shift === 'manual') d.shift = q.shift; }
       if (s.dragBest && typeof s.dragBest === 'object') store.dragBest = s.dragBest;
       if (TUNES[s.tune]) store.tune = s.tune;
-      if (s.weather === 'rain') store.weather = 'rain'; if (s.tod === 'night') store.tod = 'night';
+      if (s.weather === 'rain' || s.weather === 'storm') store.weather = s.weather; if (s.tod === 'night') store.tod = 'night';
       if (['off', 'low', 'med', 'high'].includes(s.sound)) store.sound = s.sound; if (['low', 'med', 'high'].includes(s.soundLast)) store.soundLast = s.soundLast;
       if (s.units === 'mph' || s.units === 'kmh') store.units = s.units;
       if (s.kda === false) store.kda = false;
@@ -2391,19 +2391,20 @@ function loadStore() {
 }
 const mapKey = () => (MAP === 'rxf8' ? 'rxf8~' + store.f8.surf + (store.f8.jump === 'bridge' ? '~br' : '~j20')   // v1.18: records per surface; Safe and Drop share; v1.20: jump records fresh
   : MAP + (CIRCUIT_DEFS[MAP] && CIRCUIT_DEFS[MAP].rev ? '~' + CIRCUIT_DEFS[MAP].rev : ''))   // v1.16: Rallycross and RX Crossover widened, records fresh; v1.20 (rev 3): new jumps, fresh again
-  + (P.airCtl && store.airCtl === 'easy' ? '~easy' : '') + (WX.rain ? '~wet' : '') + (tuneNow() !== 'stock' ? '~' + tuneNow() : '');   // v1.21: rain and each tune keep their own records   // v1.20: Easy air control keeps its own records
-const modTag = () => (WX.rain ? '~wet' : '') + (tuneNow() !== 'stock' ? '~' + tuneNow() : '');      // v1.21: Highway scores and street race times, per weather and tune
+  + (P.airCtl && store.airCtl === 'easy' ? '~easy' : '') + (WX.storm ? '~storm' : WX.rain ? '~wet' : '') + (tuneNow() !== 'stock' ? '~' + tuneNow() : '');   // v1.21: rain, storm and each tune keep their own records   // v1.20: Easy air control keeps its own records
+const modTag = () => (WX.storm ? '~storm' : WX.rain ? '~wet' : '') + (tuneNow() !== 'stock' ? '~' + tuneNow() : '');      // v1.21: Highway scores and street race times, per weather and tune
 const best = () => { const k = mapKey() + '.' + P.key; return store.b[k] || (store.b[k] = MAP !== 'gym' ? { lap: null, lapScore: 0, run: 0, runTime: null } : { time: null, score: 0 }); };
 function writeStore() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(store)); } catch (e) {} }
 
 // ---------------------------------------------------------------- weather and time of day (v1.21)
 // Rain: less grip everywhere (asphalt most, so the dirt maps change least), CPUs plan for it, spray off the tires, and
 // records kept apart ('~wet'). Night: the same track in the dark, lit by headlights; grip and records unchanged.
-const WX = { rain: false, night: false };
-const WET = { asphalt: 0.8, dirt: 0.9, grass: 0.85 };
+const WX = { rain: false, storm: false, night: false, flash: 0, nextFlash: 0 };
+const WET_RAIN = { asphalt: 0.8, dirt: 0.9, grass: 0.85 }, WET_STORM = { asphalt: 0.72, dirt: 0.84, grass: 0.8 };       // Storm: standing water, lightning, thunder
+let WET = WET_RAIN;
 const wetK = (off, dirt) => WX.rain ? (off ? WET.grass : dirt ? WET.dirt : WET.asphalt) : 1;
 function wetTune(T) { const tg = typeof tuneNow === 'function' ? TUNES[tuneNow()].grip : 1; if (tg !== 1) { T.aLat *= tg; T.aBrake *= tg; } if (WX.rain) { T.aLat *= WET.asphalt; T.aBrake *= WET.asphalt; T.kDirt = Math.min(1, (T.kDirt || 0.8) * WET.dirt / WET.asphalt); } return T; }
-function applyWeather() { WX.rain = store.weather === 'rain'; WX.night = store.tod === 'night'; }
+function applyWeather() { WX.storm = store.weather === 'storm'; WX.rain = store.weather === 'rain' || WX.storm; WET = WX.storm ? WET_STORM : WET_RAIN; WX.night = store.tod === 'night'; }
 let NIGHT = null;
 function drawNight() {
   if (!NIGHT) NIGHT = document.createElement('canvas');
@@ -2434,18 +2435,39 @@ function drawNight() {
   ctx.restore();
 }
 function drawWeather(now) {
+  if (WX.rain) drawWetLights();
   if (WX.night) drawNight();
   if (!WX.rain) return;
   ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = WX.night ? 'rgba(30,45,70,0.08)' : 'rgba(40,60,90,0.16)'; ctx.fillRect(0, 0, vw, vh);
+  if (WX.storm && state === 'run' && !paused) {        // lightning: a double flash every 7 to 16 s, thunder a moment later
+    const t = now / 1000; if (!WX.nextFlash) WX.nextFlash = t + 4 + Math.random() * 6;
+    if (t > WX.nextFlash) { WX.flash = t; WX.nextFlash = t + 7 + Math.random() * 9; try { setTimeout(() => { if (Sound.ev('thunder')) Sound.thud(0.5, 55, 1.6, 300); }, 350 + Math.random() * 900); } catch (e) {} }
+    const dtf = t - WX.flash, a = dtf < 0.09 ? 0.55 : dtf < 0.16 ? 0.1 : dtf < 0.26 ? 0.4 : dtf < 0.6 ? 0.4 * (1 - (dtf - 0.26) / 0.34) : 0;
+    if (a > 0) { ctx.fillStyle = 'rgba(225,235,255,' + a.toFixed(2) + ')'; ctx.fillRect(0, 0, vw, vh); }
+  }
+  ctx.fillStyle = WX.night ? 'rgba(30,45,70,0.08)' : WX.storm ? 'rgba(28,40,66,0.3)' : 'rgba(40,60,90,0.16)'; ctx.fillRect(0, 0, vw, vh);
   ctx.strokeStyle = 'rgba(205,220,245,0.3)'; ctx.lineWidth = 1.1; ctx.beginPath();
   const t = now / 1000, Wd = vw + 240;
-  for (let i = 0; i < 170; i++) {
+  for (let i = 0; i < (WX.storm ? 320 : 170); i++) {
     const a = (i * 0.6180339887) % 1, b = (i * 0.7548776662) % 1, sp = 0.85 + 0.5 * ((i * 0.5698402909) % 1);
     const x = ((a * Wd - t * 190 * sp) % Wd + Wd) % Wd - 120, y = (b * vh + t * 950 * sp) % vh;
     ctx.moveTo(x, y); ctx.lineTo(x - 5, y + 17);
   }
   ctx.stroke(); ctx.restore();
+}
+// Wet asphalt mirrors the lamps: a pale streak ahead of each car and a red one behind
+function drawWetLights() {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const list = [car]; for (const c of cpus) if (!c.hid && c.x > VIEW.x0 - 12 && c.x < VIEW.x1 + 12 && c.y > VIEW.y0 - 12 && c.y < VIEW.y1 + 12) list.push(c);
+  for (const c of list) {
+    if (c.air || c.offTrack || c.onDirt) continue;
+    const cs = Math.cos(c.th), sn = Math.sin(c.th), hl = (c.def || CAR).hl || 2.1, brk = c === car ? input.brake > 0.1 : c.braking;
+    for (const [d0, len, col] of [[hl + 0.3, 7, WX.night ? 'rgba(255,248,215,0.16)' : 'rgba(255,248,215,0.07)'], [-hl - 0.3, brk ? -5.5 : -3.5, brk ? 'rgba(255,40,30,0.28)' : 'rgba(220,30,30,0.14)']]) {
+      const x0 = c.x + cs * d0, y0 = c.y + sn * d0, x1 = x0 + cs * len, y1 = y0 + sn * len, g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.strokeStyle = g; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 // Spray: a wet road throws mist off every moving car
 function spawnSpray(c, dt) {
@@ -2589,7 +2611,7 @@ const Sound = {
     this.set(this.dirt.g.gain, air * ((loose ? 0.1 + 0.3 * Math.max(slip, hb) : wet ? 0.1 * Math.max(slip, 0.3) : 0) * clamp(car.speed / 12, 0, 1)), 0.06);
     this.set(this.dirt.bp.frequency, car.offTrack ? 380 : wet ? 1500 : 620, 0.1);
     this.set(this.wind.g.gain, 0.05 * clamp((car.speed - 22) / 40, 0, 1) + (car.air ? 0.06 : 0), 0.1);
-    this.set(this.rain.g.gain, wet ? 0.05 : 0, 0.3);
+    this.set(this.rain.g.gain, wet ? (WX.storm ? 0.09 : 0.05) : 0, 0.3);
   },
   ev(name) { if (this.log) this.log.push(name); return !!(this.ctx && this.on && this.master); },
   beep(f, dur, vol, type) {
@@ -6959,7 +6981,7 @@ function showTitle() {
     (MAP === 'hwy' ? hwyOptions() : isRace() ? (MODE === 'pass' ? passOptions() : raceOptions()) : '') +
     '<div class="opt"><b>Car</b>' + seg('car', [['fd', 'Rotary Coupe'], ['hatch', 'Hatch'], ['muscle', 'Muscle Coupe'], ['roadster', 'Roadster'], ['rsedan', 'Rally Sedan'], ['rhatch', 'Rally Hatch'], ['truck', 'Stadium Truck']], CAR.id) + '<kbd>C</kbd></div>' + paintRow('body', 'Colour') + paintRow('stripe', 'Stripe') +
     '<div class="opt"><b>Units</b>' + seg('units', [['mph', 'mph'], ['kmh', 'km/h']], store.units) + '<kbd>U</kbd></div>' +
-    '<div class="opt"><b>Weather</b>' + seg('wx', [['clear', 'Clear'], ['rain', 'Rain']], store.weather === 'rain' ? 'rain' : 'clear') + seg('tod', [['day', 'Day'], ['night', 'Night']], store.tod === 'night' ? 'night' : 'day') + '<span>' + (store.weather === 'rain' ? 'wet road: about a fifth less grip on asphalt, less change on dirt; CPUs slow for it; records kept apart' : 'dry') + (store.tod === 'night' ? '; headlights only' : '') + '</span></div>' +
+    '<div class="opt"><b>Weather</b>' + seg('wx', [['clear', 'Clear'], ['rain', 'Rain'], ['storm', 'Storm']], store.weather === 'rain' || store.weather === 'storm' ? store.weather : 'clear') + seg('tod', [['day', 'Day'], ['night', 'Night']], store.tod === 'night' ? 'night' : 'day') + '<span>' + (store.weather === 'rain' ? 'wet road: about a fifth less grip on asphalt, less change on dirt; CPUs slow for it; records kept apart' : store.weather === 'storm' ? 'standing water, lightning and thunder: over a quarter less grip on asphalt; its own records' : 'dry') + (store.tod === 'night' ? '; headlights only' : '') + '</span></div>' +
     '<div class="opt"><b>Sound</b>' + seg('snd', [['off', 'Off'], ['low', 'Low'], ['med', 'Medium'], ['high', 'High']], store.sound || 'med') + '<kbd>Q</kbd><span>engine, tires, hits and start lights, synthesized in your browser</span></div>' +
     '<div class="opt"><b>Physics</b>' + seg('phys', [['momentum', 'Momentum'], ['hybrid', 'Hybrid'], ['tire', 'Tire'], ['rally', 'Rally AWD'], ['truck', 'Truck']], P.key) + '<kbd>T</kbd></div>' +
     '<div class="opt"><b>Tune</b>' + seg('tune', [['stock', 'Stock'], ['street', 'Street'], ['race', 'Race']], tuneNow()) + '<span>' + (tuneNow() === 'stock' ? 'the car as built' : '+' + Math.round((TUNES[tuneNow()].power - 1) * 100) + '% power, +' + Math.round((TUNES[tuneNow()].grip - 1) * 100) + '% grip and brakes; CPUs race the same car; records kept per tune') + '</span></div>' +
@@ -6977,7 +6999,7 @@ function showTitle() {
   bind('bStart', () => (RACE && RACE.grid && RACE.phase !== 'qual') ? startRace() : startGame()); bind('bResume', togglePause); bind('bEndQ', endQualifying);
   if (MAP === 'hwy') bindHwyOptions(); else if (isRace()) { if (MODE === 'pass') bindPassOptions(); else bindRaceOptions(); }
   bindPaint();
-  [['map', setMap, ['gym', 'track', 'touge', 'roval', 'rx', 'rxc', 'rxf8', 'stadium', 'shore', 'hwy', 'drag']], ['f8s', v => setF8('surf', v), ['mixed', 'asphalt', 'dirt']], ['f8j', v => setF8('jump', v), ['safe', 'drop', 'bridge']], ['mode', setMode, ['laps', 'free', 'race', 'pass', 'cruise', 'street']], ['car', setCar, ['fd', 'hatch', 'muscle', 'roadster', 'rsedan', 'rhatch', 'truck']], ['units', setUnits, ['mph', 'kmh']], ['phys', setModel, ['momentum', 'hybrid', 'tire', 'rally', 'truck']], ['kda', setKda, ['on', 'off']], ['snd', setSound, ['off', 'low', 'med', 'high']], ['tune', setTune, ['stock', 'street', 'race']], ['wx', setWeather, ['clear', 'rain']], ['tod', setTod, ['day', 'night']], ['airc', setAirCtl, ['manual', 'easy']]]
+  [['map', setMap, ['gym', 'track', 'touge', 'roval', 'rx', 'rxc', 'rxf8', 'stadium', 'shore', 'hwy', 'drag']], ['f8s', v => setF8('surf', v), ['mixed', 'asphalt', 'dirt']], ['f8j', v => setF8('jump', v), ['safe', 'drop', 'bridge']], ['mode', setMode, ['laps', 'free', 'race', 'pass', 'cruise', 'street']], ['car', setCar, ['fd', 'hatch', 'muscle', 'roadster', 'rsedan', 'rhatch', 'truck']], ['units', setUnits, ['mph', 'kmh']], ['phys', setModel, ['momentum', 'hybrid', 'tire', 'rally', 'truck']], ['kda', setKda, ['on', 'off']], ['snd', setSound, ['off', 'low', 'med', 'high']], ['tune', setTune, ['stock', 'street', 'race']], ['wx', setWeather, ['clear', 'rain', 'storm']], ['tod', setTod, ['day', 'night']], ['airc', setAirCtl, ['manual', 'easy']]]
     .forEach(([id, fn, vals]) => vals.forEach(v => bind(id + '_' + v, () => fn(v))));
 }
 function showFinish() {
@@ -7257,7 +7279,7 @@ function bindEnd() {
 function endResults() {
   if (!RACE.end && !RACE.dmgOn) return '';
   const w = car.wr || {};
-  return '<p class="muted">' + (RACE.end ? (RACE.end.lemons ? 'Lemons' : 'Endurance') + ', ' + (RACE.laps * RACE.R.N / 1000).toFixed(1) + ' km. Your pit stops: <b>' + (w.stops || 0) + '</b>' + (w.trait ? ' · your car: <b>' + w.trait.name + '</b> (' + w.trait.txt + ')' : '') + '. CPU stops: ' + cpus.map(c => (c.wr ? c.wr.stops : 0)).join(', ') + '. ' : '') + 'Hard hits you took: <b>' + (w.hits || 0) + '</b>.</p>';
+  return '<p class="muted">' + (RACE.end ? (RACE.end.lemons ? 'Lemons' : 'Endurance') + ', ' + (RACE.laps * RACE.R.N / 1000).toFixed(1) + ' km. Your pit stops: <b>' + (w.stops || 0) + '</b>' + (w.trait ? ' · your car: <b>' + w.trait.name + '</b> (' + w.trait.txt + ')' : '') + '. CPU stops: ' + cpus.map(c => (c.wr ? c.wr.stops : 0)).join(', ') + '. ' + (RACE.end.lemons ? 'The field\'s faults: ' + cpus.map(c => (c.name || 'CPU') + ' ' + (c.wr && c.wr.trait ? c.wr.trait.name.toLowerCase() : '-')).join(', ') + '. ' : '') : '') + 'Hard hits you took: <b>' + (w.hits || 0) + '</b>.</p>';
 }
 
 // ---------------------------------------------------------------- drag strip (v1.21)
@@ -7547,7 +7569,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
 </script>
 </body>
 <!-- CHANGELOG
-  v1.21 (2026-12-11): Burndown features (Sam: "add and test features you think will flesh out the game more and make it more fun"; every choice below is a first guess to feel). Sound: engine (five-speed revs, a voice per car type, the three nearest CPUs), tire squeal, gravel, wind, rain, hits, landings, cones, start-light beeps, pass and lap chimes, all synthesized with Web Audio (no audio files; a draft of the tabled audio PRD's list that recorded clips can replace later); Sound Off / Low / Medium / High, Q toggles. Rumble ticks with the start lights. Weather: Rain (asphalt grip x0.8, dirt x0.9, grass x0.85; CPUs plan for it; spray; records kept apart) and Night (headlights only; grip and records unchanged). Alien is harder: the evolved driver is at its limit in an equal car (its speed plan driven 2 to 12% faster only runs wide), so Alien's cars get 6% more grip and 8% more power and the field runs closer together (about 3% quicker laps; unchanged where that isn't faster). Drag Strip (the core of perfect_light_prd_v1.0, which was never built): Pro or Sportsman tree, staging depth, rollout, red lights, light plus elapsed time against a bot whose light is drawn when the tree arms; Auto or Manual shifting; 1/4 or 1/8 mile; in the game's five cars; lights timed to the millisecond. Race Format Sprint / Endurance / Lemons, and Damage On / Off for sprints: Endurance is a race by distance (15 / 30 / 60 km) with tire wear (sliding wears faster), fuel, damage and a pit box at the road's edge (stop in it: 6 s plus repairs; CPUs pit too, ghosted while stopped); Lemons gives every car a fault at the start and failures on the way. Tune Stock / Street / Race (+10% / +20% power, +4% / +8% grip and brakes; CPUs race the same car; records per tune). Two more cars, Muscle Coupe and Roadster (original shapes; CPU fields mix all four road bodies). New map Mountain Pass (2.2 km, 18 m wide: a long straight, a climbing sweeper, esses and switchbacks; Race, Passing and Reverse). Exhaust pops when you lift off at speed.
+  v1.21 (2026-12-11): Burndown features (Sam: "add and test features you think will flesh out the game more and make it more fun"; every choice below is a first guess to feel). Sound: engine (five-speed revs, a voice per car type, the three nearest CPUs), tire squeal, gravel, wind, rain, hits, landings, cones, start-light beeps, pass and lap chimes, all synthesized with Web Audio (no audio files; a draft of the tabled audio PRD's list that recorded clips can replace later); Sound Off / Low / Medium / High, Q toggles. Rumble ticks with the start lights. Weather: Rain (asphalt grip x0.8, dirt x0.9, grass x0.85; CPUs plan for it; spray and lamp reflections on the wet road; records kept apart), Storm (x0.72 / 0.84 / 0.8, lightning and thunder, its own records) and Night (headlights only; grip and records unchanged). Alien is harder: the evolved driver is at its limit in an equal car (its speed plan driven 2 to 12% faster only runs wide), so Alien's cars get 6% more grip and 8% more power and the field runs closer together (about 3% quicker laps; unchanged where that isn't faster). Drag Strip (the core of perfect_light_prd_v1.0, which was never built): Pro or Sportsman tree, staging depth, rollout, red lights, light plus elapsed time against a bot whose light is drawn when the tree arms; Auto or Manual shifting; 1/4 or 1/8 mile; in the game's five cars; lights timed to the millisecond. Race Format Sprint / Endurance / Lemons, and Damage On / Off for sprints: Endurance is a race by distance (15 / 30 / 60 km) with tire wear (sliding wears faster), fuel, damage and a pit box at the road's edge (stop in it: 6 s plus repairs; CPUs pit too, ghosted while stopped); Lemons gives every car a fault at the start and failures on the way. Tune Stock / Street / Race (+10% / +20% power, +4% / +8% grip and brakes; CPUs race the same car; records per tune). Two more cars, Muscle Coupe and Roadster (original shapes; CPU fields mix all four road bodies). New map Mountain Pass (2.2 km, 18 m wide: a long straight, a climbing sweeper, esses and switchbacks; Race, Passing and Reverse). Exhaust pops when you lift off at speed.
   v1.20.1 (2026-12-11): Burndown fixes and small items. Direction Normal / Reverse in Race and Passing on the Roval (every layout, drawn ones too) and the Drift Track (Sam: "reverse rotation races where you go the opposite direction"): the same roads the other way round, as its own layout with its own lines, records, Alien lap and your drivers; maps with jumps keep one direction. K toggles drift assist mid-run. Your drivers now race on the rally maps: they follow your main-route recordings and take the joker once, mid-race, at CPU pace; joker and shortcut laps are left out of a race recording. Fix: a car placed on the jump leg inside a crossover (Passing traffic dealt round the Stadium, or a stuck reset 6 m back) stood under the deck and bounced off the back of the landing ramp until it was reset; it now stands on the deck and drives off over the landing ramp (Stadium Passing, Whole road, 62 trucks: about 30 resets in 120 s down to 0 to 1). CPU Turn 1 racecraft for Momentum and Tire (ga3p, approved; screened at 100 starts, confirmed at 400): starts where a CPU hits you in the first 15 s, Momentum 34 to 3 of 400 and Tire 52 to 1 of 400 (Tire CPU-to-CPU hits 177 to 43), race pace unchanged. Rechecks: 39-CPU frame cost alone, v1.19 1.19 ms against v1.20 1.21 ms (12 runs each, noise); the Shoreline line already uses the width (a sweep of the jump-pin settings found nothing faster, so nothing changed).
   v1.20 (2026-12-08): One big release: stadium trucks (PRD drift_gymkhana_stadium_trucks_prd_v1.1) and the traffic package (PRD drift_gymkhana_traffic_bubble_prd_v1.4), Sam's answers in both. Jumps reward speed: the launch kick grows with lip speed (cap 8.5 to about 13 m/s), longer landings, CPUs carry speed over lips, two cars can pass in the air; rally records fresh. New vehicle Stadium Truck and a fifth physics model, Truck (heavy, rear drive, about 600 hp, long-travel landings), with Air control Manual (throttle pitches the nose up, brake down; land matched to the slope to keep your speed) or Easy (levels itself; own records). Rally AWD keeps more speed and grip off the road. New maps: Stadium (1.3 km, ten steel ramps, the lap crosses itself three times, each crossing a jump over the road below) and Shoreline (3.1 km street course modeled on the stadium trucks' Long Beach layout: walls both sides, five ramps on the straights; 33 m on the front straight, 22 m in the fountain S, 27 m elsewhere after Sam found it too narrow). CPU trucks tuned for the truck maps. Highway: Traffic Around you (the bubble: cars only from 150 m behind you to 500 m ahead, so it can be much denser; Light / Medium / Heavy / Packed, Packed as Tailgating or Jam); wrong-way driving (oncoming traffic doesn't stop for you, the other carriageway is real, two median crossovers, close calls with oncoming cars +2, passes paused); Exits Closed / Open (Tokyo-style elevated loops at both interchanges take you to the other carriageway, traffic uses them); Street race mode (Laps, Sprint or Battle against 3 / 5 / 7 CPU rivals, or one in Battle, through the traffic, rolling start, records per format). Passing on every circuit: Traffic Around you / Whole road with a Density row (race CPUs dropped in and lifted out of sight). Car colours: 12 paints plus a picker for body and stripe, per car; CPU liveries avoid your paint. Stuck? Backspace / gamepad X puts you back on the road; stuck CPUs are put back after 6 s without progress. Qualifying defaults to Best lap. Jump landings onto another car ride over it instead of locking together.
   v1.19 (2026-12-06): New map Highway (PRD drift_gymkhana_highway_prd_v1.1, Sam: "go"): a 5.1 km one-way freeway loop for Passing, and a new Cruise mode (drive it with the traffic, no score, lap times). Four lanes and a concrete median with the other carriageway across it (its own traffic, for looks); the right lane ends through the Danger Zone (a hard left bend), and two interchanges (Exit 1 Miramar, Exit 2 Fightertown) each have an exit lane, an off-ramp, an overpass and an on-ramp with a merge lane. Traffic is a new lane-keeping driver, not the race CPU: about 55 to 80 mph by lane (slowest on the right, trucks in the right two lanes), keeps its gap to the car ahead (IDM), signals and changes lanes when held up, merges where its lane ends (one car at a time, zipper style), takes the exits and comes back down the on-ramps. It moves without physics until a car knocks it off its line, then drives on the physics until it's back in a lane (or after 12 s comes back down an on-ramp). Options: Density Light / Medium / Heavy (about 120 / 200 / 300 cars), Lane changes Calm / Normal / Erratic (Erratic: tighter gaps, 1 in 5 drivers don't signal), Rush hour (traffic builds and thins over 2.5 min, with slowdowns). Close pass bonus (new, every map; on by default on the Highway): a pass with under about 1 m between you, at least 30 mph faster, scores 1 more. Top Gun and Kenny Loggins signs (text only, editable in HWY_SIGNS): YOU ARE NOW ENTERING THE DANGER ZONE, TALK TO ME GOOSE, SPEED LIMIT 65 / I FEEL THE NEED, HARD DECK 10,000 FT, VOLLEYBALL NEXT EXIT, PATTERN FULL, Goose Ave, Maverick Blvd, Iceman Pkwy, Viper Rd, Loggins Way, Footloose Ln. The camera leads further (about 2 s of road at top speed) on the Highway. Ground on demand (every map): tiles are painted from the map's geometry the first time they're in view and the least recently drawn go past 80 (Safari refuses canvases over about 16.7 M px; the Roval was 14.4 M), with a low-resolution overview when zoomed far out; close-up views match v1.18 in a headless pixel compare (under 0.003% of pixels differ).
