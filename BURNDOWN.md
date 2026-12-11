@@ -77,10 +77,28 @@ Queue: v1.20.1 candidates 1 to 4 plus reverse races; checkpoint; then features (
 - 03:50 ✅ K toggles drift assist mid-run; games menu favicon (gh-pages index v1.2.12)
 - 04:03 ✅ Momentum and Tire Turn 1 (ga3p 6 gens x 10 each): Momentum cand 10, 34 to 3 of 400; Tire cand 0, 52 to 1 of 400; race pace within noise on 10 layouts, 0 respawns. Shipped in v1.20.1
 - 04:05 ✅ v1.20.1 battery (jump_land, stuck_wedge, pass_bubble, race_options, rx_race, drawn_laps, replay_acc, turn1, ui_v1201): clean
-- 04:06 ▶ NEXT: push v1.20.1 (repo, gh-pages beta), then v1.21 units: sound, weather, Alien, drag strip, damage and endurance
+- 04:05 ✅ v1.20.1 pushed: repo d191930, gh-pages beta 03d8c88
+- 04:10 ✅ v1.21 sound: Web Audio synth (engine, tires, surfaces, hits, landings, cones, lights, chimes), Sound row and Q; tests/ui_sound.py
+- 04:14 ✅ v1.21 weather: Rain and Night; tests/weather.js (6 pairs, all finished, laps 2 to 8% slower)
+- 04:17 ✅ v1.21 Alien: the driver is at its limit in an equal car (plan x1.02 to x1.12 slower on all 9 layouts tried), so Alien's cars get +6% grip and +8% power; tests/alien_race.js (about 3% quicker on 10 of 12 layouts)
+- 04:21 ✅ v1.21 drag strip (the never-built perfect_light PRD's core); tests/drag.js, ui_drag.py
+- 04:22 ✅ committed cf2dbde (v1.21 WIP)
+- 04:30 ✅ v1.21 damage, endurance, pit box, Lemons; tests/endurance.js (14 map and format pairs), ui_endurance.py
+- 04:33 ✅ v1.21 tunes (Stock / Street / Race); tests/tune.js
+- 04:35 ✅ v1.21 battery clean (jump_land, stuck_wedge, pass_bubble, race_options, rx_race, drawn_laps, replay_acc, turn1, field40, reverse, hwy_pass, hwy_race, hwy_wrong, rally_yours, weather, alien_race, drag, 8 UI tests)
+- 04:46 ✅ v1.21 pushed: repo 0732a61, gh-pages beta c249b3c
+- 04:49 ~ Hybrid Turn 1, second ga3p run (8 gens x 10, 18 candidates at 100 starts): base 41, best 34 to 36 of 100: nothing to ship
+- 04:52 ✅ v1.21 Muscle Coupe, Roadster, Mountain Pass (tests/touge.js), exhaust pops; pushed: repo ef20146, gh-pages beta fb959d6
+- 05:00 ✅ backlog v1.17 (repo and project)
+
+## Handoff (session 4)
+- Done: v1.20.1 (reverse races, K hotkey, your drivers on rally maps, Momentum and Tire Turn 1, deck placement fix, hwy_wrong head-on fix, menu favicon; perf and Shoreline rechecks closed with no change) and v1.21 (sound, rain and night, harder Alien, drag strip, damage, endurance with a pit box, Lemons, tunes, Muscle Coupe, Roadster, Mountain Pass). Both are in the repo; the gh-pages beta shows v1.21. The live page and the artifact still show v1.20.
+- In flight: nothing. Tuner states for this session are in harness/ga/state (momentum_t1_v1201, tire_t1_v1201); the Hybrid run's state stayed in the cloud workspace (nothing shipped from it).
+- Next: Sam plays the beta and answers Open for Sam in backlog v1.17 (publish or not; sound by ear; the Alien edge; endurance numbers and pit box against a pit lane; what of the drag PRD to build next). No PRDs exist for the v1.21 features: write them from Sam's answers before building further on any of them.
 
 ## CHANGELOG
 - v1.0 (2026-12-03): Ledger opened.
 - v1.1 (2026-12-04): Session 2 ledger and handoff.
 - v1.2 (2026-12-04): Session 3 ledger and handoff.
 - v1.3 (2026-12-11): Session 4 ledger.
+- v1.4 (2026-12-11): Session 4 completed: v1.21 units and handoff.

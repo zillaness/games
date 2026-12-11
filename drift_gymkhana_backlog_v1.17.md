@@ -1,0 +1,149 @@
+---
+file: drift_gymkhana_backlog_v1.17.md
+version: 1.17
+author: Sam Cao
+created: 2026-12-03
+last_updated: 2026-12-11
+description: Backlog and standing decisions for Drift Gymkhana (single-file HTML game, artifact 482c2de9-a5f5-40aa-b115-0a38a0d463cb, repo zillaness/games branch claude/drift-gymkhana), live build v1.20, beta v1.21.
+ai_update: Update last_updated and version. Rename file to match. Append changelog at bottom.
+---
+
+# Drift Gymkhana backlog
+
+Builds: **live site and artifact v1.20; gh-pages beta v1.21** (repo has v1.20.1 and v1.21). v1.20.1 and v1.21 came out of the 2026-12-11 burndown and are not published to the live page or the artifact yet: that waits for Sam.
+
+Maps: Gymkhana, Drift Track, Mountain Pass (v1.21), Roval, Rallycross, RX Crossover, RX Figure-8, Stadium, Shoreline, Highway, plus the Drag Strip (v1.21). Vehicles: Rotary Coupe, Hatch, Muscle Coupe and Roadster (v1.21), Rally Sedan, Rally Hatch, Stadium Truck. Physics: Momentum, Hybrid, Tire, Rally AWD, Truck, any physics on any car, each with Tune Stock / Street / Race (v1.21). Modes: 3 laps, Free laps, Race and Passing (every circuit); the Highway has Passing, Cruise and Street race. Race formats (v1.21): Sprint, Endurance, Lemons.
+
+PRDs done: cpu_racing v1.0, cut_penalty v1.1, cpu_update v1.0 (v1.12 to v1.14), rallycross_race v1.1 (v1.16), passing_mode v1.1 (v1.17), rx_figure8 v1.2 (v1.18), highway v1.2 (v1.19), stadium_trucks v1.1 and traffic_bubble v1.4 (v1.20; build notes in drift_gymkhana_v1.20_release_plan_v1.9.md). Draft PRDs awaiting Sam's sign-off: track_editor v1.0 (next), flags_pits v1.0, derby_slotcar v1.0. The audio PRD (v1.0, tabled) now has a synthesized first draft in v1.21. No PRDs were written for the v1.21 features: Sam asked for them built and tested overnight, so every choice in them is listed under Open for Sam.
+
+## Where builds live
+- Every build is committed to `zillaness/games`, branch `claude/drift-gymkhana`, as `drift_gymkhana_vX.Y.html`, side by side (Sam, 2026-12-03). The artifact always shows the latest release; the repo keeps the history. No file backups in chat.
+- GitHub Pages (Sam, 2026-12-03): the `gh-pages` branch is only for the site: `index.html` is the games menu, `drift-gymkhana/index.html` the latest release, and `drift-gymkhana-beta/index.html` the work in progress (Sam, 2026-12-08: "push to github pages thats how i test": push the beta after every step). Site: https://zillaness.github.io/games/
+- Pushing from a cloud session: attach the repo to the session first (add_repo, push access). Sam approved pushing (2026-12-04).
+- Test harness (headless Playwright, drives the real build): `harness/` (ev.py, lib.js, ui.py; README v2.5 lists every test). `harness/ga/` is the CPU tuner: stage 1 and 2 (v1.13), ga3, ga3p (a scripted player starting last), gat.py and ga3pt.py (trucks). Chromium is at /opt/pw-browsers in the cloud workspace.
+- Sample sizes (v1.15): screen Turn 1 candidates at 100 starts and confirm at 400; 40 starts can't separate a 10-point change.
+- v1.20.1 tests: reverse.js, rally_yours.js, stadium_pass_respawns.js, ui_v1201.py. v1.21 tests: weather.js, alien_race.js, drag.js, ui_drag.py, endurance.js, ui_endurance.py, tune.js, touge.js, ui_sound.py. Earlier tests: see the harness README.
+- Burndown ledger: `BURNDOWN.md` in the repo.
+
+## Standing decisions
+- Units default mph (setting U).
+- Roval v1.6 layout came from Sam's layout editor: 650 m straights, near-straight figure-8 diagonals, small oval under the X whose corners touch the figure-8 (intentional, usable like a chicane), infield road course with paved Y junctions, backstretch chicane.
+- Pit lanes: Sam (2026-12-03) wanted none until there is an endurance mode with tire wear or fuel; v1.21 has that mode with a pit box (not a lane) as a first guess. Pit lanes for penalties stay in the draft flags PRD.
+- Keyboard drift assist on by default (menu toggle, K mid-run since v1.20.1); Tire keeps its own slide sustain.
+- Keyboard steering (v1.8, Sam): arrows are normal steering at about 50% lock and drive the drift assist; A/D are the extra angle. W/S and Up/Down are throttle and brake.
+- Race defaults (v1.8, Claude's calls, all menu options): CPUs use the player's physics model, 5 opponents, Medium, 5 laps, Auto racing line, Roval layout, counterclockwise, no yielding at the figure-8 X, drift scoring on but not deciding position. Qualifying defaults to Best lap (v1.20, Sam).
+- Top speed about 150 mph on every map for Momentum, Hybrid and Rally AWD, same 0-60 (v1.9, Sam). Tire unchanged.
+- Roval race layouts close unused roads with knockable cones; hitting one only breaks the drift chain (v1.9, Sam).
+- Cuts (v1.11, Sam): free-skip rule first (skip no more than you drove off plus 30 m); otherwise gain = racing-line time over the skipped route minus time off course; under 0.5 s is free, else 3 s + gain. Forgiven cuts: Give back gain (default) or Free. A cut voids a qualifying lap.
+- Detour (v1.11, Sam): Cut penalty = Time (default) / Detour, on Roval, Oval, Figure-8.
+- Drafting (v1.9, Sam): up to 30 m behind and roughly in line, aero drag drops by up to 20%.
+- CPU tuning (v1.13): CPU_TUNE is the evolved driver; difficulty levels follow the Difficulty rule.
+- Racecraft (v1.10, Sam): CPUs never cross a car that overlaps them and leave it 3.6 m; no lap-1 caution mode.
+- Car-to-car contact (v1.10, Sam): softer for everyone. v1.18: no contact between two cars in the air, or between cars 0.5 m or more apart in height. v1.20: a car landing on another rides over it (0.55 m) and slides off instead of locking together.
+- Start (v1.10, Sam): standing start default; rolling start is an option; fields above 16 cars, or grids that don't fit the straight, roll automatically (v1.12).
+- Publishing (Sam): each release is published (artifact and gh-pages) once it passes the headless tests; v1.20 under "no need to pause for approval" (2026-12-07) and "go" (2026-12-08). Burndown builds (2026-12-11) went to the repo and the beta only, as asked.
+- Fields (v1.12): opponents 3/5/7/15/39. Personalities: Charger, Defender, Steady, Drafter, shuffled in equal shares.
+- Difficulty (v1.13): with your best clean lap, CPU pace targets Easy 105%, Medium 101.5%, Hard 99.5%; CPU skill s scales corner speed by s and engine power by s^1.5. Alien (v1.21, Sam: "Alien should be harder"): the evolved CPUs flat out in cars with 6% more grip and 8% more power (first guess, see Open).
+- Sector timing (v1.13.1, Sam): 3 equal sectors per race layout; extras are Race menu toggles.
+- CPU tuner rule (v1.13.1): fitness includes an off-track cost.
+- Your drivers (v1.12): real CPUs following your recorded line and speeds, capped by their line's speed plan (v1.14.1). On rally maps since v1.20.1: they take the joker once, mid-race, at CPU pace.
+- Drawn layouts (v1.14, v1.14.3, v1.14.6, Sam's feedback): drawn over the Roval roads; hairpins, self-crossings and road used twice allowed with warnings; only a loop under 600 m blocks saving. Saved routes are fixed. Reverse (v1.14.4). Hairpin seams (v1.14.6, "merged asphalt is fair").
+- Reverse races (v1.20.1, Sam: "reverse rotation races where you go the opposite direction"): Direction Normal / Reverse in Race and Passing on maps without jumps (Roval, Drift Track, Mountain Pass); a reversed layout is its own layout with its own lines and records.
+- Passing mode (v1.17, PRD v1.1): all difficulty levers are menu options; re-passes take the point back; Whole road fields capped at one car per 20 m.
+- Clipping zones in races (v1.16.1, Sam): Race menu toggle, default off. Qualifying On / Best lap / Off (v1.16.1).
+- Rallycross racing (v1.16): missed joker +10 s; standings show who has jokered; RX Crossover shortcut by personality and level.
+- Rally road widths (v1.16, Sam: "varied"): 16 to 28 m; records fresh then (rx~2, rxc~2).
+- Jumps (v1.15, Sam: "jumps should not be on turns"): a lip goes where a straight flight lands on the road. v1.20 (Sam: "i want to be able to pass people mid air with jumps, so jump speed should matter"): the kick grows with lip speed (cap about 13 m/s), landings lengthened, CPUs carry speed over lips; rally records fresh.
+- RX Crossover (v1.15) and RX Figure-8 (v1.18) as built; RX Figure-8 Surface and Jump settings, records per surface.
+- Favicon (v1.18, Sam): a drift car with two tire marks. Games menu favicon (v1.20.1): an orange game cartridge.
+- Highway (v1.19, PRD v1.2): 5.13 km one-way loop, 4 lanes, Danger Zone, two interchanges, lane-keeping traffic; signs text only (HWY_SIGNS). Close pass bonus on the Highway.
+- Ground on demand (v1.19): tiles painted as they come into view.
+- Stadium trucks (v1.20, Sam: "add in stadium supertrucks", PRD v1.1): original truck, courses and liveries, no series, event or sponsor names or art. Truck physics is the fifth model; Air control Manual (default) / Easy, Easy keeps its own records. Rally AWD keeps more grip and speed off the road.
+- Truck maps (v1.20, Sam: "long beach first, the other tracks queued"): Stadium (1.3 km, ten ramps, three jump crossings) and Shoreline (3.1 km, modeled on the trucks' Long Beach layout, walls both sides; widened half again, records `shore~2`).
+- Traffic bubble (v1.20, Sam): Traffic Around you / Whole road; Highway default Around you; circuits default Whole road. Cars appear and vanish only out of sight.
+- Wrong way (v1.20, Sam): Highway only; oncoming traffic doesn't stop for you, two median crossovers, close calls +2, passes paused.
+- Open exits (v1.20, Sam): Exits Closed (default) / Open; Tokyo-style elevated loops, original layout.
+- Street race (v1.20, Sam): Laps / Sprint / Battle against CPU rivals through the traffic, rolling start, you at the back.
+- Car colours (v1.20, Sam): 12 paints plus a picker for body and stripe, per car; CPU liveries avoid your paint.
+- Stuck resets (v1.20, Sam): Backspace / gamepad X puts you back on the road; CPUs without 5 m of progress in 6 s are put back.
+- Cars placed inside a crossover (v1.20.1): a car dealt or reset onto the jump leg between a crossover's ramp faces stands on the deck.
+
+## Done
+- v1.21 (2026-12-11, beta only): burndown features, all first guesses. Sound synthesized with Web Audio (engine, tires, surfaces, wind, rain, hits, landings, cones, start lights, pass and lap chimes; Off / Low / Medium / High, Q); rumble ticks with the start lights; Rain (asphalt x0.8, dirt x0.9, grass x0.85, CPUs plan for it, spray, `~wet` records) and Night (headlights); harder Alien; Drag Strip (Pro / Sportsman tree, staging depth, rollout, red lights, a bot per level, Auto / Manual shifting, 1/4 or 1/8 mile); Race Format Sprint / Endurance / Lemons with tire wear, fuel, damage and a pit box, Damage On / Off for sprints; Tune Stock / Street / Race; Muscle Coupe and Roadster; Mountain Pass; exhaust pops. Tests: 39-car fields on every layout and model all finished (16 respawns against 28 on v1.20); simulation and render cost equal to v1.20 within noise (about 1.5 ms a frame for 39 CPUs on both, measured side by side under load); rain races on 6 map and model pairs all finished (laps 2 to 8% slower); Alien 3% quicker on 10 of 12 layouts, unchanged on Rallycross and the Stadium; drag lights match a scripted press to 1 ms, early presses are red, deep staging gives a shorter rollout and a slower ET; endurance and Lemons races on 14 map and format pairs: every CPU pitted and finished, the scripted player pitted and finished; every map and mode started and ran with real keys under mixed weather, tunes and cars with no page error.
+- v1.20.1 (2026-12-11, repo and beta): reverse races; K toggles drift assist; your drivers on rally maps; Momentum and Tire Turn 1 racecraft (ga3p: starts where a CPU hits you, Momentum 34 to 3 of 400, Tire 52 to 1 of 400; race pace unchanged on 10 layouts); cars placed inside a crossover stand on the deck (Stadium Passing, Whole road: about 30 resets in 120 s down to 0 or 1; the earlier "slow trucks stall on ramps" reading was wrong); hwy_wrong head-on check stable (6 of 6); games menu favicon. Rechecks with no change: 39-CPU frame cost alone (v1.19 1.19 ms, v1.20 1.21 ms, 12 runs each); the Shoreline racing line (it already uses the width: corner samples sit at 62% of the allowed offset on average and reach 100%; seven jump-pin variants were all slower or hit walls).
+- v1.20 (2026-12-08): stadium trucks and the traffic package (drift_gymkhana_v1.20_release_plan_v1.9.md).
+- v1.19 and earlier: see backlog v1.15.
+
+## Queue (Sam's order)
+1. to 6. done (Turn 1 contact, cut penalty, CPU update, rallycross racing, RX Figure-8, Highway).
+7. In-game track editor: draft PRD drift_gymkhana_track_editor_prd_v1.0.md, awaiting sign-off.
+8. Feel questions (needs Sam's notes; list below).
+- Queued by Sam: more real-venue truck maps: Lake Elsinore, Gold Coast, Adelaide.
+
+## Open for Sam (from the 2026-12-11 burndown)
+- **Publish?** v1.20.1 and v1.21 are on the beta only. Say which goes to the live page and the artifact.
+- **Sound (v1.21):** synthesized, not the ElevenLabs clips the tabled PRD proposed (no key in the session). It is a draft for your ear: engine character per car, levels, whether squeal and gravel read right. Options: keep the synth; replace voices with generated clips; both (clips for the engine, synth for the rest).
+- **Alien (v1.21):** the driver can't go faster in an equal car (tested: its plan driven 2 to 12% faster is slower on every layout), so Alien now has a better car (6% grip, 8% power) and a tighter field (1.5% spread against 3.5%). Options: keep; a bigger or smaller edge; a fifth level above Alien and Alien back to equal cars; a new driver (a bigger job: trail braking, a learned line per layout).
+- **Other levels:** Easy / Medium / Hard are unchanged (105 / 101.5 / 99.5% of your best). Say if they should move too.
+- **Rain and night (v1.21):** grip factors (asphalt 0.8, dirt 0.9, grass 0.85), how dark Night is (80%), headlight reach (46 m yours, 30 m CPUs), rain keeps its own records and Night doesn't.
+- **Drag Strip (v1.21):** the PRD's core only (no 2-player on one keyboard, no Practice Tree, no eliminations ladder, no Top Fuel classes). Cars run about 10.4 to 13.2 s; Auto shifts early so Manual is worth about a tenth; the bot runs your car. Say which of the PRD's parts you want next.
+- **Endurance (v1.21):** distances 15 / 30 / 60 km; tires last about 12 km and a tank about 14 km, so 15 km is a one-stop race; grip falls up to 26% on dead tires; service 6 s plus up to 6 s of repairs; an empty tank leaves 30% power. The pit box is a 34 m box on the road's edge at the straightest spot clear of jump landings (not always by the start line: Stadium, RX Figure-8 and some reversed layouts put it elsewhere; it is marked on the map). CPUs brake to a stop on the road near the box and sit there ghosted: it reads as a pit stop but they don't drive into the box. A real pit lane is the alternative.
+- **Damage (v1.21):** hits over 3.5 m/s cost up to 35% power and pull the steering; CPUs take 40% of your damage (they rub all race); nobody is ever out of the race. Off by default in sprints.
+- **Lemons (v1.21):** six starting faults and four failures (a failure about every 1 to 3 minutes, 8 to 16 s each). No penalties for contact, no judges, no theme: say if you want more of the real thing's rules.
+- **Tune (v1.21):** two fixed levels, not a parts shop; CPUs get the same car. Options: leave; per-part upgrades; tunes without their own records.
+- **New cars and map (v1.21):** Muscle Coupe and Roadster are new bodies only (they drive like any car on the chosen physics); CPU fields now mix all four road bodies. Mountain Pass is an original layout (2.2 km, 18 m wide); CPUs run wide at the end of its long straight about as often as on the Drift Track.
+- **Reverse (v1.20.1):** the painted grid boxes still face the normal direction; jump maps and the Shoreline have no Reverse.
+- **Hybrid Turn 1:** a second ga3p run (8 gens x 10, 18 candidates at 100 starts) found nothing again (base 41, best 34 to 36 of 100). It needs a grid or racecraft change, like the trucks.
+- From v1.20, still open: truck Turn 1 contact (a wider or longer grid, easing off alongside, or a truck-only caution); street race traffic walls; wrong-way scoring balance; the first guesses to feel (bubble densities, paint distance, street race rules, your reset, exit loops, riding over a car you land on, Truck physics and air control, Shoreline width); Stadium is 1.3 km (PRD said about 1.2).
+- Older: Medium check tolerance; joker balance (Claude's pick: about 2 s on both rally maps); RX Crossover shortcut balance (Claude's pick: longer gap over a smaller loop).
+
+## Future (Sam, 2026-12-03, draft PRDs written, not scheduled)
+- Demolition derby or a PIT-allowed contact option; slot car mode: drift_gymkhana_derby_slotcar_prd_v1.0.md.
+- Flags and pit lanes for penalties: drift_gymkhana_flags_pits_prd_v1.0.md.
+
+## Next (candidates)
+- Truck and Hybrid Turn 1: a grid or racecraft change (the tuner found nothing, twice for Hybrid).
+- Drag Strip: 2-player on one keyboard, Practice Tree, eliminations, per the PRD.
+- Endurance: a real pit lane; CPUs driving into it; tire compounds; a time-based race.
+- Weather: a drying line, weather that changes mid-race, fog.
+- Sound: recorded or generated clips per the audio PRD.
+- Reverse on the Shoreline; grid boxes painted for the direction.
+- Mid-road U-turns in the editor, if Sam wants them.
+- Cut tuning: raise the 3 s base if cutting still pays.
+- CPU drift-for-show style, points or championship (open questions from the CPU update PRD).
+
+## Open feel questions
+- Rallycross "feels weird": what exactly after the v1.5.1 handbrake fix.
+- Tire mode tight turns after the v1.8 steering.
+- RX Crossover: the crossover in the air, and the 65 mph gap.
+- Highway: densities, camera reach at top speed, the 150 mph against 55 to 80 mph gap.
+- RX Figure-8: the jump's cost against the Bridge, and Drop's 52 mph.
+- Momentum at about 105 mph overshoots Rallycross jump 2's straight onto the verge.
+
+## Known limits
+- Ground layer tiled; CPU skids only drawn near the camera; faint lines at tile edges at some zooms.
+- Momentum CPU corner target is 187 m/s2 (v1.13.1); Momentum CPUs very fast on rally maps.
+- Your-lap driver accuracy 1.6 to 2.5% slow on every model.
+- The Roval start line is about 100 m before Turn 1, the standing grid in the last 43 m of the straight.
+- Drawn layouts hide if the road network changes.
+- RX Figure-8: labels of cars under the deck draw on top of it; Drop on Dirt with Tire is the hardest combination.
+- Highway: knocked traffic drives on your physics until it's back in a lane; at Heavy the Danger Zone pinch jams (stops up to about 20 s). Rain doesn't slow the Highway's traffic.
+- Rare: a CPU on RX Crossover didn't finish (2 of 16 in one soak, 0 since).
+- Sound (v1.21) was checked headless by its event log and voice levels, not by ear.
+- Hybrid CPUs on the Roval Figure-8 respawn 0 to 3 times a race on every build since v1.20 (noise between runs is larger than any difference between builds).
+- The drag strip's headless UI test runs in slow motion when the software renderer is busy (timeouts are set long).
+
+## CHANGELOG
+- v1.0 (2026-12-03): Initial backlog from the v1.5 to v1.7 session.
+- v1.1 to v1.7 (2026-12-03): v1.8 to v1.13.1 shipped; see those versions.
+- v1.8 (2026-12-04): Burndown night: v1.14 to v1.14.6, four draft PRDs, push access fixed.
+- v1.8.1 (2026-12-04): v1.14.7 shipped.
+- v1.9 (2026-12-04): v1.15 shipped; replay test bug fixed; sample-size rule.
+- v1.10 (2026-12-04): v1.16 shipped.
+- v1.11 (2026-12-05): v1.16.1 shipped.
+- v1.12 (2026-12-05): v1.17 shipped; audio PRD tabled.
+- v1.13 (2026-12-06): RX Figure-8 PRD queued ahead of the track editor.
+- v1.14 (2026-12-06): v1.18 shipped.
+- v1.15 (2026-12-06): v1.19 shipped; Sam's five new requests queued for PRDs.
+- v1.16 (2026-12-08): v1.20 shipped (stadium trucks, traffic package, colours, stuck resets).
+- v1.17 (2026-12-11): Burndown: v1.20.1 (reverse races, Turn 1 tunes, deck placement fix, small items, rechecks) and v1.21 (sound, weather, Alien, drag strip, endurance and Lemons, damage, tunes, two cars, Mountain Pass) on the beta; Open for Sam rewritten around the v1.21 first guesses.
