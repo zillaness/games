@@ -2509,15 +2509,17 @@ const Rumble = {
 // any voice later. The graph is built on the first key press or click (browsers block audio before a gesture), and
 // every call is wrapped so the game runs silently where audio is blocked (artifact frames, headless tests).
 const Sound = {
-  ctx: null, on: true, vol: 0.6, master: null, noise: null, eng: [], sq: null, dirt: null, wind: null, rain: null, lastLights: 0, lastPhase: null, log: null,
-  levels: { off: 0, low: 0.3, med: 0.6, high: 1 },
+  ctx: null, on: true, vol: 1, master: null, out: null, MIX: 2.2, noise: null, eng: [], sq: null, dirt: null, wind: null, rain: null, lastLights: 0, lastPhase: null, log: null,
+  levels: { off: 0, low: 0.5, med: 1, high: 1.4 },
   init() {
     if (this.ctx || !this.on) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       const a = this.ctx = new AC();
       const comp = a.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.2;
-      this.master = a.createGain(); this.master.gain.value = this.vol; this.master.connect(comp); comp.connect(a.destination);
+      // voices -> master (the mix level, zero under menus) -> compressor -> out (the volume setting) -> speakers
+      this.out = a.createGain(); this.out.gain.value = this.vol; comp.connect(this.out); this.out.connect(a.destination);
+      this.master = a.createGain(); this.master.gain.value = 0; this.master.connect(comp);
       const n = a.sampleRate * 2, buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
       for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
       this.noise = buf;
@@ -2557,8 +2559,8 @@ const Sound = {
   },
   tick(dtReal) {
     const a = this.ctx; if (!a || !this.master) return;
-    const live = this.on && (state === 'run' || state === 'finished') && !paused && car && !Sound.mute;
-    this.set(this.master.gain, live ? this.vol : 0, 0.08);
+    const live = this.on && state === 'run' && !paused && car && !Sound.mute;      // quiet under the menus and the results
+    this.set(this.master.gain, live ? this.MIX : 0, 0.08); this.set(this.out.gain, this.vol, 0.08);
     if (!live) return;
     if (a.state === 'suspended') { try { a.resume(); } catch (e) {} }
     // your engine, then the three nearest CPUs
@@ -2610,7 +2612,7 @@ const Sound = {
   launch() { if (this.ev('launch')) this.thud(0.18, 150, 0.12, 1200); },
   chime(up) { if (!this.ev(up ? 'chimeUp' : 'chimeDown')) return; this.beep(up ? 660 : 330, 0.12, 0.16, 'triangle'); try { setTimeout(() => this.beep(up ? 990 : 247, 0.18, 0.16, 'triangle'), 90); } catch (e) {} },
   tickUI() { if (this.ev('ui')) this.beep(1200, 0.03, 0.08, 'triangle'); },
-  setVol(k) { this.on = k !== 'off'; this.vol = this.levels[k] != null ? this.levels[k] : 0.6; if (this.on) this.init(); if (this.master) this.set(this.master.gain, this.on ? this.vol : 0, 0.05); }
+  setVol(k) { this.on = k !== 'off'; this.vol = this.levels[k] != null ? this.levels[k] : 0.6; if (this.on) this.init(); if (this.out) this.set(this.out.gain, this.on ? this.vol : 0, 0.05); }
 };
 addEventListener('keydown', () => Sound.init(), { once: false });
 addEventListener('mousedown', () => Sound.init());
@@ -7304,7 +7306,7 @@ function dragAccel(c, h) {            // one step of the 1D car; returns nothing
 }
 function dragShift() {
   const c = DRAG.me; if (DRAG.phase !== 'run' || c.go == null || c.auto || c.shiftT > 0 || c.gear >= c.D.g.length - 1) return;
-  const r = c.v / c.D.g[c.gear]; c.gear++; c.shiftT = c.D.st; c.shifts.push(r);
+  const r = c.v / c.D.g[c.gear]; c.gear++; c.shiftT = c.D.st; c.shifts.push(r); Rumble.pulse(0.35, 0.2, 90);
   popup(r >= 0.92 && r < 1 ? 'PERFECT SHIFT' : r < 0.92 ? 'EARLY SHIFT' : 'LATE SHIFT', r >= 0.92 && r < 1 ? '#5ef08a' : '#ff9f43'); Sound.beep(r >= 0.92 && r < 1 ? 990 : 300, 0.06, 0.15, 'triangle');
 }
 // Advance the drag clock from DRAG.t to t1 (seconds) in 1 ms steps; press = the drag-clock time your throttle went down.
@@ -7331,7 +7333,7 @@ function dragStep(t1, thr, press) {
       const isGreen = t >= DRAG.green;
       if (lit !== DRAG.lit && !isGreen) { DRAG.lit = lit; Sound.beep(440, 0.1, 0.2); }
       if (isGreen && !DRAG.greenOn) { DRAG.greenOn = true; Sound.beep(880, 0.4, 0.26); }
-      if (me.go == null && press != null && t >= press) { me.go = t; me.xs = me.x; DRAG.phase = 'run'; Sound.launch(); for (let i = 0; i < 10; i++) smoke.push({ x: me.x - 2 + Math.random(), y: me.y + (Math.random() - 0.5) * 2, vx: -3 - Math.random() * 3, vy: (Math.random() - 0.5) * 2, r: 0.5, gr: 2.4, t: 0, life: 1.2, a: 0.3 }); }
+      if (me.go == null && press != null && t >= press) { me.go = t; me.xs = me.x; DRAG.phase = 'run'; Sound.launch(); Rumble.pulse(0.7, 0.5, 260); for (let i = 0; i < 10; i++) smoke.push({ x: me.x - 2 + Math.random(), y: me.y + (Math.random() - 0.5) * 2, vx: -3 - Math.random() * 3, vy: (Math.random() - 0.5) * 2, r: 0.5, gr: 2.4, t: 0, life: 1.2, a: 0.3 }); }
       if (bot.go == null && t >= bot.pressT) { bot.go = t; bot.xs = bot.x; if (DRAG.phase === 'armed') DRAG.phase = 'run'; }
       for (const c of [me, bot]) {
         if (c.go == null || c.et != null) { if (c.et != null) { c.v = Math.max(0, c.v - 9 * h); c.x += c.v * h; } continue; }
