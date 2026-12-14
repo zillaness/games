@@ -1,4 +1,4 @@
-# v1.21 drag strip, real keys: open it from the Map row, stage (hold Up), let go, launch on the tree, manual shifts with Space,
+# v1.21 drag strip (v1.22: Manual launches by shifting out of neutral), real keys: open it from the Map row, stage (hold Up), let go, launch on the tree, manual shifts with Space,
 # the results card, rematch with Enter, Esc back to the drag menu and back to the tracks. usage: python3 ui_drag.py build.html prefix
 import sys, os, json
 os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH', '/opt/pw-browsers')
@@ -15,7 +15,7 @@ with sync_playwright() as p:
     pg.screenshot(path=sys.argv[2] + '_staged.png')
     pg.wait_for_function("() => DRAG.phase === 'armed' && DRAG.lit >= 3", timeout=12000)
     pg.screenshot(path=sys.argv[2] + '_tree.png')
-    pg.wait_for_timeout(330); pg.keyboard.down('ArrowUp')
+    pg.keyboard.down('ArrowUp'); pg.wait_for_timeout(330); pg.keyboard.press('Space')     # v1.22 Manual: rev in neutral, shift into first to go
     for k in range(4):
         pg.wait_for_function("() => DRAG.me.v / DRAG.me.D.g[DRAG.me.gear] > 0.93 || DRAG.phase === 'done'", timeout=40000); pg.keyboard.press('Space')
         print(k, pg.evaluate("() => [DRAG.phase, DRAG.me.gear, DRAG.me.v.toFixed(1), DRAG.t.toFixed(2), DRAG.me.shifts.length]"), flush=True)
