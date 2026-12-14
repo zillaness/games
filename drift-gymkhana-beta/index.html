@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.21.html
-  version: 1.21
+  file: drift_gymkhana_v1.22.html
+  version: 1.22
   author: Sam Cao
   created: 2026-12-01
-  last_updated: 2026-12-11
+  last_updated: 2026-12-14
   description: Top-down arcade drift gymkhana with a timed cone course, circuits, CPU races (Roval, Drift Track, Rallycross, RX Crossover, RX Figure-8, and the Stadium and Shoreline for stadium trucks), Passing mode on every circuit and on a Highway full of lane-keeping traffic (around you, wrong way, open exits), street races through traffic, drift-chain scoring, car colours, keyboard and gamepad input with rumble.
   ai_update: Update last_updated and version. Rename file to match. Append changelog comment at bottom.
 -->
@@ -12,7 +12,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drift Gymkhana v1.21</title>
+<title>Drift Gymkhana v1.22</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b1d22'/%3E%3Cpath d='M6 56C12 39 21 29 35 25' stroke='%23ff7a1a' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Cpath d='M15 61C20 47 28 38 40 35' stroke='%23ff7a1a' stroke-width='6' fill='none' stroke-linecap='round' opacity='.5'/%3E%3Cg transform='translate(44 25) rotate(-40)'%3E%3Crect x='-13' y='-8' width='26' height='16' rx='5' fill='%23f4f4f4'/%3E%3Crect x='0' y='-6' width='8' height='12' rx='2' fill='%232a2c31'/%3E%3Crect x='-12' y='-8' width='4' height='16' rx='1.5' fill='%23ff7a1a'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 html,body{margin:0;height:100%;background:#121316;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eee}
@@ -2320,7 +2320,7 @@ const store = { rumble: true, model: 'momentum', map: 'gym', mode: 'laps', car: 
   f8: { surf: 'mixed', jump: 'safe' },    // v1.18 RX Figure-8 settings
   hwy: { dens: 'med', lc: 'normal', rush: false, close: true, traffic: 'around', packed: 'tail', exits: 'closed' },
   street: { fmt: 'laps', laps: 2, opp: 3 }, sr: {},
-  drag: { tree: 'pro', bot: 'med', dist: 'quarter', shift: 'auto' }, dragBest: {} };   // v1.21 drag strip   // v1.20 street race on the Highway: format, laps, rivals; best times (sr, keyed by srKey)   // v1.19 Highway traffic settings (and its close pass bonus); v1.20 the bubble
+  drag: { tree: 'pro', bot: 'med', dist: 'quarter', shift: 'auto', two: 'on' }, dragBest: {} };   // v1.21 drag strip   // v1.20 street race on the Highway: format, laps, rivals; best times (sr, keyed by srKey)   // v1.19 Highway traffic settings (and its close pass bonus); v1.20 the bubble
 function loadStore() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -2376,7 +2376,7 @@ function loadStore() {
       if (CARS[s.car]) store.car = s.car;
       if (s.paint && typeof s.paint === 'object') for (const k in s.paint) { const q = s.paint[k], o = {}; if (!CARS[k] || !q) continue; if (isHex(q.body)) o.body = q.body.toLowerCase(); if (isHex(q.stripe)) o.stripe = q.stripe.toLowerCase(); if (o.body || o.stripe) store.paint[k] = o; }
       if (s.rumble === false) store.rumble = false;
-      if (s.drag && typeof s.drag === 'object') { const q = s.drag, d = store.drag; if (q.tree === 'pro' || q.tree === 'sportsman') d.tree = q.tree; if (DRAG_BOT[q.bot] || q.bot === 'p2') d.bot = q.bot; if (DRAG_DIST[q.dist]) d.dist = q.dist; if (q.shift === 'auto' || q.shift === 'manual') d.shift = q.shift; }
+      if (s.drag && typeof s.drag === 'object') { const q = s.drag, d = store.drag; if (q.tree === 'pro' || q.tree === 'sportsman') d.tree = q.tree; if (DRAG_BOT[q.bot] || q.bot === 'p2') d.bot = q.bot; if (DRAG_DIST[q.dist]) d.dist = q.dist; if (q.shift === 'auto' || q.shift === 'manual') d.shift = q.shift; if (q.two === 'on' || q.two === 'off') d.two = q.two; }
       if (s.dragBest && typeof s.dragBest === 'object') store.dragBest = s.dragBest;
       if (TUNES[s.tune]) store.tune = s.tune;
       if (s.weather === 'rain' || s.weather === 'storm') store.weather = s.weather; if (s.tod === 'night') store.tod = 'night';
@@ -3006,7 +3006,7 @@ function finishRun() {
 // engine power, so it is mostly slower in corners but top speed drops a little too (flat-out layouts need that);
 // s is found by simulating flying laps (skillFor).
 const CPU_VER = 14;
-const BUILD = 'v1.21';   // title-screen version label (update with every build)
+const BUILD = 'v1.22';   // title-screen version label (update with every build)
 const DIFF_LEVELS = [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard'], ['alien', 'Alien']];
 const DIFF_NAME = Object.fromEntries(DIFF_LEVELS);
 const DIFF_REL = { easy: 1.05, med: 1.015, hard: 0.995 };
@@ -7287,32 +7287,43 @@ function endResults() {
 // never built); this is its core in Drift Gymkhana's cars: the Christmas tree, staging depth, rollout (the clock starts at
 // green and your light is when the front wheel leaves the beam, so you leave before green by your rollout), a red light loses,
 // and reaction plus elapsed time decides it. The bot's light is drawn when the tree arms; it never sees your input.
-const DRAG_CARS = {      // 1D drag models of the game's cars: kg, W, launch traction (m/s2), drag, shift time, gear redline speeds (m/s)
-  fd: { m: 1280, pw: 215e3, tr: 7.4, k: 0.42, st: 0.14, g: [16, 27, 39, 52, 68] },
-  hatch: { m: 1150, pw: 150e3, tr: 6.0, k: 0.40, st: 0.14, g: [14, 24, 35, 47, 62] },
-  rsedan: { m: 1400, pw: 235e3, tr: 10.2, k: 0.44, st: 0.10, g: [15, 25, 36, 49, 64] },
-  rhatch: { m: 1260, pw: 205e3, tr: 10.2, k: 0.42, st: 0.10, g: [15, 25, 36, 48, 63] },
-  muscle: { m: 1650, pw: 330e3, tr: 7.0, k: 0.48, st: 0.16, g: [19, 31, 45, 60, 78] },
-  roadster: { m: 1000, pw: 135e3, tr: 6.8, k: 0.36, st: 0.12, g: [14, 24, 35, 46, 60] },
-  truck: { m: 1320, pw: 450e3, tr: 8.6, k: 0.62, st: 0.16, g: [20, 34, 50, 68, 88] }
+const DRAG_CARS = {      // 1D drag models of the game's cars: kg, W, launch traction (m/s2), drag, shift time, gear redline speeds (m/s); lw (v1.22): launch window, fraction of redline
+  fd: { m: 1280, pw: 215e3, tr: 7.4, k: 0.42, st: 0.14, g: [16, 27, 39, 52, 68], lw: [0.55, 0.70] },
+  hatch: { m: 1150, pw: 150e3, tr: 6.0, k: 0.40, st: 0.14, g: [14, 24, 35, 47, 62], lw: [0.60, 0.78] },
+  rsedan: { m: 1400, pw: 235e3, tr: 10.2, k: 0.44, st: 0.10, g: [15, 25, 36, 49, 64], lw: [0.68, 0.86] },
+  rhatch: { m: 1260, pw: 205e3, tr: 10.2, k: 0.42, st: 0.10, g: [15, 25, 36, 48, 63], lw: [0.68, 0.86] },
+  muscle: { m: 1650, pw: 330e3, tr: 7.0, k: 0.48, st: 0.16, g: [19, 31, 45, 60, 78], lw: [0.45, 0.60] },
+  roadster: { m: 1000, pw: 135e3, tr: 6.8, k: 0.36, st: 0.12, g: [14, 24, 35, 46, 60], lw: [0.62, 0.80] },
+  truck: { m: 1320, pw: 450e3, tr: 8.6, k: 0.62, st: 0.16, g: [20, 34, 50, 68, 88], lw: [0.50, 0.66] }
 };
-const DRAG_BOT = { easy: [0.24, 0.07, 0.10], med: [0.12, 0.045, 0.05], hard: [0.06, 0.03, 0.02], alien: [0.024, 0.014, 0] };   // mean light, spread, shift-point error
+// v1.22 bots (drag_launch_prd_v1.0, 3.2). How each level leaves, per tree: 'green' reacts to the green like a person (mean and
+// spread of its reaction; the rollout comes on top), 'light' leaves on the ambers aiming at a light (mean and spread of the light).
+// sh: shift-point error; lr: spread of its launch revs round the middle of the car's launch window.
+const DRAG_BOT = {
+  easy: { pro: ['green', 0.42, 0.06], sp: ['green', 0.42, 0.06], sh: 0.10, lr: 0.25 },
+  med: { pro: ['green', 0.26, 0.035], sp: ['green', 0.26, 0.035], sh: 0.05, lr: 0.09 },
+  hard: { pro: ['light', 0.19, 0.06], sp: ['green', 0.23, 0.03], sh: 0.02, lr: 0.045 },
+  alien: { pro: ['light', 0.024, 0.014], sp: ['light', 0.024, 0.014], sh: 0, lr: 0.015 }
+};
+const dragBotPlan = lv => { const L = DRAG_BOT[lv] || DRAG_BOT.med; return store.drag.tree === 'sportsman' ? L.sp : L.pro; };
 const DRAG_DIST = { quarter: 402.336, eighth: 201.168 };
-const DRAG = { on: false, phase: 'menu', me: null, bot: null, t: 0, pressAt: null, pressAt2: null, res: null, w: 0, l: 0 };
+const DRAG = { on: false, phase: 'menu', me: null, bot: null, t: 0, pressAt: null, pressAt2: null, res: null, w: 0, l: 0, ev: [{}, {}], hs: { cur: 0, free: true, x: 0, y: 0, seen: false } };
+// v1.22 launch events per lane (0 left / you, 1 right lane in 2 players): p throttle keydown, r brake keyup, d shift keydown (key timestamps);
+// held: brake and throttle were held together; pressT: the drag-clock time the car is let go.
 const drag2P = () => store.drag.bot === 'p2';        // two players on one keyboard: left lane W (D shifts), right lane Up (Right shifts)
 const dragKey = () => CAR.id + '.' + (store.drag.dist || 'quarter');
 function dragTorque(r) { return r >= 1 ? 0 : r < 0.3 ? 0.62 : Math.max(0.5, 1 - 1.7 * (r - 0.78) * (r - 0.78)); }
 function dragNew(id, y, def) {
   const c = makeCar(-1.6, y, 0); c.def = def; c.P = P; c.D = DRAG_CARS[id] || DRAG_CARS.fd;
-  Object.assign(c, { v: 0, gear: 0, shiftT: 0, go: null, clear: null, rt: null, t60: null, et: null, trap: null, red: false, staged: false, pre: false, depth: 0, rev: 0.15, auto: true, shiftAt: 0.97, shifts: [] });
+  Object.assign(c, { v: 0, gear: 0, shiftT: 0, go: null, clear: null, rt: null, t60: null, et: null, trap: null, red: false, staged: false, pre: false, depth: 0, rev: 0.15, auto: true, shiftAt: 0.97, shifts: [], lrev: 0.15, N: false, bogT: 0, bogD: 0, bogF0: 1, spinT: 0, lq: null });
   return c;
 }
 function dragStart() {
-  DRAG.on = true; DRAG.phase = 'stage'; DRAG.t = 0; DRAG.pressAt = null; DRAG.res = null; DRAG.armAt = null; DRAG.t0 = null; DRAG.green = null; DRAG.lit = 0; DRAG.greenOn = false; DRAG.pressT = null; DRAG.pressT2 = null; DRAG.pressAt2 = null; DRAG.endAt = null;
+  DRAG.on = true; DRAG.phase = 'stage'; DRAG.t = 0; DRAG.pressAt = null; DRAG.res = null; DRAG.armAt = null; DRAG.t0 = null; DRAG.green = null; DRAG.lit = 0; DRAG.greenOn = false; DRAG.pressT = null; DRAG.pressT2 = null; DRAG.pressAt2 = null; DRAG.endAt = null; DRAG.ev = [{}, {}]; DRAG.hs.cur = 0; DRAG.hs.free = true;
   const S = store.drag, lk = { color: '#3d7be0', dark: '#27509a', stripe: '#f2f2f2' };
   if (/^#[0-4]/.test(CAR.color) && !/^#[0-4].[a-f]/i.test(CAR.color) || CAR.id === 'rsedan') { lk.color = '#d94a3a'; lk.dark = '#9a2f24'; }
   DRAG.me = dragNew(CAR.id, -3.2, CAR); DRAG.me.auto = S.shift !== 'manual'; DRAG.me.shiftAt = 0.88;      // Auto shifts early; shifting yourself at 92 to 99% is quicker
-  DRAG.bot = dragNew(CAR.id, 3.2, Object.assign({}, CAR, lk)); if (drag2P()) { DRAG.bot.auto = DRAG.me.auto; DRAG.bot.shiftAt = 0.88; } else DRAG.bot.shiftAt = 0.97 - DRAG_BOT[S.bot][2] * Math.random(); DRAG.bot.stageAt = 1.2 + Math.random() * 0.8;
+  DRAG.bot = dragNew(CAR.id, 3.2, Object.assign({}, CAR, lk)); if (drag2P()) { DRAG.bot.auto = DRAG.me.auto; DRAG.bot.shiftAt = 0.88; } else DRAG.bot.shiftAt = 0.97 - (DRAG_BOT[S.bot] || DRAG_BOT.med).sh * Math.random(); DRAG.bot.stageAt = 1.2 + Math.random() * 0.8;
   DRAG.dist = DRAG_DIST[S.dist] || DRAG_DIST.quarter;
   car = DRAG.me; cpus.length = 0; cpus.push(DRAG.bot); RACE = null; trk = null; smoke.length = 0; sparks.length = 0; popups.length = 0;
   state = 'run'; paused = false; finished = false; started = false; DRAG.last = performance.now();
@@ -7322,46 +7333,92 @@ function dragAccel(c, h) {            // one step of the 1D car; returns nothing
   const D = c.D, r = c.v / D.g[c.gear];
   if (c.shiftT > 0) c.shiftT -= h;
   else if (c.auto && c.gear < D.g.length - 1 && r >= c.shiftAt) { c.gear++; c.shiftT = D.st; }
-  const f = c.shiftT > 0 ? 0 : dragTorque(c.v / D.g[c.gear]);
-  const a = Math.min(D.tr, D.pw * f / (D.m * Math.max(c.v, 6))) - D.k * c.v * c.v / D.m - 0.12;
+  const f = c.shiftT > 0 || c.N ? 0 : dragTorque(c.v / D.g[c.gear]);
+  let tr = D.tr, pf = 1;
+  if (c.spinT > 0) { c.spinT -= h; tr *= 0.7; }                                                     // v1.22 wheelspin: less traction until the tyres hook up
+  if (c.bogT > 0) { pf = c.bogF0 + (1 - c.bogF0) * (1 - c.bogT / c.bogD); c.bogT -= h; }               // v1.22 bog: less pull, recovering
+  const a = Math.min(tr, D.pw * f / (D.m * Math.max(c.v, 6))) * pf - D.k * c.v * c.v / D.m - 0.12;
   c.v = Math.max(0, c.v + a * h); c.x += c.v * h;
-  const rr = c.v / D.g[c.gear]; c.rev += ((c.shiftT > 0 ? 0.55 : Math.max(0.16, rr)) - c.rev) * Math.min(1, h * 14);
+  const rr = c.v / D.g[c.gear]; c.rev += ((c.shiftT > 0 || c.N ? 0.55 : c.spinT > 0 ? Math.max(rr, 0.92) : Math.max(0.16, rr)) - c.rev) * Math.min(1, h * 14);
 }
-function dragShift(who) {
-  const c = who || DRAG.me; if (DRAG.phase !== 'run' || c.go == null || c.auto || c.shiftT > 0 || c.gear >= c.D.g.length - 1) return;
+// v1.22 launch (drag_launch_prd_v1.0, 3.3): the revs when the car is let go. Under the car's window it bogs (less pull for up to
+// about 0.45 s), over it the tyres spin (70% traction for 0.2 to 0.8 s), inside it's the full launch.
+function dragLaunch(c, t) {
+  const lo = c.D.lw[0], hi = c.D.lw[1], q = clamp(c.lrev, 0.1, 1);
+  c.go = t; c.xs = c.x; c.N = false; c.gear = 0; c.shiftT = 0;
+  c.lq = { rev: q, kind: q < lo ? 'bog' : q > hi ? 'spin' : 'clean' };
+  c.bogT = c.bogD = q < lo ? 0.6 * (lo - q) / lo : 0; c.bogF0 = clamp(q / lo, 0.2, 1);
+  c.spinT = q > hi ? 0.2 + 0.6 * (q - hi) / (1 - hi) : 0;
+}
+function dragRollT(c, rev) {            // how long this car takes to roll out of the beam launching at these revs
+  const k = { D: c.D, v: 0, x: 0, gear: 0, shiftT: 0, auto: true, shiftAt: 0.97, rev: 0.2, lrev: rev, N: false }, roll = 0.30 - 0.16 * c.depth; let t = 0;
+  dragLaunch(k, 0); while (k.x < roll && t < 3) { dragAccel(k, 0.001); t += 0.001; } return t;
+}
+// v1.22 H-pattern on the right stick (Manual, drag_launch_prd_v1.0, 3.4): 1 up-left, 2 down-left, 3 up-centre, 4 down-centre,
+// 5 up-right, centre neutral. A gate counts once the stick has been back through neutral. Returns null without a standard pad.
+function dragHStick() {
+  try {
+    const pad = getPad(); if (!pad || pad.mapping !== 'standard' || pad.axes.length < 4) return null;
+    const x = pad.axes[2] || 0, y = pad.axes[3] || 0, col = x < -0.33 ? 0 : x > 0.33 ? 2 : 1;
+    const gate = Math.abs(y) < 0.3 ? 0 : y < -0.55 ? [1, 3, 5][col] : y > 0.55 ? [2, 4, -1][col] : -1;
+    return { x, y, gate };
+  } catch (e) { return null; }
+}
+function dragShift(who, ts) {
+  const c = who || DRAG.me;
+  if (c.N && c.go == null) { if (DRAG.phase === 'armed' || DRAG.phase === 'run') { const E = DRAG.ev[c === DRAG.me ? 0 : 1]; if (E.d == null) E.d = ts != null ? ts : performance.now(); } return; }   // v1.22: into first from neutral is the launch
+  if (c.N && c.go != null) { c.N = false; c.shiftT = c.D.st; if (c.gear < c.D.g.length - 1) c.gear++; return; }                 // back into gear after a throw left it in neutral
+  if (DRAG.phase !== 'run' || c.go == null || c.auto || c.shiftT > 0 || c.gear >= c.D.g.length - 1) return;
   const r = c.v / c.D.g[c.gear]; c.gear++; c.shiftT = c.D.st; c.shifts.push(r); Rumble.pulse(0.35, 0.2, 90);
   if (!drag2P()) popup(r >= 0.92 && r < 1 ? 'PERFECT SHIFT' : r < 0.92 ? 'EARLY SHIFT' : 'LATE SHIFT', r >= 0.92 && r < 1 ? '#5ef08a' : '#ff9f43'); Sound.beep(r >= 0.92 && r < 1 ? 990 : 300, 0.06, 0.15, 'triangle');
 }
-// Advance the drag clock from DRAG.t to t1 (seconds) in 1 ms steps; press = the drag-clock time your throttle went down.
-function dragStep(t1, thr, press, thr2, press2) {
+// Advance the drag clock from DRAG.t to t1 (seconds) in 1 ms steps; press = the drag-clock time your car is let go (v1.22: the
+// throttle without the brake, letting go of the brake while revving, or shifting out of neutral); brk, brk2: brake inputs.
+function dragStep(t1, thr, press, thr2, press2, brk, brk2) {
   const S = store.drag, me = DRAG.me, bot = DRAG.bot, h = 0.001, roll = c => 0.30 - 0.16 * c.depth, P2 = drag2P();
+  brk = brk || 0; brk2 = brk2 || 0;
+  const two = S.two !== 'off', mid = c => (c.D.lw[0] + c.D.lw[1]) / 2;
   while (DRAG.t < t1) {
     const t = DRAG.t += h;
+    // v1.22 revs on the line: held by the brake (or in neutral) the throttle revs the engine; two-step holds the window's middle
+    for (const c of [me, bot]) {
+      if (c.go != null) continue;
+      const th = c === me ? thr : P2 ? thr2 : 0, bk = c === me ? brk : P2 ? brk2 : 0, pend = c === me ? press != null : P2 ? press2 != null : false;
+      if (pend) { c.rev = c.lrev; continue; }
+      const held = c === bot && !P2 ? bot.lrevPlan != null && DRAG.phase !== 'stage' : th > 0.1 && (bk > 0.1 || c.N);
+      const tgt = !held ? 0.15 : c === bot && !P2 ? bot.lrevPlan : two ? Math.min(0.15 + 0.85 * th, mid(c)) : 0.15 + 0.85 * th;
+      c.lrev += clamp(tgt - c.lrev, -3 * h, 2.2 * h); c.rev = c.lrev;
+    }
     if (DRAG.phase === 'stage') {
-      // you creep in while you hold the throttle; the bot rolls in on its own
+      // you creep in while you hold the throttle (not with the brake on); the bot rolls in on its own
       for (const c of [me, bot]) {
-        const hold = c === me ? thr > 0.1 : P2 ? thr2 > 0.1 : t > bot.stageAt && c.x < 0.02 + 0.1 * (S.bot === 'alien' ? 1 : 0.3);
+        const hold = c === me ? thr > 0.1 && brk < 0.1 : P2 ? thr2 > 0.1 && brk2 < 0.1 : t > bot.stageAt && c.x < 0.02 + 0.1 * (S.bot === 'alien' ? 1 : 0.3);
         if (hold && c.x < 0.15) c.x = Math.min(0.15, c.x + 1.1 * h);
         c.pre = c.x >= -0.18; c.staged = c.x >= 0; c.depth = clamp(c.x / 0.15, 0, 1);
       }
-      if (me.staged && bot.staged && thr < 0.1 && (P2 ? thr2 < 0.1 : bot.x >= 0.02)) {
+      if (me.staged && bot.staged && (thr < 0.1 || brk > 0.1) && (P2 ? thr2 < 0.1 || brk2 > 0.1 : bot.x >= 0.02)) {     // v1.22: holding the brake doesn't creep, so it arms too
         DRAG.phase = 'armed'; DRAG.armAt = t; DRAG.t0 = t + 0.6 + Math.random() * 0.8;
-        const B = DRAG_BOT[S.bot] || DRAG_BOT.med, u = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(TAU * Math.random());
-        bot.rtPlan = B[0] + B[1] * u;                       // drawn now: the bot cannot see you
+        const L = DRAG_BOT[S.bot] || DRAG_BOT.med, [cue, m, sd] = dragBotPlan(S.bot), gs = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(TAU * Math.random());
         DRAG.green = DRAG.t0 + (S.tree === 'sportsman' ? 1.5 : 0.4);
-        bot.pressT = P2 ? 1e9 : DRAG.green + bot.rtPlan - Math.sqrt(2 * roll(bot) / bot.D.tr);
+        if (!me.auto) me.N = true; if (P2 && !bot.auto) bot.N = true;                    // v1.22 Manual: in neutral once the tree arms
+        if (P2) bot.pressT = 1e9;
+        else {                                                   // drawn now: the bot cannot see you
+          bot.lrevPlan = clamp(mid(bot) + L.lr * gs(), 0.15, 1); const rollT = dragRollT(bot, bot.lrevPlan);
+          if (cue === 'green') { const re = Math.max(0.1, m + sd * gs()); bot.pressT = DRAG.green + re; bot.rtPlan = re + rollT; }
+          else { bot.rtPlan = m + sd * gs(); bot.pressT = DRAG.green + bot.rtPlan - rollT; }
+        }
       }
     } else if (DRAG.phase === 'armed' || DRAG.phase === 'run') {
       const lit = t < DRAG.t0 ? 0 : S.tree === 'sportsman' ? Math.min(3, 1 + Math.floor((t - DRAG.t0) / 0.5)) : 3;
       const isGreen = t >= DRAG.green;
       if (lit !== DRAG.lit && !isGreen) { DRAG.lit = lit; Sound.beep(440, 0.1, 0.2); }
       if (isGreen && !DRAG.greenOn) { DRAG.greenOn = true; Sound.beep(880, 0.4, 0.26); }
-      if (me.go == null && press != null && t >= press) { me.go = t; me.xs = me.x; DRAG.phase = 'run'; Sound.launch(); Rumble.pulse(0.7, 0.5, 260); for (let i = 0; i < 10; i++) smoke.push({ x: me.x - 2 + Math.random(), y: me.y + (Math.random() - 0.5) * 2, vx: -3 - Math.random() * 3, vy: (Math.random() - 0.5) * 2, r: 0.5, gr: 2.4, t: 0, life: 1.2, a: 0.3 }); }
-      if (bot.go == null && (P2 ? press2 != null && t >= press2 : t >= bot.pressT)) { bot.go = t; bot.xs = bot.x; if (DRAG.phase === 'armed') DRAG.phase = 'run'; }
+      if (me.go == null && press != null && t >= press) { dragLaunch(me, t); DRAG.phase = 'run'; Sound.launch(); Rumble.pulse(0.7, 0.5, 260); for (let i = 0; i < 10; i++) smoke.push({ x: me.x - 2 + Math.random(), y: me.y + (Math.random() - 0.5) * 2, vx: -3 - Math.random() * 3, vy: (Math.random() - 0.5) * 2, r: 0.5, gr: 2.4, t: 0, life: 1.2, a: 0.3 }); }
+      if (bot.go == null && (P2 ? press2 != null && t >= press2 : t >= bot.pressT)) { dragLaunch(bot, t); if (DRAG.phase === 'armed') DRAG.phase = 'run'; }
       for (const c of [me, bot]) {
         if (c.go == null || c.et != null) { if (c.et != null) { c.v = Math.max(0, c.v - 9 * h); c.x += c.v * h; } continue; }
         dragAccel(c, h);
-        if (c.clear == null && c.x - c.xs >= roll(c)) { c.clear = t; c.rt = t - DRAG.green; c.red = c.rt < 0; if (c === me || P2) { popup((P2 ? (c === me ? 'LEFT ' : 'RIGHT ') : '') + (c.red ? 'RED LIGHT' : 'LIGHT ' + c.rt.toFixed(3)), c.red ? '#ff5b5b' : c.rt < 0.05 ? '#5ef08a' : '#ffd166', true); if (c.red) Sound.beep(160, 0.5, 0.3, 'sawtooth'); } }
+        if (c.clear == null && c.x - c.xs >= roll(c)) { c.clear = t; c.rt = t - DRAG.green; c.red = c.rt < 0; if (c === me || P2) { popup((P2 ? (c === me ? 'LEFT ' : 'RIGHT ') : '') + (c.red ? 'RED LIGHT' : 'LIGHT ' + c.rt.toFixed(3)) + (c.lq && c.lq.kind !== 'clean' ? (c.lq.kind === 'bog' ? ' \u00b7 BOGGED' : ' \u00b7 WHEELSPIN') : ''), c.red ? '#ff5b5b' : c.rt < 0.05 ? '#5ef08a' : '#ffd166', true); if (c.red) Sound.beep(160, 0.5, 0.3, 'sawtooth'); } }
         if (c.clear != null) { if (c.t60 == null && c.x >= 18.288) c.t60 = t - c.clear; if (c.x >= DRAG.dist) { c.et = t - c.clear; c.trap = c.v; } }
       }
       // over when both have run, when one has and the other never left, or a moment after a red light (a red light loses on the spot)
@@ -7395,14 +7452,17 @@ function dragFinish() {
 const dragMph = v => store.units === 'mph' ? (v * 2.23694).toFixed(1) + ' mph' : (v * 3.6).toFixed(1) + ' km/h';
 function dragResults() {
   const me = DRAG.me, bot = DRAG.bot, r = DRAG.res, b = store.dragBest[dragKey()] || {}, f = (v, d) => v == null ? '--' : v.toFixed(d == null ? 3 : d);
+  const lv = c => c.go == null ? '--' : ((c.go - DRAG.green) >= 0 ? '+' : '') + (c.go - DRAG.green).toFixed(3), lk = c => !c.lq ? '--' : (c.lq.kind === 'clean' ? 'clean' : c.lq.kind === 'bog' ? 'bogged' : 'wheelspin') + ' (' + Math.round(c.lq.rev * 100) + '%)';
   const row = (lab, a, c, nw) => '<tr><td>' + lab + '</td><td class="v">' + a + (nw ? ' <span class="new">BEST</span>' : '') + '</td><td class="v">' + c + '</td></tr>';
   state = 'finished'; finishShownAt = performance.now();
   showOverlay('<div class="panel"><h2 style="color:' + (drag2P() ? '#ffd166' : r.win ? '#5ef08a' : '#ff9f43') + '">' + (drag2P() ? (r.win ? 'LEFT LANE WINS' : 'RIGHT LANE WINS') : r.win ? 'WIN' : 'LOSS') + '</h2><p class="sub">' + r.why + (drag2P() ? ' Left ' + DRAG.w + ', right ' + DRAG.l + '.' : ' Session ' + DRAG.w + ' to ' + DRAG.l + '.') + '</p>' +
     '<table><tr><th></th><th>' + (drag2P() ? 'Left (W)' : 'You') + '</th><th>' + (drag2P() ? 'Right (\u2191)' : DIFF_NAME[store.drag.bot] + ' bot') + '</th></tr>' +
     row('Reaction (light)', me.red ? '<span style="color:#ff5b5b">RED ' + f(me.rt) + '</span>' : f(me.rt), bot.red ? 'RED ' + f(bot.rt) : f(bot.rt), r.nw.rt) +
     row('60 ft', f(me.t60), f(bot.t60)) + row('Elapsed time', f(me.et), f(bot.et), r.nw.et) + row('Trap speed', me.trap != null ? dragMph(me.trap) : '--', bot.trap != null ? dragMph(bot.trap) : '--') +
-    row('Light + ET', me.et != null ? f(me.rt + me.et) : '--', bot.et != null ? f(bot.rt + bot.et) : '--') + '</table>' +
-    '<p class="muted">' + (me.red ? 'The clock starts at green, but your light is when the front wheel leaves the beam: leave a little before green, not this much.' : me.rt > 0.15 ? 'A perfect light is 0.000. The car needs about ' + Math.sqrt(2 * 0.3 / me.D.tr).toFixed(2) + ' s to roll out of the beam, so go that much before the green.' : me.rt < 0.03 ? 'That light was nearly perfect.' : 'Good light. Staging deeper shortens your rollout (a better light) but gives up a little track.') +
+    row('Light + ET', me.et != null ? f(me.rt + me.et) : '--', bot.et != null ? f(bot.rt + bot.et) : '--') +
+    row('Left vs the green', lv(me), lv(bot)) + row('Rollout', me.clear != null ? f(me.clear - me.go) : '--', bot.clear != null ? f(bot.clear - bot.go) : '--') + row('Launch', lk(me), lk(bot)) + '</table>' +
+    '<p class="muted">' + (me.red ? 'The clock starts at green, but your light is when the front wheel leaves the beam: leave a little before green, not this much.' : me.go == null ? '' : me.rt > 0.3 ? 'You left ' + (me.go - DRAG.green).toFixed(3) + ' s after the green and the rollout took ' + (me.clear - me.go).toFixed(3) + ' s. Going on the green can\'t give a quick light: ' + (store.drag.tree === 'pro' ? 'on Pro, go the moment the ambers light.' : 'on Sportsman, stage shallow (let go as soon as STAGED lights) and go on the third amber.') : me.rt > 0.15 ? 'A perfect light is 0.000. The car needs about ' + (me.clear - me.go).toFixed(2) + ' s to roll out of the beam, so go that much before the green.' : me.rt < 0.03 ? 'That light was nearly perfect.' : 'Good light. Staging deeper shortens your rollout (a better light) but gives up a little track.') +
+    (me.lq ? ' ' + (me.lq.kind === 'bog' ? (me.auto ? 'The car bogged: hold the brake and the throttle before the green so the revs come up, then let go of the brake to launch.' : 'The car bogged: rev it in neutral before you shift into first.') : me.lq.kind === 'spin' ? 'Wheelspin: too many revs at the launch. Keep the tach in the green window' + (store.drag.two === 'off' ? ', or turn Two-step on.' : '.') : 'Clean launch.') : '') +
     (me.shifts.length ? ' Shifts at ' + me.shifts.map(q => Math.round(q * 100) + '%').join(', ') + ' of redline (best 92 to 99%).' : '') + ' ' + CAR.name + ' bests: light <b>' + f(b.rt) + '</b>, ET <b>' + f(b.et) + '</b>.</p>' +
     '<div class="row"><button id="bAgain">Rematch</button><button class="alt" id="bMenu">Drag menu</button><span class="muted"><kbd>Enter</kbd> / A rematch · <kbd>Esc</kbd> / B menu</span></div></div>');
   bind('bAgain', dragStart); bind('bMenu', dragMenu);
@@ -7413,15 +7473,17 @@ function dragMenu() {
   const S = store.drag, b = store.dragBest[dragKey()] || {};
   showOverlay('<div class="panel"><h1>DRAG <span>STRIP</span></h1><p class="sub">' + BUILD + ' · reaction time and a clean run, heads-up against a bot</p>' +
     '<div class="opt"><b>Car</b>' + seg('car', [['fd', 'Rotary Coupe'], ['hatch', 'Hatch'], ['muscle', 'Muscle Coupe'], ['roadster', 'Roadster'], ['rsedan', 'Rally Sedan'], ['rhatch', 'Rally Hatch'], ['truck', 'Stadium Truck']], CAR.id) + '<span>the bot runs the same car</span></div>' +
-    '<div class="opt"><b>Tree</b>' + seg('dtree', [['pro', 'Pro'], ['sportsman', 'Sportsman']], S.tree) + '<span>' + (S.tree === 'pro' ? 'all three ambers at once, green 0.400 s later' : 'three ambers 0.5 s apart, then green: a rhythm to time') + '</span></div>' +
-    '<div class="opt"><b>Opponent</b>' + seg('dbot', DIFF_LEVELS.concat([['p2', '2 players']]), S.bot) + '<span>' + (S.bot === 'p2' ? 'one keyboard: left lane <kbd>W</kbd> (<kbd>D</kbd> shifts), right lane <kbd>\u2191</kbd> (<kbd>\u2192</kbd> shifts); same tree, same car' : 'average light about ' + DRAG_BOT[S.bot][0].toFixed(3) + ' s' + (S.bot === 'alien' ? ' (and it red-lights now and then)' : '')) + '</span></div>' +
+    '<div class="opt"><b>Tree</b>' + seg('dtree', [['pro', 'Pro'], ['sportsman', 'Sportsman']], S.tree) + '<span>' + (S.tree === 'pro' ? 'all three ambers at once, green 0.400 s later. Your light counts from the green until your front wheel leaves the beam, so going on the green gives about 0.45: go when the ambers light.' : 'three ambers 0.5 s apart, then green. Going on the green gives about 0.45: stage shallow (let go as soon as STAGED lights) and go on the third amber.') + '</span></div>' +
+    '<div class="opt"><b>Opponent</b>' + seg('dbot', DIFF_LEVELS.concat([['p2', '2 players']]), S.bot) + '<span>' + (S.bot === 'p2' ? 'one keyboard: left lane <kbd>W</kbd> (<kbd>D</kbd> shifts), right lane <kbd>\u2191</kbd> (<kbd>\u2192</kbd> shifts); same tree, same car' : (dragBotPlan(S.bot)[0] === 'green' ? 'goes on the green like a person: light about ' + (dragBotPlan(S.bot)[1] + 0.3).toFixed(2) + ' s' : 'leaves on the ambers: light about ' + dragBotPlan(S.bot)[1].toFixed(3) + ' s' + (S.bot === 'alien' ? ' (and it red-lights now and then)' : ' (red now and then)'))) + '</span></div>' +
     '<div class="opt"><b>Distance</b>' + seg('ddist', [['quarter', '1/4 mile'], ['eighth', '1/8 mile']], S.dist) + '</div>' +
-    '<div class="opt"><b>Shifting</b>' + seg('dshift', [['auto', 'Auto'], ['manual', 'Manual']], S.shift) + '<span>' + (S.shift === 'manual' ? 'Space / A shifts up: best at 92 to 99% of the rev bar, and the limiter costs you' : 'the car shifts itself, a little early: shifting yourself is worth about a tenth') + '</span></div>' +
-    '<p class="muted"><b>How it works:</b> hold the throttle to roll into the beams (pre-stage, then stage; keep holding to stage deep), then let go. When both cars are staged the tree runs. Hit the throttle to launch: the clock starts at green, and your light is the moment your front wheel leaves the beam, so a perfect 0.000 light means going a little <i>before</i> green. Leave too early and it\'s a red light: you lose. First to the stripe wins, so light plus elapsed time is what counts.</p>' +
+    '<div class="opt"><b>Shifting</b>' + seg('dshift', [['auto', 'Auto'], ['manual', 'Manual']], S.shift) + '<span>' + (S.shift === 'manual' ? 'you wait in neutral, rev it, and shifting into first launches. Space / D / A shifts up (best at 92 to 99% of the rev bar), or use the right stick as an H: 1 up-left, 2 down-left, 3 up, 4 down, 5 up-right' : 'the car shifts itself, a little early: shifting yourself is worth about a tenth') + '</span></div>' +
+    '<div class="opt"><b>Two-step</b>' + seg('dtwo', [['on', 'On'], ['off', 'Off']], S.two || 'on') + '<span>' + (S.two === 'off' ? 'the revs follow your throttle: hold them in the green window yourself' : 'a rev limiter for the line: hold the throttle and it keeps the revs in the green window') + '</span></div>' +
+    '<p class="muted"><b>How it works:</b> hold the throttle to roll into the beams (pre-stage, then stage; keep holding to stage deep), then let go. When both cars are staged the tree runs. The clock starts at green, and your light is the moment your front wheel leaves the beam, so a perfect 0.000 light means going a little <i>before</i> green. Leave too early and it\'s a red light: you lose. First to the stripe wins, so light plus elapsed time is what counts.</p>' +
+    '<p class="muted"><b>Launching:</b> ' + (S.shift === 'manual' ? 'once the tree arms you\'re in neutral: hold the throttle to rev it, then shift into first (Space, D, A or the right stick up-left) to go.' : 'hold the brake and the throttle together (<kbd>S</kbd> + <kbd>W</kbd>, or LT + RT) to bring the revs up, then let go of the brake to go. Just hitting the throttle goes too, from idle, and bogs.') + ' Under the green window on the tach the car bogs; over it the tyres spin.</p>' +
     '<p class="muted">' + CAR.name + ', ' + (S.dist === 'eighth' ? '1/8' : '1/4') + ' mile: best light <b>' + (b.rt != null ? b.rt.toFixed(3) : '--') + '</b> · best ET <b>' + (b.et != null ? b.et.toFixed(3) : '--') + '</b></p>' +
     '<div class="row"><button id="bStart">Stage</button><button class="alt" id="bBack">Back to the tracks</button><span class="muted"><kbd>Enter</kbd> / A · <kbd>Esc</kbd> / B back</span></div></div>');
   bind('bStart', dragStart); bind('bBack', dragClose);
-  [['car', v => { CAR = CARS[v]; store.car = v; writeStore(); P = effectivePreset(); dragMenu(); }, ['fd', 'hatch', 'muscle', 'roadster', 'rsedan', 'rhatch', 'truck']], ['dtree', v => setDrag('tree', v), ['pro', 'sportsman']], ['dbot', v => { if (store.drag.bot !== v) { DRAG.w = 0; DRAG.l = 0; } setDrag('bot', v); }, ['easy', 'med', 'hard', 'alien', 'p2']], ['ddist', v => setDrag('dist', v), ['quarter', 'eighth']], ['dshift', v => setDrag('shift', v), ['auto', 'manual']]]
+  [['car', v => { CAR = CARS[v]; store.car = v; writeStore(); P = effectivePreset(); dragMenu(); }, ['fd', 'hatch', 'muscle', 'roadster', 'rsedan', 'rhatch', 'truck']], ['dtree', v => setDrag('tree', v), ['pro', 'sportsman']], ['dbot', v => { if (store.drag.bot !== v) { DRAG.w = 0; DRAG.l = 0; } setDrag('bot', v); }, ['easy', 'med', 'hard', 'alien', 'p2']], ['ddist', v => setDrag('dist', v), ['quarter', 'eighth']], ['dshift', v => setDrag('shift', v), ['auto', 'manual']], ['dtwo', v => setDrag('two', v), ['on', 'off']]]
     .forEach(([id, fn, vals]) => vals.forEach(v => bind(id + '_' + v, () => fn(v))));
 }
 function dragOpen() { leaveRun(); dragMenu(); }
@@ -7440,14 +7502,35 @@ function dragFrame(dt, now) {
   if (DRAG.phase !== 'menu' && state !== 'title') {
     const me = DRAG.me, P2 = drag2P(), thr = P2 ? (keys.KeyW ? 1 : 0) : input.throttle, thr2 = P2 && keys.ArrowUp ? 1 : 0;
     if (DRAG.phase !== 'done') {
-      // your launch: the key's own timestamp when there is one (finer than a frame), else this frame
-      let press = DRAG.pressT;
-      if (press == null && me.go == null && (DRAG.phase === 'armed' || DRAG.phase === 'run') && (DRAG.pressAt != null || thr > 0.1)) {   /* 'run' too: the other lane may have left first */ press = DRAG.pressAt != null ? DRAG.t + (DRAG.pressAt - DRAG.last) / 1000 : DRAG.t; if (!(press >= DRAG.armAt)) press = DRAG.t; DRAG.pressT = press; }
-      let press2 = DRAG.pressT2;
-      if (P2 && press2 == null && DRAG.phase !== 'stage' && DRAG.pressAt2 != null) { press2 = DRAG.t + (DRAG.pressAt2 - DRAG.last) / 1000; if (!(press2 >= DRAG.armAt)) press2 = DRAG.t; DRAG.pressT2 = press2; }
+      // launches (v1.22): Auto: the throttle without the brake goes at once; with brake and throttle held, letting go of the brake goes.
+      // Manual: shifting out of neutral goes. Times come from the keys' own timestamps when there are some (finer than a frame), else this frame.
+      const brk = P2 ? (keys.KeyS ? 1 : 0) : input.brake, brk2 = P2 && keys.ArrowDown ? 1 : 0;
+      const ts = q => { let v = q != null ? DRAG.t + (q - DRAG.last) / 1000 : DRAG.t; if (!(v >= DRAG.armAt)) v = DRAG.t; return v; };
+      if (!P2 && DRAG.pressAt != null && DRAG.ev[0].p == null) DRAG.ev[0].p = DRAG.pressAt;
+      if (P2 && DRAG.pressAt2 != null && DRAG.ev[1].p == null) DRAG.ev[1].p = DRAG.pressAt2;
+      if (P2 && DRAG.pressAt != null && DRAG.ev[0].p == null) DRAG.ev[0].p = DRAG.pressAt;
       if (input.handbrake && !dragHbPrev) dragShift();
       dragHbPrev = input.handbrake;
-      dragStep(DRAG.t + Math.min(0.05, (now - DRAG.last) / 1000), thr, press, thr2, press2);
+      // H-pattern on the right stick (Manual, one player)
+      const hs = DRAG.hs, st = !P2 && !me.auto ? dragHStick() : null;
+      if (st) { hs.seen = true; hs.x = st.x; hs.y = st.y;
+        if (st.gate === 0) { if (hs.cur && me.go != null && !me.N && me.et == null) me.N = true; hs.cur = 0; hs.free = true; }
+        else if (st.gate > 0 && hs.free) { hs.free = false; hs.cur = st.gate;
+          if (me.go == null && me.N) { if (DRAG.phase === 'armed' || DRAG.phase === 'run') { if (DRAG.ev[0].d == null) DRAG.ev[0].d = now; DRAG.hGear = st.gate - 1; } }
+          else if (me.go != null && me.et == null) { const g = Math.min(st.gate - 1, me.D.g.length - 1), r = me.v / me.D.g[me.gear];
+            if (g === me.gear + 1 && !me.N) dragShift(); else { if (g > me.gear) me.shifts.push(r); me.gear = g; me.shiftT = me.D.st * 0.4; me.N = false; } } } }
+      for (const [c, th, bk, i] of P2 ? [[me, thr, brk, 0], [DRAG.bot, thr2, brk2, 1]] : [[me, thr, brk, 0]]) {
+        const E = DRAG.ev[i]; if (E.pressT != null || c.go != null || !(DRAG.phase === 'armed' || DRAG.phase === 'run')) continue;   /* 'run' too: the other lane may have left first */
+        if (c.N) { if (E.d != null) E.pressT = ts(E.d); }
+        else if (bk > 0.1) { if (th > 0.1) E.held = true; }
+        else if (th > 0.1) E.pressT = E.held ? ts(E.r) : ts(E.p);
+      }
+      const press = DRAG.pressT = DRAG.ev[0].pressT != null ? DRAG.ev[0].pressT : null, press2 = DRAG.pressT2 = P2 && DRAG.ev[1].pressT != null ? DRAG.ev[1].pressT : null;
+      for (const E of DRAG.ev) { E.p = E.r = E.d = null; }
+      const goneBefore = me.go == null;
+      dragStep(DRAG.t + Math.min(0.05, (now - DRAG.last) / 1000), thr, press, thr2, press2, brk, brk2);
+      if (goneBefore && me.go != null && DRAG.hGear != null) { me.gear = Math.min(DRAG.hGear, me.D.g.length - 1); DRAG.hGear = null; }
+      for (const c of [me, DRAG.bot]) if (c.spinT > 0 && Math.random() < 0.7) smoke.push({ x: c.x - 1.6 + Math.random() * 0.4, y: c.y + (Math.random() < 0.5 ? -0.85 : 0.85), vx: -2 - Math.random() * 3, vy: (Math.random() - 0.5) * 2, r: 0.5, gr: 2.6, t: 0, life: 1.1, a: 0.32 });
     } else {
       for (const c of [DRAG.me, DRAG.bot]) { c.v = Math.max(0, c.v - 9 * dt); c.x += c.v * dt; c.rev += (0.15 - c.rev) * Math.min(1, dt * 4); }
       if (state === 'run' && now - finishAt > 1500) dragResults();
@@ -7457,7 +7540,7 @@ function dragFrame(dt, now) {
     const tx = me.x + 10 + me.v * 0.25; cam.x += (tx - cam.x) * Math.min(1, dt * 6); cam.y = 0;
     const base = Math.min(vw, vh) / 30; cam.z += (base / (1 + me.v / 70) - cam.z) * Math.min(1, dt * 3);
   }
-  DRAG.last = now; DRAG.pressAt = null; DRAG.pressAt2 = null;
+  DRAG.last = now; DRAG.pressAt = null; DRAG.pressAt2 = null; DRAG.hGear = null;
   const showMenuBtn = state === 'run'; if ((menuBtn.style.display === 'block') !== showMenuBtn) menuBtn.style.display = showMenuBtn ? 'block' : 'none';
   Rumble.tick(now); Sound.tick(dt);
   dragRender(now);
@@ -7511,19 +7594,29 @@ function dragRender(now) {
   }
   ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '700 ' + 17 * S + 'px ' + SANS;
   const lane = (c, k) => c.staged ? 'STAGED' + (c.depth > 0.3 ? ' DEEP' : '') : c.pre ? 'pre-staged' : 'hold ' + k;
-  const hint = drag2P() && DRAG.phase === 'stage' ? 'Left: ' + lane(me, 'W') + '   \u00b7   Right: ' + lane(bot, '\u2191') + (me.staged && bot.staged ? '   \u00b7   both let go to arm the tree' : '') : DRAG.phase === 'stage' ? (me.staged ? (input.throttle > 0.1 ? 'STAGED' + (me.depth > 0.3 ? ' DEEP (' + Math.round(me.depth * 100) + '%)' : '') + ': let go to arm the tree' : 'Waiting for the other lane') : me.pre ? 'PRE-STAGED: keep rolling' : 'Hold the throttle to roll into the beams')
-    : DRAG.phase === 'armed' ? (DRAG.lit ? '' : 'Staged. Watch the tree.') : DRAG.phase === 'run' && !me.auto && me.go != null && me.gear < me.D.g.length - 1 && me.v / me.D.g[me.gear] > 0.985 ? 'SHIFT!' : '';
+  const hint = drag2P() && DRAG.phase === 'stage' ? 'Left: ' + lane(me, 'W') + '   \u00b7   Right: ' + lane(bot, '\u2191') + (me.staged && bot.staged ? '   \u00b7   both let go (or hold the brake) to arm the tree' : '') : DRAG.phase === 'stage' ? (me.staged ? (input.throttle > 0.1 && input.brake < 0.1 ? 'STAGED' + (me.depth > 0.3 ? ' DEEP (' + Math.round(me.depth * 100) + '%)' : '') + ': let go to arm the tree' : 'Waiting for the other lane') : me.pre ? 'PRE-STAGED: keep rolling' : 'Hold the throttle to roll into the beams')
+    : DRAG.phase === 'armed' && !drag2P() && me.go == null ? (me.N ? 'NEUTRAL: rev it, then shift into first to go' : DRAG.ev[0].held && input.brake > 0.1 && input.throttle > 0.1 ? 'Revving: let go of the brake to go' : 'Hold brake + throttle to bring the revs up') + (DRAG.lit ? '' : '   \u00b7   watch the tree') : DRAG.phase === 'armed' ? (DRAG.lit ? '' : 'Staged. Watch the tree.') : DRAG.phase === 'run' && !me.auto && me.go != null && me.gear < me.D.g.length - 1 && me.v / me.D.g[me.gear] > 0.985 ? 'SHIFT!' : '';
   if (hint) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(hint, vw / 2 + 1, vh - 118 * S + 1); ctx.fillStyle = '#ffd166'; ctx.fillText(hint, vw / 2, vh - 118 * S); }
   // tach, gear, speed, clock
   const pw = 420 * S, ph = 74 * S, px = vw / 2 - pw / 2, py = vh - 96 * S; panel(px, py, pw, ph, 12 * S);
   const r = clamp(me.rev, 0, 1.02), bw = pw - 110 * S; ctx.fillStyle = '#2a2c30'; ctx.fillRect(px + 14 * S, py + 14 * S, bw, 14 * S);
   ctx.fillStyle = r >= 0.99 ? '#ff3b30' : r >= 0.92 ? '#5ef08a' : '#ffb020'; ctx.fillRect(px + 14 * S, py + 14 * S, bw * Math.min(1, r), 14 * S);
-  ctx.fillStyle = 'rgba(94,240,138,0.35)'; ctx.fillRect(px + 14 * S + bw * 0.92, py + 10 * S, bw * 0.07, 22 * S);
+  if (me.go == null) { const w = me.D.lw; ctx.fillStyle = r >= w[0] && r <= w[1] ? '#5ef08a' : r > w[1] ? '#ff3b30' : '#ffb020'; ctx.fillRect(px + 14 * S, py + 14 * S, bw * Math.min(1, r), 14 * S);
+    ctx.fillStyle = 'rgba(94,240,138,0.4)'; ctx.fillRect(px + 14 * S + bw * w[0], py + 10 * S, bw * (w[1] - w[0]), 22 * S); }   // v1.22: the launch window before the launch
+  else { ctx.fillStyle = 'rgba(94,240,138,0.35)'; ctx.fillRect(px + 14 * S + bw * 0.92, py + 10 * S, bw * 0.07, 22 * S); }
   ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = '900 ' + 30 * S + 'px ' + MONO; ctx.fillText(dragMph(me.v).split(' ')[0], px + 14 * S, py + 62 * S);
   ctx.font = '600 ' + 12 * S + 'px ' + SANS; ctx.fillStyle = '#9aa0a8'; ctx.fillText(store.units === 'mph' ? 'mph' : 'km/h', px + 100 * S, py + 62 * S);
   ctx.fillText(me.clear != null ? (me.et != null ? 'ET ' + me.et.toFixed(3) : (DRAG.t - me.clear).toFixed(2) + ' s') + (me.rt != null ? '   light ' + me.rt.toFixed(3) : '') : '', px + 140 * S, py + 62 * S);
-  ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '900 ' + 40 * S + 'px ' + MONO; ctx.fillText(String(me.gear + 1), px + pw - 48 * S, py + 46 * S);
+  ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '900 ' + 40 * S + 'px ' + MONO; ctx.fillText(me.N ? 'N' : String(me.gear + 1), px + pw - 48 * S, py + 46 * S);
   ctx.font = '600 ' + 11 * S + 'px ' + SANS; ctx.fillStyle = '#9aa0a8'; ctx.fillText(me.auto ? 'AUTO' : 'SPACE shifts', px + pw - 48 * S, py + 64 * S);
+  if (!me.auto && !drag2P() && DRAG.hs.seen) {                 // v1.22: the H, with the right stick's position
+    const hx = px + pw + 16 * S, hy = py, hw = 62 * S, hh = ph, gx = [hx + 12 * S, hx + hw / 2, hx + hw - 12 * S], gy = [hy + 17 * S, hy + hh / 2, hy + hh - 17 * S];
+    panel(hx - 6 * S, hy, hw + 12 * S, hh, 12 * S); ctx.strokeStyle = '#6b7079'; ctx.lineWidth = 3 * S; ctx.beginPath();
+    ctx.moveTo(gx[0], gy[1]); ctx.lineTo(gx[2], gy[1]); for (let k = 0; k < 3; k++) { ctx.moveTo(gx[k], gy[0]); ctx.lineTo(gx[k], k === 2 ? gy[1] : gy[2]); } ctx.stroke();
+    ctx.font = '700 ' + 10 * S + 'px ' + SANS; ctx.textAlign = 'center';
+    [[0, 0, 1], [0, 2, 2], [1, 0, 3], [1, 2, 4], [2, 0, 5]].forEach(([cx2, cy2, g]) => { ctx.fillStyle = !me.N && me.gear === g - 1 && (me.go != null) ? '#5ef08a' : '#9aa0a8'; ctx.fillText(String(g), gx[cx2], cy2 ? gy[2] + 13 * S : gy[0] - 5 * S); });
+    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(hx + hw / 2 + DRAG.hs.x * (hw / 2 - 8 * S), hy + hh / 2 + DRAG.hs.y * (hh / 2 - 6 * S), 5 * S, 0, TAU); ctx.fill();
+  }
   // popups (screen space, as in the main HUD)
   ctx.textAlign = 'center';
   for (const p of popups) { const k = p.t / p.life; ctx.globalAlpha = Math.max(0, 1 - k * k); ctx.font = '900 ' + (p.big ? 34 : 20) * S + 'px ' + SANS; ctx.fillStyle = p.color; ctx.fillText(p.text, vw / 2, vh * 0.42 - 40 * k * S); }
@@ -7531,8 +7624,13 @@ function dragRender(now) {
 }
 addEventListener('keydown', e => {
   if (!DRAG.on || e.repeat) return;
-  if (drag2P()) { if (e.code === 'KeyW') DRAG.pressAt = e.timeStamp; else if (e.code === 'ArrowUp') DRAG.pressAt2 = e.timeStamp; else if (e.code === 'KeyD' || e.code === 'Space') dragShift(DRAG.me); else if (e.code === 'ArrowRight') dragShift(DRAG.bot); }
-  else if (e.code === 'KeyW' || e.code === 'ArrowUp') DRAG.pressAt = e.timeStamp; else if (e.code === 'Space') dragShift();
+  if (drag2P()) { if (e.code === 'KeyW') DRAG.pressAt = e.timeStamp; else if (e.code === 'ArrowUp') DRAG.pressAt2 = e.timeStamp; else if (e.code === 'KeyD' || e.code === 'Space') dragShift(DRAG.me, e.timeStamp); else if (e.code === 'ArrowRight') dragShift(DRAG.bot, e.timeStamp); }
+  else if (e.code === 'KeyW' || e.code === 'ArrowUp') DRAG.pressAt = e.timeStamp; else if (e.code === 'Space' || e.code === 'KeyD') dragShift(null, e.timeStamp);
+});
+addEventListener('keyup', e => {          // v1.22: letting go of the brake is a launch when you were revving against it
+  if (!DRAG.on) return;
+  if (drag2P()) { if (e.code === 'KeyS') DRAG.ev[0].r = e.timeStamp; else if (e.code === 'ArrowDown') DRAG.ev[1].r = e.timeStamp; }
+  else if (e.code === 'KeyS' || e.code === 'ArrowDown') DRAG.ev[0].r = e.timeStamp;
 });
 
 // ---------------------------------------------------------------- main loop
@@ -7582,6 +7680,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
 </script>
 </body>
 <!-- CHANGELOG
+  v1.22 (2026-12-14): Drag strip launch and fair bots (drift_gymkhana_drag_launch_prd_v1.0; Sam: "go on the drag upgrade with h shifting"; the PRD's open questions taken at its proposals). Bots: Easy and Medium go on the green like a person (reaction 0.34 and 0.28 s, lights about 0.53 and 0.47), Hard leaves on the ambers but sloppily (light 0.15 +/- 0.06; on Sportsman it goes on the green, reaction 0.21), Alien unchanged; every bot launches with revs spread round its car's window by level. The Tree row says how a light is measured and to go on the ambers; results show when each car left against the green, its rollout and its launch. Launching: hold brake and throttle to rev against the brake, let go of the brake to go (its key's timestamp); just the throttle goes from idle and bogs. Each car has a launch window (shown on the tach before the launch): under it the car bogs (less pull for up to about 0.45 s), over it the tyres spin (70% traction for 0.2 to 0.8 s, smoke). Two-step On (default) / Off holds the revs in the window. Manual: once the tree arms the car is in neutral; rev it and shift into first to go (a neutral drop). H-pattern on the right stick (Manual, one player, standard pads): 1 up-left, 2 down-left, 3 up-centre, 4 down-centre, 5 up-right, through neutral between gates, no clutch; an H on the HUD shows the stick. Two players: S and Down are the lanes' brakes. Drag records kept.
   v1.21 (2026-12-11): Burndown features (Sam: "add and test features you think will flesh out the game more and make it more fun"; every choice below is a first guess to feel). Sound: engine (five-speed revs, a voice per car type, the three nearest CPUs), tire squeal, gravel, wind, rain, hits, landings, cones, start-light beeps, pass and lap chimes, all synthesized with Web Audio (no audio files; a draft of the tabled audio PRD's list that recorded clips can replace later); Sound Off / Low / Medium / High, Q toggles. Rumble ticks with the start lights. Weather: Rain (asphalt grip x0.8, dirt x0.9, grass x0.85; CPUs plan for it; spray and lamp reflections on the wet road; records kept apart), Storm (x0.72 / 0.84 / 0.8, lightning and thunder, its own records) and Night (headlights only; grip and records unchanged). Alien is harder: the evolved driver is at its limit in an equal car (its speed plan driven 2 to 12% faster only runs wide), so Alien's cars get 6% more grip and 8% more power and the field runs closer together (about 3% quicker laps; unchanged where that isn't faster). Drag Strip (the core of perfect_light_prd_v1.0, which was never built): Pro or Sportsman tree, staging depth, rollout, red lights, light plus elapsed time against a bot whose light is drawn when the tree arms, or 2 players on one keyboard (left lane W, right lane Up); Auto or Manual shifting; 1/4 or 1/8 mile; in the game's five cars; lights timed to the millisecond. Race Format Sprint / Endurance / Lemons, and Damage On / Off for sprints: Endurance is a race by distance (15 / 30 / 60 km) with tire wear (sliding wears faster), fuel, damage and a pit box at the road's edge (stop in it: 6 s plus repairs; CPUs pit too, ghosted while stopped); Lemons gives every car a fault at the start and failures on the way. Tune Stock / Street / Race (+10% / +20% power, +4% / +8% grip and brakes; CPUs race the same car; records per tune). Two more cars, Muscle Coupe and Roadster (original shapes; CPU fields mix all four road bodies). New map Mountain Pass (2.2 km, 18 m wide: a long straight, a climbing sweeper, esses and switchbacks; Race, Passing and Reverse). Exhaust pops when you lift off at speed.
   v1.20.1 (2026-12-11): Burndown fixes and small items. Direction Normal / Reverse in Race and Passing on the Roval (every layout, drawn ones too) and the Drift Track (Sam: "reverse rotation races where you go the opposite direction"): the same roads the other way round, as its own layout with its own lines, records, Alien lap and your drivers; maps with jumps keep one direction. K toggles drift assist mid-run. Your drivers now race on the rally maps: they follow your main-route recordings and take the joker once, mid-race, at CPU pace; joker and shortcut laps are left out of a race recording. Fix: a car placed on the jump leg inside a crossover (Passing traffic dealt round the Stadium, or a stuck reset 6 m back) stood under the deck and bounced off the back of the landing ramp until it was reset; it now stands on the deck and drives off over the landing ramp (Stadium Passing, Whole road, 62 trucks: about 30 resets in 120 s down to 0 to 1). CPU Turn 1 racecraft for Momentum and Tire (ga3p, approved; screened at 100 starts, confirmed at 400): starts where a CPU hits you in the first 15 s, Momentum 34 to 3 of 400 and Tire 52 to 1 of 400 (Tire CPU-to-CPU hits 177 to 43), race pace unchanged. Rechecks: 39-CPU frame cost alone, v1.19 1.19 ms against v1.20 1.21 ms (12 runs each, noise); the Shoreline line already uses the width (a sweep of the jump-pin settings found nothing faster, so nothing changed).
   v1.20 (2026-12-08): One big release: stadium trucks (PRD drift_gymkhana_stadium_trucks_prd_v1.1) and the traffic package (PRD drift_gymkhana_traffic_bubble_prd_v1.4), Sam's answers in both. Jumps reward speed: the launch kick grows with lip speed (cap 8.5 to about 13 m/s), longer landings, CPUs carry speed over lips, two cars can pass in the air; rally records fresh. New vehicle Stadium Truck and a fifth physics model, Truck (heavy, rear drive, about 600 hp, long-travel landings), with Air control Manual (throttle pitches the nose up, brake down; land matched to the slope to keep your speed) or Easy (levels itself; own records). Rally AWD keeps more speed and grip off the road. New maps: Stadium (1.3 km, ten steel ramps, the lap crosses itself three times, each crossing a jump over the road below) and Shoreline (3.1 km street course modeled on the stadium trucks' Long Beach layout: walls both sides, five ramps on the straights; 33 m on the front straight, 22 m in the fountain S, 27 m elsewhere after Sam found it too narrow). CPU trucks tuned for the truck maps. Highway: Traffic Around you (the bubble: cars only from 150 m behind you to 500 m ahead, so it can be much denser; Light / Medium / Heavy / Packed, Packed as Tailgating or Jam); wrong-way driving (oncoming traffic doesn't stop for you, the other carriageway is real, two median crossovers, close calls with oncoming cars +2, passes paused); Exits Closed / Open (Tokyo-style elevated loops at both interchanges take you to the other carriageway, traffic uses them); Street race mode (Laps, Sprint or Battle against 3 / 5 / 7 CPU rivals, or one in Battle, through the traffic, rolling start, records per format). Passing on every circuit: Traffic Around you / Whole road with a Density row (race CPUs dropped in and lifted out of sight). Car colours: 12 paints plus a picker for body and stripe, per car; CPU liveries avoid your paint. Stuck? Backspace / gamepad X puts you back on the road; stuck CPUs are put back after 6 s without progress. Qualifying defaults to Best lap. Jump landings onto another car ride over it instead of locking together.
