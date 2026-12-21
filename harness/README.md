@@ -1,9 +1,9 @@
 ---
 file: README.md
-version: 2.6
+version: 2.7
 author: Sam Cao
 created: 2026-12-03
-last_updated: 2026-12-14
+last_updated: 2026-12-20
 description: Headless Playwright test harness for Drift Gymkhana builds.
 ai_update: Update last_updated and version. Append changelog at bottom.
 ---
@@ -37,6 +37,7 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - v1.21 tests: `tests/weather.js` (standalone; window.WXARGS runs/opp/laps): CPU races Clear then Rain per map and model: finishers, respawns, best lap, your grip on the road, the record key. `tests/alien_race.js` (standalone; window.AAARGS runs/opp/laps/diff): a CPU race at a level: finishers, respawns, off-road seconds, contact, best and slowest best lap, the level's pace, power and edge (runs on older builds too). `tests/drag.js` (standalone): drag strip: each car's run on both distances, lights against a scripted press (must match to the millisecond; early presses must be red; deep staging gives a shorter rollout and a slower ET), 200 trees per bot level. `tests/ui_drag.py build.html prefix`: the drag strip with real keys (stage, launch on the tree, manual shifts, results, rematch, back to the tracks). `tests/endurance.js` (standalone; window.ENARGS runs [[map, layout, model, car, format]] / opp / dist): endurance and Lemons races with a scripted player who pits when the car calls for it: stops per car, respawns, service times, wear reached, traits and failures; then a sprint with Damage on (a scripted wall hit). `tests/ui_endurance.py build.html prefix`: Format and Distance rows, the pit box and map marker, the wear bars, a pit stop by you, the results line. `tests/tune.js` (standalone): Stock / Street / Race on every physics model: finishers, best laps, record keys. `tests/touge.js` (standalone): Mountain Pass: the road never comes within 40 m of itself; 7-CPU Alien races per model in both directions. `tests/ui_sound.py build.html`: the Web Audio graph is built on the first gesture, engine gain and pitch follow the throttle, the event log shows light beeps, the go tone, a hit and UI ticks (Sound.log = [] records events without audio).
 
 - v1.22 tests: `tests/drag_launch.js` (standalone; window.DLARGS n/levels/trees/car): launch revs against ET (idle, under, inside, over and at the limiter), then a person-like player (stages deep, leaves on the green or the Pro ambers, or on Sportsman staged shallow on the third amber; reaction 0.24 +/- 0.035 s plus 0.025 s lag; launching from idle or revving against the brake with two-step) against every bot level: win rate, lights, reds. `tests/ui_drag_launch.py build.html prefix`: real keys and a scripted standard gamepad (getGamepads replaced): brake launch (clean), throttle from idle (bog), Two-step Off at the limiter (wheelspin), Manual on the right-stick H through gears 1 to 5, two players on Manual. `tests/ui_drag.py` v1.1: Manual launches by shifting out of neutral.
+- 3D demo tests (demo v0.1): `d3.py build.html script.js [w h]` runs a script with software WebGL and the page's frame loop stopped (set `window.__gate = false`), saving any returned images to `d3_out/`. `tests/d3_stereo.js` (stereo geometry measured in the rendered pixels), `tests/d3_drive.js` (a scripted drift, four frames saved), `d3_phys.py reference.html demo.html` with `tests/d3_phys.js` (car and cone states must match the reference exactly on five physics models, 3D on and off), `tests/ui_d3.py demo.html [prefix]` (keyboard walkthrough with the live loop). The software renderer manages about 3 frames a second: it checks pictures, not speed.
 
 ## CHANGELOG
 - v1.0 (2026-12-03): Rebuilt in the v1.11 session and added to the repo.
@@ -56,3 +57,4 @@ ai_update: Update last_updated and version. Append changelog at bottom.
 - v2.1 (2026-12-08): hwy_race.js and ui_race.py (v1.20 step 8, street race; your reset); the CPU no-progress respawn.
 - v2.5 (2026-12-11): v1.20.1 tests (reverse, rally_yours, stadium_pass_respawns, ui_v1201; hwy_wrong head-on fixed) and v1.21 tests (weather, alien_race, drag, ui_drag, endurance, ui_endurance, tune, ui_sound).
 - v2.6 (2026-12-14): v1.22 drag launch tests.
+- v2.7 (2026-12-20): 3D demo tests (d3.py, d3_phys.py, d3_stereo, d3_drive, d3_phys, ui_d3).
