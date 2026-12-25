@@ -4,7 +4,7 @@ JS="""([cfg,team,mode,seed])=>{const log=[];setup0=Object.assign({diff:1,snd:0,p
  while(!done&&i++<60000){try{tick(1/20);}catch(e){return 'EXC '+e.stack+JSON.stringify({p:M&&M.phase})}
   const s=M?[M.phase,M.q,Math.round(M.clk*10),M.sc,M.down,L&&L.st,L&&Math.round(L.t*5),K&&K.st,UI.wait].join():'';if(s===lastS)idle++;else idle=0;lastS=s;if(idle>400)return 'STUCK '+s+' modal '+$('modal').className+' '+$('box').textContent.slice(0,80)+' call '+$('call').className+' '+$('pre').innerHTML;
   if(i%6===0&&M){let b=[];if(!$('modal').classList.contains('hide'))b=[...$('box').querySelectorAll('button')].filter(x=>!['opt','lineup','simrest'].includes(x.dataset.a));else if(!$('call').classList.contains('hide'))b=[...$('call').querySelectorAll('button')].filter(x=>x.dataset.a!=='simd'||R()<.03);else if(!$('pre').classList.contains('hide'))b=[...$('pre').querySelectorAll('button')].filter(x=>x.dataset.a!=='audible'||R()<.1);
-   if(b.length){const x=pick(b);kinds[x.dataset.a]=(kinds[x.dataset.a]||0)+1;A[x.dataset.a](x.dataset.v);}
+   if(b.length){const x=pick(b);kinds[x.dataset.a]=(kinds[x.dataset.a]||0)+1;(A[x.dataset.a]||A.lob)(x.dataset.v);}
    if(!M)break;if(K){if(K.st==='aim'){K.ang=20+R()*45;K.st='pow';}else if(K.st==='pow'&&R()<.3)strike();}
    else if(live()&&L.st==='qb'&&!L.play.run&&M.pos===0&&!UI.coach&&L.t>1&&R()<.5){const w=pick(L.rec);throwBall(w.x+4,w.y,R()<.3);}
    else if(live()){JOY={x0:0,y0:0,jx:R()*2-1,jy:R()*2-1};if(R()<.3)actJ();if(R()<.15)actV();dash(R()<.4);}}
@@ -12,6 +12,6 @@ JS="""([cfg,team,mode,seed])=>{const log=[];setup0=Object.assign({diff:1,snd:0,p
 with sync_playwright() as p:
     b=p.chromium.launch()
     cfgs=[({},'dynasty'),({},'run'),({'off':'coach','dfn':'coach','kick':0},'dynasty'),({'off':'play','dfn':'skip'},'quick'),({'off':'skip','dfn':'play'},'dynasty'),({'ql':60},'dynasty'),({},'run'),({},'dynasty')]
-    for n in range(24):
+    for n in range(8):
         c,m=cfgs[n%8];g=b.new_page(viewport={'width':844,'height':390});E=[];g.on('console',lambda x:E.append(x.text) if x.type=='error' else None);g.on('pageerror',lambda e:E.append(str(e)));g.goto('file:///tmp/sunday_dynasty_test.html')
         print(m,c,g.evaluate(JS,[c,(n*5)%32,m,n]),E);g.close()

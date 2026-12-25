@@ -7,7 +7,7 @@ const HOT=['go','slant','out','dig','curl','post','corner','drag','hitch'];
 // slot offsets from the ball: X/Z wide, S slot (or extra body), T tight end, R back
 const FORM={
  Gun:{n:'Shotgun spread',s:'WR',X:[-.6,-13],Z:[-.6,13],S:[-1.2,-8],T:[-1,7.5],R:[-5,2.4],QB:[-5,0]},
- Trips:{n:'Trips right',s:'WR',X:[-.6,-13],Z:[-.6,13],S:[-1.2,9.5],T:[-1,6],R:[-5,-2.4],QB:[-5,0]},
+ Trips:{n:'Trips',s:'WR',X:[-.6,-13],Z:[-.6,13],S:[-1.2,9.5],T:[-1,6],R:[-5,-2.4],QB:[-5,0]},
  Single:{n:'Singleback',s:'WR',X:[-.6,-13],Z:[-.6,13],S:[-1.2,-8],T:[-.4,3.8],R:[-6,0],QB:[-1.3,0]},
  IForm:{n:'I-formation',s:'RB',X:[-.6,-13],Z:[-.6,13],S:[-4,0],T:[-.4,3.8],R:[-6.6,0],QB:[-1.3,0]},
  Heavy:{n:'Heavy, two tight ends',s:'TE',X:[-.6,-13],Z:[-1,9],S:[-.4,-3.8],T:[-.4,3.8],R:[-6,0],QB:[-1.3,0]}};
