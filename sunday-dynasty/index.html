@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: sunday_dynasty_v1.1.html
-  version: 1.1
+  file: sunday_dynasty_v1.1.1.html
+  version: 1.1.1
   author: Sam Cao
   created: 2026-12-25
   last_updated: 2026-12-25
@@ -363,7 +363,7 @@ const curPick=()=>{const n=G.dp;if(n>=128)return null;const r=Math.floor(n/32)+1
 function draftP(p){const k=curPick(),t=G.teams[k.own];G.cls.splice(G.cls.indexOf(p),1);p.yrs=4;p.rk=1;p.sal=Math.max(.8,Math.round(60*Math.exp(-.03*G.dp))/10);delete p.err;delete p.perr;t.ros.push(p);if(k.own===G.me){p.hg=1;syncDepth(t);}G.log.unshift({n:G.dp+1,t:k.own,p:p.n,pos:p.pos});if(k.own===G.me)news('Drafted '+p.pos+' '+p.n+' at #'+(G.dp+1)+'.');G.dp++;}
 function aiDraft(){const k=curPick(),t=G.teams[k.own];const c=G.cls.slice(0,22).map(p=>[p,(pval(p,1)+20)*needMul(t,p.pos,p.ovr+6)*(.85+R()*.3)]).sort((a,b)=>b[1]-a[1])[0][0];draftP(c);}
 function newSeason(){G.cls.forEach(p=>{delete p.err;delete p.perr;if(R()<.4)G.fa.push(p);});G.picks=G.picks.filter(k=>k.y>G.year);G.year++;addPicks(G.year+1);G.order=null;G.week=0;G.phase='season';G.train=8+(G.fac.train>>1);G.scout=4+G.fac.scout+(bonus(me()).scout||0);
-  G.teams.forEach(t=>{t.w=t.l=t.d=t.pf=t.pa=0;t.ros.forEach(p=>{const s=p.st;if(t.i===G.me&&Object.keys(s).length)record('season',p,s,G.year-1);for(const k in s)if(s[k]&&(t.i===G.me||RECN[k])){p.car=p.car||{};p.car[k]=Math.round((p.car[k]||0)+s[k]);}p.st={};delete p.gm;p.en=100;});if(t.i!==G.me){fillAI(t);autoDepth(t);}else{while(t.ros.length>MAXR){const x=t.ros.filter(p=>!p.fr&&t.ros.filter(q=>q.pos===p.pos).length>START[p.pos]).sort((a,b)=>pval(a)-pval(b))[0];t.ros.splice(t.ros.indexOf(x),1);x.left=G.year;G.fa.push(x);news('Cut '+x.pos+' '+x.n+' to reach the '+MAXR+'-man limit.');}POS.forEach(pos=>{while(t.ros.filter(p=>p.pos===pos).length<START[pos]){const p=mkP(pos,ri(54,60),23);p.sal=.8;p.yrs=1;t.ros.push(p);news('Signed camp body '+p.pos+' '+p.n+' to fill a hole.');}});syncDepth(t);}});
+  G.teams.forEach(t=>{t.w=t.l=t.d=t.pf=t.pa=0;t.ros.forEach(p=>{const s=p.st;if(t.i===G.me&&Object.keys(s).length)record('season',p,s,G.year-1);for(const k in s)if(s[k]&&(t.i===G.me||RECN[k])){p.car=p.car||{};p.car[k]=Math.round((p.car[k]||0)+s[k]);}p.st={};delete p.gm;p.en=100;});if(t.i!==G.me){fillAI(t);autoDepth(t);}else{POS.forEach(pos=>{while(t.ros.filter(p=>p.pos===pos).length<START[pos]){const p=mkP(pos,ri(54,60),23);p.sal=.8;p.yrs=1;t.ros.push(p);news('Signed camp body '+p.pos+' '+p.n+' to fill a hole.');}});while(t.ros.length>MAXR){const x=t.ros.filter(p=>!p.fr&&t.ros.filter(q=>q.pos===p.pos).length>START[p.pos]).sort((a,b)=>pval(a)-pval(b))[0];t.ros.splice(t.ros.indexOf(x),1);x.left=G.year;G.fa.push(x);news('Cut '+x.pos+' '+x.n+' to reach the '+MAXR+'-man limit.');}syncDepth(t);}});
   G.fa=G.fa.sort((a,b)=>b.ovr-a.ovr).slice(0,70);mkMkt();mkClass();mkSched();news('Training camp: 8 sessions available before week 1.');}
 const KEY='sunday_dynasty_1_';
 function save(){if(!G||G.mode==='quick')return;try{localStorage.setItem(KEY+G.mode,JSON.stringify(G));}catch(e){}}
@@ -1059,6 +1059,7 @@ addEventListener('resize',size);size();title();requestAnimationFrame(loop);
   v1.0 (2026-12-25): Initial release. On-field offense, defense and kicking, 32 parody teams, Quick game, Dynasty, Front office and Gauntlet modes.
   v1.0.1 (2026-12-25): Right-thumb throwing: your offense attacks to the left, joystick stays on the left thumb, swipe to juke. Throwing thumb, offense direction and defense direction are separate options. Random team button.
   v1.1 (2026-12-25): 36 audit fixes (trade exploits, draft picks, clock, overtime, challenges, stats on nullified plays, inactive perks). Running costs for facilities. Player stats and injuries in simulated games, league leaders, fairer game simulation. Save codes.
+  v1.1.1 (2026-12-25): The preseason roster cut now runs after camp bodies are added, so a season never starts over the limit.
 -->
 </body>
 </html>

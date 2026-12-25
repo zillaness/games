@@ -1,18 +1,18 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.22.html
-  version: 1.22
+  file: drift_gymkhana_v1.23.html
+  version: 1.23
   author: Sam Cao
   created: 2026-12-01
-  last_updated: 2026-12-14
-  description: Top-down arcade drift gymkhana with a timed cone course, circuits, CPU races (Roval, Drift Track, Rallycross, RX Crossover, RX Figure-8, and the Stadium and Shoreline for stadium trucks), Passing mode on every circuit and on a Highway full of lane-keeping traffic (around you, wrong way, open exits), street races through traffic, drift-chain scoring, car colours, keyboard and gamepad input with rumble.
+  last_updated: 2026-12-25
+  description: Top-down arcade drift gymkhana with a timed cone course, circuits, CPU races (Roval, Drift Track, Rallycross, RX Crossover, RX Figure-8, and the Stadium and Shoreline for stadium trucks), Passing mode on every circuit and on a Highway full of lane-keeping traffic (around you, wrong way, open exits), street races through traffic, a drag strip with a practice tree and an eliminations ladder, drift-chain scoring, car colours, keyboard and gamepad input with rumble.
   ai_update: Update last_updated and version. Rename file to match. Append changelog comment at bottom.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drift Gymkhana v1.22</title>
+<title>Drift Gymkhana v1.23</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b1d22'/%3E%3Cpath d='M6 56C12 39 21 29 35 25' stroke='%23ff7a1a' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Cpath d='M15 61C20 47 28 38 40 35' stroke='%23ff7a1a' stroke-width='6' fill='none' stroke-linecap='round' opacity='.5'/%3E%3Cg transform='translate(44 25) rotate(-40)'%3E%3Crect x='-13' y='-8' width='26' height='16' rx='5' fill='%23f4f4f4'/%3E%3Crect x='0' y='-6' width='8' height='12' rx='2' fill='%232a2c31'/%3E%3Crect x='-12' y='-8' width='4' height='16' rx='1.5' fill='%23ff7a1a'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 html,body{margin:0;height:100%;background:#121316;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eee}
@@ -45,6 +45,9 @@ button.alt{background:#33363d;color:#eee}
 #edbar button{padding:6px 12px;font-size:13px}#edbar select{background:#33363d;color:#eee;border:0;border-radius:8px;padding:6px 8px;font-size:13px}#edbar input{background:#121316;color:#eee;border:1px solid #444;border-radius:6px;padding:6px 8px;font-size:14px;width:170px}
 #edMsg{flex-basis:100%;color:#9aa0a8;font-size:13px;line-height:1.4}#edMsg .bad{color:#ff8a6a;font-weight:700}#edMsg .warn{color:#ffd36a}
 #edc{position:absolute;left:0;top:96px;width:100vw;height:calc(100vh - 96px);touch-action:none;cursor:crosshair}
+.ldr{display:flex;gap:12px;margin:12px 0}.ldr .col{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-around;gap:8px}.ldr .hd{color:#8a8f98;font-size:12px;font-weight:700}
+.ldr .m{background:#24262c;border:1px solid #33363d;border-radius:8px;padding:4px 9px;font-size:13px}.ldr .m.now{border-color:#ff7a1a}.ldr .m div{display:flex;justify-content:space-between;gap:8px;padding:2px 0;color:#c9ccd2;white-space:nowrap}
+.ldr .m div.lost{color:#7d828b;text-decoration:line-through}.ldr .m div.me{color:#ff9f43;font-weight:800}.ldr .m i{font-style:normal;font-variant-numeric:tabular-nums;color:#9aa0a8;font-weight:400}
 kbd{background:#2a2c31;border-radius:4px;padding:1px 6px;font-size:12px;color:#ddd}
 </style>
 </head>
@@ -2320,7 +2323,7 @@ const store = { rumble: true, model: 'momentum', map: 'gym', mode: 'laps', car: 
   f8: { surf: 'mixed', jump: 'safe' },    // v1.18 RX Figure-8 settings
   hwy: { dens: 'med', lc: 'normal', rush: false, close: true, traffic: 'around', packed: 'tail', exits: 'closed' },
   street: { fmt: 'laps', laps: 2, opp: 3 }, sr: {},
-  drag: { tree: 'pro', bot: 'med', dist: 'quarter', shift: 'auto', two: 'on' }, dragBest: {} };   // v1.21 drag strip   // v1.20 street race on the Highway: format, laps, rivals; best times (sr, keyed by srKey)   // v1.19 Highway traffic settings (and its close pass bonus); v1.20 the bubble
+  drag: { tree: 'pro', bot: 'med', dist: 'quarter', shift: 'auto', two: 'on', mode: 'race', final: 'hard' }, dragBest: {}, dragPrac: { n: 0, red: 0, sum: 0, best: null }, dragElim: {} };   // v1.21 drag strip   // v1.20 street race on the Highway: format, laps, rivals; best times (sr, keyed by srKey)   // v1.19 Highway traffic settings (and its close pass bonus); v1.20 the bubble
 function loadStore() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -2376,7 +2379,9 @@ function loadStore() {
       if (CARS[s.car]) store.car = s.car;
       if (s.paint && typeof s.paint === 'object') for (const k in s.paint) { const q = s.paint[k], o = {}; if (!CARS[k] || !q) continue; if (isHex(q.body)) o.body = q.body.toLowerCase(); if (isHex(q.stripe)) o.stripe = q.stripe.toLowerCase(); if (o.body || o.stripe) store.paint[k] = o; }
       if (s.rumble === false) store.rumble = false;
-      if (s.drag && typeof s.drag === 'object') { const q = s.drag, d = store.drag; if (q.tree === 'pro' || q.tree === 'sportsman') d.tree = q.tree; if (DRAG_BOT[q.bot] || q.bot === 'p2') d.bot = q.bot; if (DRAG_DIST[q.dist]) d.dist = q.dist; if (q.shift === 'auto' || q.shift === 'manual') d.shift = q.shift; if (q.two === 'on' || q.two === 'off') d.two = q.two; }
+      if (s.drag && typeof s.drag === 'object') { const q = s.drag, d = store.drag; if (q.tree === 'pro' || q.tree === 'sportsman') d.tree = q.tree; if (DRAG_BOT[q.bot] || q.bot === 'p2') d.bot = q.bot; if (DRAG_DIST[q.dist]) d.dist = q.dist; if (q.shift === 'auto' || q.shift === 'manual') d.shift = q.shift; if (q.two === 'on' || q.two === 'off') d.two = q.two; if (DRAG_MODES.includes(q.mode)) d.mode = q.mode; if (DRAG_FINAL[q.final]) d.final = q.final; }
+      if (s.dragPrac && Number.isFinite(s.dragPrac.n) && Number.isFinite(s.dragPrac.red) && Number.isFinite(s.dragPrac.sum)) store.dragPrac = { n: s.dragPrac.n, red: s.dragPrac.red, sum: s.dragPrac.sum, best: Number.isFinite(s.dragPrac.best) ? s.dragPrac.best : null };
+      if (s.dragElim && typeof s.dragElim === 'object') store.dragElim = s.dragElim;
       if (s.dragBest && typeof s.dragBest === 'object') store.dragBest = s.dragBest;
       if (TUNES[s.tune]) store.tune = s.tune;
       if (s.weather === 'rain' || s.weather === 'storm') store.weather = s.weather; if (s.tod === 'night') store.tod = 'night';
@@ -2716,7 +2721,7 @@ function pollInput(dt) {
       if (edge(4)) action('model');
       if (edge(0)) action('confirm');
       if (state === 'run' && edge(2)) action('reset');
-      if (state === 'title') { if (edge(2)) action('map'); if (edge(3)) action('car'); if (edge(13)) action('mode'); }
+      if (state === 'title') { if (edge(2)) action('map'); if (edge(3)) action('car'); if (edge(13)) action('mode'); if (DRAG.on && edge(14)) dragLane('left'); if (DRAG.on && edge(15)) dragLane('right'); }
       padPrev = now;
     } catch (e) {}
   }
@@ -3006,7 +3011,7 @@ function finishRun() {
 // engine power, so it is mostly slower in corners but top speed drops a little too (flat-out layouts need that);
 // s is found by simulating flying laps (skillFor).
 const CPU_VER = 14;
-const BUILD = 'v1.22';   // title-screen version label (update with every build)
+const BUILD = 'v1.23';   // title-screen version label (update with every build)
 const DIFF_LEVELS = [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard'], ['alien', 'Alien']];
 const DIFF_NAME = Object.fromEntries(DIFF_LEVELS);
 const DIFF_REL = { easy: 1.05, med: 1.015, hard: 0.995 };
@@ -7041,7 +7046,7 @@ function startGame() {
 // Again from a results screen: a race reruns from the same grid, anything else restarts.
 function again() { if (RACE && RACE.grid && !RACE.pass) startRace(); else startGame(); }
 function togglePause() {
-  if (DRAG.on) { if (DRAG.phase !== 'menu') dragMenu(); return; }
+  if (DRAG.on) { if (DRAG.phase !== 'menu') dragAction('back'); return; }
   if (state !== 'run') return;
   paused = !paused;
   if (paused) showTitle(); else hideOverlay();
@@ -7310,7 +7315,13 @@ const DRAG_DIST = { quarter: 402.336, eighth: 201.168 };
 const DRAG = { on: false, phase: 'menu', me: null, bot: null, t: 0, pressAt: null, pressAt2: null, res: null, w: 0, l: 0, ev: [{}, {}], hs: { cur: 0, free: true, x: 0, y: 0, seen: false } };
 // v1.22 launch events per lane (0 left / you, 1 right lane in 2 players): p throttle keydown, r brake keyup, d shift keydown (key timestamps);
 // held: brake and throttle were held together; pressT: the drag-clock time the car is let go.
-const drag2P = () => store.drag.bot === 'p2';        // two players on one keyboard: left lane W (D shifts), right lane Up (Right shifts)
+// v1.23 modes (perfect_light_prd_v1.0): race (heads-up, a bot or 2 players), practice (the tree alone, over and over), elim (an 8-car ladder).
+const DRAG_MODES = ['race', 'practice', 'elim'];
+const DRAG_FINAL = { hard: ['easy', 'med', 'hard'], alien: ['med', 'hard', 'alien'] };      // the bot level in each round, by the level of the final
+const DRAG_ROUNDS = ['Quarterfinal', 'Semifinal', 'Final'];
+const dragSolo = () => store.drag.mode === 'practice';
+const dragLevel = () => store.drag.mode === 'elim' && DRAG.elim ? DRAG.elim.lv[DRAG.elim.round] : store.drag.bot;       // the level of the bot in the other lane
+const drag2P = () => store.drag.mode === 'race' && store.drag.bot === 'p2';        // two players on one keyboard: left lane W (D shifts), right lane Up (Right shifts)
 const dragKey = () => CAR.id + '.' + (store.drag.dist || 'quarter');
 function dragTorque(r) { return r >= 1 ? 0 : r < 0.3 ? 0.62 : Math.max(0.5, 1 - 1.7 * (r - 0.78) * (r - 0.78)); }
 function dragNew(id, y, def) {
@@ -7319,15 +7330,18 @@ function dragNew(id, y, def) {
   return c;
 }
 function dragStart() {
+  const solo = dragSolo(), E = store.drag.mode === 'elim' ? DRAG.elim : null, again = solo && DRAG.phase === 'next'; DRAG.needUp = again;
   DRAG.on = true; DRAG.phase = 'stage'; DRAG.t = 0; DRAG.pressAt = null; DRAG.res = null; DRAG.armAt = null; DRAG.t0 = null; DRAG.green = null; DRAG.lit = 0; DRAG.greenOn = false; DRAG.pressT = null; DRAG.pressT2 = null; DRAG.pressAt2 = null; DRAG.endAt = null; DRAG.ev = [{}, {}]; DRAG.hs.cur = 0; DRAG.hs.free = true;
   const S = store.drag, lk = { color: '#3d7be0', dark: '#27509a', stripe: '#f2f2f2' };
   if (/^#[0-4]/.test(CAR.color) && !/^#[0-4].[a-f]/i.test(CAR.color) || CAR.id === 'rsedan') { lk.color = '#d94a3a'; lk.dark = '#9a2f24'; }
   DRAG.me = dragNew(CAR.id, -3.2, CAR); DRAG.me.auto = S.shift !== 'manual'; DRAG.me.shiftAt = 0.88;      // Auto shifts early; shifting yourself at 92 to 99% is quicker
-  DRAG.bot = dragNew(CAR.id, 3.2, Object.assign({}, CAR, lk)); if (drag2P()) { DRAG.bot.auto = DRAG.me.auto; DRAG.bot.shiftAt = 0.88; } else DRAG.bot.shiftAt = 0.97 - (DRAG_BOT[S.bot] || DRAG_BOT.med).sh * Math.random(); DRAG.bot.stageAt = 1.2 + Math.random() * 0.8;
+  DRAG.bot = dragNew(CAR.id, 3.2, Object.assign({}, CAR, lk)); if (drag2P()) { DRAG.bot.auto = DRAG.me.auto; DRAG.bot.shiftAt = 0.88; } else DRAG.bot.shiftAt = 0.97 - (DRAG_BOT[dragLevel()] || DRAG_BOT.med).sh * Math.random(); DRAG.bot.stageAt = 1.2 + Math.random() * 0.8;
   DRAG.dist = DRAG_DIST[S.dist] || DRAG_DIST.quarter;
-  car = DRAG.me; cpus.length = 0; cpus.push(DRAG.bot); RACE = null; trk = null; smoke.length = 0; sparks.length = 0; popups.length = 0;
+  if (E && E.lane === 'right') { DRAG.me.y = 3.2; DRAG.bot.y = -3.2; }
+  if (solo) { DRAG.me.x = -0.6; dragPrac(); }                                                        // practice: just short of the beams, so a go is quick
+  car = DRAG.me; cpus.length = 0; if (!solo) cpus.push(DRAG.bot); RACE = null; trk = null; if (!again) { smoke.length = 0; sparks.length = 0; popups.length = 0; }
   state = 'run'; paused = false; finished = false; started = false; DRAG.last = performance.now();
-  cam.x = 8; cam.y = 0; hideOverlay();
+  if (!again) cam.x = 8; cam.y = 0; hideOverlay();
 }
 function dragAccel(c, h) {            // one step of the 1D car; returns nothing, moves c
   const D = c.D, r = c.v / D.g[c.gear];
@@ -7354,6 +7368,83 @@ function dragRollT(c, rev) {            // how long this car takes to roll out o
   const k = { D: c.D, v: 0, x: 0, gear: 0, shiftT: 0, auto: true, shiftAt: 0.97, rev: 0.2, lrev: rev, N: false }, roll = 0.30 - 0.16 * c.depth; let t = 0;
   dragLaunch(k, 0); while (k.x < roll && t < 3) { dragAccel(k, 0.001); t += 0.001; } return t;
 }
+// The bot's run on this tree: its launch revs, when it goes and the light that gives (v1.22 rules; v1.23 shares them with the ladder's other pairs).
+function dragBotDraw(bot, lv, green) {
+  const L = DRAG_BOT[lv] || DRAG_BOT.med, [cue, m, sd] = dragBotPlan(lv), gs = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(TAU * Math.random());
+  bot.lrevPlan = clamp((bot.D.lw[0] + bot.D.lw[1]) / 2 + L.lr * gs(), 0.15, 1); const rollT = dragRollT(bot, bot.lrevPlan);
+  if (cue === 'green') { const re = Math.max(0.1, m + sd * gs()); bot.pressT = green + re; bot.rtPlan = re + rollT; }
+  else { bot.rtPlan = m + sd * gs(); bot.pressT = green + bot.rtPlan - rollT; }
+}
+// ---- v1.23 practice tree: a session is one car on one tree; red lights count as goes but not in the average or the best
+function dragPrac() {
+  const key = CAR.id + '.' + store.drag.tree;
+  if (!DRAG.prac || DRAG.prac.key !== key) DRAG.prac = { key, n: 0, red: 0, sum: 0, best: null, last: null, list: [] };
+  return DRAG.prac;
+}
+const dragAvg = q => q.n > q.red ? q.sum / (q.n - q.red) : null;
+function dragPracRecord(c) {
+  const q = dragPrac(); let best = false;
+  for (const r of [q, store.dragPrac]) { r.n++; if (c.red) r.red++; else { r.sum += c.rt; if (r.best == null || c.rt < r.best) { r.best = c.rt; if (r === q) best = r.n > 1; } } }
+  q.last = { rt: c.rt, red: c.red, left: c.go - DRAG.green, roll: c.clear - c.go, best, kind: c.lq.kind }; q.list.push(q.last); if (q.list.length > 10) q.list.shift();
+  writeStore(); if (best) { const l = popups[popups.length - 1]; if (l) { l.text += ' \u00b7 SESSION BEST'; l.color = '#5ef08a'; } Sound.chime(true); }
+}
+// ---- v1.23 eliminations: an 8-car ladder, one run a round, a loss and you're out. The bots get quicker each round. The other pairs'
+// runs are simulated with the same bots, so the ladder shows real numbers, and the better ET of the last round has lane choice.
+const dragElimKey = () => [CAR.id, store.drag.tree, store.drag.dist, store.drag.final].join('.');
+const dragElimLive = () => { const E = DRAG.elim; return E && !E.over && E.key === dragElimKey() ? E : null; };
+function dragElimNew() {
+  const lv = DRAG_FINAL[store.drag.final] || DRAG_FINAL.hard, nm = CPU_NAMES.slice();
+  const f = [0, 0, 1, 1, 2, 2, 2, 2].map((r, i) => ({ me: i === 0, name: i === 0 ? 'You' : nm.splice(Math.floor(Math.random() * nm.length), 1)[0], lv: lv[r] }));
+  DRAG.elim = { key: dragElimKey(), lv, f, round: 0, lane: 'left', choice: true, over: false, won: false, note: '',
+    m: [[[0, 1], [2, 3], [4, 5], [6, 7]].map(([a, b]) => ({ a: f[a], b: f[b], w: null, ta: null, tb: null })), [], []] };
+}
+const dragOpp = () => DRAG.elim.m[DRAG.elim.round][0].b;          // your pair is always the first
+function dragSimRun(lv) {                                         // one bot run, alone: { rt, et, red }
+  const c = dragNew(CAR.id, 3.2, CAR), h = 0.001, D = DRAG_DIST[store.drag.dist] || DRAG_DIST.quarter; let t = 0, t0 = null;
+  c.shiftAt = 0.97 - (DRAG_BOT[lv] || DRAG_BOT.med).sh * Math.random(); c.x = 0.02; c.depth = clamp(c.x / 0.15, 0, 1);          // the tree arms as the bot gets this far in
+  dragBotDraw(c, lv, 0); c.lrev = c.lrevPlan; dragLaunch(c, 0);
+  while (c.x < D && t < 60) { dragAccel(c, h); t += h; if (t0 == null && c.x - c.xs >= 0.30 - 0.16 * c.depth) t0 = t; }
+  return { rt: c.rtPlan, et: t - t0, red: c.rtPlan < 0 };
+}
+function dragElimRecord(win, why) {                               // your round is over: note it, run the other pairs, make the next round
+  const E = DRAG.elim, R = E.m[E.round], M = R[0], run = c => c.rt == null ? null : { rt: c.rt, et: c.et, red: c.red };
+  M.ta = run(DRAG.me); M.tb = run(DRAG.bot); M.w = win ? M.a : M.b;
+  for (const q of R) if (!q.w) { q.ta = dragSimRun(q.a.lv); q.tb = dragSimRun(q.b.lv);
+    q.w = q.ta.red !== q.tb.red ? (q.ta.red ? q.b : q.a) : q.ta.red ? (q.ta.rt > q.tb.rt ? q.a : q.b) : q.ta.rt + q.ta.et <= q.tb.rt + q.tb.et ? q.a : q.b; }
+  const rec = store.dragElim[store.drag.final] || (store.dragElim[store.drag.final] = { n: 0, t: 0, r: 0 });     // ladders run, titles, most rounds won in one
+  const won = E.round + (win ? 1 : 0); E.newR = won > (rec.r || 0); if (E.newR) rec.r = won;
+  if (!win || E.round === 2) { E.over = true; E.won = win; E.note = win ? '' : why; rec.n = (rec.n || 0) + 1; if (win) rec.t = (rec.t || 0) + 1; writeStore(); return; }
+  E.m[E.round + 1] = R.reduce((o, q, i) => { if (i % 2 === 0) o.push({ a: q.w, b: R[i + 1].w, w: null, ta: null, tb: null }); return o; }, []);
+  const q = R[1], his = (q.w === q.a ? q.ta : q.tb).et; E.round++;
+  E.choice = DRAG.me.et == null || DRAG.me.et <= his; E.et = [DRAG.me.et, his];                   // your run cut short by the other car's red light keeps you the choice
+  if (!E.choice) E.lane = Math.random() < 0.5 ? 'left' : 'right';
+  writeStore();
+}
+function dragLane(v) { const E = DRAG.elim; if (DRAG.phase !== 'ladder' || !E || E.over || !E.choice || E.lane === v) return; E.lane = v; Sound.tickUI(); dragLadder(); }
+function dragRecText() { const r = store.dragElim[store.drag.final]; return 'final against ' + DIFF_NAME[store.drag.final] + ': titles <b>' + (r ? r.t || 0 : 0) + '</b> \u00b7 ladders run <b>' + (r ? r.n || 0 : 0) + '</b> \u00b7 best <b>' + (!r || !r.r ? '--' : r.r === 3 ? 'champion' : r.r + (r.r === 1 ? ' round won' : ' rounds won')) + '</b>'; }
+function dragLadder() {
+  const E = DRAG.elim; DRAG.on = true; DRAG.phase = 'ladder'; state = 'title'; paused = false; DRAG.ladderAt = performance.now();
+  const line = (c, t, w) => '<div class="' + (c.me ? 'me' : '') + (w && w !== c ? ' lost' : '') + '"><span>' + c.name + (c.me ? '' : ' <i>' + DIFF_NAME[c.lv] + '</i>') + '</span><i>' + (!t ? '' : t.red ? 'RED' : t.et != null ? (t.rt + t.et).toFixed(3) : '--') + '</i></div>';
+  const slot = '<div><i>to be decided</i></div>';
+  const col = r => '<div class="col">' + Array.from({ length: 4 >> r }, (_, i) => { const q = E.m[r][i]; return '<div class="m' + (r === E.round && i === 0 && !E.over ? ' now' : '') + '">' + (q ? line(q.a, q.ta, q.w) + line(q.b, q.tb, q.w) : slot + slot) + '</div>'; }).join('') + '</div>';
+  const o = E.over ? null : dragOpp(), rd = DRAG_ROUNDS[E.round];
+  showOverlay('<div class="panel" style="max-width:720px"><h2 style="color:' + (E.won ? '#5ef08a' : E.over ? '#ff9f43' : '#ffd166') + '">' + (E.won ? 'CHAMPION' : E.over ? 'OUT IN THE ' + rd.toUpperCase() : rd.toUpperCase()) + '</h2><p class="sub">' +
+    (E.won ? 'Three rounds, three wins: the ladder is yours.' : E.over ? E.note + ' One loss and you\'re out.' : 'You against ' + o.name + ' (' + DIFF_NAME[o.lv] + '). Win and you go ' + (E.round === 2 ? 'home the champion' : 'through to the ' + DRAG_ROUNDS[E.round + 1].toLowerCase()) + '; lose and you\'re out.') + (E.over && E.newR ? ' <span class="new">BEST</span>' : '') + '</p>' +
+    '<div class="ldr" style="margin-bottom:0">' + DRAG_ROUNDS.map(q => '<div class="col hd">' + q + '</div>').join('') + '</div><div class="ldr" style="margin-top:6px">' + col(0) + col(1) + col(2) + '</div>' +
+    (E.over ? '' : '<div class="opt"><b>Your lane</b>' + (E.choice ? seg('dlane', [['left', 'Left'], ['right', 'Right']], E.lane) : '<span style="color:#ddd">' + (E.lane === 'left' ? 'Left' : 'Right') + '</span>') + '<span>' +
+      (E.round === 0 ? 'your pick in the first round' : E.et[0] == null ? 'your pick: the red light cut your last run short' : (E.choice ? 'your pick' : o.name + ' picked') + ': the better ET last round chooses (' + E.et[0].toFixed(3) + ' to ' + E.et[1].toFixed(3) + ')') + (E.choice ? ' <kbd>\u2190</kbd> <kbd>\u2192</kbd> / D-pad' : '') + '</span></div>') +
+    '<p class="muted">Times are light plus ET. ' + CAR.name + ', ' + (store.drag.dist === 'eighth' ? '1/8' : '1/4') + ' mile, ' + dragRecText() + '</p>' +
+    '<div class="row"><button id="bStage">' + (E.over ? 'New ladder' : 'Stage the ' + rd.toLowerCase()) + '</button><button class="alt" id="bMenu">Drag menu</button><span class="muted"><kbd>Enter</kbd> / A \u00b7 <kbd>Esc</kbd> / B menu' + (E.over ? '' : ' (the ladder waits for you)') + '</span></div></div>');
+  bind('bStage', dragLadderGo); bind('bMenu', dragMenu); if (E.choice) { bind('dlane_left', () => dragLane('left')); bind('dlane_right', () => dragLane('right')); }
+}
+function dragLadderGo() { if (DRAG.elim.over) { dragElimNew(); dragLadder(); } else dragStart(); }
+// Start from the drag menu: a race or a practice session stages at once, eliminations go to the ladder (a new one unless one is waiting)
+function dragGo() { if (store.drag.mode !== 'elim') { dragStart(); return; } if (!dragElimLive()) dragElimNew(); dragLadder(); }
+// Leaving an elimination run: before the tree arms the round just waits; after that it's a loss, or backing out would be a free second try
+function dragLeaveRun() {
+  if (DRAG.phase === 'armed' || DRAG.phase === 'run') dragElimRecord(false, 'You left after the tree was armed.');
+  dragLadder();
+}
 // v1.22 H-pattern on the right stick (Manual, drag_launch_prd_v1.0, 3.4): 1 up-left, 2 down-left, 3 up-centre, 4 down-centre,
 // 5 up-right, centre neutral. A gate counts once the stick has been back through neutral. Returns null without a standard pad.
 function dragHStick() {
@@ -7375,13 +7466,13 @@ function dragShift(who, ts) {
 // Advance the drag clock from DRAG.t to t1 (seconds) in 1 ms steps; press = the drag-clock time your car is let go (v1.22: the
 // throttle without the brake, letting go of the brake while revving, or shifting out of neutral); brk, brk2: brake inputs.
 function dragStep(t1, thr, press, thr2, press2, brk, brk2) {
-  const S = store.drag, me = DRAG.me, bot = DRAG.bot, h = 0.001, roll = c => 0.30 - 0.16 * c.depth, P2 = drag2P();
+  const S = store.drag, me = DRAG.me, bot = DRAG.bot, h = 0.001, roll = c => 0.30 - 0.16 * c.depth, P2 = drag2P(), solo = dragSolo(), LN = solo ? [me] : [me, bot], lvl = dragLevel();
   brk = brk || 0; brk2 = brk2 || 0;
   const two = S.two !== 'off', mid = c => (c.D.lw[0] + c.D.lw[1]) / 2;
   while (DRAG.t < t1) {
     const t = DRAG.t += h;
     // v1.22 revs on the line: held by the brake (or in neutral) the throttle revs the engine; two-step holds the window's middle
-    for (const c of [me, bot]) {
+    for (const c of LN) {
       if (c.go != null) continue;
       const th = c === me ? thr : P2 ? thr2 : 0, bk = c === me ? brk : P2 ? brk2 : 0, pend = c === me ? press != null : P2 ? press2 != null : false;
       if (pend) { c.rev = c.lrev; continue; }
@@ -7391,35 +7482,38 @@ function dragStep(t1, thr, press, thr2, press2, brk, brk2) {
     }
     if (DRAG.phase === 'stage') {
       // you creep in while you hold the throttle (not with the brake on); the bot rolls in on its own
-      for (const c of [me, bot]) {
-        const hold = c === me ? thr > 0.1 && brk < 0.1 : P2 ? thr2 > 0.1 && brk2 < 0.1 : t > bot.stageAt && c.x < 0.02 + 0.1 * (S.bot === 'alien' ? 1 : 0.3);
+      if (DRAG.needUp && thr < 0.1) DRAG.needUp = false;                                             // practice: a throttle still held from the last go doesn't stage you
+      for (const c of LN) {
+        const hold = c === me ? thr > 0.1 && brk < 0.1 && !DRAG.needUp : P2 ? thr2 > 0.1 && brk2 < 0.1 : t > bot.stageAt && c.x < 0.02 + 0.1 * (lvl === 'alien' ? 1 : 0.3);
         if (hold && c.x < 0.15) c.x = Math.min(0.15, c.x + 1.1 * h);
         c.pre = c.x >= -0.18; c.staged = c.x >= 0; c.depth = clamp(c.x / 0.15, 0, 1);
       }
-      if (me.staged && bot.staged && (thr < 0.1 || brk > 0.1) && (P2 ? thr2 < 0.1 || brk2 > 0.1 : bot.x >= 0.02)) {     // v1.22: holding the brake doesn't creep, so it arms too
+      if (me.staged && (solo || bot.staged) && (thr < 0.1 || brk > 0.1) && (solo || (P2 ? thr2 < 0.1 || brk2 > 0.1 : bot.x >= 0.02))) {     // v1.22: holding the brake doesn't creep, so it arms too
         DRAG.phase = 'armed'; DRAG.armAt = t; DRAG.t0 = t + 0.6 + Math.random() * 0.8;
-        const L = DRAG_BOT[S.bot] || DRAG_BOT.med, [cue, m, sd] = dragBotPlan(S.bot), gs = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(TAU * Math.random());
         DRAG.green = DRAG.t0 + (S.tree === 'sportsman' ? 1.5 : 0.4);
         if (!me.auto) me.N = true; if (P2 && !bot.auto) bot.N = true;                    // v1.22 Manual: in neutral once the tree arms
         if (P2) bot.pressT = 1e9;
-        else {                                                   // drawn now: the bot cannot see you
-          bot.lrevPlan = clamp(mid(bot) + L.lr * gs(), 0.15, 1); const rollT = dragRollT(bot, bot.lrevPlan);
-          if (cue === 'green') { const re = Math.max(0.1, m + sd * gs()); bot.pressT = DRAG.green + re; bot.rtPlan = re + rollT; }
-          else { bot.rtPlan = m + sd * gs(); bot.pressT = DRAG.green + bot.rtPlan - rollT; }
-        }
+        else if (!solo) dragBotDraw(bot, lvl, DRAG.green);           // drawn now: the bot cannot see you
       }
     } else if (DRAG.phase === 'armed' || DRAG.phase === 'run') {
       const lit = t < DRAG.t0 ? 0 : S.tree === 'sportsman' ? Math.min(3, 1 + Math.floor((t - DRAG.t0) / 0.5)) : 3;
       const isGreen = t >= DRAG.green;
       if (lit !== DRAG.lit && !isGreen) { DRAG.lit = lit; Sound.beep(440, 0.1, 0.2); }
       if (isGreen && !DRAG.greenOn) { DRAG.greenOn = true; Sound.beep(880, 0.4, 0.26); }
-      if (me.go == null && press != null && t >= press) { dragLaunch(me, t); DRAG.phase = 'run'; Sound.launch(); Rumble.pulse(0.7, 0.5, 260); for (let i = 0; i < 10; i++) smoke.push({ x: me.x - 2 + Math.random(), y: me.y + (Math.random() - 0.5) * 2, vx: -3 - Math.random() * 3, vy: (Math.random() - 0.5) * 2, r: 0.5, gr: 2.4, t: 0, life: 1.2, a: 0.3 }); }
-      if (bot.go == null && (P2 ? press2 != null && t >= press2 : t >= bot.pressT)) { dragLaunch(bot, t); if (DRAG.phase === 'armed') DRAG.phase = 'run'; }
-      for (const c of [me, bot]) {
+      if (me.go == null && press != null && t >= press && !(solo && DRAG.endAt != null)) { dragLaunch(me, t); DRAG.phase = 'run'; Sound.launch(); Rumble.pulse(0.7, 0.5, 260); for (let i = 0; i < 10; i++) smoke.push({ x: me.x - 2 + Math.random(), y: me.y + (Math.random() - 0.5) * 2, vx: -3 - Math.random() * 3, vy: (Math.random() - 0.5) * 2, r: 0.5, gr: 2.4, t: 0, life: 1.2, a: 0.3 }); }
+      if (!solo && bot.go == null && (P2 ? press2 != null && t >= press2 : t >= bot.pressT)) { dragLaunch(bot, t); if (DRAG.phase === 'armed') DRAG.phase = 'run'; }
+      for (const c of LN) {
+        if (solo && c.clear != null) { c.v = Math.max(0, c.v - 9 * h); c.x += c.v * h; c.rev += (0.15 - c.rev) * Math.min(1, h * 4); continue; }      // practice: the go ends at the beam
         if (c.go == null || c.et != null) { if (c.et != null) { c.v = Math.max(0, c.v - 9 * h); c.x += c.v * h; } continue; }
         dragAccel(c, h);
         if (c.clear == null && c.x - c.xs >= roll(c)) { c.clear = t; c.rt = t - DRAG.green; c.red = c.rt < 0; if (c === me || P2) { popup((P2 ? (c === me ? 'LEFT ' : 'RIGHT ') : '') + (c.red ? 'RED LIGHT' : 'LIGHT ' + c.rt.toFixed(3)) + (c.lq && c.lq.kind !== 'clean' ? (c.lq.kind === 'bog' ? ' \u00b7 BOGGED' : ' \u00b7 WHEELSPIN') : ''), c.red ? '#ff5b5b' : c.rt < 0.05 ? '#5ef08a' : '#ffd166', true); if (c.red) Sound.beep(160, 0.5, 0.3, 'sawtooth'); } }
         if (c.clear != null) { if (c.t60 == null && c.x >= 18.288) c.t60 = t - c.clear; if (c.x >= DRAG.dist) { c.et = t - c.clear; c.trap = c.v; } }
+      }
+      if (solo) {                                                 // practice: note the light, then the next go by itself
+        if (DRAG.endAt == null && me.clear != null) { dragPracRecord(me); DRAG.endAt = t + 1.8; }
+        else if (DRAG.endAt == null && me.go == null && t >= DRAG.green + 3) { popup('NO GO: NOT COUNTED', '#9aa0a8'); DRAG.endAt = t + 1; }
+        if (DRAG.endAt != null && t >= DRAG.endAt) { DRAG.phase = 'next'; return; }
+        continue;
       }
       // over when both have run, when one has and the other never left, or a moment after a red light (a red light loses on the spot)
       const d1 = me.et != null, d2 = bot.et != null;
@@ -7440,7 +7534,7 @@ function dragFinish() {
   else if (me.et == null || bot.et == null) { win = me.et != null; why = win ? 'The other lane never left the line.' : 'You never left the line.'; }
   else { win = tot(me) <= tot(bot); const mg = Math.abs(tot(me) - tot(bot)); why = (win ? 'Win by ' : 'Lost by ') + mg.toFixed(3) + ' s' + (win && me.et > bot.et + 0.005 ? ': a holeshot win, the slower run but the better light.' : !win && me.et < bot.et - 0.005 ? ': you ran quicker but lost it on the tree.' : '.'); }
   if (drag2P()) why = why.replace('Red light: you left', 'Left lane red light:').replace('Your opponent red-lit', 'Right lane red-lit').replace('Win by', 'Left lane by').replace('Lost by', 'Right lane by').replace('you ran quicker but lost it on the tree', 'the left lane ran quicker but lost it on the tree').replace('The other lane never left the line.', 'The right lane never left the line.').replace('You never left the line.', 'The left lane never left the line.');
-  if (win) DRAG.w++; else DRAG.l++;
+  if (S.mode === 'elim') dragElimRecord(win, why); else if (win) DRAG.w++; else DRAG.l++;
   const b = store.dragBest[dragKey()] || (store.dragBest[dragKey()] = {}), nw = {};
   if (!drag2P() && !me.red && me.rt != null && (b.rt == null || me.rt < b.rt)) { b.rt = +me.rt.toFixed(3); nw.rt = true; }
   if (!drag2P() && !me.red && me.et != null && (b.et == null || me.et < b.et)) { b.et = +me.et.toFixed(3); nw.et = true; }
@@ -7451,12 +7545,12 @@ function dragFinish() {
 }
 const dragMph = v => store.units === 'mph' ? (v * 2.23694).toFixed(1) + ' mph' : (v * 3.6).toFixed(1) + ' km/h';
 function dragResults() {
-  const me = DRAG.me, bot = DRAG.bot, r = DRAG.res, b = store.dragBest[dragKey()] || {}, f = (v, d) => v == null ? '--' : v.toFixed(d == null ? 3 : d);
+  const me = DRAG.me, bot = DRAG.bot, r = DRAG.res, b = store.dragBest[dragKey()] || {}, E = store.drag.mode === 'elim' ? DRAG.elim : null, eb = E ? E.m[E.over ? E.round : E.round - 1][0].b : null, f = (v, d) => v == null ? '--' : v.toFixed(d == null ? 3 : d);
   const lv = c => c.go == null ? '--' : ((c.go - DRAG.green) >= 0 ? '+' : '') + (c.go - DRAG.green).toFixed(3), lk = c => !c.lq ? '--' : (c.lq.kind === 'clean' ? 'clean' : c.lq.kind === 'bog' ? 'bogged' : 'wheelspin') + ' (' + Math.round(c.lq.rev * 100) + '%)';
   const row = (lab, a, c, nw) => '<tr><td>' + lab + '</td><td class="v">' + a + (nw ? ' <span class="new">BEST</span>' : '') + '</td><td class="v">' + c + '</td></tr>';
   state = 'finished'; finishShownAt = performance.now();
-  showOverlay('<div class="panel"><h2 style="color:' + (drag2P() ? '#ffd166' : r.win ? '#5ef08a' : '#ff9f43') + '">' + (drag2P() ? (r.win ? 'LEFT LANE WINS' : 'RIGHT LANE WINS') : r.win ? 'WIN' : 'LOSS') + '</h2><p class="sub">' + r.why + (drag2P() ? ' Left ' + DRAG.w + ', right ' + DRAG.l + '.' : ' Session ' + DRAG.w + ' to ' + DRAG.l + '.') + '</p>' +
-    '<table><tr><th></th><th>' + (drag2P() ? 'Left (W)' : 'You') + '</th><th>' + (drag2P() ? 'Right (\u2191)' : DIFF_NAME[store.drag.bot] + ' bot') + '</th></tr>' +
+  showOverlay('<div class="panel"><h2 style="color:' + (drag2P() ? '#ffd166' : r.win ? '#5ef08a' : '#ff9f43') + '">' + (drag2P() ? (r.win ? 'LEFT LANE WINS' : 'RIGHT LANE WINS') : r.win ? 'WIN' : 'LOSS') + '</h2><p class="sub">' + r.why + (drag2P() ? ' Left ' + DRAG.w + ', right ' + DRAG.l + '.' : E ? (E.won ? ' That was the final: champion.' : E.over ? ' You\'re out in the ' + DRAG_ROUNDS[E.round].toLowerCase() + '.' : ' ' + DRAG_ROUNDS[E.round - 1] + ' won: through to the ' + DRAG_ROUNDS[E.round].toLowerCase() + '.') : ' Session ' + DRAG.w + ' to ' + DRAG.l + '.') + '</p>' +
+    '<table><tr><th></th><th>' + (drag2P() ? 'Left (W)' : 'You') + '</th><th>' + (drag2P() ? 'Right (\u2191)' : E ? eb.name + ' (' + DIFF_NAME[eb.lv] + ')' : DIFF_NAME[store.drag.bot] + ' bot') + '</th></tr>' +
     row('Reaction (light)', me.red ? '<span style="color:#ff5b5b">RED ' + f(me.rt) + '</span>' : f(me.rt), bot.red ? 'RED ' + f(bot.rt) : f(bot.rt), r.nw.rt) +
     row('60 ft', f(me.t60), f(bot.t60)) + row('Elapsed time', f(me.et), f(bot.et), r.nw.et) + row('Trap speed', me.trap != null ? dragMph(me.trap) : '--', bot.trap != null ? dragMph(bot.trap) : '--') +
     row('Light + ET', me.et != null ? f(me.rt + me.et) : '--', bot.et != null ? f(bot.rt + bot.et) : '--') +
@@ -7464,34 +7558,38 @@ function dragResults() {
     '<p class="muted">' + (me.red ? 'The clock starts at green, but your light is when the front wheel leaves the beam: leave a little before green, not this much.' : me.go == null ? '' : me.rt > 0.3 ? 'You left ' + (me.go - DRAG.green).toFixed(3) + ' s after the green and the rollout took ' + (me.clear - me.go).toFixed(3) + ' s. Going on the green can\'t give a quick light: ' + (store.drag.tree === 'pro' ? 'on Pro, go the moment the ambers light.' : 'on Sportsman, stage shallow (let go as soon as STAGED lights) and go on the third amber.') : me.rt > 0.15 ? 'A perfect light is 0.000. The car needs about ' + (me.clear - me.go).toFixed(2) + ' s to roll out of the beam, so go that much before the green.' : me.rt < 0.03 ? 'That light was nearly perfect.' : 'Good light. Staging deeper shortens your rollout (a better light) but gives up a little track.') +
     (me.lq ? ' ' + (me.lq.kind === 'bog' ? (me.auto ? 'The car bogged: hold the brake and the throttle before the green so the revs come up, then let go of the brake to launch.' : 'The car bogged: rev it in neutral before you shift into first.') : me.lq.kind === 'spin' ? 'Wheelspin: too many revs at the launch. Keep the tach in the green window' + (store.drag.two === 'off' ? ', or turn Two-step on.' : '.') : 'Clean launch.') : '') +
     (me.shifts.length ? ' Shifts at ' + me.shifts.map(q => Math.round(q * 100) + '%').join(', ') + ' of redline (best 92 to 99%).' : '') + ' ' + CAR.name + ' bests: light <b>' + f(b.rt) + '</b>, ET <b>' + f(b.et) + '</b>.</p>' +
-    '<div class="row"><button id="bAgain">Rematch</button><button class="alt" id="bMenu">Drag menu</button><span class="muted"><kbd>Enter</kbd> / A rematch · <kbd>Esc</kbd> / B menu</span></div></div>');
-  bind('bAgain', dragStart); bind('bMenu', dragMenu);
+    '<div class="row"><button id="bAgain">' + (E ? 'The ladder' : 'Rematch') + '</button><button class="alt" id="bMenu">Drag menu</button><span class="muted"><kbd>Enter</kbd> / A ' + (E ? 'ladder' : 'rematch') + ' · <kbd>Esc</kbd> / B menu</span></div></div>');
+  bind('bAgain', E ? dragLadder : dragStart); bind('bMenu', dragMenu);
 }
 function setDrag(k, v) { store.drag[k] = v; writeStore(); dragMenu(); }
 function dragMenu() {
   DRAG.on = true; DRAG.phase = 'menu'; state = 'title'; paused = false;
-  const S = store.drag, b = store.dragBest[dragKey()] || {};
-  showOverlay('<div class="panel"><h1>DRAG <span>STRIP</span></h1><p class="sub">' + BUILD + ' · reaction time and a clean run, heads-up against a bot</p>' +
-    '<div class="opt"><b>Car</b>' + seg('car', [['fd', 'Rotary Coupe'], ['hatch', 'Hatch'], ['muscle', 'Muscle Coupe'], ['roadster', 'Roadster'], ['rsedan', 'Rally Sedan'], ['rhatch', 'Rally Hatch'], ['truck', 'Stadium Truck']], CAR.id) + '<span>the bot runs the same car</span></div>' +
+  const S = store.drag, b = store.dragBest[dragKey()] || {}, PR = S.mode === 'practice', EL = S.mode === 'elim', live = EL && dragElimLive(), f3 = v => v == null ? '--' : v.toFixed(3), pq = PR ? dragPrac() : null;
+  const pLine = q => 'best light <b>' + f3(q.best) + '</b> \u00b7 average <b>' + f3(dragAvg(q)) + '</b> \u00b7 goes <b>' + q.n + '</b> \u00b7 red lights <b>' + q.red + (q.n ? ' (' + Math.round(100 * q.red / q.n) + '%)' : '') + '</b>';
+  showOverlay('<div class="panel"><h1>DRAG <span>STRIP</span></h1><p class="sub">' + BUILD + ' · ' + (PR ? 'the start lights alone, over and over' : EL ? 'eight of the same car, three rounds, one loss and you\'re out' : 'reaction time and a clean run, heads-up against a bot') + '</p>' +
+    '<div class="opt"><b>Mode</b>' + seg('dmode', [['race', 'Heads-up'], ['practice', 'Practice Tree'], ['elim', 'Eliminations']], S.mode) + '<span><kbd>N</kbd> / D-pad down</span></div>' +
+    '<div class="opt"><b>Car</b>' + seg('car', [['fd', 'Rotary Coupe'], ['hatch', 'Hatch'], ['muscle', 'Muscle Coupe'], ['roadster', 'Roadster'], ['rsedan', 'Rally Sedan'], ['rhatch', 'Rally Hatch'], ['truck', 'Stadium Truck']], CAR.id) + (PR || EL ? '' : '<span>the bot runs the same car</span>') + '</div>' +
     '<div class="opt"><b>Tree</b>' + seg('dtree', [['pro', 'Pro'], ['sportsman', 'Sportsman']], S.tree) + '<span>' + (S.tree === 'pro' ? 'all three ambers at once, green 0.400 s later. Your light counts from the green until your front wheel leaves the beam, so going on the green gives about 0.45: go when the ambers light.' : 'three ambers 0.5 s apart, then green. Going on the green gives about 0.45: stage shallow (let go as soon as STAGED lights) and go on the third amber.') + '</span></div>' +
-    '<div class="opt"><b>Opponent</b>' + seg('dbot', DIFF_LEVELS.concat([['p2', '2 players']]), S.bot) + '<span>' + (S.bot === 'p2' ? 'one keyboard: left lane <kbd>W</kbd> (<kbd>D</kbd> shifts), right lane <kbd>\u2191</kbd> (<kbd>\u2192</kbd> shifts); same tree, same car' : (dragBotPlan(S.bot)[0] === 'green' ? 'goes on the green like a person: light about ' + (dragBotPlan(S.bot)[1] + 0.3).toFixed(2) + ' s' : 'leaves on the ambers: light about ' + dragBotPlan(S.bot)[1].toFixed(3) + ' s' + (S.bot === 'alien' ? ' (and it red-lights now and then)' : ' (red now and then)'))) + '</span></div>' +
-    '<div class="opt"><b>Distance</b>' + seg('ddist', [['quarter', '1/4 mile'], ['eighth', '1/8 mile']], S.dist) + '</div>' +
+    (PR ? '' : EL ? '<div class="opt"><b>Final</b>' + seg('dfinal', [['hard', 'Hard'], ['alien', 'Alien']], S.final) + '<span>the bots get quicker each round: ' + DRAG_FINAL[S.final].map(v => DIFF_NAME[v]).join(', then ') + '</span></div>' : '<div class="opt"><b>Opponent</b>' + seg('dbot', DIFF_LEVELS.concat([['p2', '2 players']]), S.bot) + '<span>' + (S.bot === 'p2' ? 'one keyboard: left lane <kbd>W</kbd> (<kbd>D</kbd> shifts), right lane <kbd>\u2191</kbd> (<kbd>\u2192</kbd> shifts); same tree, same car' : (dragBotPlan(S.bot)[0] === 'green' ? 'goes on the green like a person: light about ' + (dragBotPlan(S.bot)[1] + 0.3).toFixed(2) + ' s' : 'leaves on the ambers: light about ' + dragBotPlan(S.bot)[1].toFixed(3) + ' s' + (S.bot === 'alien' ? ' (and it red-lights now and then)' : ' (red now and then)'))) + '</span></div>') +
+    (PR ? '' : '<div class="opt"><b>Distance</b>' + seg('ddist', [['quarter', '1/4 mile'], ['eighth', '1/8 mile']], S.dist) + '</div>') +
     '<div class="opt"><b>Shifting</b>' + seg('dshift', [['auto', 'Auto'], ['manual', 'Manual']], S.shift) + '<span>' + (S.shift === 'manual' ? 'you wait in neutral, rev it, and shifting into first launches. Space / D / A shifts up (best at 92 to 99% of the rev bar), or use the right stick as an H: 1 up-left, 2 down-left, 3 up, 4 down, 5 up-right' : 'the car shifts itself, a little early: shifting yourself is worth about a tenth') + '</span></div>' +
     '<div class="opt"><b>Two-step</b>' + seg('dtwo', [['on', 'On'], ['off', 'Off']], S.two || 'on') + '<span>' + (S.two === 'off' ? 'the revs follow your throttle: hold them in the green window yourself' : 'a rev limiter for the line: hold the throttle and it keeps the revs in the green window') + '</span></div>' +
-    '<p class="muted"><b>How it works:</b> hold the throttle to roll into the beams (pre-stage, then stage; keep holding to stage deep), then let go. When both cars are staged the tree runs. The clock starts at green, and your light is the moment your front wheel leaves the beam, so a perfect 0.000 light means going a little <i>before</i> green. Leave too early and it\'s a red light: you lose. First to the stripe wins, so light plus elapsed time is what counts.</p>' +
+    '<p class="muted"><b>How it works:</b> hold the throttle to roll into the beams (pre-stage, then stage; keep holding to stage deep), then let go. When ' + (PR ? 'you\'re' : 'both cars are') + ' staged the tree runs. The clock starts at green, and your light is the moment your front wheel leaves the beam, so a perfect 0.000 light means going a little <i>before</i> green. Leave too early and it\'s a red light' + (PR ? '. Each go ends at the beam: you see your light, and the car rolls back for the next one by itself. Red lights count as goes but stay out of the average.' : ': you lose. First to the stripe wins, so light plus elapsed time is what counts.') + '</p>' +
     '<p class="muted"><b>Launching:</b> ' + (S.shift === 'manual' ? 'once the tree arms you\'re in neutral: hold the throttle to rev it, then shift into first (Space, D, A or the right stick up-left) to go.' : 'hold the brake and the throttle together (<kbd>S</kbd> + <kbd>W</kbd>, or LT + RT) to bring the revs up, then let go of the brake to go. Just hitting the throttle goes too, from idle, and bogs.') + ' Under the green window on the tach the car bogs; over it the tyres spin.</p>' +
-    '<p class="muted">' + CAR.name + ', ' + (S.dist === 'eighth' ? '1/8' : '1/4') + ' mile: best light <b>' + (b.rt != null ? b.rt.toFixed(3) : '--') + '</b> · best ET <b>' + (b.et != null ? b.et.toFixed(3) : '--') + '</b></p>' +
-    '<div class="row"><button id="bStart">Stage</button><button class="alt" id="bBack">Back to the tracks</button><span class="muted"><kbd>Enter</kbd> / A · <kbd>Esc</kbd> / B back</span></div></div>');
-  bind('bStart', dragStart); bind('bBack', dragClose);
-  [['car', v => { CAR = CARS[v]; store.car = v; writeStore(); P = effectivePreset(); dragMenu(); }, ['fd', 'hatch', 'muscle', 'roadster', 'rsedan', 'rhatch', 'truck']], ['dtree', v => setDrag('tree', v), ['pro', 'sportsman']], ['dbot', v => { if (store.drag.bot !== v) { DRAG.w = 0; DRAG.l = 0; } setDrag('bot', v); }, ['easy', 'med', 'hard', 'alien', 'p2']], ['ddist', v => setDrag('dist', v), ['quarter', 'eighth']], ['dshift', v => setDrag('shift', v), ['auto', 'manual']], ['dtwo', v => setDrag('two', v), ['on', 'off']]]
+    (PR ? '<p class="muted">This session (' + CAR.name + ', ' + (S.tree === 'pro' ? 'Pro' : 'Sportsman') + '): ' + pLine(pq) + '<br>All practice: ' + pLine(store.dragPrac) + '</p>' : '') + (EL ? '<p class="muted">Eliminations, ' + dragRecText() + (live ? '.<br>Waiting at the ' + DRAG_ROUNDS[live.round].toLowerCase() + '; another car, tree, distance or final starts over.' : '') + '</p>' : '') +
+    (PR || EL ? '' : '<p class="muted">' + CAR.name + ', ' + (S.dist === 'eighth' ? '1/8' : '1/4') + ' mile: best light <b>' + (b.rt != null ? b.rt.toFixed(3) : '--') + '</b> · best ET <b>' + (b.et != null ? b.et.toFixed(3) : '--') + '</b></p>') +
+    '<div class="row"><button id="bStart">' + (PR ? 'Practice' : live ? 'Back to the ladder' : EL ? 'Start the ladder' : 'Stage') + '</button>' + (live ? '<button class="alt" id="bNewL">New ladder</button>' : '') + '<button class="alt" id="bBack">Back to the tracks</button><span class="muted"><kbd>Enter</kbd> / A · <kbd>Esc</kbd> / B back</span></div></div>');
+  bind('bStart', dragGo); bind('bBack', dragClose); bind('bNewL', () => { dragElimNew(); dragLadder(); });
+  [['dmode', v => setDrag('mode', v), DRAG_MODES], ['dfinal', v => setDrag('final', v), ['hard', 'alien']], ['car', v => { CAR = CARS[v]; store.car = v; writeStore(); P = effectivePreset(); dragMenu(); }, ['fd', 'hatch', 'muscle', 'roadster', 'rsedan', 'rhatch', 'truck']], ['dtree', v => setDrag('tree', v), ['pro', 'sportsman']], ['dbot', v => { if (store.drag.bot !== v) { DRAG.w = 0; DRAG.l = 0; } setDrag('bot', v); }, ['easy', 'med', 'hard', 'alien', 'p2']], ['ddist', v => setDrag('dist', v), ['quarter', 'eighth']], ['dshift', v => setDrag('shift', v), ['auto', 'manual']], ['dtwo', v => setDrag('two', v), ['on', 'off']]]
     .forEach(([id, fn, vals]) => vals.forEach(v => bind(id + '_' + v, () => fn(v))));
 }
 function dragOpen() { leaveRun(); dragMenu(); }
 function dragClose() { DRAG.on = false; DRAG.phase = 'menu'; state = 'title'; cpus.length = 0; resetRun(); showTitle(); }
 function dragAction(a) {
-  if (a === 'confirm' || a === 'padStart') { if (DRAG.phase === 'menu') dragStart(); else if (DRAG.phase === 'done' && state === 'finished' && performance.now() - finishShownAt > 600) dragStart(); }
-  else if (a === 'pause' || a === 'back') { if (DRAG.phase === 'menu') dragClose(); else dragMenu(); }
-  else if (a === 'restart') { if (DRAG.phase !== 'menu') dragStart(); }
+  if (a === 'confirm' || a === 'padStart') { if (DRAG.phase === 'menu') dragGo(); else if (DRAG.phase === 'ladder') { if (performance.now() - DRAG.ladderAt > 300) dragLadderGo(); } else if (DRAG.phase === 'done' && state === 'finished' && performance.now() - finishShownAt > 600) { if (store.drag.mode === 'elim') dragLadder(); else dragStart(); } }
+  else if (a === 'pause' || a === 'back') { if (DRAG.phase === 'menu') dragClose(); else if (store.drag.mode === 'elim' && state === 'run') dragLeaveRun(); else dragMenu(); }
+  else if (a === 'restart') { if (DRAG.phase !== 'menu' && store.drag.mode !== 'elim') dragStart(); }           // no second tries on the ladder
+  else if (a === 'mode') { if (DRAG.phase === 'menu') { Sound.tickUI(); setDrag('mode', DRAG_MODES[(DRAG_MODES.indexOf(store.drag.mode) + 1) % 3]); } }
   else if (a === 'units') { store.units = store.units === 'mph' ? 'kmh' : 'mph'; writeStore(); if (DRAG.phase === 'menu') dragMenu(); }
   else if (a === 'sound') { setSoundQuiet(); }
   else if (a === 'rumble') { Rumble.on = !Rumble.on; store.rumble = Rumble.on; writeStore(); }
@@ -7530,7 +7628,7 @@ function dragFrame(dt, now) {
       const goneBefore = me.go == null;
       dragStep(DRAG.t + Math.min(0.05, (now - DRAG.last) / 1000), thr, press, thr2, press2, brk, brk2);
       if (goneBefore && me.go != null && DRAG.hGear != null) { me.gear = Math.min(DRAG.hGear, me.D.g.length - 1); DRAG.hGear = null; }
-      for (const c of [me, DRAG.bot]) if (c.spinT > 0 && Math.random() < 0.7) smoke.push({ x: c.x - 1.6 + Math.random() * 0.4, y: c.y + (Math.random() < 0.5 ? -0.85 : 0.85), vx: -2 - Math.random() * 3, vy: (Math.random() - 0.5) * 2, r: 0.5, gr: 2.6, t: 0, life: 1.1, a: 0.32 });
+      for (const c of dragSolo() ? [me] : [me, DRAG.bot]) if (c.spinT > 0 && Math.random() < 0.7) smoke.push({ x: c.x - 1.6 + Math.random() * 0.4, y: c.y + (Math.random() < 0.5 ? -0.85 : 0.85), vx: -2 - Math.random() * 3, vy: (Math.random() - 0.5) * 2, r: 0.5, gr: 2.6, t: 0, life: 1.1, a: 0.32 });
     } else {
       for (const c of [DRAG.me, DRAG.bot]) { c.v = Math.max(0, c.v - 9 * dt); c.x += c.v * dt; c.rev += (0.15 - c.rev) * Math.min(1, dt * 4); }
       if (state === 'run' && now - finishAt > 1500) dragResults();
@@ -7540,6 +7638,7 @@ function dragFrame(dt, now) {
     const tx = me.x + 10 + me.v * 0.25; cam.x += (tx - cam.x) * Math.min(1, dt * 6); cam.y = 0;
     const base = Math.min(vw, vh) / 30; cam.z += (base / (1 + me.v / 70) - cam.z) * Math.min(1, dt * 3);
   }
+  if (DRAG.phase === 'next') dragStart();
   DRAG.last = now; DRAG.pressAt = null; DRAG.pressAt2 = null; DRAG.hGear = null;
   const showMenuBtn = state === 'run'; if ((menuBtn.style.display === 'block') !== showMenuBtn) menuBtn.style.display = showMenuBtn ? 'block' : 'none';
   Rumble.tick(now); Sound.tick(dt);
@@ -7548,7 +7647,7 @@ function dragFrame(dt, now) {
 function dragRender(now) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#2c4a2a'; ctx.fillRect(0, 0, vw, vh);
   if (!DRAG.me) return;
-  const z = cam.z, D = DRAG.dist || 402, me = DRAG.me, bot = DRAG.bot;
+  const z = cam.z, D = DRAG.dist || 402, me = DRAG.me, bot = DRAG.bot, solo = dragSolo();
   ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (vw / 2 - cam.x * z), dpr * (vh / 2 - cam.y * z));
   const x0 = cam.x - vw / 2 / z - 2, x1 = cam.x + vw / 2 / z + 2;
   VIEW.x0 = x0; VIEW.x1 = x1; VIEW.y0 = -vh / 2 / z; VIEW.y1 = vh / 2 / z;
@@ -7568,13 +7667,14 @@ function dragRender(now) {
   // the tree, between the lanes just past the line
   const tx = me.def.hl + 6, lamp = (x, y, on, col) => { ctx.fillStyle = on ? col : '#2a2c30'; ctx.beginPath(); ctx.arc(x, y, 0.34, 0, TAU); ctx.fill(); };
   ctx.fillStyle = '#111'; ctx.fillRect(tx - 0.5, -1.25, 5.6, 2.5);
-  for (const [c, sy] of [[me, -0.6], [bot, 0.6]]) {
+  for (const [c, sy] of [[me, me.y < 0 ? -0.6 : 0.6], [bot, bot.y < 0 ? -0.6 : 0.6]]) {
+    if (solo && c === bot) { for (const q of [0, 0.8, 1.8, 2.6, 3.4, 4.2]) lamp(tx + q, sy, false); continue; }
     lamp(tx, sy, c.pre, '#ffd166'); lamp(tx + 0.8, sy, c.staged, '#ffd166');
     const lit = DRAG.phase === 'armed' || DRAG.phase === 'run' || DRAG.phase === 'done' ? DRAG.lit : 0, gr = DRAG.greenOn && !c.red;
     for (let k = 0; k < 3; k++) lamp(tx + 1.8 + k * 0.8, sy, !DRAG.greenOn && (store.drag.tree === 'pro' ? lit >= 3 : lit === k + 1), '#ffb020');
     lamp(tx + 4.2, sy, gr, '#3ee06a'); if (c.red) lamp(tx + 4.2, sy * 1.0, true, '#ff3b30');
   }
-  for (const c of [bot, me]) withCar(c, () => drawCar(c));
+  for (const c of solo ? [me] : [bot, me]) withCar(c, () => drawCar(c));
   drawFX();
   drawWeather(now);
   // HUD
@@ -7585,16 +7685,29 @@ function dragRender(now) {
     const cx = vw / 2, y0 = 24 * S, R = 15 * S, col = 44 * S;
     panel(cx - 70 * S, y0 - 10 * S, 140 * S, 250 * S, 12 * S);
     const L2 = (x, y, on, c2, r) => { ctx.fillStyle = on ? c2 : '#2a2c30'; ctx.beginPath(); ctx.arc(x, y, r || R, 0, TAU); ctx.fill(); };
-    [[me, -1], [bot, 1]].forEach(([c, s]) => {
+    const sm = solo ? 0 : me.y < 0 ? -1 : 1;
+    (solo ? [[me, 0]] : [[me, sm], [bot, -sm]]).forEach(([c, s]) => {
       const x = cx + s * col / 1.4; L2(x - 9 * S, y0 + 14 * S, c.pre, '#ffd166', 6 * S); L2(x + 9 * S, y0 + 14 * S, c.pre, '#ffd166', 6 * S); L2(x - 9 * S, y0 + 34 * S, c.staged, '#ffd166', 6 * S); L2(x + 9 * S, y0 + 34 * S, c.staged, '#ffd166', 6 * S);
       for (let k = 0; k < 3; k++) L2(x, y0 + (70 + k * 36) * S, !DRAG.greenOn && (DRAG.phase !== 'stage') && (store.drag.tree === 'pro' ? DRAG.lit >= 3 : DRAG.lit === k + 1), '#ffb020');
       L2(x, y0 + 178 * S, DRAG.greenOn && !c.red, '#3ee06a'); L2(x, y0 + 214 * S, c.red, '#ff3b30');
     });
-    ctx.fillStyle = '#9aa0a8'; ctx.font = '600 ' + 11 * S + 'px ' + SANS; ctx.textAlign = 'center'; ctx.fillText('YOU', cx - col / 1.4, y0 + 2 * S); ctx.fillText('BOT', cx + col / 1.4, y0 + 2 * S);
+    ctx.fillStyle = '#9aa0a8'; ctx.font = '600 ' + 11 * S + 'px ' + SANS; ctx.textAlign = 'center'; ctx.fillText('YOU', cx + sm * col / 1.4, y0 + 2 * S); if (!solo) ctx.fillText('BOT', cx - sm * col / 1.4, y0 + 2 * S);
+    if (store.drag.mode === 'elim' && DRAG.elim && !DRAG.elim.over && state === 'run') { const o = dragOpp(); ctx.font = '700 ' + 15 * S + 'px ' + SANS; ctx.fillStyle = '#ffd166'; ctx.fillText(DRAG_ROUNDS[DRAG.elim.round] + ' against ' + o.name + ' (' + DIFF_NAME[o.lv] + ')', cx, y0 + 262 * S); }
+  }
+  if (solo && DRAG.prac && state === 'run') {                    // v1.23 practice tree: this session's numbers and the last ten lights
+    const q = DRAG.prac, l = q.last, bx = 16 * S, by = 14 * S, w = 252 * S, f3 = v => v == null ? '--' : v.toFixed(3);
+    panel(bx, by, w, 206 * S, 12 * S); ctx.textAlign = 'left'; ctx.fillStyle = '#ffd166'; ctx.font = '800 ' + 14 * S + 'px ' + SANS; ctx.fillText('PRACTICE TREE', bx + 14 * S, by + 24 * S);
+    [['Last', l ? (l.red ? 'RED ' : '') + f3(l.rt) : '--', l && l.red ? '#ff5b5b' : '#fff'], ['Best', f3(q.best), '#5ef08a'], ['Average', f3(dragAvg(q)), '#fff'], ['Goes', String(q.n), '#fff'], ['Red lights', q.red + (q.n ? ' (' + Math.round(100 * q.red / q.n) + '%)' : ''), q.red ? '#ff5b5b' : '#fff']].forEach(([a, v, c], i) => {
+      const y = by + (50 + i * 22) * S; ctx.textAlign = 'left'; ctx.font = '600 ' + 13 * S + 'px ' + SANS; ctx.fillStyle = '#9aa0a8'; ctx.fillText(a, bx + 14 * S, y); ctx.textAlign = 'right'; ctx.font = '800 ' + 16 * S + 'px ' + MONO; ctx.fillStyle = c; ctx.fillText(v, bx + w - 14 * S, y); });
+    ctx.textAlign = 'left'; ctx.font = '600 ' + 11 * S + 'px ' + SANS; ctx.fillStyle = '#9aa0a8';
+    ctx.fillText(l ? 'Left ' + Math.abs(l.left).toFixed(3) + ' s ' + (l.left < 0 ? 'before' : 'after') + ' the green, rollout ' + l.roll.toFixed(3) : 'Your lights show up here', bx + 14 * S, by + 160 * S);
+    const hi = Math.max(0.5, ...q.list.map(r => r.rt));
+    q.list.forEach((r, i) => { const h = r.red ? 26 * S : Math.max(2, 26 * S * r.rt / hi); ctx.fillStyle = r.red ? '#ff3b30' : r.rt === q.best ? '#5ef08a' : '#ffb020'; ctx.fillRect(bx + (14 + i * 21) * S, by + 196 * S - h, 17 * S, h); });
+    ctx.textAlign = 'center';
   }
   ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '700 ' + 17 * S + 'px ' + SANS;
   const lane = (c, k) => c.staged ? 'STAGED' + (c.depth > 0.3 ? ' DEEP' : '') : c.pre ? 'pre-staged' : 'hold ' + k;
-  const hint = drag2P() && DRAG.phase === 'stage' ? 'Left: ' + lane(me, 'W') + '   \u00b7   Right: ' + lane(bot, '\u2191') + (me.staged && bot.staged ? '   \u00b7   both let go (or hold the brake) to arm the tree' : '') : DRAG.phase === 'stage' ? (me.staged ? (input.throttle > 0.1 && input.brake < 0.1 ? 'STAGED' + (me.depth > 0.3 ? ' DEEP (' + Math.round(me.depth * 100) + '%)' : '') + ': let go to arm the tree' : 'Waiting for the other lane') : me.pre ? 'PRE-STAGED: keep rolling' : 'Hold the throttle to roll into the beams')
+  const hint = drag2P() && DRAG.phase === 'stage' ? 'Left: ' + lane(me, 'W') + '   \u00b7   Right: ' + lane(bot, '\u2191') + (me.staged && bot.staged ? '   \u00b7   both let go (or hold the brake) to arm the tree' : '') : DRAG.phase === 'stage' && DRAG.needUp ? 'Let go of the throttle, then hold it to stage again' : solo && DRAG.phase !== 'stage' && DRAG.endAt != null ? 'Next go in a moment   \u00b7   Esc / B: menu' : DRAG.phase === 'stage' ? (me.staged ? (input.throttle > 0.1 && input.brake < 0.1 ? 'STAGED' + (me.depth > 0.3 ? ' DEEP (' + Math.round(me.depth * 100) + '%)' : '') + ': let go to arm the tree' : 'Waiting for the other lane') : me.pre ? 'PRE-STAGED: keep rolling' : 'Hold the throttle to roll into the beams')
     : DRAG.phase === 'armed' && !drag2P() && me.go == null ? (me.N ? 'NEUTRAL: rev it, then shift into first to go' : DRAG.ev[0].held && input.brake > 0.1 && input.throttle > 0.1 ? 'Revving: let go of the brake to go' : 'Hold brake + throttle to bring the revs up') + (DRAG.lit ? '' : '   \u00b7   watch the tree') : DRAG.phase === 'armed' ? (DRAG.lit ? '' : 'Staged. Watch the tree.') : DRAG.phase === 'run' && !me.auto && me.go != null && me.gear < me.D.g.length - 1 && me.v / me.D.g[me.gear] > 0.985 ? 'SHIFT!' : '';
   if (hint) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillText(hint, vw / 2 + 1, vh - 118 * S + 1); ctx.fillStyle = '#ffd166'; ctx.fillText(hint, vw / 2, vh - 118 * S); }
   // tach, gear, speed, clock
@@ -7625,6 +7738,7 @@ function dragRender(now) {
 addEventListener('keydown', e => {
   if (!DRAG.on || e.repeat) return;
   if (drag2P()) { if (e.code === 'KeyW') DRAG.pressAt = e.timeStamp; else if (e.code === 'ArrowUp') DRAG.pressAt2 = e.timeStamp; else if (e.code === 'KeyD' || e.code === 'Space') dragShift(DRAG.me, e.timeStamp); else if (e.code === 'ArrowRight') dragShift(DRAG.bot, e.timeStamp); }
+  else if (DRAG.phase === 'ladder') { if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') dragLane(e.code === 'ArrowLeft' ? 'left' : 'right'); }
   else if (e.code === 'KeyW' || e.code === 'ArrowUp') DRAG.pressAt = e.timeStamp; else if (e.code === 'Space' || e.code === 'KeyD') dragShift(null, e.timeStamp);
 });
 addEventListener('keyup', e => {          // v1.22: letting go of the brake is a launch when you were revving against it
@@ -7680,6 +7794,7 @@ requestAnimationFrame(t => { last = t; loop(t); });
 </script>
 </body>
 <!-- CHANGELOG
+  v1.23 (2026-12-25): Drag strip: Practice Tree and an eliminations ladder (perfect_light_prd_v1.0, sections 4.1, 5, 10 and 14), picked in a new Mode row (N or D-pad down cycles it): Heads-up / Practice Tree / Eliminations. Practice Tree: the start lights alone, over and over. Stage, go on the tree, and the go ends when the front wheel leaves the beam; the car rolls back for the next one by itself. A panel shows the last light, the session's best and average, goes, red lights and rate, when you left against the green and your rollout, and the last ten lights as bars. Red lights stay out of the average; not going within 3 s of the green isn't counted. All-time practice numbers are saved; practice lights don't touch the race records. Eliminations: an 8-car ladder, one run a round, a loss and you're out. Final Hard (Easy, Medium, Hard) or Alien (Medium, Hard, Alien). The ladder shows between rounds with every pair's light plus ET (the other pairs are simulated with the same bots); the better ET of the last round picks the lane (Left / Right keys or D-pad). Leaving a run after the tree arms loses the round, and R doesn't restart one. Titles, ladders run and best round are saved per final. Bot tuning, launch physics, heads-up races and records are unchanged.
   v1.22 (2026-12-14): Drag strip launch and fair bots (drift_gymkhana_drag_launch_prd_v1.0; Sam: "go on the drag upgrade with h shifting"; the PRD's open questions taken at its proposals). Bots: Easy and Medium go on the green like a person (reaction 0.34 and 0.28 s, lights about 0.53 and 0.47), Hard leaves on the ambers but sloppily (light 0.15 +/- 0.06; on Sportsman it goes on the green, reaction 0.21), Alien unchanged; every bot launches with revs spread round its car's window by level. The Tree row says how a light is measured and to go on the ambers; results show when each car left against the green, its rollout and its launch. Launching: hold brake and throttle to rev against the brake, let go of the brake to go (its key's timestamp); just the throttle goes from idle and bogs. Each car has a launch window (shown on the tach before the launch): under it the car bogs (less pull for up to about 0.45 s), over it the tyres spin (70% traction for 0.2 to 0.8 s, smoke). Two-step On (default) / Off holds the revs in the window. Manual: once the tree arms the car is in neutral; rev it and shift into first to go (a neutral drop). H-pattern on the right stick (Manual, one player, standard pads): 1 up-left, 2 down-left, 3 up-centre, 4 down-centre, 5 up-right, through neutral between gates, no clutch; an H on the HUD shows the stick. Two players: S and Down are the lanes' brakes. Drag records kept.
   v1.21 (2026-12-11): Burndown features (Sam: "add and test features you think will flesh out the game more and make it more fun"; every choice below is a first guess to feel). Sound: engine (five-speed revs, a voice per car type, the three nearest CPUs), tire squeal, gravel, wind, rain, hits, landings, cones, start-light beeps, pass and lap chimes, all synthesized with Web Audio (no audio files; a draft of the tabled audio PRD's list that recorded clips can replace later); Sound Off / Low / Medium / High, Q toggles. Rumble ticks with the start lights. Weather: Rain (asphalt grip x0.8, dirt x0.9, grass x0.85; CPUs plan for it; spray and lamp reflections on the wet road; records kept apart), Storm (x0.72 / 0.84 / 0.8, lightning and thunder, its own records) and Night (headlights only; grip and records unchanged). Alien is harder: the evolved driver is at its limit in an equal car (its speed plan driven 2 to 12% faster only runs wide), so Alien's cars get 6% more grip and 8% more power and the field runs closer together (about 3% quicker laps; unchanged where that isn't faster). Drag Strip (the core of perfect_light_prd_v1.0, which was never built): Pro or Sportsman tree, staging depth, rollout, red lights, light plus elapsed time against a bot whose light is drawn when the tree arms, or 2 players on one keyboard (left lane W, right lane Up); Auto or Manual shifting; 1/4 or 1/8 mile; in the game's five cars; lights timed to the millisecond. Race Format Sprint / Endurance / Lemons, and Damage On / Off for sprints: Endurance is a race by distance (15 / 30 / 60 km) with tire wear (sliding wears faster), fuel, damage and a pit box at the road's edge (stop in it: 6 s plus repairs; CPUs pit too, ghosted while stopped); Lemons gives every car a fault at the start and failures on the way. Tune Stock / Street / Race (+10% / +20% power, +4% / +8% grip and brakes; CPUs race the same car; records per tune). Two more cars, Muscle Coupe and Roadster (original shapes; CPU fields mix all four road bodies). New map Mountain Pass (2.2 km, 18 m wide: a long straight, a climbing sweeper, esses and switchbacks; Race, Passing and Reverse). Exhaust pops when you lift off at speed.
   v1.20.1 (2026-12-11): Burndown fixes and small items. Direction Normal / Reverse in Race and Passing on the Roval (every layout, drawn ones too) and the Drift Track (Sam: "reverse rotation races where you go the opposite direction"): the same roads the other way round, as its own layout with its own lines, records, Alien lap and your drivers; maps with jumps keep one direction. K toggles drift assist mid-run. Your drivers now race on the rally maps: they follow your main-route recordings and take the joker once, mid-race, at CPU pace; joker and shortcut laps are left out of a race recording. Fix: a car placed on the jump leg inside a crossover (Passing traffic dealt round the Stadium, or a stuck reset 6 m back) stood under the deck and bounced off the back of the landing ramp until it was reset; it now stands on the deck and drives off over the landing ramp (Stadium Passing, Whole road, 62 trucks: about 30 resets in 120 s down to 0 to 1). CPU Turn 1 racecraft for Momentum and Tire (ga3p, approved; screened at 100 starts, confirmed at 400): starts where a CPU hits you in the first 15 s, Momentum 34 to 3 of 400 and Tire 52 to 1 of 400 (Tire CPU-to-CPU hits 177 to 43), race pace unchanged. Rechecks: 39-CPU frame cost alone, v1.19 1.19 ms against v1.20 1.21 ms (12 runs each, noise); the Shoreline line already uses the width (a sweep of the jump-pin settings found nothing faster, so nothing changed).
