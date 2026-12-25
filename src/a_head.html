@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<!--
+  file: sunday_dynasty_v1.0.html
+  version: 1.0
+  author: Sam Cao
+  created: 2026-12-25
+  last_updated: 2026-12-25
+  description: Landscape mobile football game with drag-to-throw passing, called plays and a full general manager mode.
+  ai_update: Update last_updated and version. Rename file to match. Append changelog comment at bottom.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sunday Dynasty</title>
+<meta name="claude:search" content="A retro pixel football game for a phone held sideways. The player calls plays, drags back to throw, runs with a joystick plus juke, dash and dive, and kicks against the wind. Between games it is a general manager sim with depth chart, training, trades, free agents, scouting and a draft. Similar to a pocket arcade football franchise game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+:root{--bg:#0f2a1d;--bg2:#163a28;--bg3:#1f4d36;--ink:#f6f3e6;--dim:#a9c2b0;--hot:#ff6a2b;--gold:#ffd84a;--line:#2c6347;--bad:#ff8f7a;--ok:#8fe388;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#081710;overscroll-behavior:none}
+body{color:var(--ink);font:15px/1.35 "Avenir Next Condensed","Roboto Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#app{position:absolute;left:0;top:0;overflow:hidden;background:var(--bg);transform-origin:0 0}
+canvas#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:var(--bg3);border-radius:6px;padding:0 14px;min-height:42px;font-weight:700;cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(1.25)}button:disabled{opacity:.4}
+button:focus-visible{outline:3px solid var(--gold)}
+button.hot{background:var(--hot);color:#1d0b02}button.gold{background:var(--gold);color:#241c00}button.ghost{background:none;box-shadow:inset 0 0 0 2px var(--line)}
+.hide{display:none!important}
+h1,h2,h3{margin:0;line-height:1.05;font-weight:800}h2{font-size:24px}h3{font-size:17px}
+.dim{color:var(--dim)}.ok{color:var(--ok)}.bad{color:var(--bad)}.gd{color:var(--gold)}
+.row{display:flex;gap:8px;align-items:center}.sp{flex:1}
+/* GM shell */
+#gm{position:absolute;inset:0;display:flex;background:var(--bg)}
+#rail{width:92px;flex:none;background:#0a1f15;display:flex;flex-direction:column;overflow-y:auto;touch-action:pan-x pan-y;padding-left:env(safe-area-inset-left)}
+#rail button{background:none;border-radius:0;min-height:46px;flex:1;padding:0 4px 0 12px;text-align:left;color:var(--dim)}
+#rail button.on{background:var(--hot);color:#1d0b02}
+#main{flex:1;display:flex;flex-direction:column}
+#top{height:40px;flex:none;display:flex;align-items:center;gap:14px;padding:0 14px;color:#fff;font-weight:700}
+#view{flex:1;overflow-y:auto;touch-action:pan-x pan-y;padding:12px 14px 20px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.pan{background:var(--bg2);border-radius:8px;padding:12px}
+.tabs{display:flex;gap:4px;overflow-x:auto;touch-action:pan-x pan-y;margin-bottom:8px}.tabs button{flex:none;padding:0 11px;min-height:40px}.tabs .on{background:var(--ink);color:#0a1f15}
+.pl{display:flex;align-items:center;gap:9px;min-height:46px;padding:3px 8px;border-bottom:1px solid var(--line);cursor:pointer}
+.pl.sel{background:#ff6a2b44}.pl b{font-weight:700}
+.ov{width:36px;height:32px;flex:none;border-radius:5px;display:grid;place-items:center;font-weight:800;font-size:17px;background:#31614a}
+.ov.s{background:var(--gold);color:#241c00}.ov.a{background:#7fd38a;color:#06210f}.ov.c{background:#4b5b52}
+.pl .nm{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.2}.pl small{font-size:13px;color:var(--dim)}
+.pl button{min-height:38px;padding:0 10px}
+.bar{height:8px;border-radius:4px;background:#0a1f15;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}td,th{padding:4px 6px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}tr.me{color:var(--gold);font-weight:700}
+#modal{position:absolute;inset:0;background:#05100bd0;display:grid;place-items:center;z-index:30}
+#box{background:var(--bg2);border-radius:10px;padding:14px 16px;width:min(620px,94%);max-height:94%;overflow-y:auto;touch-action:pan-x pan-y}
+#toast{position:absolute;left:50%;top:46px;transform:translateX(-50%);background:var(--ink);color:#0a1f15;font-weight:700;padding:8px 16px;border-radius:6px;z-index:40;pointer-events:none;max-width:80%;text-align:center}
+/* Title */
+#title{position:absolute;inset:0;z-index:10}
+#title .menu{position:absolute;left:max(28px,env(safe-area-inset-left));bottom:22px;display:flex;gap:10px}
+#title button{min-height:50px;font-size:18px;padding:0 22px}
+.teams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px}
+.teams button{min-height:52px;line-height:1.1;padding:4px;color:#fff}
+/* Match */
+#hud{position:absolute;top:0;left:0;right:0;height:34px;display:flex;justify-content:center;pointer-events:none;font-weight:800;font-size:17px;font-variant-numeric:tabular-nums}
+#hud>div{display:flex;align-items:center;padding:0 12px;background:#0a1f15}
+#hud button{pointer-events:auto;position:absolute;right:max(8px,env(safe-area-inset-right));top:3px;min-height:40px}
+#ban{position:absolute;left:0;right:0;top:34%;text-align:center;font-size:44px;font-weight:900;line-height:1;pointer-events:none;color:#fff;text-shadow:0 4px 0 #0a1f15,0 0 14px #0a1f15}#ban small{display:block;font-size:18px;margin-top:8px}
+#hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;pointer-events:none;font-weight:700;text-shadow:0 2px 0 #0a1f15,0 0 6px #0a1f15}
+#pad{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:14px;width:210px;height:150px;pointer-events:none}
+#pad button{position:absolute;pointer-events:auto;border-radius:50%;width:78px;height:78px;padding:0;background:#0a1f15c0;box-shadow:inset 0 0 0 3px #f6f3e6aa;touch-action:none}
+#pre{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:12px;display:flex;gap:8px;align-items:flex-end}
+#pre .hot{min-width:112px;min-height:66px;font-size:22px}
+#call{position:absolute;left:0;right:0;bottom:0;background:#0f2a1df2;padding:8px max(10px,env(safe-area-inset-left));z-index:5}
+#cards{display:flex;gap:8px;overflow-x:auto;touch-action:pan-x pan-y;padding-bottom:2px}
+#cards button{flex:1 0 128px;max-width:200px;padding:4px;min-height:0;background:var(--bg3);text-align:center;line-height:1.15}
+#cards button.rec{box-shadow:inset 0 0 0 3px var(--gold)}
+#cards canvas{width:100%;height:84px;display:block;border-radius:4px;pointer-events:none}
+#cards small{display:block;font-weight:500;color:var(--dim);font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+  <div id="match" class="hide">
+    <div id="hud"></div><div id="ban"></div><div id="hint"></div>
+    <div id="pad" class="hide"><button id="bJ" style="right:0;bottom:66px">JUKE</button><button id="bD" style="right:84px;bottom:36px">DASH</button><button id="bV" style="right:18px;bottom:-16px;width:74px;height:74px">DIVE</button></div>
+    <div id="pre" class="hide"></div><div id="call" class="hide"></div>
+  </div>
+  <div id="gm" class="hide"><nav id="rail"></nav><div id="main"><div id="top"></div><div id="view"></div></div></div>
+  <div id="title"><div class="menu" id="tmenu"></div></div>
+  <div id="modal" class="hide"><div id="box"></div></div>
+  <div id="toast" class="hide" role="status"></div>
+</div>
+<script>
+'use strict';

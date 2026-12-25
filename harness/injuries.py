@@ -1,0 +1,6 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch();c=b.new_context(viewport={'width':844,'height':390});g=c.new_page();E=[];g.on('console',lambda x:E.append(x.text) if x.type=='error' else None);g.on('pageerror',lambda e:E.append(str(e)));U='file:///tmp/sunday_dynasty_test.html';g.goto(U)
+    print(g.evaluate("""()=>{const o=[];setup0=null;newLeague(3,'dynasty');gm('home');const q=depth(me(),'QB')[0],w=depth(me(),'WR');hurtP(q);hurtP(q);o.push(q.it,q.inj,q.sev,q.ovr);hurtP(w[0]);hurtP(w[1]);hurtP(w[1]);A.tab('med');o.push($('view').querySelectorAll('.pan').length);A.hurtplay(q.id);o.push(avail(q));A.surg(w[1].id);A.dosurg(w[1].id);A.close();o.push(w[1].inj,w[1].sx);A.rehab(q.id);
+      const l=me().ros.find(p=>frOK(p));const c0=capUsed(me());if(l){A.tagfr(l.id);o.push('tag',c0-capUsed(me()));}G.drama={id:l.id,k:4};A.close();o.push($('view').textContent.includes('dog show'));A.settle(1);const y=w[2];y.ovr=86;y.sb=0;o.push('born',bornCheck().length,G.cash);G.hist.push({y:2026,c:3,w:9,l:3});gm('home');return o.join(' | ')}"""))
+    g.screenshot(path='/tmp/s_med.png');g.reload();print(g.evaluate("(()=>{A.mode('dynasty');A.cont('dynasty');return tn(G.me)+' '+me().ros.length+' '+$('gm').className+' cash '+G.cash})()"),E)

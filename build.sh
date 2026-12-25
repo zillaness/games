@@ -1,0 +1,12 @@
+#!/bin/bash
+# file: build.sh | author: Sam Cao | Joins src/ into the single playable HTML file and syntax-checks it.
+# The version comes from the metadata block in src/a_head.html.
+set -e
+cd "$(dirname "$0")"
+V=$(grep -m1 -oP '^  version: \K.*' src/a_head.html)
+OUT=sunday_dynasty_v$V.html
+cat src/a_head.html src/b_league.js src/c_match.js src/d_draw.js src/e_ui.js src/f_play.js > "$OUT"
+sed -n '/^<script>$/,/^<\/script>$/p' "$OUT" | sed '1d;$d' > /tmp/g.js
+node --check /tmp/g.js
+cp "$OUT" /tmp/sunday_dynasty_test.html
+wc -c "$OUT"
