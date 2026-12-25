@@ -122,13 +122,14 @@ const DRAMA=[
  {t:'$ told a podcast he should get the ball on every single play.',a:['Laugh it off','Fan hype +5, he loses 30 XP',p=>{G.hype+=5;p.xp=Math.max(0,p.xp-30);}],b:['Fine him','+$0.5M, star power -5',p=>{G.cash+=.5;p.cha=cl(p.cha-5,10,99);}]},
  {t:'$ wants a bigger locker, a bigger chair and a smoke machine.',a:['Buy the smoke machine','-$1.5M, fan hype +7',()=>{G.cash-=1.5;G.hype+=7;}],b:['No smoke machine','He sulks and plays tired this week',p=>{p.tired=1;}]},
  {t:'$ is feuding online with a rival mascot.',a:['Sell the rivalry','+$1.5M, star power +4',p=>{G.cash+=1.5;p.cha=cl(p.cha+4,10,99);}],b:['Take his phone','He gains 25 XP',p=>{p.xp+=25;}]},
- {t:'$ missed curfew. He was judging a dog show.',a:['Suspend him','Out this week, team gains 5 XP each',p=>{p.inj=Math.max(1,p.inj);me().ros.forEach(q=>q.xp+=5);}],b:['It was a good dog show','Fan hype +4, one fewer training session',()=>{G.hype+=4;G.train=Math.max(0,G.train-1);}]},
+ {t:'$ missed curfew. He was judging a dog show.',a:['Suspend him','Out this week, team gains 5 XP each',p=>{if(!p.inj){p.inj=1;p.it='Suspended';p.sev=0;}p.ph=0;me().ros.forEach(q=>q.xp+=5);}],b:['It was a good dog show','Fan hype +4, one fewer training session',()=>{G.hype+=4;G.train=Math.max(0,G.train-1);}]},
  {t:'$ dyed his hair in team colors and a sponsor noticed.',a:['Sign the sponsor','+$2.5M',()=>{G.cash+=2.5;}],b:['Share it with the fans','Fan hype +9',()=>{G.hype+=9;}]}];
 function rollDrama(){G.drama=null;const l=me().ros.filter(p=>p.cha>=72);if(!l.length||R()>Math.min(.55,.1+l.length*.05))return;const w=l.sort((a,b)=>b.cha*R()-a.cha*R())[0];G.drama={id:w.id,k:ri(0,DRAMA.length-1)};}
 function settle(i){const d=G.drama,p=byId(me(),d.id);G.drama=null;if(p){const o=DRAMA[d.k][i?'b':'a'];o[2](p);G.hype=cl(G.hype,5,100);G.cash=Math.round(G.cash*10)/10;}}
+const upkeep=()=>Math.round((2+.2*Object.values(G.fac).reduce((s,x)=>s+x,0))*10)/10;
 function income(home,won,po){const g=home?2*(1+.2*G.fac.stad):.6;return{gate:Math.round(g*(.5+G.hype/100)*10)/10,merch:Math.round(starPower(me())/260*10)/10,win:won?po?5:1:0};}
-function payWeek(home,won,po,mar){G.hype=cl(G.hype+(won?5:-5)+cl((mar||0)*.15,-2,3)+(starPower(me())-330)*.012,5,100);const i=income(home,won,po),t=po?0:taxFor(over());const n=Math.round((i.gate+i.merch+i.win-t)*10)/10;G.cash=Math.round((G.cash+n)*10)/10;G.led.unshift({w:po?'Playoffs':'Week '+(G.week+1),...i,tax:t,n});G.led.length=Math.min(G.led.length,16);if(G.cash<0)news('The books are in the red. No going over the cap until cash is positive.');}
-const alum=p=>!!p.y&&!me().ros.includes(p)&&Object.values(p.y).includes(G.me);
+function payWeek(home,won,po,mar){G.hype=cl(G.hype+(won?5:-5)+cl((mar||0)*.15,-2,3)+(starPower(me())-330)*.012,5,100);const i=income(home,won,po),t=po?0:taxFor(over()),c=upkeep();const n=Math.round((i.gate+i.merch+i.win-t-c)*10)/10;G.cash=Math.round((G.cash+n)*10)/10;G.led.unshift({w:po?'Playoffs':'Week '+(G.week+1),...i,tax:t,up:c,n});G.led.length=Math.min(G.led.length,16);if(G.cash<0)news('The books are in the red. No going over the cap until cash is positive.');}
+const alum=p=>!!p.y&&!me().ros.includes(p)&&Object.values(p.y).includes(G.me)&&p.left!==G.year;
 const askMe=p=>alum(p)?Math.max(.8,Math.round(ask(p)*8)/10):ask(p);
 function autoDepth(t){t.dep={};POS.forEach(k=>t.dep[k]=t.ros.filter(p=>p.pos===k).sort((a,b)=>b.ovr-a.ovr).map(p=>p.id));}
 function syncDepth(t){POS.forEach(k=>{const ids=t.ros.filter(p=>p.pos===k);t.dep[k]=(t.dep[k]||[]).filter(i=>ids.some(p=>p.id===i));
@@ -142,8 +143,8 @@ function hurtP(p,floor){const again=p.inj>0,z=R();let v=z<.6?1:z<.88?2:3;if(agai
   if(v>=3&&again){ATT.slice(0,3).forEach(a=>p[a]=cl(p[a]-(v===4?4:2),30,99));calc(p);p.pot=Math.max(p.ovr,p.pot-(v===4?6:3));}return v;}
 const hurtRisk=p=>(p.ph&&p.inj?6:1)*(1+.7*(p.wk||0));
 function healWeek(p){if(!p.inj)return;if(p.ph&&R()<.6)return;p.inj--;if(p.inj<=0){p.inj=0;p.ph=0;if(p.sev>=2&&!p.sx)p.wk=Math.min(3,(p.wk||0)+1);p.sx=0;}}
-function surgery(p){const sev=p.sev||1;if(R()<.05){p.inj=Math.max(p.inj,14);p.sx=1;p.ph=0;p.wk=(p.wk||0)+1;return'Complications. He is out for the season and the joint may never be right.';}p.sx=1;p.ph=0;p.wk=0;p.inj=sev>=3?Math.max(p.inj,16):ri(6,9);return sev>=3?'Surgery went well. He is done for this season and should be good as new for the next one.':'Surgery went well. Out '+p.inj+' weeks, then fully healed.';}
-function strength(t){const g=(pos,n)=>{const l=depth(t,pos).filter(avail).slice(0,n);let s=0;l.forEach(p=>s+=p.ovr-(p.inj?3+3*(p.sev||1):0));return l.length?s/l.length-(n-l.length)*4:50;};
+function surgery(p){const sev=p.inj?p.sev||1:1;if(R()<.05){p.inj=Math.max(p.inj,14);p.sx=1;p.ph=0;p.wk=(p.wk||0)+1;return'Complications. He is out for the season and the joint may never be right.';}p.sx=1;p.ph=0;p.wk=0;p.inj=sev>=3?Math.max(p.inj,16):ri(6,9);return sev>=3?'Surgery went well. He is done for this season and should be good as new for the next one.':'Surgery went well. Out '+p.inj+' weeks, then fully healed.';}
+function strength(t){const g=(pos,n)=>{const l=depth(t,pos).filter(avail).slice(0,n);let s=0;l.forEach(p=>s+=p.ovr-(p.inj?3+3*(p.sev||1):0)-(p.tired?5:0));return l.length?s/l.length-(n-l.length)*4:50;};
   const b=bonus(t);const h=(...k)=>k.reduce((s,x)=>s+(b[x]||0),0)*.3;return{o:h('QB','RB','REC','OL')+g('QB',1)*.32+g('RB',1)*.1+g('WR',3)*.22+g('TE',1)*.08+g('OL',5)*.28,d:h('DL','LB','DB')+g('DL',4)*.32+g('LB',3)*.23+g('CB',3)*.25+g('S',2)*.2};}
 const ovrT=t=>{const s=strength(t);return Math.round((s.o+s.d)/2);};
 
@@ -186,8 +187,9 @@ function kval(k){return Math.round(800*Math.exp(-.026*(slotOf(k)-1))*(k.y>G.year
 const kname=k=>k.y+' round '+k.r+(k.o!==k.own?' ('+TEAMS[k.o].a+')':'')+(G.order&&k.y===G.year?', #'+slotOf(k):'');
 function needMul(t,pos,o){const d=t.ros.filter(p=>p.pos===pos).sort((a,b)=>b.ovr-a.ovr)[START[pos]-1];return !d||o>d.ovr+2?1.15:o<d.ovr-8?.75:.95;}
 function bundle(vs){return vs.sort((a,b)=>b-a).reduce((s,v,i)=>s+v*Math.max(.35,1-.13*i),0);}
+const pickLive=k=>k.y>G.year||(k.y===G.year&&(!G.order||slotOf(k)>(G.dp||0)));
 function tradeEval(ti,give,get){const t=G.teams[ti];
-  const inn=bundle(give.map(a=>a.pos?pval(a)*needMul(t,a.pos,a.ovr):kval(a))), out=bundle(get.map(a=>a.pos?pval(a)*(isStar(a)?1.15:1.03):kval(a)*1.03));
+  const inn=bundle(give.map(a=>a.pos?pval(a)*Math.min(1,needMul(t,a.pos,a.ovr)):kval(a))), out=get.reduce((s,a)=>s+(a.pos?pval(a)*(isStar(a)?1.15:1.03):kval(a)*1.03),0);
   let why='';const dS=(x,y)=>x.reduce((s,a)=>s+(a.pos?a.sal:0),0)-y.reduce((s,a)=>s+(a.pos?a.sal:0),0);
   if(G.cash<0&&capUsed(me())+dS(get,give)>capOf(me())&&dS(get,give)>0)why='Over the cap with no cash';
   const n=me().ros.length+get.filter(a=>a.pos).length-give.filter(a=>a.pos).length;if(n>MAXR)why='Your roster would pass '+MAXR+' players';
@@ -199,8 +201,8 @@ function doTrade(ti,give,get){[...give,...get].forEach(a=>{if(a.pos){a.fr=0;a.hg
   syncDepth(m);fillAI(t);autoDepth(t);
   const nm=a=>a.pos?a.n:kname(a);news('Trade with '+TEAMS[ti].c+': sent '+(give.map(nm).join(', ')||'nothing')+', got '+(get.map(nm).join(', ')||'nothing')+'.');}
 function findOffers(a){const v=a.pos?pval(a):kval(a),out=[];
-  for(const t of G.teams){if(t.i===G.me)continue;const want=v*(a.pos?needMul(t,a.pos,a.ovr):1)*.97;
-    const pool=[...t.ros.filter(p=>!isStar(p)||v>900).map(x=>[x,pval(x)*1.03]),...G.picks.filter(k=>k.own===t.i).map(x=>[x,kval(x)*1.03])].filter(x=>x[1]<=want&&x[1]>want*.12);
+  for(const t of G.teams){if(t.i===G.me)continue;const want=v*(a.pos?Math.min(1,needMul(t,a.pos,a.ovr)):1)*.99;
+    const pool=[...t.ros.filter(p=>!isStar(p)||v>900).map(x=>[x,pval(x)*1.03]),...G.picks.filter(k=>k.own===t.i&&pickLive(k)).map(x=>[x,kval(x)*1.03])].filter(x=>x[1]<=want&&x[1]>want*.12);
     const A=pool.filter(x=>x[1]>want*.5).sort(()=>R()-.5)[0]||pool.sort((x,y)=>y[1]-x[1])[0];if(!A)continue;
     const get=[A[0]];const rest=pool.filter(x=>x[0]!==A[0]).sort((x,y)=>y[1]-x[1]);for(const r of rest){if(get.length>2)break;if(tradeEval(t.i,[a],[...get,r[0]]).inn>=tradeEval(t.i,[a],[...get,r[0]]).out)get.push(r[0]);}
     const e=tradeEval(t.i,[a],get);if(e.ok)out.push({ti:t.i,give:[a],get,s:e.out});}
@@ -212,7 +214,7 @@ function fillAI(t){POS.forEach(pos=>{let n=t.ros.filter(p=>p.pos===pos).length;w
   fitCap(t);}
 function sign(p,yrs){const m=me();if(m.ros.length>=MAXR)return'Roster is full ('+MAXR+'). Release someone first.';if(G.cash<0&&capUsed(m)+askMe(p)>capOf(m)&&askMe(p)>.8)return'Over the cap with no cash. Get cash positive or shed salary.';
   const al=alum(p);if(p.ovr>=85)p.sb=1;G.fa.splice(G.fa.indexOf(p),1);p.sal=al?Math.max(.8,Math.round(ask(p)*8)/10):ask(p);p.yrs=yrs||2;m.ros.push(p);syncDepth(m);if(al)ach('reunion');news((al?'Reunion: ':'Signed ')+p.pos+' '+p.n+(al?' is back at age '+p.age:'')+'.');return'';}
-function release(p){p.fr=p.hg=0;const m=me();m.ros.splice(m.ros.indexOf(p),1);G.fa.unshift(p);syncDepth(m);news('Released '+p.pos+' '+p.n+'.');}
+function release(p){p.fr=p.hg=0;p.left=G.year;const m=me();m.ros.splice(m.ros.indexOf(p),1);G.fa.unshift(p);syncDepth(m);news('Released '+p.pos+' '+p.n+'.');}
 function gainXP(p,x,focus){if(p.ovr>=p.pot)x*=.25;p.xp+=x;let up=0;while(p.xp>=100){p.xp-=100;up++;const k=focus||pick(ATT);p[k]=cl(p[k]+3,30,99);const j=pick(ATT.slice(0,4));p[j]=cl(p[j]+1,30,99);calc(p);p.pot=Math.max(p.pot,p.ovr);}return up;}
 const trainGain=p=>Math.round((p.age<=23?70:p.age<=26?48:p.age<=29?30:16)*(p.rk?1.35:1)*(1+(bonus(me()).dev||0)+.15*G.fac.train));
 
@@ -222,42 +224,58 @@ function record(kind,p,st,yr){G.rec=G.rec||{game:{},season:{}};for(const k in RE
 const ACH=[['win1','First of Many','Win a game'],['pass300','Air Traffic','300 passing yards in a game'],['rush150','Ground Control','150 rushing yards by one player in a game'],['sack3','Quarterback Allergy','3 sacks by one player in a game'],['shut','Donut Shop','Win without giving up a point'],['come','Never in Doubt','Win after trailing by 14'],['fg55','From the Parking Lot','Kick a field goal of 55 or more yards'],['onside','Surprise!','Recover an onside kick'],['over','Eagle Eye','Win a challenge'],['born','Homegrown','Develop your own player to 85'],['perf','Undefeated','Finish a regular season 12-0'],['owl','Superb Owl','Win the Superb Owl'],['owl3','Dynasty','Win three Superb Owls with one team'],['reunion','Getting the Band Back Together','Re-sign a former player'],['hurt','He Played on One Leg','Win a playoff game with a starter playing hurt'],['tax','Money Is a Construct','Go $30M over the cap'],['gaunt','Weirdest Road Trip','Beat the Gauntlet'],['snow','Snow Angels','Win a game in the snow']];
 let got={};try{got=JSON.parse(localStorage.getItem('sunday_dynasty_1_ach'))||{};}catch(e){}
 function ach(k){if(got[k])return;got[k]=new Date().getFullYear();try{localStorage.setItem('sunday_dynasty_1_ach',JSON.stringify(got));}catch(e){}const a=ACH.find(x=>x[0]===k);if(typeof toast==='function')setTimeout(()=>toast('Achievement: '+a[1]),900);}
+// ---- stats for drives nobody played ----
+function bump(p,k,n){if(!p||p.fill||!n)return;p.st[k]=(p.st[k]||0)+n;p.gm=p.gm||{};p.gm[k]=(p.gm[k]||0)+n;}
+function wpick(l){let s=0;l.forEach(x=>s+=x[1]);let r=R()*s;for(const x of l)if((r-=x[1])<=0)return x[0];return l[0]&&l[0][0];}
+function driveStats(o,d,yds,td,to){const up=(t,k)=>depth(t,k).filter(avail),qb=up(o,'QB')[0],w=p=>Math.pow(Math.max(1,p.ovr-45),1.6);
+  const rec=[...up(o,'WR').slice(0,3).map(p=>[p,w(p)*1.3]),...up(o,'TE').slice(0,1).map(p=>[p,w(p)*.8]),...up(o,'RB').slice(0,1).map(p=>[p,w(p)*.45])],run=[...up(o,'RB').slice(0,2).map((p,i)=>[p,w(p)*(i?.35:1)]),...(qb?[[qb,w(qb)*.12]]:[])];
+  const air=Math.round(Math.max(0,yds)*cl(.76+gs()*.15,.35,1)),gr=Math.round(yds-air);let left=air,c=0;while(left>0&&c<7){const y=Math.min(left,ri(4,19)),p=wpick(rec);bump(p,'rec',1);bump(p,'recy',y);left-=y;c++;var last=p;}
+  if(qb){bump(qb,'cmp',c);bump(qb,'att',c+ri(1,3));bump(qb,'py',air-left);}const rb=wpick(run);bump(rb,'car',Math.max(1,Math.round(Math.abs(gr)/4)+ri(0,1)));bump(rb,'ry',gr);
+  if(td){if(R()<.66&&last){bump(qb,'ptd',1);bump(last,'rctd',1);}else bump(rb,'rtd',1);}
+  const df=[...up(d,'LB').slice(0,3).map(p=>[p,w(p)*1.5]),...up(d,'S').slice(0,2).map(p=>[p,w(p)]),...up(d,'CB').slice(0,3).map(p=>[p,w(p)*.6]),...up(d,'DL').slice(0,4).map(p=>[p,w(p)*.6])];for(let i=ri(2,5);i--;)bump(wpick(df),'tk',1);
+  if(!td&&R()<.2)bump(wpick([...up(d,'DL').slice(0,4).map(p=>[p,w(p)*2]),...up(d,'LB').slice(0,3).map(p=>[p,w(p)*.6])]),'sk',1);
+  if(to&&R()<.65){bump(qb,'int',1);bump(wpick([...up(d,'CB').slice(0,3),...up(d,'S').slice(0,2)].map(p=>[p,w(p)])),'di',1);}}
+function gameStats(o,d,pts){const td=Math.floor(pts/7),fg=Math.round((pts-td*7)/3);for(let i=0;i<Math.max(7,td+fg);i++)i<td?driveStats(o,d,ri(50,78),1):i<td+fg?driveStats(o,d,ri(28,52),0):driveStats(o,d,ri(1,24),0,R()<.25);}
 // ---- week advance ----
-function simScore(a,b){const A=strength(a),B=strength(b);const f=(o,d)=>{let e=21.5+(o-d)*.75+gs()*8.5;e=Math.max(0,e);const td=Math.floor(e/7.6),fg=Math.round((e-td*7.6)/3.2);return td*7+fg*3;};let x=f(A.o,B.d)+(R()<.55?0:0),y=f(B.o,A.d);if(x===y)R()<.5?x+=3:y+=3;return[x,y];}
+function simScore(a,b){const A=strength(a),B=strength(b);const f=(o,d)=>{let e=17+(o-d)*.66+gs()*7.5;e=Math.max(0,e);const td=Math.floor(e/7.6),fg=Math.round((e-td*7.6)/3.2);return td*7+fg*3;};let x=f(A.o,B.d)+(R()<.55?0:0),y=f(B.o,A.d);if(x===y)R()<.5?x+=3:y+=3;return[x,y];}
 function apply(a,b,s){const x=G.teams[a],y=G.teams[b];x.pf+=s[0];x.pa+=s[1];y.pf+=s[1];y.pa+=s[0];if(s[0]>s[1]){x.w++;y.l++;}else if(s[0]<s[1]){y.w++;x.l++;}else{x.d++;y.d++;}}
 function myGame(){const l=G.phase==='playoffs'?G.br:G.phase==='season'?G.sched[G.week]:null;return l&&l.find(g=>(g[0]===G.me||g[1]===G.me)&&!g[2]);}
-function finishWeek(s){const bd=G.teams.map(t=>1+(bonus(t).dev||0)); // s=[user,opp] or null when not playing
+function finishWeek(s,simmed){const bd=G.teams.map(t=>1+(bonus(t).dev||0)); // s=[user,opp] or null when not playing
   const g=myGame();const po=G.phase==='playoffs';const L=po?G.br:G.sched[G.week];
-  L.forEach(m=>{if(m[2])return;let r;if(m===g)r=m[0]===G.me?s:[s[1],s[0]];else r=simScore(G.teams[m[0]],G.teams[m[1]]);m[2]=r;coachXP(G.teams[r[0]>r[1]?m[0]:m[1]],po?3:1.5);if(!po)apply(m[0],m[1],r);});
+  L.forEach(m=>{if(m[2])return;let r;if(m===g)r=m[0]===G.me?s:[s[1],s[0]];else{const a=G.teams[m[0]],b=G.teams[m[1]];r=simScore(a,b);gameStats(a,b,r[0]);gameStats(b,a,r[1]);}m[2]=r;coachXP(G.teams[r[0]>r[1]?m[0]:m[1]],po?3:1.5);if(!po)apply(m[0],m[1],r);});
   if(g){const o=g[0]===G.me?g[1]:g[0];news((s[0]>s[1]?'Beat ':'Lost to ')+tn(o)+' '+s[0]+'-'+s[1]+'.');}
   if(s)me().ros.forEach(p=>p.tired=0);
   if(s)payWeek(g[0]===G.me,s[0]>s[1],po,s[0]-s[1]);
-  G.teams.forEach(t=>t.ros.forEach(p=>{if(t.i===G.me&&s&&p.ph&&p.inj&&G.opt.inj&&R()<.1){const o=p.it;hurtP(p);news(p.pos+' '+p.n+' made it worse: '+o.toLowerCase()+' became '+p.it.toLowerCase()+', out '+p.inj+' weeks.');}else healWeek(p);p.en=100;const st=t.dep[p.pos].indexOf(p.id)<START[p.pos];gainXP(p,(st?14:5)*(p.age<25?1.5:p.age<29?.8:.3)*bd[t.i]);
-    if(t.i!==G.me&&!p.inj&&R()<.012)hurtP(p);}));
-  bornCheck();if(s&&!po)rollDrama();else G.drama=null;
+  G.teams.forEach(t=>t.ros.forEach(p=>{if(t.i===G.me&&s&&p.ph&&p.inj&&G.opt.inj&&R()<.1*(1-.15*G.fac.med)){const o=p.it;hurtP(p);news(p.pos+' '+p.n+' made it worse: '+o.toLowerCase()+' became '+p.it.toLowerCase()+', out '+p.inj+' weeks.');}else healWeek(p);p.en=100;const st=t.dep[p.pos].indexOf(p.id)<START[p.pos];gainXP(p,(st?14:5)*(p.age<25?1.5:p.age<29?.8:.3)*bd[t.i]);
+    if(G.opt.inj&&(t.i!==G.me||simmed)&&!p.inj&&R()<.012*(1+.7*(p.wk||0))*(t.i===G.me?1-.15*G.fac.med:1)){hurtP(p);if(t.i===G.me)news(p.pos+' '+p.n+' is hurt: '+p.it.toLowerCase()+', out '+p.inj+' wk.');}}));
+  G.fa.forEach(healWeek);bornCheck();if(s&&!po)rollDrama();else G.drama=null;
   G.train=(G.mode==='office'?5:3)+(G.fac.train>>1);G.scout=Math.min(12,G.scout+4+G.fac.scout+(bonus(me()).scout||0));
-  if(!po){G.week++;if(over()>=30)ach('tax');G.tell=0;if(G.week>=WEEKS){if(me().w===WEEKS)ach('perf');G.phase='playoffs';G.rd=0;G.br=[];[0,1].forEach(c=>{const q=seeds(c);[[0,7],[3,4],[1,6],[2,5]].forEach(([a,b])=>G.br.push([q[a],q[b]]));});news('The playoffs are set.');}}
-  else{const W=L.map(m=>m[2][0]>m[2][1]?m[0]:m[1]);G.rd++;if(W.length===1){G.champ=W[0];if(W[0]===G.me){ach('owl');if(G.hist.filter(h=>h.c===G.me).length>=2)ach('owl3');}G.hist.unshift({y:G.year,c:W[0],w:me().w,l:me().l});news(tn(W[0])+' win the Superb Owl!');startOff();}else{G.br=[];for(let i=0;i<W.length;i+=2)G.br.push([W[i],W[i+1]]);}}
+  G.tell=0;if(!po){G.week++;if(over()>=30)ach('tax');if(G.week>=WEEKS){if(me().w===WEEKS)ach('perf');G.phase='playoffs';G.rd=0;G.br=[];[0,1].forEach(c=>{const q=seeds(c);[[0,7],[3,4],[1,6],[2,5]].forEach(([a,b])=>G.br.push([q[a],q[b]]));});news('The playoffs are set.');}}
+  else{const W=L.map(m=>m[2][0]>m[2][1]?m[0]:m[1]);G.out=G.out||{};L.forEach(m=>G.out[m[2][0]>m[2][1]?m[1]:m[0]]=G.rd);G.rd++;if(W.length===1){G.champ=W[0];if(W[0]===G.me){ach('owl');if(G.hist.filter(h=>h.c===G.me).length>=2)ach('owl3');}G.hist.unshift({y:G.year,c:W[0],w:me().w,l:me().l});news(tn(W[0])+' win the Superb Owl!');startOff();}else{G.br=[];for(let i=0;i<W.length;i+=2)G.br.push([W[i],W[i+1]]);}}
 }
-function startOff(){G.phase='resign';const st=standings().map(t=>t.i).reverse();const ch=G.champ;st.splice(st.indexOf(ch),1);st.push(ch);G.order=st;G.exp=[];
+function startOff(){G.phase='resign';const out=i=>G.out&&G.out[i]!=null?G.out[i]+1:0,st=standings().map(t=>t.i).reverse().sort((a,b)=>out(a)-out(b));G.out=null;const ch=G.champ;st.splice(st.indexOf(ch),1);st.push(ch);G.order=st;G.exp=[];G.dp=0;G.fa.forEach(p=>{p.age++;p.inj=Math.max(0,p.inj-16);p.ph=0;});
   G.teams.forEach(t=>{t.ros.slice().forEach(p=>{(p.y=p.y||{})[G.year]=t.i;p.age++;p.rk=0;p.ph=0;{const w=p.inj;p.inj=Math.max(0,w-16);if(w&&!p.inj){if(p.sev>=2&&!p.sx)p.wk=Math.min(3,(p.wk||0)+1);p.sx=0;}if(p.wk&&!p.inj&&R()<.4)p.wk--;}p.yrs--;
-      const d=p.age>=30?-(p.age-29)*.8*R()-(p.pos==='QB'||p.pos==='K'||p.pos==='P'?-1.2:0):p.age<=26?R()*2.2:0;const n=Math.round(d);if(n)ATT.slice(0,4).forEach(k=>p[k]=cl(p[k]+n,30,99));calc(p);if(n>0)p.pot=Math.max(p.pot,p.ovr);
+      const d=p.age>=30?-(p.age-29)*.8*R()-(p.pos==='QB'||p.pos==='K'||p.pos==='P'?-1.2:0):p.age<=26?R()*1.9:0;const n=Math.round(d);if(n)ATT.slice(0,4).forEach(k=>p[k]=cl(p[k]+n,30,99));calc(p);if(n>0)p.pot=Math.max(p.pot,p.ovr);
       if(p.age>=36||(p.age>=33&&p.ovr<66)){t.ros.splice(t.ros.indexOf(p),1);if(t.i===G.me)news(p.pos+' '+p.n+' retired.');return;}
       if(p.yrs<=0){if(t.i===G.me)G.exp.push(p.id);else if(R()<(alum(p)?.2:.55)){p.yrs=ri(2,4);p.sal=ask(p);}else{t.ros.splice(t.ros.indexOf(p),1);G.fa.push(p);}}});syncDepth(t);});}
 function resign(p){const c=ask(p);if(G.cash<0&&capUsed(me())-p.sal+c>capOf(me()))return'Over the cap with no cash.';p.sal=c;p.yrs=3;G.exp.splice(G.exp.indexOf(p.id),1);news('Re-signed '+p.pos+' '+p.n+'.');return'';}
-function toFA(){const m=me();G.exp.forEach(id=>{const p=byId(m,id);if(p){p.fr=p.hg=0;m.ros.splice(m.ros.indexOf(p),1);G.fa.push(p);}});G.exp=[];syncDepth(m);G.fa=G.fa.filter(p=>p.age<36).sort((a,b)=>b.ovr-a.ovr).slice(0,150);G.phase='fa';G.fa.filter(alum).slice(0,4).forEach(p=>{if(p.y[G.year]!==G.me)news('Former '+TEAMS[G.me].n+' '+p.pos+' '+p.n+' is a free agent at '+p.age+' and would take a discount to return.');});}
+function toFA(){const m=me();G.exp.forEach(id=>{const p=byId(m,id);if(p){p.fr=p.hg=0;p.left=G.year;m.ros.splice(m.ros.indexOf(p),1);G.fa.push(p);}});G.exp=[];syncDepth(m);G.fa=G.fa.filter(p=>p.age<36).sort((a,b)=>b.ovr-a.ovr).slice(0,150);G.phase='fa';G.fa.filter(alum).slice(0,4).forEach(p=>{if(p.y[G.year]!==G.me)news('Former '+TEAMS[G.me].n+' '+p.pos+' '+p.n+' is a free agent at '+p.age+' and would take a discount to return.');});}
 function toDraft(){ // AI signs the best leftovers first
   G.teams.forEach(t=>{if(t.i===G.me)return;for(let k=0;k<3;k++){const c=G.fa.slice().sort((a,b)=>b.ovr-a.ovr).slice(0,25).find(p=>needMul(t,p.pos,p.ovr)>1.1&&capUsed(t)+ask(p)<CAP);if(c){G.fa.splice(G.fa.indexOf(c),1);c.sal=ask(c);c.yrs=ri(1,3);t.ros.push(c);}}});
   G.phase='draft';G.dp=0;G.log=[];}
 const curPick=()=>{const n=G.dp;if(n>=128)return null;const r=Math.floor(n/32)+1,o=G.order[n%32];return G.picks.find(k=>k.y===G.year&&k.r===r&&k.o===o);};
 function draftP(p){const k=curPick(),t=G.teams[k.own];G.cls.splice(G.cls.indexOf(p),1);p.yrs=4;p.rk=1;p.sal=Math.max(.8,Math.round(60*Math.exp(-.03*G.dp))/10);delete p.err;delete p.perr;t.ros.push(p);if(k.own===G.me){p.hg=1;syncDepth(t);}G.log.unshift({n:G.dp+1,t:k.own,p:p.n,pos:p.pos});if(k.own===G.me)news('Drafted '+p.pos+' '+p.n+' at #'+(G.dp+1)+'.');G.dp++;}
 function aiDraft(){const k=curPick(),t=G.teams[k.own];const c=G.cls.slice(0,22).map(p=>[p,(pval(p,1)+20)*needMul(t,p.pos,p.ovr+6)*(.85+R()*.3)]).sort((a,b)=>b[1]-a[1])[0][0];draftP(c);}
-function newSeason(){G.cls.forEach(p=>{delete p.err;delete p.perr;if(R()<.4)G.fa.push(p);});G.picks=G.picks.filter(k=>k.y>G.year);G.year++;addPicks(G.year+1);G.order=null;G.week=0;G.phase='season';G.train=8;G.scout=4;
-  G.teams.forEach(t=>{t.w=t.l=t.d=t.pf=t.pa=0;t.ros.forEach(p=>{const s=p.st;if(t.i===G.me&&Object.keys(s).length)record('season',p,s,G.year-1);for(const k in s)if(s[k]){p.car=p.car||{};p.car[k]=Math.round((p.car[k]||0)+s[k]);}p.st={};delete p.gm;p.en=100;});if(t.i!==G.me){fillAI(t);autoDepth(t);}else{POS.forEach(pos=>{while(t.ros.filter(p=>p.pos===pos).length<START[pos]){const p=mkP(pos,ri(54,60),23);p.sal=.8;p.yrs=1;t.ros.push(p);news('Signed camp body '+p.pos+' '+p.n+' to fill a hole.');}});syncDepth(t);}});
+function newSeason(){G.cls.forEach(p=>{delete p.err;delete p.perr;if(R()<.4)G.fa.push(p);});G.picks=G.picks.filter(k=>k.y>G.year);G.year++;addPicks(G.year+1);G.order=null;G.week=0;G.phase='season';G.train=8+(G.fac.train>>1);G.scout=4+G.fac.scout+(bonus(me()).scout||0);
+  G.teams.forEach(t=>{t.w=t.l=t.d=t.pf=t.pa=0;t.ros.forEach(p=>{const s=p.st;if(t.i===G.me&&Object.keys(s).length)record('season',p,s,G.year-1);for(const k in s)if(s[k]&&(t.i===G.me||RECN[k])){p.car=p.car||{};p.car[k]=Math.round((p.car[k]||0)+s[k]);}p.st={};delete p.gm;p.en=100;});if(t.i!==G.me){fillAI(t);autoDepth(t);}else{while(t.ros.length>MAXR){const x=t.ros.filter(p=>!p.fr&&t.ros.filter(q=>q.pos===p.pos).length>START[p.pos]).sort((a,b)=>pval(a)-pval(b))[0];t.ros.splice(t.ros.indexOf(x),1);x.left=G.year;G.fa.push(x);news('Cut '+x.pos+' '+x.n+' to reach the '+MAXR+'-man limit.');}POS.forEach(pos=>{while(t.ros.filter(p=>p.pos===pos).length<START[pos]){const p=mkP(pos,ri(54,60),23);p.sal=.8;p.yrs=1;t.ros.push(p);news('Signed camp body '+p.pos+' '+p.n+' to fill a hole.');}});syncDepth(t);}});
   G.fa=G.fa.sort((a,b)=>b.ovr-a.ovr).slice(0,70);mkMkt();mkClass();mkSched();news('Training camp: 8 sessions available before week 1.');}
 const KEY='sunday_dynasty_1_';
 function save(){if(!G||G.mode==='quick')return;try{localStorage.setItem(KEY+G.mode,JSON.stringify(G));}catch(e){}}
 function hasSave(m){try{return!!localStorage.getItem(KEY+m);}catch(e){return false;}}
+const clean=v=>typeof v==='string'?v.replace(/[<>"`&]/g,''):Array.isArray(v)?v.map(clean):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k])=>/^[\w -]{1,40}$/.test(k)&&k!=='__proto__').map(([k,x])=>[k,clean(x)])):v;
+async function pack(txt){const st=new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip')),b=new Uint8Array(await new Response(st).arrayBuffer());let o='';for(let i=0;i<b.length;i+=8192)o+=String.fromCharCode(...b.subarray(i,i+8192));return'SD1.'+btoa(o);}
+async function unpack(code){code=code.replace(/\s+/g,'');if(!code.startsWith('SD1.'))throw Error('not a save code');const b=Uint8Array.from(atob(code.slice(4)),c=>c.charCodeAt(0));const g=clean(JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text()));
+  if(g.v!==1||!['dynasty','office','run'].includes(g.mode)||!Array.isArray(g.teams)||g.teams.length<32||!g.teams[g.me]||!g.teams.every(t=>Array.isArray(t.ros)&&t.ros.every(p=>POS.includes(p.pos)&&isFinite(p.id)&&isFinite(p.ovr)))||!OSCH[g.teams[g.me].os]||!DSCH[g.teams[g.me].ds])throw Error('save is damaged');return g;}
 function wipe(m){try{localStorage.removeItem(KEY+m);}catch(e){}}
 function load(m){try{const s=localStorage.getItem(KEY+m);if(s){G=JSON.parse(s);return true;}}catch(e){}return false;}
 // ===================== GAUNTLET (roguelike run) =====================
