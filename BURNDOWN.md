@@ -100,9 +100,15 @@ Queue: v1.20.1 candidates 1 to 4 plus reverse races; checkpoint; then features (
 - In flight: nothing. Tuner states for this session are in harness/ga/state (momentum_t1_v1201, tire_t1_v1201); the Hybrid run's state stayed in the cloud workspace (nothing shipped from it).
 - Next: Sam plays the beta and answers Open for Sam in backlog v1.17 (publish or not; sound by ear; the Alien edge; endurance numbers and pit box against a pit lane; what of the drag PRD to build next). No PRDs exist for the v1.21 features: write them from Sam's answers before building further on any of them.
 
+## Session 5 (2026-12-25, part of a burndown run mostly on Sunday Dynasty)
+- DONE v1.23: drag strip Practice Tree and eliminations ladder; drag_elims.js and ui_drag_elims.py pass, heads-up races identical to v1.22; on the beta
+- DONE draft PRD for three truck maps (drift_gymkhana_truck_maps_prd_v1.0.md)
+- Next: Sam plays the beta; the choices to settle are in backlog v1.20.
+
 ## CHANGELOG
 - v1.0 (2026-12-03): Ledger opened.
 - v1.1 (2026-12-04): Session 2 ledger and handoff.
 - v1.2 (2026-12-04): Session 3 ledger and handoff.
 - v1.3 (2026-12-11): Session 4 ledger.
 - v1.4 (2026-12-11): Session 4 completed: v1.21 units and handoff.
+- v1.5 (2026-12-25): Session 5: v1.23 and the truck maps PRD.

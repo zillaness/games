@@ -4,13 +4,13 @@ version: 1.20
 author: Sam Cao
 created: 2026-12-03
 last_updated: 2026-12-25
-description: Backlog and standing decisions for Drift Gymkhana (single-file HTML game, artifact 482c2de9-a5f5-40aa-b115-0a38a0d463cb, repo zillaness/games branch claude/drift-gymkhana), live build v1.20, beta v1.22, v1.23 built in the repo.
+description: Backlog and standing decisions for Drift Gymkhana (single-file HTML game, artifact 482c2de9-a5f5-40aa-b115-0a38a0d463cb, repo zillaness/games branch claude/drift-gymkhana), live build v1.20, beta v1.23.
 ai_update: Update last_updated and version. Rename file to match. Append changelog at bottom.
 ---
 
 # Drift Gymkhana backlog
 
-Builds: **live site and artifact v1.20; gh-pages beta v1.22; v1.23 built 2026-12-25, in the repo** (repo has v1.20.1, v1.21, v1.22 and v1.23). v1.20.1 and v1.21 came out of the 2026-12-11 burndown and v1.22 is the drag strip launch (2026-12-14); none is published to the live page or the artifact yet: that waits for Sam.
+Builds: **live site and artifact v1.20; gh-pages beta v1.23 (2026-12-25)** (repo has v1.20.1, v1.21, v1.22 and v1.23). v1.20.1 and v1.21 came out of the 2026-12-11 burndown and v1.22 is the drag strip launch (2026-12-14); none is published to the live page or the artifact yet: that waits for Sam.
 
 Maps: Gymkhana, Drift Track, Mountain Pass (v1.21), Roval, Rallycross, RX Crossover, RX Figure-8, Stadium, Shoreline, Highway, plus the Drag Strip (v1.21). Vehicles: Rotary Coupe, Hatch, Muscle Coupe and Roadster (v1.21), Rally Sedan, Rally Hatch, Stadium Truck. Physics: Momentum, Hybrid, Tire, Rally AWD, Truck, any physics on any car, each with Tune Stock / Street / Race (v1.21). Modes: 3 laps, Free laps, Race and Passing (every circuit); the Highway has Passing, Cruise and Street race. Race formats (v1.21): Sprint, Endurance, Lemons.
 
@@ -86,7 +86,7 @@ PRDs done: cpu_racing v1.0, cut_penalty v1.1, cpu_update v1.0 (v1.12 to v1.14), 
 1. to 6. done (Turn 1 contact, cut penalty, CPU update, rallycross racing, RX Figure-8, Highway).
 7. In-game track editor: draft PRD drift_gymkhana_track_editor_prd_v1.0.md, awaiting sign-off.
 8. Feel questions (needs Sam's notes; list below).
-- Queued by Sam: more real-venue truck maps: Lake Elsinore, Gold Coast, Adelaide.
+- Queued by Sam: more real-venue truck maps: Lake Elsinore, Gold Coast, Adelaide. Draft PRD drift_gymkhana_truck_maps_prd_v1.0.md (2026-12-25) awaits Sam's sign-off.
 
 ## Open for Sam (from the 2026-12-11 burndown)
 - **Publish?** v1.20.1 and v1.21 are on the beta only. Say which goes to the live page and the artifact.
