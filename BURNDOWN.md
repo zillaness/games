@@ -8,4 +8,8 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 14:47 DONE audits: 36 confirmed findings (18 engine, 18 front office)
 - 14:56 DONE v1.1: 36 audit fixes with harness/fixes.py; facility running costs (cash no longer grows without limit); drive sim matched to the league sim (4-point edge wins 70% against 68%); stats and injuries in simulated games; league leaders; save codes
 - 14:57 DONE v1.1.1: preseason roster cut runs after camp bodies (this fix missed v1.1 because the patch step failed and the release went ahead)
-- 14:57 NEXT: balance report
+- 15:39 DONE balance harness (balance.js): schemes, unit bonuses and plays compared
+- 15:39 DONE v1.2 tuning from Sam's playtest: human-like test player (human.js, human.py, game.py); receivers get open after routes (standing still about 50% to under 8%); pass help; difficulty changes coverage, catches, interceptions, rush and slow motion. Average-thumb completions Rookie 57% to 83%, Veteran 56% to 70%, All-star 50% to 48%. Whole games, even teams: Rookie 39 of 40 won, Veteran 27 of 40, All-star 10 of 40
+## Handoff
+- Done: everything on the queue. Live: Sunday Dynasty v1.2 (site and artifact), Drift Gymkhana v1.23 (beta only).
+- Next: Sam's feel notes on v1.2. Known soft spots: CPU quarterback sacked on only 1 to 2% of dropbacks when nobody controls a rusher; no CPU challenges.
