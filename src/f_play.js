@@ -170,6 +170,7 @@ addEventListener('resize',size);size();title();requestAnimationFrame(loop);
   v1.0 (2026-12-25): Initial release. On-field offense, defense and kicking, 32 parody teams, Quick game, Dynasty, Front office and Gauntlet modes.
   v1.0.1 (2026-12-25): Right-thumb throwing: your offense attacks to the left, joystick stays on the left thumb, swipe to juke. Throwing thumb, offense direction and defense direction are separate options. Random team button.
   v1.1 (2026-12-25): 36 audit fixes (trade exploits, draft picks, clock, overtime, challenges, stats on nullified plays, inactive perks). Running costs for facilities. Player stats and injuries in simulated games, league leaders, fairer game simulation. Save codes.
+  v1.1.1 (2026-12-25): The preseason roster cut now runs after camp bodies are added, so a season never starts over the limit.
 -->
 </body>
 </html>
