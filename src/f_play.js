@@ -273,6 +273,7 @@ addEventListener('resize',size);size();title();resumeLive(true);requestAnimation
   v1.7 (2026-12-26): Throws go where you aim: snapping to receivers is off unless chosen. Receivers are a little faster and surer, dive for balls out of reach, and keep their speed when led in stride; stopping or diving costs yards after the catch. Strength now drives receiver blocking, stiff arms and contested catches. Slow motion is drawn smoothly. Vibration has its own setting and covers throws, catches, jukes, stiff arms, tackles and kicks. The replay booth is an animated replay you can scrub, with a referee giving the verdict.
   v1.7.1 (2026-12-26): Locker room drama fits the player's position, with new ones for quarterbacks, defenders, linemen and kickers, and does not repeat back to back.
   v1.7.2 (2026-12-26): Ratings are called Speed, Power, Skill, Football IQ and Stamina on every screen.
+  v1.8 (2026-12-26): Mentoring. Backups 26 and under learn every week from a better veteran or star at their position, quarterbacks most of all.
 -->
 </body>
 </html>

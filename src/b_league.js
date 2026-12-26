@@ -221,6 +221,9 @@ function fillAI(t){POS.forEach(pos=>{let n=t.ros.filter(p=>p.pos===pos).length;w
 function sign(p,yrs){const m=me();if(m.ros.length>=MAXR)return'Roster is full ('+MAXR+'). Release someone first.';if(G.cash<0&&capUsed(m)+askMe(p)>capOf(m)&&askMe(p)>.8)return'Over the cap with no cash. Get cash positive or shed salary.';
   const al=alum(p);if(p.ovr>=85)p.sb=1;G.fa.splice(G.fa.indexOf(p),1);p.sal=al?Math.max(.8,Math.round(ask(p)*8)/10):ask(p);p.yrs=yrs||2;m.ros.push(p);syncDepth(m);if(al)ach('reunion');news((al?'Reunion: ':'Signed ')+p.pos+' '+p.n+(al?' is back at age '+p.age:'')+'.');return'';}
 function release(p){p.fr=p.hg=0;p.left=G.year;const m=me();m.ros.splice(m.ros.indexOf(p),1);G.fa.unshift(p);syncDepth(m);news('Released '+p.pos+' '+p.n+'.');}
+// Mentoring (Sam): a young backup learns each week from the best veteran or star at his position. Quarterbacks gain the most from a year on the bench.
+function mentor(t,p){if(p.age>26||p.ovr>=p.pot||t.dep[p.pos].indexOf(p.id)<START[p.pos])return null;let b=null;t.ros.forEach(q=>{if(q.pos===p.pos&&q!==p&&q.ovr>=p.ovr+3&&(q.age>=p.age+3||isStar(q)&&q.age>p.age)&&(!b||q.ovr>b.ovr))b=q;});return b;}
+const learnXP=(t,p,m)=>(6+Math.max(0,m.ovr-68)*.45+Math.min(5,(m.age-p.age)*.5))*(p.pos==='QB'?1.7:1)*(p.age<25?1:.75);
 function gainXP(p,x,focus){if(p.ovr>=p.pot)x*=.25;p.xp+=x;let up=0;while(p.xp>=100){p.xp-=100;up++;const k=focus||pick(ATT);p[k]=cl(p[k]+3,30,99);const j=pick(ATT.slice(0,4));p[j]=cl(p[j]+1,30,99);calc(p);p.pot=Math.max(p.pot,p.ovr);}return up;}
 const trainGain=p=>Math.round((p.age<=23?70:p.age<=26?48:p.age<=29?30:16)*(p.rk?1.35:1)*(1+(bonus(me()).dev||0)+.15*G.fac.train));
 
@@ -252,7 +255,7 @@ function finishWeek(s,simmed){const bd=G.teams.map(t=>1+(bonus(t).dev||0)); // s
   if(g){const o=g[0]===G.me?g[1]:g[0];news((s[0]>s[1]?'Beat ':'Lost to ')+tn(o)+' '+s[0]+'-'+s[1]+'.');}
   if(s)me().ros.forEach(p=>p.tired=0);
   if(s)payWeek(g[0]===G.me,s[0]>s[1],po,s[0]-s[1]);
-  G.teams.forEach(t=>t.ros.forEach(p=>{if(t.i===G.me&&s&&p.ph&&p.inj&&G.opt.inj&&R()<.1*(1-.15*G.fac.med)){const o=p.it;hurtP(p);news(p.pos+' '+p.n+' made it worse: '+o.toLowerCase()+' became '+p.it.toLowerCase()+', out '+p.inj+' weeks.');}else healWeek(p);p.en=100;const st=t.dep[p.pos].indexOf(p.id)<START[p.pos];gainXP(p,(st?14:5)*(p.age<25?1.5:p.age<29?.8:.3)*bd[t.i]);
+  G.teams.forEach(t=>t.ros.forEach(p=>{if(t.i===G.me&&s&&p.ph&&p.inj&&G.opt.inj&&R()<.1*(1-.15*G.fac.med)){const o=p.it;hurtP(p);news(p.pos+' '+p.n+' made it worse: '+o.toLowerCase()+' became '+p.it.toLowerCase()+', out '+p.inj+' weeks.');}else healWeek(p);p.en=100;const st=t.dep[p.pos].indexOf(p.id)<START[p.pos];const mt=st?null:mentor(t,p),o0=p.ovr;const up=gainXP(p,((st?14:5)*(p.age<25?1.5:p.age<29?.8:.3)+(mt?learnXP(t,p,mt):0))*bd[t.i],mt&&R()<.7?pick(['iq','skl']):undefined);if(up&&mt&&t.i===G.me)news(p.pos+' '+p.n+' is learning behind '+mt.n+(p.ovr>o0?' and is up to '+p.ovr:'')+'.');
     if(G.opt.inj&&(t.i!==G.me||simmed)&&!p.inj&&R()<.012*(1+.7*(p.wk||0))*(t.i===G.me?1-.15*G.fac.med:1)){hurtP(p);if(t.i===G.me)news(p.pos+' '+p.n+' is hurt: '+p.it.toLowerCase()+', out '+p.inj+' wk.');}}));
   G.fa.forEach(healWeek);bornCheck();if(s&&!po)rollDrama();else G.drama=null;
   G.train=(G.mode==='office'?5:3)+(G.fac.train>>1);G.scout=Math.min(12,G.scout+4+G.fac.scout+(bonus(me()).scout||0));
@@ -261,7 +264,7 @@ function finishWeek(s,simmed){const bd=G.teams.map(t=>1+(bonus(t).dev||0)); // s
 }
 function startOff(){G.phase='resign';const out=i=>G.out&&G.out[i]!=null?G.out[i]+1:0,st=standings().map(t=>t.i).reverse().sort((a,b)=>out(a)-out(b));G.out=null;const ch=G.champ;st.splice(st.indexOf(ch),1);st.push(ch);G.order=st;G.exp=[];G.dp=0;G.fa.forEach(p=>{p.age++;p.inj=Math.max(0,p.inj-16);p.ph=0;});
   G.teams.forEach(t=>{t.ros.slice().forEach(p=>{(p.y=p.y||{})[G.year]=t.i;p.age++;p.rk=0;p.ph=0;{const w=p.inj;p.inj=Math.max(0,w-16);if(w&&!p.inj){if(p.sev>=2&&!p.sx)p.wk=Math.min(3,(p.wk||0)+1);p.sx=0;}if(p.wk&&!p.inj&&R()<.4)p.wk--;}p.yrs--;
-      const d=p.age>=30?-(p.age-29)*.8*R()-(p.pos==='QB'||p.pos==='K'||p.pos==='P'?-1.2:0):p.age<=26?R()*1.9:0;const n=Math.round(d);if(n)ATT.slice(0,4).forEach(k=>p[k]=cl(p[k]+n,30,99));calc(p);if(n>0)p.pot=Math.max(p.pot,p.ovr);
+      const d=p.age>=30?-(p.age-29)*.8*R()-(p.pos==='QB'||p.pos==='K'||p.pos==='P'?-1.2:0):p.age<=26?R()*1.5:0;const n=Math.round(d);if(n)ATT.slice(0,4).forEach(k=>p[k]=cl(p[k]+n,30,99));calc(p);if(n>0)p.pot=Math.max(p.pot,p.ovr);
       if(p.age>=36||(p.age>=33&&p.ovr<66)){t.ros.splice(t.ros.indexOf(p),1);if(t.i===G.me)news(p.pos+' '+p.n+' retired.');return;}
       if(p.yrs<=0){if(t.i===G.me)G.exp.push(p.id);else if(R()<(alum(p)?.2:.55)){p.yrs=ri(2,4);p.sal=ask(p);}else{t.ros.splice(t.ros.indexOf(p),1);G.fa.push(p);}}});syncDepth(t);});}
 function resign(p){const c=ask(p);if(G.cash<0&&capUsed(me())-p.sal+c>capOf(me()))return'Over the cap with no cash.';p.sal=c;p.yrs=3;G.exp.splice(G.exp.indexOf(p.id),1);news('Re-signed '+p.pos+' '+p.n+'.');return'';}

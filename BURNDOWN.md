@@ -18,6 +18,7 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 01:07 DONE v1.7 (Sam): aim snapping off by default, catching by lead (stride, stop, dive), receiver strength and stiff arms, smooth slow motion, vibration setting, animated replay booth; feel.py, lead.py, replay.py, leak.py
 - 01:28 DONE v1.7.1: locker room drama fits the player's position (Sam); drama.py
 - 01:35 DONE v1.7.2: ratings are Speed, Power, Skill everywhere (Sam chose Power over Strength)
+- 02:13 DONE v1.8: mentoring, backups 26 and under learn from vets and stars (Sam); mentor.py
 ## Handoff
-- Done: everything on the queue. Live: Superb Owl v1.7.2 (site and artifact), Drift Gymkhana v1.23 (beta only).
+- Done: everything on the queue. Live: Superb Owl v1.8 (site and artifact), Drift Gymkhana v1.23 (beta only).
 - Next: Sam's feel notes on v1.7; he wants to rename things. Known soft spot: no CPU challenges.
