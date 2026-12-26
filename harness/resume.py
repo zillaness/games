@@ -15,7 +15,7 @@ with sync_playwright() as p:
             if m=='dynasty' and n==3:g.screenshot(path='/tmp/res.png')
             g.click('[data-a=back]');g.wait_for_timeout(100)
         # reload in the middle of a play
-        g.evaluate("()=>{unmodal();if($('call').classList.contains('hide')){UI.after=null;UI.wait=0;}M.pos=0;M.phase='call';M.pat=0;M.hand=M.who;L=null;K=null;M.ban=null;route();lineUp(PLAYS[0],DPLAYS[0]);snap();M.phase='live'}");a=g.evaluate("[M.down,M.sc.join()].join()");g.reload();g.wait_for_timeout(150);ok(m+': reload mid-play returns to that down',g.evaluate("[M.down,M.sc.join()].join()")==a and g.evaluate("!L"))
+        g.evaluate("()=>{unmodal();if($('call').classList.contains('hide')){UI.after=null;UI.wait=0;}M.clk=Math.max(M.clk,40);M.run=0;M.pos=0;M.phase='call';M.pat=0;M.hand=M.who;L=null;K=null;M.ban=null;route();lineUp(PLAYS[0],DPLAYS[0]);snap();M.phase='live'}");a=g.evaluate("[M.down,M.sc.join()].join()");g.reload();g.wait_for_timeout(150);ok(m+': reload mid-play returns to that down',g.evaluate("[M.down,M.sc.join()].join()")==a and g.evaluate("!L"))
         g.click('[data-a=leave]');ok(m+': menu offers Resume',g.locator('[data-a=resumelive]').count()==1);g.screenshot(path='/tmp/res2.png')
         if m in('dynasty','run'):g.evaluate("m=>A.cont(m)",m);ok(m+': Continue returns to the live game',g.evaluate("SCREEN==='match'&&!!M"))
         else:g.click('[data-a=resumelive]')
