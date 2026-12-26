@@ -6,7 +6,7 @@ window.humanPlay=function(SK,S,opt){const dt=1/60,err=1-SK,pl=L.play,q=L.qb;let 
     const need=(opt.patient?4.4:3.6)-Math.max(0,L.t-1)*.55-(rush<3?1.3:0);if(b&&bs>need&&L.t>.8)plan={r:b,t0:t,ang:gs()*(.03+.07*err),mag:1+gs()*(.05+.12*err),lead:cl(.35+.5*SK+gs()*.25,0,1.2),dur:.4+.25*err};}
    if(plan){const p=Math.min(1,(t-plan.t0)/plan.dur);if(!AIM)AIM={id:1,x0:W*.72,y0:H*.55,on:false};const d0=Math.hypot(plan.r.x-q.x,plan.r.y-q.y),T=d0/20,w=predict(plan.r,T),gx=plan.r.x+(w.x-plan.r.x)*plan.lead,gy=plan.r.y+(w.y-plan.r.y)*plan.lead;const dx=(gx-q.x)*dir(),dy=gy-q.y,yd=Math.hypot(dx,dy)*plan.mag,m=cl((yd-3)/(armMax(q)-3),0,1)*H*.4,th=Math.atan2(dy,dx)+plan.ang;UI.lob=d0>26;
      aimAt({x:AIM.x0-Math.cos(th)*m*p,y:AIM.y0-Math.sin(th)*m*p});if(p>=1&&AIM.on){const a=AIM;AIM=null;S.ttt+=L.t;S.air+=a.tx-M.los;throwBall(a.tx,a.ty,UI.lob);thrown=1;plan=null;}}}
-  }else if(L.st==='run'&&L.me===L.car&&mine){const n=nearest(L.car,L.ag.filter(a=>a.side==='D'&&!a.stun&&!a.eng));if(n&&dist(n,L.car)<2.1&&R()<.03+.05*SK)actJ();inp.dash=n&&dist(n,L.car)<5&&L.car.sta>30;}
+  }else if(L.st==='run'&&L.me===L.car&&mine){const n=nearest(L.car,L.ag.filter(a=>a.side==='D'&&!a.stun&&!a.eng));if(n&&dist(n,L.car)<2.1&&R()<.03+.05*SK)actJ();padDash=n&&dist(n,L.car)<5&&L.car.sta>30;}
   JOY=null;tick(dt);}
  const r=L.res,g=r.t==='inc'||r.t==='int'?0:Math.min(100,r.x)-M.los;
  if(pl.run){S.rn++;S.ry+=g;S.rl.push(g);}else{S.n++;if(r.t==='sack'){S.sk++;S.skt+=L.t;}else if(!mine?!L.air:!thrown)S.scr++;else{S.att++;if(!mine)S.ttt+=L.air.at||0;const b=S.by[pl.n]=S.by[pl.n]||[0,0,0];b[0]++;if(L.caught){S.cmp++;S.y+=g;S.yac+=r.x-L.cx;b[1]++;b[2]+=g;}if(r.t==='int')S.int++;if(r.t==='td')S.td++;}}

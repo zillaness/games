@@ -16,9 +16,9 @@ JS=r"""([N,SK,diff,role])=>{requestAnimationFrame=()=>0;drawMatch=()=>{};hud=()=
      if(u.eng&&t>mvT&&(L.st==='qb'||L.st==='run')){mvT=t+.25+react;const w=R()<.5;S.mv++;const e=u.eng;w?actJ():dash(true);if(!u.eng)S.mw++;}
      if(L.car&&!u.eng&&!u.stun&&u.dive<=0&&dist(u,L.car)<1.2+.5*SK&&R()<.12){S.dv++;actV();}
      if(L.st==='air'&&Math.hypot(L.air.tx-u.x,L.air.ty-u.y)<2.6&&L.air.T-L.air.t<.12+.3*R()&&!u.ply){R()<.5?actJ():actV();}
-     const d=jv&&Math.hypot(jv.x,jv.y);JOY=d>.3?{id:9,x0:0,y0:0,jx:jv.x/d*dir(),jy:jv.y/d}:null;inp.dash=!!(jv&&d>3&&u.sta>35&&(L.st==='run'||L.st==='air'));}
+     const d=jv&&Math.hypot(jv.x,jv.y);JOY=d>.3?{id:9,x0:0,y0:0,jx:jv.x/d*dir(),jy:jv.y/d}:null;padDash=!!(jv&&d>3&&u.sta>35&&(L.st==='run'||L.st==='air'));}
    tick(dt);}
-  JOY=null;inp.dash=false;const r=L.res,g=r.t==='inc'||r.t==='int'?0:Math.min(100,r.x)-los;S.n++;S.y+=g;if(g>=4)S.suc++;if(g>=20)S.big++;if(r.t==='td')S.td++;if(pl.run){S.rn++;S.ry+=g;}else{S.pn++;if(r.t==='sack')S.sk++;else if(L.air){S.att++;S.py+=g;if(L.caught)S.cmp++;if(r.t==='int')S.int++;}}
+  JOY=null;padDash=false;const r=L.res,g=r.t==='inc'||r.t==='int'?0:Math.min(100,r.x)-los;S.n++;S.y+=g;if(g>=4)S.suc++;if(g>=20)S.big++;if(r.t==='td')S.td++;if(pl.run){S.rn++;S.ry+=g;}else{S.pn++;if(r.t==='sack')S.sk++;else if(L.air){S.att++;S.py+=g;if(L.caught)S.cmp++;if(r.t==='int')S.int++;}}
   if(role&&r.by&&who.has(r.by)){r.t==='sack'?S.ms++:r.t==='int'?S.mi++:S.mt++;}L=null;UI.after=null;UI.wait=0;}
  const f=(a,b)=>(100*a/Math.max(1,b)).toFixed(0).padStart(3)+'%';return (role||'hands off').padEnd(10)+`${(S.y/S.n).toFixed(1)} yd/play  success ${f(S.suc,S.n)}  20+ ${f(S.big,S.n)} | pass ${f(S.cmp,S.att)} ${(S.py/S.att).toFixed(1)}/att int ${(100*S.int/S.att).toFixed(1)}% sack ${(100*S.sk/S.pn).toFixed(1)}% | run ${(S.ry/S.rn).toFixed(1)}`+(role?` | you, per 100 plays: tackles ${(100*S.mt/S.n).toFixed(0)} sacks ${(100*S.ms/S.n).toFixed(1)} picks ${(100*S.mi/S.n).toFixed(1)}; moves won ${f(S.mw,S.mv)}`:'');}"""
 with sync_playwright() as p:
