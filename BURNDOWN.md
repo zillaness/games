@@ -12,6 +12,7 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 15:39 DONE v1.2 tuning from Sam's playtest: human-like test player (human.js, human.py, game.py); receivers get open after routes (standing still about 50% to under 8%); pass help; difficulty changes coverage, catches, interceptions, rush and slow motion. Average-thumb completions Rookie 57% to 83%, Veteran 56% to 70%, All-star 50% to 48%. Whole games, even teams: Rookie 39 of 40 won, Veteran 27 of 40, All-star 10 of 40
 - 17:25 DONE v1.3 defense (Sam: "Defense was weak"): Pick and Swat with a timing ring, stronger rush moves and tackles, Big Hit, automatic switching, defensive difficulty; harness/defense.py and touch_defense.py. On Veteran, controlling a defender takes the CPU from 5.1 to 3.7-4.6 yards a play (v1.2: no better than hands off for a safety)
 - 17:50 DONE v1.4: renamed Superb Owl (Sam); adaptive difficulty (adaptive.py: clumsy, average and sharp test players all settle near 60% wins; roster +6 wins 73%, -6 wins 40%); head to head pass-and-play, offense only (h2h.py, v14.py)
+- 17:56 DONE v1.4.1: games in progress survive a reload (Sam hit the menu when v1.4 arrived mid-game); resume.py
 ## Handoff
-- Done: everything on the queue. Live: Superb Owl v1.4 (site and artifact), Drift Gymkhana v1.23 (beta only).
+- Done: everything on the queue. Live: Superb Owl v1.4.1 (site and artifact), Drift Gymkhana v1.23 (beta only).
 - Next: Sam's feel notes on v1.4. Known soft spot: no CPU challenges.
