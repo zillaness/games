@@ -117,14 +117,21 @@ const frOK=p=>me().ros.includes(p)&&(p.hg||Object.values(p.y||{}).filter(t=>t===
 function tagFr(p){if(p.fr){p.fr=0;return'';}if(!frOK(p))return'Needs 3 past seasons here, or to have been drafted by you.';if(me().ros.filter(x=>x.fr).length>=2)return'You already have two franchise players.';p.fr=1;return'';}
 function bornCheck(){const o=[];me().ros.forEach(p=>{if(p.ovr>=85&&!p.sb){p.sb=1;const b=Math.round((5+p.cha*.06)*10)/10;G.cash=Math.round((G.cash+b)*10)/10;G.hype=cl(G.hype+6,5,100);news('A star is born: '+p.pos+' '+p.n+' hit '+p.ovr+' in your building. Jersey sales bring in $'+b+'M.');o.push(p);ach('born');}});return o;}
 // ---- drama: big personalities make money and headlines ----
+// pos: only these positions say it. Add new ones at the end, saves store the index.
 const DRAMA=[
  {t:'$ launched a hot sauce the night before the game and wants to skip film study.',a:['Let him sell it','+$2M, he plays tired this week',p=>{G.cash+=2;p.tired=1;}],b:['Film study, now','Fan hype -4',()=>{G.hype-=4;}]},
- {t:'$ told a podcast he should get the ball on every single play.',a:['Laugh it off','Fan hype +5, he loses 30 XP',p=>{G.hype+=5;p.xp=Math.max(0,p.xp-30);}],b:['Fine him','+$0.5M, star power -5',p=>{G.cash+=.5;p.cha=cl(p.cha-5,10,99);}]},
+ {pos:['RB','WR','TE'],t:'$ told a podcast he should get the ball on every single play.',a:['Laugh it off','Fan hype +5, he loses 30 XP',p=>{G.hype+=5;p.xp=Math.max(0,p.xp-30);}],b:['Fine him','+$0.5M, star power -5',p=>{G.cash+=.5;p.cha=cl(p.cha-5,10,99);}]},
  {t:'$ wants a bigger locker, a bigger chair and a smoke machine.',a:['Buy the smoke machine','-$1.5M, fan hype +7',()=>{G.cash-=1.5;G.hype+=7;}],b:['No smoke machine','He sulks and plays tired this week',p=>{p.tired=1;}]},
  {t:'$ is feuding online with a rival mascot.',a:['Sell the rivalry','+$1.5M, star power +4',p=>{G.cash+=1.5;p.cha=cl(p.cha+4,10,99);}],b:['Take his phone','He gains 25 XP',p=>{p.xp+=25;}]},
  {t:'$ missed curfew. He was judging a dog show.',a:['Suspend him','Out this week, team gains 5 XP each',p=>{if(!p.inj){p.inj=1;p.it='Suspended';p.sev=0;}p.ph=0;me().ros.forEach(q=>q.xp+=5);}],b:['It was a good dog show','Fan hype +4, one fewer training session',()=>{G.hype+=4;G.train=Math.max(0,G.train-1);}]},
- {t:'$ dyed his hair in team colors and a sponsor noticed.',a:['Sign the sponsor','+$2.5M',()=>{G.cash+=2.5;}],b:['Share it with the fans','Fan hype +9',()=>{G.hype+=9;}]}];
-function rollDrama(){G.drama=null;const l=me().ros.filter(p=>p.cha>=72);if(!l.length||R()>Math.min(.55,.1+l.length*.05))return;const w=l.sort((a,b)=>b.cha*R()-a.cha*R())[0];G.drama={id:w.id,k:ri(0,DRAMA.length-1)};}
+ {t:'$ dyed his hair in team colors and a sponsor noticed.',a:['Sign the sponsor','+$2.5M',()=>{G.cash+=2.5;}],b:['Share it with the fans','Fan hype +9',()=>{G.hype+=9;}]},
+ {pos:['QB'],t:'$ wants to call his own plays. He has a napkin with some ideas.',a:['Hear him out','He gains 25 XP, fan hype -3',p=>{p.xp+=25;G.hype-=3;}],b:['Frame the napkin','Fan hype +5, he loses 20 XP',p=>{G.hype+=5;p.xp=Math.max(0,p.xp-20);}]},
+ {pos:['DL','LB'],t:'$ promised a sack on live TV and has been rehearsing the dance.',a:['Sell the dance','+$1.5M, he plays tired this week',p=>{G.cash+=1.5;p.tired=1;}],b:['Practice tackling instead','He gains 25 XP, fan hype -3',p=>{p.xp+=25;G.hype-=3;}]},
+ {pos:['CB','S'],t:'$ says nobody can catch a ball on him and mailed the league a map of his territory.',a:['Print it on shirts','+$2M, he loses 20 XP',p=>{G.cash+=2;p.xp=Math.max(0,p.xp-20);}],b:['Show him the film','He gains 25 XP, star power -3',p=>{p.xp+=25;p.cha=cl(p.cha-3,10,99);}]},
+ {pos:['OL'],t:'$ would like to catch one touchdown before he retires. He brought a petition.',a:['Tell the fans about it','Fan hype +8, he loses 20 XP',p=>{G.hype+=8;p.xp=Math.max(0,p.xp-20);}],b:['Block somebody','He gains 25 XP',p=>{p.xp+=25;}]},
+ {pos:['K','P'],t:'$ wants to be introduced last, with fireworks, like the quarterback.',a:['Light the fireworks','-$1M, fan hype +7',()=>{G.cash-=1;G.hype+=7;}],b:['A sparkler, maybe','Star power +3',p=>{p.cha=cl(p.cha+3,10,99);}]}];
+const dramaOK=(k,p)=>!!DRAMA[k]&&(!DRAMA[k].pos||DRAMA[k].pos.includes(p.pos));
+function rollDrama(){G.drama=null;const l=me().ros.filter(p=>p.cha>=72&&!p.inj);if(!l.length||R()>Math.min(.55,.1+l.length*.05))return;const w=l.sort((a,b)=>b.cha*R()-a.cha*R())[0];const ks=DRAMA.map((_,k)=>k).filter(k=>dramaOK(k,w)&&k!==G.dk);G.dk=pick(ks.concat(ks.filter(k=>DRAMA[k].pos)));G.drama={id:w.id,k:G.dk};}
 function settle(i){const d=G.drama,p=byId(me(),d.id);G.drama=null;if(p){const o=DRAMA[d.k][i?'b':'a'];o[2](p);G.hype=cl(G.hype,5,100);G.cash=Math.round(G.cash*10)/10;}}
 const upkeep=()=>Math.round((2+.2*Object.values(G.fac).reduce((s,x)=>s+x,0))*10)/10;
 function income(home,won,po){const g=home?2*(1+.2*G.fac.stad):.6;return{gate:Math.round(g*(.5+G.hype/100)*10)/10,merch:Math.round(starPower(me())/260*10)/10,win:won?po?5:1:0};}

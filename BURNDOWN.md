@@ -16,6 +16,7 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 18:04 DONE v1.5: hold to sprint, flick to juke, flick forward to dive (Sam); buttons kept as an option; touch_run.py
 - 19:46 DONE v1.6: play calling duel in 2 players (Sam), balanced call matchups, even coaches, Bullet and Lob switch; gate.sh replaces the shell one-liners, whose FAIL checks did not stop on failure
 - 01:07 DONE v1.7 (Sam): aim snapping off by default, catching by lead (stride, stop, dive), receiver strength and stiff arms, smooth slow motion, vibration setting, animated replay booth; feel.py, lead.py, replay.py, leak.py
+- 01:28 DONE v1.7.1: locker room drama fits the player's position (Sam); drama.py
 ## Handoff
-- Done: everything on the queue. Live: Superb Owl v1.7 (site and artifact), Drift Gymkhana v1.23 (beta only).
+- Done: everything on the queue. Live: Superb Owl v1.7.1 (site and artifact), Drift Gymkhana v1.23 (beta only).
 - Next: Sam's feel notes on v1.7; he wants to rename things. Known soft spot: no CPU challenges.
