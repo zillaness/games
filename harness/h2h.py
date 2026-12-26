@@ -1,0 +1,14 @@
+# Head to head: whole two-player games by random input, checking that the phone, scores and sides stay right.
+from playwright.sync_api import sync_playwright
+JS=r"""seed=>{requestAnimationFrame=()=>0;const real=drawMatch;drawMatch=()=>{};title();A.mode('h2h');SET.o.ql=seed%3?60:90;SET.o.diff=seed%3;SET.o.diff2=2-seed%3;SET.o.flags=seed%2;const d1=SET.o.diff,d2=SET.o.diff2;A.start(seed%32);A.opp((seed*7+3)%32);const t1=G.me,t2=M.opp;const V=[];const chk=(n,v)=>{if(!v&&V.length<6)V.push(n+' '+[M&&M.phase,M&&M.q,M&&M.sc,M&&M.who,M&&M.pos]);};
+ A.recv(String(seed%2));let i=0,hand=0,idle=0,ls='',pts={1:0,2:0},poss={1:0,2:0},ot=0;
+ while(i++<90000){tick(1/20);if(!M)return'lost M';const P=M.who,s=M.sc;if(M.ot)ot=1;chk('team matches player',G.me===(P===1?t1:t2)&&M.opp===(P===1?t2:t1));chk('level matches player',G.opt.diff===(P===1?d1:d2));const n1=P===1?s[0]:s[1],n2=P===1?s[1]:s[0];chk('scores never drop',n1>=pts[1]&&n2>=pts[2]);pts[1]=n1;pts[2]=n2;
+  if(L&&L.st==='qb')chk('holder is on offense',M.pos===0);const key=[M.phase,M.q,Math.round(M.clk*9),s,M.down,L&&L.st,L&&Math.round(L.t*5),K&&K.st,UI.wait].join();idle=key===ls?idle+1:0;ls=key;if(idle>400)return'STUCK '+key+' '+$('box').textContent.slice(0,60);
+  const open=!$('modal').classList.contains('hide');if(open&&$('box').querySelector('[data-a=ready]')){chk('handoff names the holder',$('box').textContent.includes('Player '+M.who));hand++;poss[M.who]++;A.ready();continue;}if(open&&$('box').querySelector('[data-a=rematch]')){const w=n1>n2?1:2;chk('right winner',$('box').querySelector('h1').textContent==='Player '+w+' wins'&&n1!==n2);const res='ok P1 '+n1+' P2 '+n2+' handoffs '+hand+' drives '+poss[1]+'/'+poss[2]+(ot?' OT':'');A.rematch();chk('rematch resets',G.me===t1&&G.opt.diff===d1&&M.sc.join()==='0,0'&&M.who===1);return(V.length?'BAD '+V.join(' | '):res);}
+  if(i%6===0){let b=[];if(open)b=[...$('box').querySelectorAll('button')].filter(x=>!['opt','lineup','menu'].includes(x.dataset.a));else if(!$('call').classList.contains('hide'))b=[...$('call').querySelectorAll('button')].filter(x=>x.dataset.a!=='simd');else if(!$('pre').classList.contains('hide'))b=[...$('pre').querySelectorAll('button')].filter(x=>x.dataset.a!=='audible');if(b.length){const x=pick(b);(A[x.dataset.a]||A.lob)(x.dataset.v);}
+   if(K){if(K.st==='aim'){K.ang=32+R()*20;K.st='pow';}else if(K.st==='pow'&&K.pw>.7)strike();}else if(live()&&L.st==='qb'&&!L.play.run&&L.t>1){const w=pick(L.rec);throwBall(w.x+3,w.y,false);}}
+ }return'TIMEOUT '+ls;}"""
+with sync_playwright() as p:
+    b=p.chromium.launch()
+    for n in range(24):
+        g=b.new_page(viewport={'width':844,'height':390});E=[];g.on('pageerror',lambda e:E.append(str(e)));g.on('console',lambda x:E.append(x.text) if x.type=='error' else None);g.goto('file:///tmp/superb_owl_test.html');print(g.evaluate(JS,n),E or '');g.close()

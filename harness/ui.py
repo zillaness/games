@@ -1,6 +1,6 @@
 import sys
 from playwright.sync_api import sync_playwright
-P='file:///tmp/sunday_dynasty_test.html'
+P='file:///tmp/superb_owl_test.html'
 S='/tmp/s_'
 with sync_playwright() as p:
     b=p.chromium.launch(); c=b.new_context(viewport={'width':844,'height':390},has_touch=True,is_mobile=True,device_scale_factor=1)

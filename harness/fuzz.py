@@ -13,5 +13,5 @@ with sync_playwright() as p:
     b=p.chromium.launch()
     cfgs=[({},'dynasty'),({},'run'),({'off':'coach','dfn':'coach','kick':0},'dynasty'),({'off':'play','dfn':'skip'},'quick'),({'off':'skip','dfn':'play'},'dynasty'),({'ql':60},'dynasty'),({},'run'),({},'dynasty')]
     for n in range(16):
-        c,m=cfgs[n%8];g=b.new_page(viewport={'width':844,'height':390});E=[];g.on('console',lambda x:E.append(x.text) if x.type=='error' else None);g.on('pageerror',lambda e:E.append(str(e)));g.goto('file:///tmp/sunday_dynasty_test.html')
+        c,m=cfgs[n%8];g=b.new_page(viewport={'width':844,'height':390});E=[];g.on('console',lambda x:E.append(x.text) if x.type=='error' else None);g.on('pageerror',lambda e:E.append(str(e)));g.goto('file:///tmp/superb_owl_test.html')
         print(m,c,g.evaluate(JS,[c,(n*5)%32,m,n]),E);g.close()

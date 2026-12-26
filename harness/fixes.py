@@ -31,5 +31,5 @@ const evil=JSON.parse(JSON.stringify(G));evil.teams[4].ros[0].n='<img src=x oner
 SUB.imp=g;A.usecode();T('imported save plays on',SCREEN==='gm'&&G.week===3);['home','roster','train','staff','money','med','trade','fa','scout','league','opt'].forEach(t=>gm(t));A.tab('league');A.lg('Leaders');T('league leaders render',$('view').querySelectorAll('.pan').length>=8);return o;}"""
 with sync_playwright() as p:
     b=p.chromium.launch();g=b.new_page(viewport={'width':844,'height':390});E=[];g.on('pageerror',lambda e:E.append(str(e)));g.on('console',lambda x:E.append(x.text) if x.type=='error' else None)
-    g.goto('file:///tmp/sunday_dynasty_test.html');print('\n'.join(g.evaluate(JS)));print('errors',E)
+    g.goto('file:///tmp/superb_owl_test.html');print('\n'.join(g.evaluate(JS)));print('errors',E)
     g.screenshot(path='/tmp/lead.png');g.evaluate("A.tab('opt');A.backup()");g.wait_for_timeout(300);g.screenshot(path='/tmp/backup.png')

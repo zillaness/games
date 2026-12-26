@@ -26,5 +26,5 @@ with sync_playwright() as p:
     for d in DS:
         print('==',['Rookie','Veteran','All-star'][d])
         for role in ['','DL','LB','CB','S']:
-            g.goto('file:///tmp/sunday_dynasty_test.html');print(g.evaluate(JS,[N,SK,d,role]),flush=True)
+            g.goto('file:///tmp/superb_owl_test.html');print(g.evaluate(JS,[N,SK,d,role]),flush=True)
     if E:print('errors',E[:3])
