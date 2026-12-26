@@ -1,0 +1,19 @@
+# Play calling duel: whole games by random input. Checks secrecy, sides, scores, phone passing, no stuck states.
+from playwright.sync_api import sync_playwright
+JS=r"""seed=>{requestAnimationFrame=()=>0;drawMatch=()=>{};title();A.mode('h2h');A.opt('call:1');SET.o.ql=seed%3?60:90;A.opt('flags:'+seed%2);if(seed%4===3)A.opt('kick:1');A.start(seed%32);A.opp((seed*7+3)%32);const t1=G.me,t2=M.opp,V=[],chk=(n,v)=>{if(!v&&V.length<6)V.push(n+' '+[M&&M.phase,M&&M.q,M&&M.sc,M&&M.who,M&&M.pos,M&&M.hand]);};
+ A.recv(String(seed%2));let i=0,pass=0,plays=0,idle=0,ls='',pts={1:0,2:0},ot=0,lp='',ck=0;
+ while(i++<120000){tick(1/20);if(!M)return'lost M';const P=M.who,s=M.sc;if(M.ot)ot=1;chk('team matches player',G.me===(P===1?t1:t2)&&M.opp===(P===1?t2:t1));const n1=P===1?s[0]:s[1],n2=P===1?s[1]:s[0];chk('scores never drop',n1>=pts[1]&&n2>=pts[2]);pts[1]=n1;pts[2]=n2;
+  if(L&&L.st!=='dead'){chk('offense is side 0 while it runs',M.pos===0);chk('nobody steers',!L.me&&UI.coach);}
+  if(M.phase==='pre'&&lp!=='pre'){plays++;chk('reveal shows both plays',$('hint').textContent.includes(UI.op.n)&&$('hint').textContent.includes(UI.dp.n)&&$('hint').textContent.startsWith('Player '+M.who));}lp=M.phase;
+  const key=[M.phase,M.q,Math.round(M.clk*9),s,M.down,L&&L.st,L&&Math.round(L.t*5),K&&K.st,UI.wait,M.hand].join();idle=key===ls?idle+1:0;ls=key;if(idle>400)return'STUCK '+key+' '+$('box').textContent.slice(0,60);
+  const open=!$('modal').classList.contains('hide');if(open&&$('box').querySelector('[data-a=ready]')){const c=UI.c2,x=$('box').textContent;chk('pass names the holder',x.includes('Player '+M.who)&&M.hand===M.who);if(c){const p=c.op||c.dp;chk('first pick stays secret',!document.body.innerText.includes(p.n));}pass++;A.ready();chk('right panel',$('call').textContent.length>9&&!!$('call').querySelector(M.pos?'[data-a=dplayc]':'[data-a=playc],[data-a=punt]'));if(UI.c2&&UI.c2.op)chk('panel hides formation',!$('call').textContent.includes('They show'));continue;}
+  if(open&&$('box').querySelector('[data-a=rematch]')){const w=n1>n2?1:2;chk('right winner',$('box').querySelector('h1').textContent==='Player '+w+' wins'&&n1!==n2);const res='ok P1 '+n1+' P2 '+n2+' plays '+plays+' passes '+pass+(ot?' OT':'');A.rematch();chk('rematch resets',G.me===t1&&M.sc.join()==='0,0'&&M.who===1&&!UI.c2&&call2());return(V.length?'BAD '+V.join(' | '):res);}
+  if(i%6===0){let b=[];if(open)b=[...$('box').querySelectorAll('button')].filter(x=>!['opt','lineup','menu'].includes(x.dataset.a));else if(!$('call').classList.contains('hide')){b=[...$('call').querySelectorAll('button')];if(R()<.6){const q=b.filter(x=>/playc/.test(x.dataset.a));if(q.length)b=q;}}else if(!$('pre').classList.contains('hide'))b=[...$('pre').querySelectorAll('button')];chk('no sim or play-as',!b.some(x=>['simd','feat'].includes(x.dataset.a)));if(b.length){const x=pick(b);A[x.dataset.a](x.dataset.v);}
+   if(K){if(K.st==='aim'){K.ang=32+R()*20;K.st='pow';}else if(K.st==='pow'&&K.pw>.7)strike();}}
+ }return'TIMEOUT '+ls;}"""
+with sync_playwright() as p:
+    b=p.chromium.launch()
+    for n in range(24):
+        g=b.new_page(viewport={'width':844,'height':390});E=[];g.on('pageerror',lambda e:E.append(str(e)));g.on('console',lambda x:E.append(x.text) if x.type=='error' else None);g.goto('file:///tmp/superb_owl_test.html');print(g.evaluate(JS,n),E or '');g.close()
+    c=b.new_context(viewport={'width':844,'height':390},has_touch=True,is_mobile=True);g=c.new_page();g.goto('file:///tmp/superb_owl_test.html');sh=lambda n:(g.wait_for_timeout(250),g.screenshot(path='/tmp/c_'+n+'.png'))
+    g.tap('[data-v=h2h]');g.tap('[data-v="call:1"]');sh('setup');g.evaluate("A.start(1);A.opp(18);A.recv('1')");sh('pass1');g.tap('[data-a=ready]');sh('off');g.tap('#cards button');sh('pass2');g.tap('[data-a=ready]');sh('def');g.tap('#cards button');sh('reveal')

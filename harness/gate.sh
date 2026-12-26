@@ -1,0 +1,8 @@
+#!/bin/bash
+# Runs every suite. Prints GATE PASSED and exits 0 only if all of them pass. (Do not use "! grep" with set -e: bash ignores it.)
+cd "$(dirname "$0")/.."; bad=0
+nofail(){ local o; o=$(python3 harness/$1.py 2>&1); local rc=$?; if [ $rc -ne 0 ] || grep -q "FAIL\|Traceback" <<<"$o" || ! grep -q "$2" <<<"$o"; then echo "$1: FAILED"; grep "FAIL\|Error" <<<"$o" | head -5; bad=1; else echo "$1: ok"; fi; }
+count(){ local n; n=$(python3 harness/$1.py 2>&1 | grep -c "$2"); if [ "$n" = "$3" ]; then echo "$1: ok"; else echo "$1: FAILED ($n of $3)"; bad=1; fi; }
+nofail resume "errors \[\]"; nofail v14 "errors \[\]"; nofail fixes PASS; nofail touch_defense .; nofail touch_run "RESULT PASS"; nofail bullet "RESULT PASS"
+count call2 "^ok .*[^]]$" 24; count h2h "^ok .*[^]]$" 24; count fuzz " ok " 16
+[ $bad = 0 ] && echo "GATE PASSED" || { echo "GATE FAILED"; exit 1; }

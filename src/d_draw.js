@@ -31,7 +31,7 @@ let cam={x:40,y:CY,s:12},CROWD=null,shake=0;
 // Defaults follow the hand: a right thumb pulls back to the right, so the ball flies left.
 const optDir=(o,k)=>o[k]||((o.hand==='L')===(k==='dirO')?'R':'L');
 const lefty=()=>!!G&&G.opt.hand==='L';
-const dirOf=pos=>G?(optDir(G.opt,pos===1?'dirD':'dirO')==='R'?1:-1):1;
+const dirOf=pos=>G?(optDir(G.opt,pos===1&&!call2()?'dirD':'dirO')==='R'?1:-1):1;
 const dir=()=>dirOf(M?M.pos:0);
 const sx=x=>W/2+(x-cam.x)*dir()*cam.s, sy=y=>H*.565+(y-cam.y)*cam.s;
 const wx=px=>cam.x+(px-W/2)/cam.s*dir(), wy=py=>cam.y+(py-H*.565)/cam.s;

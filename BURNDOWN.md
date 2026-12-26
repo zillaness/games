@@ -14,6 +14,7 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 17:50 DONE v1.4: renamed Superb Owl (Sam); adaptive difficulty (adaptive.py: clumsy, average and sharp test players all settle near 60% wins; roster +6 wins 73%, -6 wins 40%); head to head pass-and-play, offense only (h2h.py, v14.py)
 - 17:56 DONE v1.4.1: games in progress survive a reload (Sam hit the menu when v1.4 arrived mid-game); resume.py
 - 18:04 DONE v1.5: hold to sprint, flick to juke, flick forward to dive (Sam); buttons kept as an option; touch_run.py
+- 19:46 DONE v1.6: play calling duel in 2 players (Sam), balanced call matchups, even coaches, Bullet and Lob switch; gate.sh replaces the shell one-liners, whose FAIL checks did not stop on failure
 ## Handoff
-- Done: everything on the queue. Live: Superb Owl v1.5 (site and artifact), Drift Gymkhana v1.23 (beta only).
-- Next: Sam's feel notes on v1.5. Known soft spot: no CPU challenges.
+- Done: everything on the queue. Live: Superb Owl v1.6 (site and artifact), Drift Gymkhana v1.23 (beta only).
+- Next: Sam's feel notes on v1.6; he wants to rename things. Known soft spot: no CPU challenges.
