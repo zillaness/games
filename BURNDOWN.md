@@ -10,6 +10,7 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 14:57 DONE v1.1.1: preseason roster cut runs after camp bodies (this fix missed v1.1 because the patch step failed and the release went ahead)
 - 15:39 DONE balance harness (balance.js): schemes, unit bonuses and plays compared
 - 15:39 DONE v1.2 tuning from Sam's playtest: human-like test player (human.js, human.py, game.py); receivers get open after routes (standing still about 50% to under 8%); pass help; difficulty changes coverage, catches, interceptions, rush and slow motion. Average-thumb completions Rookie 57% to 83%, Veteran 56% to 70%, All-star 50% to 48%. Whole games, even teams: Rookie 39 of 40 won, Veteran 27 of 40, All-star 10 of 40
+- 17:25 DONE v1.3 defense (Sam: "Defense was weak"): Pick and Swat with a timing ring, stronger rush moves and tackles, Big Hit, automatic switching, defensive difficulty; harness/defense.py and touch_defense.py. On Veteran, controlling a defender takes the CPU from 5.1 to 3.7-4.6 yards a play (v1.2: no better than hands off for a safety)
 ## Handoff
-- Done: everything on the queue. Live: Sunday Dynasty v1.2 (site and artifact), Drift Gymkhana v1.23 (beta only).
-- Next: Sam's feel notes on v1.2. Known soft spots: CPU quarterback sacked on only 1 to 2% of dropbacks when nobody controls a rusher; no CPU challenges.
+- Done: everything on the queue. Live: Sunday Dynasty v1.3 (site and artifact), Drift Gymkhana v1.23 (beta only).
+- Next: Sam's feel notes on v1.3. Known soft spot: no CPU challenges.
