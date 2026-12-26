@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: superb_owl_v1.8.html
-  version: 1.8
+  file: superb_owl_v1.9.html
+  version: 1.9
   author: Sam Cao
   created: 2026-12-25
   last_updated: 2026-12-25
@@ -65,6 +65,12 @@ table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:ta
 #hint{position:absolute;left:0;right:0;top:46px;text-align:center;pointer-events:none;font-weight:700;text-shadow:0 2px 0 #0a1f15,0 0 6px #0a1f15}
 #hint.low{top:auto;bottom:8px}#hint.vs{width:max-content;max-width:74%;margin:0 auto;padding:8px 14px;background:#0a1f15e8;border-radius:6px;font-size:17px;white-space:pre-wrap}#hint.vs:empty{display:none}
 #pad{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:14px;width:210px;height:150px;pointer-events:none}
+#gest{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:12px;width:190px;height:168px;pointer-events:none;font-weight:800;font-size:14px;text-align:center;text-shadow:0 1px 0 #0a1f15,0 0 4px #0a1f15}
+.lefty #gest{right:auto;left:max(16px,env(safe-area-inset-left))}
+#gest>div{position:absolute;opacity:.85;color:#fff;transition:opacity .15s}#gest>.known{opacity:.32}#gest>.hit{opacity:1;color:var(--gold)}
+#gs{left:57px;top:46px;width:76px;height:76px;border-radius:50%;box-shadow:inset 0 0 0 3px currentColor;background:#0a1f1566;display:flex;align-items:center;justify-content:center;line-height:1.15}
+#gu{left:45px;width:100px;top:0}#gj{left:45px;width:100px;bottom:0}#gd{top:62px;right:0;width:50px}#gest.left #gd{right:auto;left:0}
+#gu svg,#gj svg,#gd svg{display:block;margin:0 auto;width:26px;height:20px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}#gest.left #gd svg{transform:scaleX(-1)}
 #pad button{position:absolute;pointer-events:auto;border-radius:50%;width:84px;height:84px;padding:0;background:#0a1f15c0;box-shadow:inset 0 0 0 3px #f6f3e6aa;touch-action:none}
 #pre{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:12px;display:flex;gap:8px;align-items:flex-end}
 #pre .hot{min-width:112px;min-height:66px;font-size:22px}
@@ -84,6 +90,7 @@ table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:ta
   <canvas id="cv"></canvas>
   <div id="match" class="hide">
     <div id="hud"></div><div id="ban"></div><div id="hint"></div>
+    <div id="gest" class="hide"><div id="gu">Juke<svg viewBox="0 0 26 20"><path d="M13 1 25 19H1z"/></svg></div><div id="gs">Hold to sprint</div><div id="gj"><svg viewBox="0 0 26 20"><path d="M13 19 1 1h24z"/></svg>Juke</div><div id="gd"><svg viewBox="0 0 26 20"><path d="M22 10 4 0v20z"/></svg>Dive</div></div>
     <div id="pad" class="hide"><button id="bJ" style="right:0;bottom:74px">JUKE</button><button id="bD" style="right:92px;bottom:34px">DASH</button><button id="bV" style="right:18px;bottom:-6px;width:74px;height:74px">DIVE</button></div>
     <div id="pre" class="hide"></div><div id="call" class="hide"></div>
   </div>

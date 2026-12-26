@@ -14,7 +14,7 @@ with sync_playwright() as p:
         def ok(n,v):
             global bad
             res.append(('ok ' if v else 'FAIL ')+n);bad+=0 if v else 1
-        run();T('touchStart',[(1,J,280)]);T('touchStart',[(1,J,280),(2,X,200)]);g.wait_for_timeout(250);r=g.evaluate("[inp.dash,L.car.sta,$('pad').classList.contains('hide'),$('pre').className,$('hint').textContent]");ok('hold sprints',r[0] and r[1]<100);ok('no buttons in the way',r[2] and 'hide' in r[3]);ok('hint shown','hold to sprint' in r[4])
+        run();T('touchStart',[(1,J,280)]);T('touchStart',[(1,J,280),(2,X,200)]);g.wait_for_timeout(250);r=g.evaluate("[inp.dash,L.car.sta,$('pad').classList.contains('hide'),$('pre').className,$('hint').textContent]");ok('hold sprints',r[0] and r[1]<100);ok('no buttons in the way',r[2] and 'hide' in r[3]);ok('guide shown',g.evaluate("!$('gest').classList.contains('hide')") and 'on his own' in r[4])
         if hand=='R' and d=='L':g.screenshot(path='/tmp/run_sw.png')
         T('touchMove',[(1,J,280),(2,X,170)]);r=g.evaluate("[L.car.juke>0&&L.car.dy,inp.dash]");ok('flick up jukes up while sprinting',r[0]==-1 and r[1])
         T('touchEnd',[(2,X,170)]);g.wait_for_timeout(60);z=g.evaluate("[inp.dash,!!SW,padDash,live(),L&&L.st,!!JOY,L&&L.res&&L.res.t]");ok('letting go stops the sprint '+str(z),not z[0])

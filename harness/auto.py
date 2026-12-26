@@ -1,0 +1,25 @@
+# Players act on their own until the joystick is used: runner finds space, passer slides from pressure, stick overrules, and the gesture guide lights up and fades.
+from playwright.sync_api import sync_playwright
+S="""([h,d])=>{window.RAF=window.RAF||requestAnimationFrame;setup0=Object.assign({diff:1,snd:0,push:0,auto:1,hand:h,dirO:d},DEF.dynasty,{flags:0,inj:0});newLeague(12,'dynasty');kick0(13,1,()=>{});A.recv('1');UI.after=null;UI.wait=0;M.ban=null}"""
+PLAY="n=>{unmodal();hideCtl();UI.after=null;UI.wait=0;L=null;K=null;M.phase='call';M.pat=0;M.ban=null;M.pos=0;M.los=30;M.clk=90;M.run=0;firstTen();lineUp(PLAYS.find(x=>x.n===n),DPLAYS.find(x=>x.n==='Cover 4'));snap();$('pre').className='hide';M.phase='live';}"
+with sync_playwright() as p:
+    b=p.chromium.launch();bad=0
+    def ok(n,v,x=''):
+        global bad
+        print('ok' if v else 'FAIL',n,x);bad+=0 if v else 1
+    c=b.new_context(viewport={'width':844,'height':390},has_touch=True,is_mobile=True);g=c.new_page();E=[];g.on('pageerror',lambda e:E.append(str(e)));g.goto('file:///tmp/superb_owl_test.html');g.evaluate("window.PLAY="+PLAY+";0");g.evaluate(S,['R','L']);g.evaluate("requestAnimationFrame=()=>0");g.wait_for_timeout(80)
+    # one tackler dead ahead: does he go around or into him?
+    r=g.evaluate("""()=>{let side=0,n=200;for(let i=0;i<n;i++){PLAY('Stretch');L.st='run';L.car=L.me=L.rb;L.hand=2;L.rb.x=45;L.rb.y=16;L.ag.forEach(a=>{if(a!==L.rb){a.x=a.side==='D'?20:15;a.stun=9;}});const d=L.ag.find(a=>a.side==='D');d.x=52;d.y=16;d.stun=9;d.vx=d.vy=0;d.stun=0;d.cd=9;d.p.spd=30;let m=0;for(let k=0;k<50&&L.st!=='dead';k++){step(1/60,{jx:0,jy:0,dash:false});m=Math.max(m,Math.abs(L.rb.y-16));}if(m>1)side++;L=null;}return side/n}""");ok('runner steers around a tackler by himself',r>.9,r)
+    r=g.evaluate("""()=>{const o=[];for(const [x,y] of [[1,0],[0,1],[0,-1],[-1,0]]){PLAY('Stretch');L.st='run';L.car=L.me=L.rb;L.hand=2;L.rb.x=45;L.rb.y=16;L.ag.forEach(a=>{if(a!==L.rb){a.x=a.side==='D'?20:15;a.stun=9;}});for(let k=0;k<30;k++)step(1/60,{jx:x,jy:y,dash:false});const v=Math.hypot(L.rb.vx,L.rb.vy);o.push((L.rb.vx*x+L.rb.vy*y)/v);L=null;}return Math.min(...o)}""");ok('joystick overrules in every direction',r>.97,r)
+    r=g.evaluate("""()=>{const f=on=>{let s=0,n=150;const P=pocket;if(!on)pocket=()=>{};for(let i=0;i<n;i++){if(i%25===0)G.teams.forEach(t=>t.ros.forEach(p=>p.en=100));PLAY('Four Verts');let k=0;while(L.st==='qb'&&k++<1200)step(1/60,{jx:0,jy:0,dash:false});s+=L.t;L=null;}pocket=P;return s/n;};return[f(true),f(false)]}""");ok('passer who is left alone lasts longer',r[0]>r[1]*1.05,[round(x,2) for x in r])
+    r=g.evaluate("""()=>{let past=0,out=0;for(let i=0;i<100;i++){PLAY('Four Verts');let k=0;while(L.st==='qb'&&k++<900){step(1/60,{jx:0,jy:0,dash:false});if(L.st==='run')past++;}if(L.res&&L.res.t==='oob')out++;L=null;}return[past,out]}""");ok('and never wanders over the line or out of bounds',r==[0,0],r)
+    c.close()
+    for hand,d in (('R','L'),('R','R'),('L','R'),('L','L')):
+        c=b.new_context(viewport={'width':844,'height':390},has_touch=True,is_mobile=True);g=c.new_page();g.on('pageerror',lambda e:E.append(str(e)));cd=c.new_cdp_session(g);g.goto('file:///tmp/superb_owl_test.html');g.evaluate("window.PLAY="+PLAY+";0");g.evaluate(S,[hand,d]);T=lambda t,pts:cd.send('Input.dispatchTouchEvent',{'type':t,'touchPoints':[{'x':x,'y':y,'id':1} for x,y in pts]})
+        RUN="()=>{PLAY('Stretch');L.st='run';L.car=L.me=L.rb;L.hand=2;L.rb.x=40;L.rb.y=16;L.ag.forEach(a=>{if(a!==L.rb){a.x=a.side==='D'?20:15;a.stun=9;}});}"
+        g.evaluate(RUN);g.wait_for_timeout(120);q=g.evaluate("()=>{const r=$('gest').getBoundingClientRect(),d=$('gd').getBoundingClientRect(),s=$('gs').getBoundingClientRect();return[!$('gest').classList.contains('hide'),(r.x+r.width/2)>422,d.x>s.x,r.bottom<=390&&r.right<=844&&r.x>=0,$('pad').classList.contains('hide')]}");ok(f'{hand} thumb, going {d}: guide on the right side, dive points at the end zone',q[0] and q[1]==(hand=='R') and q[2]==(d=='R') and q[3] and q[4],q)
+        X=600 if hand=='R' else 240;T('touchStart',[(X,200)]);g.wait_for_timeout(300);a='hit' in g.evaluate("$('gs').className");T('touchMove',[(X,165)]);g.wait_for_timeout(60);u='hit' in g.evaluate("$('gu').className")
+        if hand=='R':g.screenshot(path=f'/tmp/ge_{d}.png')
+        T('touchEnd',[]);g.wait_for_timeout(420);ok('lights up as you use it',a and u and 'hit' not in g.evaluate("$('gu').className+$('gs').className"))
+        g.evaluate("G.gl={u:6}");g.evaluate(RUN);g.wait_for_timeout(100);k=g.evaluate("[$('gu').className.includes('known'),$('gj').className.includes('known')]");g.evaluate("G.opt.gd=0");g.wait_for_timeout(100);h=g.evaluate("$('gest').classList.contains('hide')");g.evaluate("G.opt.gd=1;G.opt.runc='btn'");g.wait_for_timeout(100);bt=g.evaluate("$('gest').classList.contains('hide')&&!$('pad').classList.contains('hide')");ok('fades once known, can be hidden, buttons option works',k==[True,False] and h and bt,[k,h,bt]);c.close()
+    print(E or '','RESULT','FAIL' if bad or E else 'PASS')

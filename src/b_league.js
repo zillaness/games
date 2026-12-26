@@ -133,10 +133,15 @@ const dramaOK=(k,p)=>!!DRAMA[k]&&(!DRAMA[k].pos||DRAMA[k].pos.includes(p.pos));
 function rollDrama(){G.drama=null;const l=me().ros.filter(p=>p.cha>=72&&!p.inj);if(!l.length||R()>Math.min(.55,.1+l.length*.05))return;const w=l.sort((a,b)=>b.cha*R()-a.cha*R())[0];const ks=DRAMA.map((_,k)=>k).filter(k=>dramaOK(k,w)&&k!==G.dk);G.dk=pick(ks.concat(ks.filter(k=>DRAMA[k].pos)));G.drama={id:w.id,k:G.dk};}
 function settle(i){const d=G.drama,p=byId(me(),d.id);G.drama=null;if(p){const o=DRAMA[d.k][i?'b':'a'];o[2](p);G.hype=cl(G.hype,5,100);G.cash=Math.round(G.cash*10)/10;}}
 const upkeep=()=>Math.round((2+.2*Object.values(G.fac).reduce((s,x)=>s+x,0))*10)/10;
-function income(home,won,po){const g=home?2*(1+.2*G.fac.stad):.6;return{gate:Math.round(g*(.5+G.hype/100)*10)/10,merch:Math.round(starPower(me())/260*10)/10,win:won?po?5:1:0};}
+// Winning it all (Sam): cash, a year of merchandise, full hype, and players who know what they are worth. The losing finalist gets a check too.
+const TITLE={cash:20,runner:5,merch:1.5,ask:1.1};
+const champs=()=>G.champ===G.me&&G.phase!=='season'&&G.phase!=='playoffs';
+const askTitle=p=>champs()&&p.y&&p.y[G.year]===G.me?Math.round(ask(p)*TITLE.ask*10)/10:ask(p);
+function titlePay(won){const c=won?TITLE.cash:TITLE.runner;G.cash=Math.round((G.cash+c)*10)/10;G.led.unshift({w:won?'Superb Owl champions':'Superb Owl finalist',gate:0,merch:0,win:c,tax:0,up:0,n:c});G.led.length=Math.min(G.led.length,16);if(won){G.hype=100;G.tm=G.year+1;}news(won?'Champions! A $'+c+'M title bonus, and merchandise sells 50% more all next season.':'Lost the Superb Owl, but reaching it pays $'+c+'M.');}
+function income(home,won,po){const g=home?2*(1+.2*G.fac.stad):.6;return{gate:Math.round(g*(.5+G.hype/100)*10)/10,merch:Math.round(starPower(me())/260*(G.tm===G.year?TITLE.merch:1)*10)/10,win:won?po?5:1:0};}
 function payWeek(home,won,po,mar){G.hype=cl(G.hype+(won?5:-5)+cl((mar||0)*.15,-2,3)+(starPower(me())-330)*.012,5,100);const i=income(home,won,po),t=po?0:taxFor(over()),c=upkeep();const n=Math.round((i.gate+i.merch+i.win-t-c)*10)/10;G.cash=Math.round((G.cash+n)*10)/10;G.led.unshift({w:po?'Playoffs':'Week '+(G.week+1),...i,tax:t,up:c,n});G.led.length=Math.min(G.led.length,16);if(G.cash<0)news('The books are in the red. No going over the cap until cash is positive.');}
 const alum=p=>!!p.y&&!me().ros.includes(p)&&Object.values(p.y).includes(G.me)&&p.left!==G.year;
-const askMe=p=>alum(p)?Math.max(.8,Math.round(ask(p)*8)/10):ask(p);
+const askMe=p=>alum(p)?Math.max(.8,Math.round(ask(p)*8)/10):askTitle(p);
 function autoDepth(t){t.dep={};POS.forEach(k=>t.dep[k]=t.ros.filter(p=>p.pos===k).sort((a,b)=>b.ovr-a.ovr).map(p=>p.id));}
 function syncDepth(t){POS.forEach(k=>{const ids=t.ros.filter(p=>p.pos===k);t.dep[k]=(t.dep[k]||[]).filter(i=>ids.some(p=>p.id===i));
   ids.sort((a,b)=>b.ovr-a.ovr).forEach(p=>{if(!t.dep[k].includes(p.id)){let at=t.dep[k].findIndex(i=>byId(t,i).ovr<p.ovr);if(t===me()||at<0)at=t.dep[k].length;t.dep[k].splice(at,0,p.id);}});});}
@@ -219,7 +224,7 @@ function fillAI(t){POS.forEach(pos=>{let n=t.ros.filter(p=>p.pos===pos).length;w
   while(t.ros.length>MAXR-2){const ex=t.ros.filter(p=>t.ros.filter(q=>q.pos===p.pos).length>NEED[p.pos]).sort((a,b)=>pval(a)-pval(b))[0];if(!ex)break;t.ros.splice(t.ros.indexOf(ex),1);G.fa.push(ex);}
   fitCap(t);}
 function sign(p,yrs){const m=me();if(m.ros.length>=MAXR)return'Roster is full ('+MAXR+'). Release someone first.';if(G.cash<0&&capUsed(m)+askMe(p)>capOf(m)&&askMe(p)>.8)return'Over the cap with no cash. Get cash positive or shed salary.';
-  const al=alum(p);if(p.ovr>=85)p.sb=1;G.fa.splice(G.fa.indexOf(p),1);p.sal=al?Math.max(.8,Math.round(ask(p)*8)/10):ask(p);p.yrs=yrs||2;m.ros.push(p);syncDepth(m);if(al)ach('reunion');news((al?'Reunion: ':'Signed ')+p.pos+' '+p.n+(al?' is back at age '+p.age:'')+'.');return'';}
+  const al=alum(p);if(p.ovr>=85)p.sb=1;G.fa.splice(G.fa.indexOf(p),1);p.sal=askMe(p);p.yrs=yrs||2;m.ros.push(p);syncDepth(m);if(al)ach('reunion');news((al?'Reunion: ':'Signed ')+p.pos+' '+p.n+(al?' is back at age '+p.age:'')+'.');return'';}
 function release(p){p.fr=p.hg=0;p.left=G.year;const m=me();m.ros.splice(m.ros.indexOf(p),1);G.fa.unshift(p);syncDepth(m);news('Released '+p.pos+' '+p.n+'.');}
 // Mentoring (Sam): a young backup learns each week from the best veteran or star at his position. Quarterbacks gain the most from a year on the bench.
 function mentor(t,p){if(p.age>26||p.ovr>=p.pot||t.dep[p.pos].indexOf(p.id)<START[p.pos])return null;let b=null;t.ros.forEach(q=>{if(q.pos===p.pos&&q!==p&&q.ovr>=p.ovr+3&&(q.age>=p.age+3||isStar(q)&&q.age>p.age)&&(!b||q.ovr>b.ovr))b=q;});return b;}
@@ -260,14 +265,14 @@ function finishWeek(s,simmed){const bd=G.teams.map(t=>1+(bonus(t).dev||0)); // s
   G.fa.forEach(healWeek);bornCheck();if(s&&!po)rollDrama();else G.drama=null;
   G.train=(G.mode==='office'?5:3)+(G.fac.train>>1);G.scout=Math.min(12,G.scout+4+G.fac.scout+(bonus(me()).scout||0));
   G.tell=0;if(!po){G.week++;if(over()>=30)ach('tax');if(G.week>=WEEKS){if(me().w===WEEKS)ach('perf');G.phase='playoffs';G.rd=0;G.br=[];[0,1].forEach(c=>{const q=seeds(c);[[0,7],[3,4],[1,6],[2,5]].forEach(([a,b])=>G.br.push([q[a],q[b]]));});news('The playoffs are set.');}}
-  else{const W=L.map(m=>m[2][0]>m[2][1]?m[0]:m[1]);G.out=G.out||{};L.forEach(m=>G.out[m[2][0]>m[2][1]?m[1]:m[0]]=G.rd);G.rd++;if(W.length===1){G.champ=W[0];if(W[0]===G.me){ach('owl');if(G.hist.filter(h=>h.c===G.me).length>=2)ach('owl3');}G.hist.unshift({y:G.year,c:W[0],w:me().w,l:me().l});news(tn(W[0])+' win the Superb Owl!');startOff();}else{G.br=[];for(let i=0;i<W.length;i+=2)G.br.push([W[i],W[i+1]]);}}
+  else{const W=L.map(m=>m[2][0]>m[2][1]?m[0]:m[1]);G.out=G.out||{};L.forEach(m=>G.out[m[2][0]>m[2][1]?m[1]:m[0]]=G.rd);G.rd++;if(W.length===1){G.champ=W[0];if(W[0]===G.me){ach('owl');if(G.hist.filter(h=>h.c===G.me).length>=2)ach('owl3');}G.hist.unshift({y:G.year,c:W[0],w:me().w,l:me().l});news(tn(W[0])+' win the Superb Owl!');if(L[0].slice(0,2).includes(G.me))titlePay(W[0]===G.me);startOff();}else{G.br=[];for(let i=0;i<W.length;i+=2)G.br.push([W[i],W[i+1]]);}}
 }
 function startOff(){G.phase='resign';const out=i=>G.out&&G.out[i]!=null?G.out[i]+1:0,st=standings().map(t=>t.i).reverse().sort((a,b)=>out(a)-out(b));G.out=null;const ch=G.champ;st.splice(st.indexOf(ch),1);st.push(ch);G.order=st;G.exp=[];G.dp=0;G.fa.forEach(p=>{p.age++;p.inj=Math.max(0,p.inj-16);p.ph=0;});
   G.teams.forEach(t=>{t.ros.slice().forEach(p=>{(p.y=p.y||{})[G.year]=t.i;p.age++;p.rk=0;p.ph=0;{const w=p.inj;p.inj=Math.max(0,w-16);if(w&&!p.inj){if(p.sev>=2&&!p.sx)p.wk=Math.min(3,(p.wk||0)+1);p.sx=0;}if(p.wk&&!p.inj&&R()<.4)p.wk--;}p.yrs--;
       const d=p.age>=30?-(p.age-29)*.8*R()-(p.pos==='QB'||p.pos==='K'||p.pos==='P'?-1.2:0):p.age<=26?R()*1.5:0;const n=Math.round(d);if(n)ATT.slice(0,4).forEach(k=>p[k]=cl(p[k]+n,30,99));calc(p);if(n>0)p.pot=Math.max(p.pot,p.ovr);
       if(p.age>=36||(p.age>=33&&p.ovr<66)){t.ros.splice(t.ros.indexOf(p),1);if(t.i===G.me)news(p.pos+' '+p.n+' retired.');return;}
       if(p.yrs<=0){if(t.i===G.me)G.exp.push(p.id);else if(R()<(alum(p)?.2:.55)){p.yrs=ri(2,4);p.sal=ask(p);}else{t.ros.splice(t.ros.indexOf(p),1);G.fa.push(p);}}});syncDepth(t);});}
-function resign(p){const c=ask(p);if(G.cash<0&&capUsed(me())-p.sal+c>capOf(me()))return'Over the cap with no cash.';p.sal=c;p.yrs=3;G.exp.splice(G.exp.indexOf(p.id),1);news('Re-signed '+p.pos+' '+p.n+'.');return'';}
+function resign(p){const c=askTitle(p);if(G.cash<0&&capUsed(me())-p.sal+c>capOf(me()))return'Over the cap with no cash.';p.sal=c;p.yrs=3;G.exp.splice(G.exp.indexOf(p.id),1);news('Re-signed '+p.pos+' '+p.n+'.');return'';}
 function toFA(){const m=me();G.exp.forEach(id=>{const p=byId(m,id);if(p){p.fr=p.hg=0;p.left=G.year;m.ros.splice(m.ros.indexOf(p),1);G.fa.push(p);}});G.exp=[];syncDepth(m);G.fa=G.fa.filter(p=>p.age<36).sort((a,b)=>b.ovr-a.ovr).slice(0,150);G.phase='fa';G.fa.filter(alum).slice(0,4).forEach(p=>{if(p.y[G.year]!==G.me)news('Former '+TEAMS[G.me].n+' '+p.pos+' '+p.n+' is a free agent at '+p.age+' and would take a discount to return.');});}
 function toDraft(){ // AI signs the best leftovers first
   G.teams.forEach(t=>{if(t.i===G.me)return;for(let k=0;k<3;k++){const c=G.fa.slice().sort((a,b)=>b.ovr-a.ovr).slice(0,25).find(p=>needMul(t,p.pos,p.ovr)>1.1&&capUsed(t)+ask(p)<CAP);if(c){G.fa.splice(G.fa.indexOf(c),1);c.sal=ask(c);c.yrs=ri(1,3);t.ros.push(c);}}});

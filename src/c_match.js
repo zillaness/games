@@ -172,8 +172,10 @@ function step(dt,inp){
   if(ball==='air'&&L.air.sw==null){L.air.sw=1;L.sw=0;autoSwitch();}else if(ball==='run'&&car.x>M.los-1)autoSwitch();
   // ---- user control ----
   const u=L.me;if(u&&inp&&!M.auto){const mag=Math.hypot(inp.jx,inp.jy);const canC=u!==q||ball==='run'||ball==='qb'&&!run;
-    if(mag>.18&&canC&&!(u.side==='O'&&u!==car)){u.gx=u.x+inp.jx/mag*4;u.gy=u.y+inp.jy/mag*4;u.sp=Math.min(1,mag*1.15);u.man_=1;}
-    else if(u===car&&ball==='run'&&L.hand!==1){u.gx=u.x+4;u.gy=u.y;u.sp=1;}
+    // The joystick overrules the play. Left alone, your man does his job: the passer drops and slides away from pressure, the runner looks for space (carrierAI).
+    if(mag>.18&&canC&&!(u.side==='O'&&u!==car)){u.gx=u.x+inp.jx/mag*4;u.gy=u.y+inp.jy/mag*4;u.sp=Math.min(1,mag*1.15);u.man_=1;L.ov={t:L.t,x:inp.jx/mag,y:inp.jy/mag,a:u};}
+    else if(L.ov&&L.ov.a===u&&L.t-L.ov.t<.22&&canC&&u===car){u.gx=u.x+L.ov.x*4;u.gy=u.y+L.ov.y*4;u.sp=1;} // a brief lift of the thumb does not yank him back
+    else if(u===q&&ball==='qb'&&!run)pocket(u,DF);
     if(u===car&&L.hand===1&&(mag>.18||u.x>M.los+1))L.hand=2;
     u.dash=inp.dash&&u.sta>2&&(u===car&&ball==='run'||u.side==='D');}
   // ---- blocking ----
@@ -236,12 +238,16 @@ function blockAI(a,DF,car,run,ball){if(a.eng)return;const c=car||L.qb;
 function pursue(a,c,k){if(!c)return;const v=topV(a),d=dist(a,c);const T=Math.min(1.6,d/(v+2));a.gx=c.x+c.vx*T*.85;a.gy=cl(c.y+c.vy*T*.75,.3,FW-.3);a.sp=k*(c.x>M.los+11?1.07:1)*(call2()&&c.x>M.los+(L.dp.n==='Zero Blitz'?1:6)?(L.dp.n==='Zero Blitz'?.86:CALL.chase):1);if(d>9&&a.p.pos==='S'&&a.x>c.x)a.gx=Math.max(a.gx,c.x+4);
   if(d<2.4&&!a.eng&&!a.dive&&a!==L.me&&a.x<c.x-.8&&R()<.02&&d>1.2){lunge(a,c);}}
 function lunge(a,c){const dx=c.x+c.vx*.2-a.x,dy=c.y+c.vy*.2-a.y,d=Math.hypot(dx,dy)||1;a.dx=dx/d;a.dy=dy/d;a.dive=.24;}
+// Your quarterback in the pocket: step away from every free rusher at once, stay behind the line and between the tackles.
+function pocket(a,DF){let fx=0,fy=0,n=0;DF.forEach(d=>{if(d.eng||d.stun||d.x>M.los+3)return;const e=dist(d,a);if(e>5.5)return;const w=(5.5-e)/Math.max(.6,e);fx+=(a.x-d.x)*w*.55;fy+=(a.y-d.y)*w;n++;});if(!n||L.t<.9)return;
+  if(Math.abs(fy)<.6)fy=L.pk=L.pk||(a.y>CY?-1:1);const m=Math.hypot(fx,fy)||1;a.gx=cl(a.x+fx/m*3,M.los-11,M.los-1.6);a.gy=cl(a.y+fy/m*3,CY-9,CY+9);a.sp=1;}
 function carrierAI(a,DF,run){
   if(run&&a.x<M.los+.6&&(a!==L.qb||L.play.keep)){a.gx=a.x+3.2;const hy=cl(CY+L.play.hole*L.flip,2,FW-2);a.gy=a.y+cl((hy-a.y),-1,1)*(Math.abs(hy-a.y)>3?4:2.4);if(Math.abs(hy-a.y)>3)a.gx=a.x+2.2;a.sp=1;
     if(L.me===a&&!M.auto)return;}
-  let best=-1e9,bx=4,by=0;const vis=eff(a,'iq')*.01;for(let i=-4;i<=4;i++){const th=i*.33,ux=Math.cos(th),uy=Math.sin(th);let s=ux*3;const px=a.x+ux*3,py=a.y+uy*3;if(py<1||py>FW-1)s-=4;
-    for(const d of DF){if(d.stun||(d.eng&&dist(d,a)>1.6))continue;const e=Math.hypot(d.x+d.vx*.25-px,d.y+d.vy*.25-py);if(e<4.5)s-=(4.5-e)*.8*(.6+vis);}
-    if(run&&a.x<M.los+2)s-=Math.abs(i)*.25;if(s>best){best=s;bx=ux*4;by=uy*4;}}
+  let best=-1e9,bx=4,by=0;const my=a===L.me&&!M.auto&&M.pos===0;const vis=eff(a,'iq')*.01;for(let i=-4;i<=4;i++){const th=i*.33,ux=Math.cos(th),uy=Math.sin(th);let s=ux*3;const px=a.x+ux*3,py=a.y+uy*3;if(py<1||py>FW-1)s-=4;
+    for(const d of DF){if(d.stun||(d.eng&&dist(d,a)>1.6))continue;if(my){ // your man checks the whole path, not only where it ends
+      let q=9;for(const k of [1.3,2.8,4.5]){const T=k/7;q=Math.min(q,Math.hypot(d.x+d.vx*T*.6-a.x-ux*k,d.y+d.vy*T*.6-a.y-uy*k));}if(q<2.6)s-=(2.6-q)*1.5;continue;}const e=Math.hypot(d.x+d.vx*.25-px,d.y+d.vy*.25-py);if(e<4.5)s-=(4.5-e)*.8*(.6+vis);}
+    if(run&&a.x<M.los+2)s-=Math.abs(i)*.25;if(my&&L.lane){if(L.lane===i)s+=.3;if(i*L.lane<0)s-=1.6;}if(s>best){best=s;bx=ux*4;by=uy*4;if(my)L.ln=i;}}if(my)L.lane=L.ln;
   if(!(run&&a.x<M.los+.6)||a===L.qb||R()<.3){a.gx=a.x+bx;a.gy=a.y+by;a.sp=1;}
   if(a!==L.me||M.auto){const n=nearest(a,DF.filter(d=>!d.stun&&!d.eng));if(n&&dist(n,a)<1.9&&a.jcd<=0&&R()<eff(a,'skl')*.0011)juke(a,a.y<n.y?-1:1);a.dash=a.sta>30&&n&&dist(n,a)<6&&a.x>M.los&&(a.dash||a.sta>60);}
 }
