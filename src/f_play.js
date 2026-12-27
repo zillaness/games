@@ -217,7 +217,7 @@ function runDone(s){const r=G.run;me().ros.forEach(healWeek);if(s[0]>s[1]){r.n++
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;audio();const f=A[b.dataset.a];if(f)f(b.dataset.v);});
 document.addEventListener('change',e=>{if(e.target.id==='cfile'&&e.target.files[0]){e.target.files[0].text().then(t=>{$('code').value=t.trim();});return;}if(e.target.id==='tsel'){TR_={ti:+e.target.value,g:TR_.g,t:[]};gm();}});
 const live=()=>L&&M&&M.phase==='live'&&!paused;
-// ---- PC (Sam): WASD moves, Space is the main action, left mouse throws a bullet or sprints, right mouse throws a lob or dives. Works anywhere on the field. ----
+// ---- PC (Sam): WASD moves, Space snaps and then sprints while held, left mouse throws a bullet or jukes, right mouse throws a lob or dives. Works anywhere on the field. ----
 let PC=false;
 function setPC(v){if(PC===v)return;PC=v;document.body.classList.toggle('pc',v);}
 setPC(!!(window.matchMedia&&matchMedia('(hover: hover) and (pointer: fine)').matches));
@@ -225,16 +225,16 @@ const say=(t,p)=>PC?p:t;
 function dropAim(){if(AIM&&AIM.id==='m')AIM=null;dash(false);}
 cv.addEventListener('mousedown',e=>{if(!PC||!live()||UI.coach||K)return;e.preventDefault();const p=pt(e);
   if(M.pos===0&&L.st==='qb'&&!L.play.run){if(e.button!==0&&e.button!==2)return;A.lob(e.button===2?1:0);if(!AIM)AIM={id:'m',btn:e.button,x0:p.x,y0:p.y,on:false};else if(AIM.p)aimAt(AIM.p);return;}
-  if(e.button===0)dash(true);else if(e.button===2)actV();});
+  if(e.button===2)actV();else if(e.button===0){const u=L.me;if(M.pos===0&&u&&u===L.car&&L.st==='run')juke(u,Math.abs(inp.jy)>.2?Math.sign(inp.jy):p.y<sy(u.y)-cam.s*1.1?-1:1);else actJ();}}); // W or S picks the side, otherwise he jukes toward the click
 addEventListener('mousemove',e=>{if(AIM&&AIM.id==='m'&&L)aimAt(pt(e));});
-addEventListener('mouseup',e=>{if(e.button===0)dash(false);if(AIM&&AIM.id==='m'&&AIM.btn===e.button){const a=AIM;AIM=null;if(a.on&&live()&&L.st==='qb')throwBall(a.tx,a.ty,UI.lob);}});
+addEventListener('mouseup',e=>{if(AIM&&AIM.id==='m'&&AIM.btn===e.button){const a=AIM;AIM=null;if(a.on&&live()&&L.st==='qb')throwBall(a.tx,a.ty,UI.lob);}});
 addEventListener('blur',()=>{for(const k in KEYS)KEYS[k]=0;dropAim();});
 function keysUI(){const e=$('keys');let l=null;if(PC&&M&&!paused&&SCREEN==='match'&&!UI.coach&&G.opt.gd!==0&&$('modal').classList.contains('hide')){
     if(K)l=null;
     else if(M.phase==='pre'&&L)l=[['Space','Snap'],M.pos===0?L.play.run?null:['Click a receiver','Change route']:['Click a defender','Play as him']];
-    else if(live()&&M.pos===1){const g=L.me&&L.me.eng,air=L.st==='air'&&!g;l=[['WASD','Move'],['Space',g?'Swim':air?'Pick':'Switch'],['Left click',g?'Bull rush':'Hold to sprint',inp.dash],['Right click',g?'Swim':air?'Swat':L.me&&L.me.dash&&L.st==='run'?'Big hit':'Tackle']];}
+    else if(live()&&M.pos===1){const g=L.me&&L.me.eng,air=L.st==='air'&&!g;l=[['WASD','Move'],['Space',g?'Bull rush':'Hold to sprint',inp.dash],['Left click',g?'Swim':air?'Pick':'Switch player'],['Right click',g?'Swim':air?'Swat':L.me&&L.me.dash&&L.st==='run'?'Big hit':'Tackle']];}
     else if(live()&&L.st==='qb'&&!L.play.run)l=[['WASD','Move'],['Left drag','Bullet',AIM&&!UI.lob],['Right drag','Lob',AIM&&UI.lob]];
-    else if(live()&&(L.st==='run'||L.play.run))l=[['WASD','Take over'],['Left click','Hold to sprint',inp.dash],['Space','Juke',L.me&&L.me.juke>0],['Right click','Dive']];}
+    else if(live()&&(L.st==='run'||L.play.run))l=[['WASD','Take over'],['Space','Hold to sprint',inp.dash],['Left click','Juke',L.me&&L.me.juke>0],['Right click','Dive']];}
   const h=l?l.filter(Boolean).map(([k,t,on])=>'<span class="'+(on?'hit':'')+'"><kbd>'+k+'</kbd>'+t+'</span>').join(''):'';if(e._h!==h){e._h=h;e.innerHTML=h;}}
 cv.addEventListener('pointerdown',e=>{audio();setPC(e.pointerType==='mouse');const p=pt(e);try{cv.setPointerCapture(e.pointerId);}catch(_){}if(!M||paused)return;if(K){if(K.st==='pow')strike();else if(K.st==='aim'){K.id=e.pointerId;K.x0=p.x;K.y0=p.y;K.a0=K.ang;K.z0=K.az;}return;}
   if(M.phase==='pre'&&L&&!UI.coach){if(e.button===2)return;let b=null,bd=34;L.ag.forEach(a=>{if(M.pos===0?!('XZSTR'.includes(a.role)&&a.wp&&!L.play.run):a.side!=='D')return;const d=Math.hypot(sx(a.x)-p.x,sy(a.y)-cam.s*1.4-p.y);if(d<bd){bd=d;b=a;}});if(b){if(M.pos===0){b.rt=HOT[(HOT.indexOf(b.rt)+1)%HOT.length];setRoute(b);toast(b.p.n+': '+b.rt);}else{L.me=b;UI.auto=4;$('hint').textContent=defJob();}}return;}
@@ -261,7 +261,7 @@ function dash(on){if(on&&live()&&L.me&&M.pos===1&&L.me.eng){rushMove(L.me,'bull'
 [['bJ',actJ],['bV',actV]].forEach(([i,f])=>$(i).addEventListener('pointerdown',e=>{e.preventDefault();audio();f();}));
 $('pre').addEventListener('pointerdown',e=>{const b=e.target.closest('#bL');if(b){e.preventDefault();A.lob(e.target.dataset.l?+e.target.dataset.l:undefined);}});
 $('bD').addEventListener('pointerdown',e=>{e.preventDefault();dash(true);});['pointerup','pointercancel','pointerleave'].forEach(t=>$('bD').addEventListener(t,()=>dash(false)));
-const KEYS={};addEventListener('keydown',e=>{if(!M)return;if(e.code==='Space')e.preventDefault();if(e.repeat)return;if(/^(Key[WASDX]|Arrow|Space|Shift)/.test(e.code))setPC(true);KEYS[e.code]=1;if(e.code==='Space'){e.preventDefault();if(K&&K.st==='pow')strike();else if(M.phase==='pre')doSnap();else actJ();}if(e.code==='ShiftLeft')dash(true);if(e.code==='KeyX')actV();if(e.code==='Escape'&&SCREEN==='match'){if(paused)A.resume();else if($('modal').classList.contains('hide'))pauseUI();}});addEventListener('keyup',e=>{KEYS[e.code]=0;if(e.code==='ShiftLeft')dash(false);});
+const KEYS={};addEventListener('keydown',e=>{if(!M)return;if(e.code==='Space')e.preventDefault();if(e.repeat)return;if(/^(Key[WASDX]|Arrow|Space|Shift)/.test(e.code))setPC(true);KEYS[e.code]=1;if(e.code==='Space'){e.preventDefault();if(K&&K.st==='pow')strike();else if(M.phase==='pre')doSnap();else dash(true);}if(e.code==='ShiftLeft')dash(true);if(e.code==='KeyX')actV();if(e.code==='Escape'&&SCREEN==='match'){if(paused)A.resume();else if($('modal').classList.contains('hide'))pauseUI();}});addEventListener('keyup',e=>{KEYS[e.code]=0;if(e.code==='ShiftLeft'||e.code==='Space')dash(false);});
 document.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('gesturestart',e=>e.preventDefault());
 // ---- main loop ----
 let last=0,ac=0;
@@ -270,7 +270,7 @@ function tick(dt){if(SCREEN!=='match'||!M)return;hud();keysUI();if(paused){retur
   if(RV)rvTick(dt);if(!M)return;
   if(UI.wait>0&&UI.after){if($('modal').classList.contains('hide')){UI.wait-=dt;if(UI.wait<=0){const f=UI.after;UI.after=null;$('ban').innerHTML='';f();if(!M)return;if(K||SCREEN!=='match')return;}}}
   if(M.phase==='pre'&&UI.auto>0&&$('modal').classList.contains('hide')){UI.auto-=dt;if(UI.auto<=0)doSnap();}
-  if(live()){let jx=JOY?JOY.jx:0,jy=JOY?JOY.jy:0;const kx=(KEYS.ArrowRight||KEYS.KeyD?1:0)-(KEYS.ArrowLeft||KEYS.KeyA?1:0),ky=(KEYS.ArrowDown||KEYS.KeyS?1:0)-(KEYS.ArrowUp||KEYS.KeyW?1:0);if(kx||ky){const m=Math.hypot(kx,ky);jx=kx/m;jy=ky/m;}inp.jx=jx*dir();inp.jy=jy;inp.dash=padDash||!!SW&&!(M.pos===1&&L.me&&L.me.eng);
+  if(live()){let jx=JOY?JOY.jx:0,jy=JOY?JOY.jy:0;const kx=(KEYS.ArrowRight||KEYS.KeyD?1:0)-(KEYS.ArrowLeft||KEYS.KeyA?1:0),ky=(KEYS.ArrowDown||KEYS.KeyS?1:0)-(KEYS.ArrowUp||KEYS.KeyW?1:0);if(kx||ky){const m=Math.hypot(kx,ky);jx=kx/m;jy=ky/m;}inp.jx=jx*dir();inp.jy=jy;inp.dash=padDash||(!!SW||!!KEYS.Space)&&!(M.pos===1&&L.me&&L.me.eng);
     const slow=AIM&&AIM.on&&L.st==='qb'?(rel('glass')?.1:ez().slow*(has(L.qb.p,'Ice Veins')?.6:1)):1;ac+=dt*slow*(arc()?1:.92);const auto=UI.coach;let n=0;if(AIM&&AIM.p&&L.st==='qb')aimAt(AIM.p);while(ac>1/60&&n++<4){ac-=1/60;markPos();if(M.pos===1||auto)qbAI(1/60);if(L&&L.st!=='dead')step(1/60,auto?null:inp);if(L.st==='dead')break;}
     if(L.st==='dead')afterPlay();else{if(L.st!=='qb')AIM=null;padMode();}}
   else if(L&&L.st==='dead')L.dt+=dt;
@@ -301,6 +301,7 @@ addEventListener('resize',size);size();title();resumeLive(true);requestAnimation
   v1.9 (2026-12-26): Winning the Superb Owl pays a $20M bonus, fills fan hype and lifts merchandise 50% for the next season, but your players ask for 10% more that offseason. The losing finalist gets $5M. Your quarterback and runners now play on their own until you use the joystick: they slide from pressure and look for space. A gesture guide shows hold, juke and dive on the field.
   v1.10 (2026-12-26): Sort any list of players by rating, potential, position, price, age, speed, power, skill or football IQ. Potential shows on every row, and the Roster screen has an All tab.
   v1.11 (2026-12-26): PC controls. WASD moves, Space snaps, jukes and switches, left mouse throws a bullet or sprints, right mouse throws a lob or dives. The keys show on screen when a mouse or keyboard is in use.
+  v1.11.1 (2026-12-26): On PC, hold Space to sprint. Left click jukes, and switches, picks or swims on defense.
 -->
 </body>
 </html>
