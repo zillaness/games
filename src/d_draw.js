@@ -89,7 +89,7 @@ function drawMatch(dt){
   const u=L.me;if(u&&!M.auto&&(L.st==='run'&&u===L.car||u.side==='D')&&L.st!=='pre'&&L.st!=='dead'){const x=sx(u.x)-20,y=sy(u.y)+cam.s*.8;X.fillStyle='#0a1f15';X.fillRect(x,y,40,6);X.fillStyle='#8fe388';X.fillRect(x+1,y+1,38*u.sta/100,4);}
   if(L.me&&L.swt!=null&&L.t-L.swt<.7&&M.pos===1&&L.st!=='dead'){const a=L.me,k=(L.t-L.swt)/.7;X.strokeStyle='#ffd84a';X.lineWidth=4;X.beginPath();X.ellipse(sx(a.x),sy(a.y),cam.s*(3.2-2*k),cam.s*(1.7-k),0,0,7);X.stroke();label('You',sx(a.x),sy(a.y)-cam.s*3.6,'#ffd84a',15);}
   weather();
-  if(!JOY&&M.phase==='live'&&!UI.coach){const gx=lefty()?W*.86:W*.14,gy=H*.7;X.strokeStyle='#ffffff55';X.lineWidth=3;X.beginPath();X.arc(gx,gy,46,0,7);X.stroke();X.fillStyle='#ffffff33';X.beginPath();X.arc(gx,gy,20,0,7);X.fill();}
+  if(!JOY&&!PC&&M.phase==='live'&&!UI.coach){const gx=lefty()?W*.86:W*.14,gy=H*.7;X.strokeStyle='#ffffff55';X.lineWidth=3;X.beginPath();X.arc(gx,gy,46,0,7);X.stroke();X.fillStyle='#ffffff33';X.beginPath();X.arc(gx,gy,20,0,7);X.fill();}
   if(JOY){X.strokeStyle='#ffffff88';X.lineWidth=3;X.beginPath();X.arc(JOY.x0,JOY.y0,46,0,7);X.stroke();X.fillStyle='#ffffffaa';X.beginPath();X.arc(JOY.x0+JOY.jx*46,JOY.y0+JOY.jy*46,20,0,7);X.fill();}
 }
 // ---- an owl, because it is that game ----

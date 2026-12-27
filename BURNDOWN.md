@@ -21,6 +21,7 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 02:13 DONE v1.8: mentoring, backups 26 and under learn from vets and stars (Sam); mentor.py
 - 10:57 DONE v1.9: Superb Owl title rewards, players act on their own until the joystick is used, on-field gesture guide (Sam); title.py, auto.py
 - 11:28 DONE v1.10: sort every player list, potential on every row, roster All tab (Sam); sort.py
+- 17:24 DONE v1.11: PC controls, WASD + Space + mouse, left drag bullet, right drag lob (Sam); pc.py
 ## Handoff
-- Done: everything on the queue. Live: Superb Owl v1.10 (site and artifact), Drift Gymkhana v1.23 (beta only).
+- Done: everything on the queue. Live: Superb Owl v1.11 (site and artifact), Drift Gymkhana v1.23 (beta only).
 - Next: Sam's feel notes on v1.7; he wants to rename things. Known soft spot: no CPU challenges.

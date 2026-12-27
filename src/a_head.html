@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: superb_owl_v1.10.html
-  version: 1.10
+  file: superb_owl_v1.11.html
+  version: 1.11
   author: Sam Cao
   created: 2026-12-25
   last_updated: 2026-12-25
@@ -65,6 +65,8 @@ table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:ta
 #hint{position:absolute;left:0;right:0;top:46px;text-align:center;pointer-events:none;font-weight:700;text-shadow:0 2px 0 #0a1f15,0 0 6px #0a1f15}
 #hint.low{top:auto;bottom:8px}#hint.vs{width:max-content;max-width:74%;margin:0 auto;padding:8px 14px;background:#0a1f15e8;border-radius:6px;font-size:17px;white-space:pre-wrap}#hint.vs:empty{display:none}
 #pad{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:14px;width:210px;height:150px;pointer-events:none}
+#keys{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:8px;pointer-events:none;font-size:15px;font-weight:700}#keys span{background:#0a1f15cc;border-radius:7px;padding:6px 11px 6px 6px;display:flex;align-items:center;gap:8px}#keys kbd{font:inherit;background:#f4f1e6;color:#0a1f15;border-radius:4px;padding:3px 8px}#keys .hit{background:var(--gold);color:#1a1712}
+.pc #pad,.pc #gest,.pc #pre.mid{display:none}
 #gest{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:12px;width:190px;height:168px;pointer-events:none;font-weight:800;font-size:14px;text-align:center;text-shadow:0 1px 0 #0a1f15,0 0 4px #0a1f15}
 .lefty #gest{right:auto;left:max(16px,env(safe-area-inset-left))}
 #gest>div{position:absolute;opacity:.85;color:#fff;transition:opacity .15s}#gest>.known{opacity:.32}#gest>.hit{opacity:1;color:var(--gold)}
@@ -89,7 +91,7 @@ table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:ta
 <div id="app">
   <canvas id="cv"></canvas>
   <div id="match" class="hide">
-    <div id="hud"></div><div id="ban"></div><div id="hint"></div>
+    <div id="hud"></div><div id="ban"></div><div id="hint"></div><div id="keys"></div>
     <div id="gest" class="hide"><div id="gu">Juke<svg viewBox="0 0 26 20"><path d="M13 1 25 19H1z"/></svg></div><div id="gs">Hold to sprint</div><div id="gj"><svg viewBox="0 0 26 20"><path d="M13 19 1 1h24z"/></svg>Juke</div><div id="gd"><svg viewBox="0 0 26 20"><path d="M22 10 4 0v20z"/></svg>Dive</div></div>
     <div id="pad" class="hide"><button id="bJ" style="right:0;bottom:74px">JUKE</button><button id="bD" style="right:92px;bottom:34px">DASH</button><button id="bV" style="right:18px;bottom:-6px;width:74px;height:74px">DIVE</button></div>
     <div id="pre" class="hide"></div><div id="call" class="hide"></div>

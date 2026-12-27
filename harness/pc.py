@@ -1,0 +1,32 @@
+# PC: only WASD, Space and the mouse, with real input events, both field directions, anywhere on the field. Also that touch stays touch.
+from playwright.sync_api import sync_playwright
+PLAY="n=>{unmodal();hideCtl();UI.after=null;UI.wait=0;L=null;K=null;AIM=null;M.phase='call';M.pat=0;M.ban=null;M.pos=0;M.los=30;M.clk=90;M.run=0;firstTen();lineUp(PLAYS.find(x=>x.n===n),DPLAYS.find(x=>x.n==='Cover 4'));}"
+RUN="()=>{PLAY('Stretch');snap();$('pre').className='hide';M.phase='live';L.st='run';L.car=L.me=L.rb;L.hand=2;L.rb.x=40;L.rb.y=16;L.ag.forEach(a=>{if(a!==L.rb){a.x=a.side==='D'?20:15;a.stun=9;}});}"
+SET="d=>{setup0=Object.assign({diff:0,snd:0,push:0,auto:1,dirO:d},DEF.dynasty,{flags:0,inj:0});newLeague(12,'dynasty');kick0(3,1,()=>{});A.recv('1')}"
+with sync_playwright() as p:
+    b=p.chromium.launch();bad=0;E=[]
+    def ok(n,v,x=''):
+        global bad
+        print('ok' if v else 'FAIL',n,x);bad+=0 if v else 1
+    for d in 'LR':
+        g=b.new_page(viewport={'width':1366,'height':700});g.on('pageerror',lambda e:E.append(str(e)));g.goto('file:///tmp/superb_owl_test.html');g.evaluate("window.PLAY="+PLAY+";0");g.evaluate(SET,d);keys=lambda:g.evaluate("$('keys').innerText.replace(/\\s+/g,' ')");w=g.wait_for_timeout;s=1 if d=='R' else -1
+        g.evaluate(PLAY,'Dagger');w(120);ok(d+': shows how to snap','Space Snap' in keys(),keys());g.keyboard.press('Space');w(350)
+        if d=='L':g.screenshot(path='/tmp/pc1.png')
+        for btn,lob,x0 in (('left',False,300),('right',True,1000)):
+            g.evaluate(PLAY,'Dagger');g.keyboard.press('Space');w(300);g.mouse.move(x0,350);g.mouse.down(button=btn);g.mouse.move(x0-s*90,360,steps=5);w(60);a=g.evaluate("[!!AIM&&AIM.on,UI.lob,AIM&&AIM.tx>L.qb.x,document.querySelector('#keys .hit')?.innerText]")
+            if d=='L':g.screenshot(path=f'/tmp/pc_{btn}.png')
+            g.mouse.up(button=btn);r=g.evaluate("[L.st,L.air&&L.air.pk>2.05+L.air.d*.1]");ok(f'{btn} drag from x={x0} throws a '+('lob' if lob else 'bullet'),a[0] and a[1]==lob and a[2] and ('Lob' if lob else 'Bullet') in (a[3] or '') and r[0]=='air' and r[1]==lob,[a,r])
+        g.evaluate(PLAY,'Dagger');g.keyboard.press('Space');w(300);g.mouse.move(500,350);g.mouse.down();g.mouse.move(500-s*80,350,steps=3);g.mouse.down(button='right');q=g.evaluate("[!!AIM,UI.lob]");g.mouse.up(button='right');q2=g.evaluate("L.st");g.mouse.up();ok('the other button switches mid-aim without throwing',q==[True,True] and q2=='qb' and g.evaluate("L.st")=='air',[q,q2])
+        for k,ex in (('w','L.rb.vy<-2'),('s','L.rb.vy>2'),('d','L.rb.vx*dir()>2'),('a','L.rb.vx*dir()<-2')):
+            g.evaluate(RUN);g.keyboard.down(k);w(420);ok(k.upper()+' moves the right way on screen',g.evaluate(ex));g.keyboard.up(k)
+        g.evaluate(RUN);w(60)
+        if d=='L':g.screenshot(path='/tmp/pc2.png')
+        g.mouse.move(200,300);g.mouse.down();w(150);a=g.evaluate("[inp.dash,L.rb.sta<100]");g.keyboard.down('w');w(60);g.keyboard.press('Space');j=g.evaluate("[L.rb.juke>0,L.rb.dy]");g.keyboard.up('w');g.mouse.up();w(60);ok('hold left sprints, W+Space jukes up, release stops',a==[True,True] and j==[True,-1] and not g.evaluate("inp.dash"),[a,j])
+        g.evaluate(RUN);w(60);g.mouse.click(700,300,button='right');ok('right click dives',g.evaluate("L.rb.dive>0"))
+        g.evaluate(RUN);g.mouse.down();w(60);g.evaluate("dispatchEvent(new Event('blur'))");w(40);ok('nothing sticks when the window loses focus',not g.evaluate("inp.dash"));g.mouse.up()
+        g.evaluate("()=>{unmodal();hideCtl();UI.after=null;UI.wait=0;L=null;M.phase='call';M.pos=1;M.los=30;firstTen();lineUp(PLAYS.find(x=>x.n==='Dagger'),DPLAYS.find(x=>x.n==='Cover 3'));M.feat}");w(80);k0=keys();g.keyboard.press('Space');w(150);k1=keys();g.evaluate("()=>{L.me=L.ag.find(a=>a.role==='LB'||a.p.pos==='LB')}");w(50);
+        me=g.evaluate("L.me.p.id");g.keyboard.press('Space');ok('defense: snap, Space switches',('Play as him' in k0) and 'Switch' in k1 and g.evaluate("L.me.p.id")!=me,[k0,k1])
+        g.mouse.down();w(80);z=g.evaluate("inp.dash||!!L.me.eng");g.mouse.up();ok('defense: left sprints',z)
+        g.evaluate("()=>{L=null;UI.after=null;UI.wait=0;M.pos=0;M.los=75;M.down=4;M.run=0;M.clk=80;M.phase='call';G.opt.kick=1;hideCtl();startKick('fg')}");w(120);k2=g.evaluate("$('hint').textContent");g.mouse.move(700,350);g.mouse.down();g.mouse.move(700,300,steps=4);g.mouse.up();w(80);k3=g.evaluate("$('hint').textContent");st=g.evaluate("K&&K.st");w(250);g.keyboard.press('Space');w(50);ok('kick: drag to aim, Space to kick',keys()=='' and 'Drag' in k2 and st=='pow' and 'Space' in k3 and g.evaluate("!K||K.st!=='pow'"),[k2,k3]);g.close()
+    c=b.new_context(viewport={'width':844,'height':390},has_touch=True,is_mobile=True);g=c.new_page();g.goto('file:///tmp/superb_owl_test.html');g.evaluate("window.PLAY="+PLAY+";0");g.evaluate(SET,'L');g.evaluate(RUN);g.wait_for_timeout(100);g.touchscreen.tap(600,200);g.wait_for_timeout(500);ok('a phone still gets the touch guide, no keys',g.evaluate("[PC,$('keys').innerText,getComputedStyle($('gest')).display!=='none',inp.dash]")==[False,'',True,False])
+    print(E or '','RESULT','FAIL' if bad or E else 'PASS')
