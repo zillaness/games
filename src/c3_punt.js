@@ -103,6 +103,7 @@ function puntOver(r){const f=L.fl,u=L.rt,nm=lastN(u.p),at=x=>x<=50?'the '+Math.m
   else if(r.t==='kob'){b=r.x<=12&&r.x>0?'Coffin corner!':'Out of bounds';if(r.x<=0){b='Touchback';s='Out the back';r.t='tb';}else s='At '+at(r.x)+', '+ky(r.x)+'-yard punt';sfx('whistle');}
   else if(r.t==='kci'){b='Hit him too early';s='Kick catch interference, 15 yards';}
   else if(r.t==='lost'){b=(L.muffed==='m'?'Muffed':'Fumble')+', kicking team ball!';s=(r.by?lastN(r.by.p):'')+' recovers';sfx(r.by&&r.by.user?'td':'bad');}
+  else if(r.t==='kept'&&r.x<=0){b='Touchback';s='A muff, but recovered in the end zone';r.t='tb';sfx('whistle');}
   else if(r.t==='kept'){b=L.muffed==='m'?'Muffed, but they keep it':'Loose ball, but they keep it';if(M.pos===0)b=b.replace('they keep','you keep');s='At '+at(r.x);sfx('whistle');}
   else{b=(ran>0?'+':'')+ran+'-yard return';s=nm+(r.t==='oob'?', out of bounds':'')+' at '+at(cl(r.x,1,99))+', '+ky(L.start)+'-yard punt';if(r.x<=0){if(L.ez){b='Touchback';s='Ball at the 20';r.t='tb';}else{b='Safety';s=nm+' is caught in the end zone';}}sfx('whistle');}
   if(L.car&&L.car===u&&['tackle','lost'].includes(r.t)&&!u.p.fill&&G.opt.inj&&R()<.009*hurtRisk(u.p)*(u.user?1-.15*G.fac.med:1)){hurtP(u.p);s+='. '+nm+' is hurt: '+u.p.it.toLowerCase()+', out '+u.p.inj+' wk';}
