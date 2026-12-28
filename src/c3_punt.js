@@ -4,6 +4,9 @@
 // hang: how much longer than a kick at the posts the ball stays up. halo: how close the coverage may stand to a man waiting for it. muff: chance to drop it. early, pop: a hit this soon after the catch knocks it loose this often.
 // run: how fast the coverage goes while the ball is up. jam: chance a gunner is held up at the line. shed: how fast blocked men get free, free: how much faster than that while the ball is up. tk: tackle chance on a returner. seam: how often the blocks open a real lane. leg: yards a punt carries past a kick at the posts. close, near: when the computer's returner waves for a fair catch, in yards to the nearest free man.
 const PUNT={hang:1.36,halo:1.9,muff:.02,early:.55,pop:.13,jam:.3,shed:.36,free:2.6,tk:.82,close:5.2,near:9,back:8,leg:4,head:5,run:1.2,seam:.09};
+// When you return it yourself, the coverage gives you room: Sam found there was almost no chance for a return. ptk picks the number for this punt.
+const RETN={run:.93,free:1.3,tk:.6,seam:.25,shed:.3,jam:.5,pop:.09};
+const ptk=k=>L&&L.rt&&L.rt.user&&!M.auto&&k in RETN?RETN[k]:PUNT[k];
 const RETPOS=['WR','RB','CB','S'];
 const retScore=p=>p.spd*.6+p.skl*.4;
 // Who returns punts: the man picked on the Lineup screen, otherwise the best one who does not start.
@@ -32,7 +35,7 @@ function puntLive(k){const s=k.s,r=1-s,los=100-M.los;M.pos=r;M.los=los;M.down=1;
   [...men(s,'LB',4),...men(s,'S',3),...men(s,'CB',1,3)].forEach((p,i)=>{const a=add(p,'D','C',los-.8-head*.2,CY+(i-3.5)*1.7);a.ln=(i-3.5)/3.5*.8;});
   L.pn=add(k.p,'D','P',x0,CY);
   // the return team: a man on each gunner, a wall in the middle, and the returner deep
-  men(r,'CB',2,1).forEach((p,i)=>{const g=gun[i],a=add(p,'O','J',g.x-1,g.y+(i?-.4:.4));a.rt='block';a.on=g;if(R()<PUNT.jam){a.eng=g;g.eng=a;g.et=0;}else g.imm=.9;});
+  men(r,'CB',2,1).forEach((p,i)=>{const g=gun[i],a=add(p,'O','J',g.x-1,g.y+(i?-.4:.4));a.rt='block';a.on=g;if(R()<(r===0&&!M.auto?RETN.jam:PUNT.jam)){a.eng=g;g.eng=a;g.et=0;}else g.imm=.9;});
   [...men(r,'LB',3),...men(r,'S',2),...men(r,'TE',2),...men(r,'RB',1,1)].forEach((p,i)=>{const a=add(p,'O','B',los-2.4-head*.2-(i%2)*1.5,CY+(i-3.5)*1.9);a.rt='block';});
   const u=L.rt=add(rp,'O','PR',Math.max(cl(los-47,8,60),0),CY+cl((ly-CY)*.35,-6,6));L.qb={p:rp,x:lx,y:ly,vx:0,vy:0,side:'O',role:'QB'};
   if(M.ot)M.otp=(M.otp||0)+1;M.run=0;
@@ -41,10 +44,10 @@ function puntLive(k){const s=k.s,r=1-s,los=100-M.los;M.pos=r;M.los=los;M.down=1;
   $('hint').textContent=r===0?say('Tap for a fair catch, or steer away and let it bounce.','Click for a fair catch, or steer away and let it bounce.'):'';padMode();}
 // The computer's punter: height for hang time, toward a corner when he is close enough.
 function cpuPuntLive(){const s=M.pos,p=kicker(teamOf(s),'P'),v=pooch(puntLeg(p,s),M.los),near=100-M.los<58,wild=(1.4-p.skl/100),side=R()<.5?-1:1;
-  const ang=cl((near?56+R()*6:49+p.skl*.06)+gs()*3*wild,38,68),az=near&&(has(p,'Coffin Corner')||R()<.35)?side*(.2+R()*.12):side*R()*.16;puntLive({s,p,f:flight(ang,v,az,gs()*.03*wild,-1),at:-.7,head:3});}
+  const ang=cl((near?56+R()*6:46+p.skl*.06)+gs()*3*wild,38,68),az=near&&(has(p,'Coffin Corner')||R()<.35)?side*(.2+R()*.12):side*R()*.16;puntLive({s,p,f:flight(ang,v,az,gs()*.03*wild,-1),at:-.7,head:3});}
 // ---- everyone but the ball ----
 function puntAI(DF,O){const f=L.fl,g=L.ro,u=L.rt,air=L.st==='punt',left=f.T-f.t,b=air?{x:f.lx,y:f.ly}:g,scr=!air&&g.muff,due=air&&!f.oob&&!L.away;
-  DF.forEach(a=>{a.sp=PUNT.run;if(a===L.pn){a.gx=Math.max(b.x+15,a.x-20);a.gy=CY+(b.y-CY)*.4;a.sp=.7;if(f.t<.2)a.sp=0;return;}
+  DF.forEach(a=>{a.sp=ptk('run');if(a===L.pn){a.gx=Math.max(b.x+15,a.x-20);a.gy=CY+(b.y-CY)*.4;a.sp=.7;if(f.t<.2)a.sp=0;return;}
     if(scr){a.gx=b.x+g.vx*.2;a.gy=b.y+g.vy*.2;return;}
     if(!air){const i=DF.filter(d=>!d.stun&&!d.eng).sort((p,q)=>dist(p,b)-dist(q,b)).indexOf(a);if(i>=0&&i<2){a.gx=b.x+g.vx*.35-(b.x<14?.8:0);a.gy=b.y+g.vy*.35;if(b.x<14)a.gx=Math.max(a.gx,.5);}else{a.gx=b.x+3;a.gy=b.y+a.ln*7;}return;}
     if(a.role==='G'){const d=dist(a,u);a.gx=b.x+1.3;a.gy=b.y+a.ln*1.2;if(due&&d<PUNT.halo&&left>.02){a.gx=a.x+(a.x-u.x);a.gy=a.y+(a.y-u.y);a.sp=.5;}else if(L.away&&dist(a,b)<2)a.sp=.4;}
@@ -74,10 +77,10 @@ function puntBall(dt,DF,O){const b=L.ball,u=L.rt;
     if(d<cz&&!L.away&&f.lx>-9.5){const near=DF.some(a=>!a.eng&&!a.stun&&dist(a,u)<2.6),bad=PUNT.muff+(M.wx.t==='rain'?.02:M.wx.t==='snow'?.012:0)+(has(L.kp,'Knuckler')?.045:0)+(near&&!L.fc?.02:0)+Math.max(0,75-eff(u,'skl'))*.0008+(d>.9?.03:0);
       if(R()<bad*(L.fc?.6:1)){popOut(u,null,1);return;}
       sfx('catch');b.x=u.x;b.y=u.y;b.z=1;if(L.fc){L.car=u;finish({t:'fair',x:u.x});return;}
-      L.st='run';L.car=u;L.ct=L.t;L.hand=2;L.ez=f.lx<=0;M.los=u.x;u.vx*=.5;u.vy*=.5;u.sta=100;L.start=u.x;L.seam=R()<PUNT.seam?.4:1;DF.forEach(a=>{a.rd=.1;});return;}
+      L.st='run';L.car=u;L.ct=L.t;L.hand=2;L.ez=f.lx<=0;M.los=u.x;u.vx*=.5;u.vy*=.5;u.sta=100;L.start=u.x;L.seam=R()<ptk('seam')?.4:1;DF.forEach(a=>{a.rd=.1;});return;}
     // it hits the grass. The steeper it comes down the sooner it stops, and a football goes where it likes.
     if(f.lx<=0){finish({t:'tb',x:0});return;}
-    const th=f.f.ang*Math.PI/180,v=f.f.v*Math.cos(th)*f.k/PUNT.hang,bs=has(L.kp,'Backspin'),q=bs?-.12+R()*.2:cl(.15+R()*.6+(50-f.f.ang)*.012,-.05,.95);L.st='loose';L.ro={x:f.lx,y:f.ly,z:.1,vx:-v*q,vy:gs()*1.6,vz:3.2+R()*2.6,t:0,n:0};L.qb.x=f.lx;L.qb.y=f.ly;sfx('hit');return;}
+    const th=f.f.ang*Math.PI/180,v=f.f.v*drive(f.f.ang)*Math.cos(th)*f.k/PUNT.hang,bs=has(L.kp,'Backspin'),q=bs?-.12+R()*.2:cl(.15+R()*.6+(50-f.f.ang)*.012,-.05,.95);L.st='loose';L.ro={x:f.lx,y:f.ly,z:.1,vx:-v*q,vy:gs()*1.6,vz:3.2+R()*2.6,t:0,n:0};L.qb.x=f.lx;L.qb.y=f.ly;sfx('hit');return;}
   // ---- on the ground ----
   const g=L.ro;g.t+=dt;g.vz-=14*dt;g.x+=g.vx*dt;g.y+=g.vy*dt;g.z+=g.vz*dt;if(g.z<=0){g.z=0;if(g.vz<-1.4){g.n++;g.vz=-g.vz*(.42+R()*.2);g.vx=g.vx*(.55+R()*.4)+gs()*.5;g.vy=g.vy*.6+gs()*.9;}else{g.vz=0;const k=Math.exp(-dt*1.5);g.vx*=k;g.vy*=k;}}
   b.x=g.x;b.y=g.y;b.z=g.z+.15;L.qb.x=g.x;L.qb.y=g.y;const sp=Math.hypot(g.vx,g.vy);
@@ -93,6 +96,7 @@ function popOut(u,by,muff){L.st='loose';L.car=null;L.muffed=muff?'m':'f';L.ro={x
 // ---- how it ends ----
 function puntOver(r){const f=L.fl,u=L.rt,nm=lastN(u.p),at=x=>x<=50?'the '+Math.max(1,Math.round(x)):'the '+Math.round(100-x),ky=x=>Math.max(0,Math.round(f.x0-PUNT.back-x)),ran=Math.round(r.x-L.start);let b='',s='';
   if(r.t==='td'){b='Return touchdown!';s=nm+', '+Math.round(100-L.start)+' yards';sfx('td');}
+  else if(r.t==='fair'&&r.x<=0){b='Touchback';s='Fair catch in the end zone, ball at the 20';r.t='tb';sfx('whistle');}
   else if(r.t==='fair'){b='Fair catch';s=nm+' at '+at(r.x)+', '+ky(r.x)+'-yard punt';sfx('whistle');}
   else if(r.t==='tb'){b='Touchback';s='Ball at the 20';sfx('whistle');}
   else if(r.t==='down'){b=r.x<=5.4?'Pinned at '+at(r.x)+'!':'Downed at '+at(r.x);s=ky(r.x)+'-yard punt'+(r.by&&r.by.user&&r.by===L.me?', and you got to it':'');sfx('whistle');}
