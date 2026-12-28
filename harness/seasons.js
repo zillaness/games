@@ -1,7 +1,7 @@
 // Long simulation. usage: node harness/seasons.js [seasons] [team] [style: idle|active]
 const fs=require('fs');const [,,N=20,T=12,ST='active']=process.argv;
 global.sfx=()=>{};global.UI={};global.inp={jx:0,jy:0};
-const src=['b_league','b_hof','c_match'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n')+`
+const src=['b_league','b_saves','b_hof','b_perf','c_match'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n')+`
 const SUB={};
 const simStart=(${fs.readFileSync(__dirname+'/../src/f_play.js','utf8').match(/function simGame\(\)\{[\s\S]*?\n(?=function simReport)/)[0].trim().replace(/;?$/,'')});
 const med=a=>a.sort((x,y)=>x-y)[a.length>>1];
