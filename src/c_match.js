@@ -451,7 +451,7 @@ const pm=i=>(1+(M.bn[i].pen||0))*(i===0&&foe('refs')?3:1)*(i===1&&rel('ref')?4:1
 function presnap(){if(!G.opt.flags&&!foe('refs')&&!rel('ref'))return null;const o=M.pos,l=R();const fs=.014*pm(o)+loudFor(o)*.03,of=.012*pm(1-o)+loudFor(1-o)*.012;
   if(l<fs)return{side:'O',n:'False start',y:5};if(l<fs+of)return{side:'D',n:'Offside',y:5};return null;}
 function markOff(f){const x=M.los;if(f.side==='O')M.los=x-Math.min(f.y,x/2);else M.los=x+Math.min(f.y,(100-x)/2);if(M.pat)return;if(f.auto||M.los>=M.ltg-.05)firstTen();}
-function applyFlag(){const r=L.res,f=L.flag;if(!f.post&&L.keep){M.stats=L.keep.s;L.keep.p.forEach(([p,s,g])=>{p.st=JSON.parse(s);if(g)p.gm=JSON.parse(g);else delete p.gm;});}L=null;M.run=0;if(f.spot){M.los=f.x;if(!M.pat)firstTen();}else if(f.post){M.los=r.x+Math.min(15,(100-r.x)/2);if(!M.pat)firstTen();}else markOff(f);M.ban=[f.n,'on the '+(f.side==='O'?'offense':'defense')];checkQ();}
+function applyFlag(){const r=L.res,f=L.flag;if(!f.post&&L.keep){M.stats=L.keep.s;L.keep.p.forEach(([p,s,g])=>{p.st=JSON.parse(s);if(g)p.gm=JSON.parse(g);else delete p.gm;});}L=null;M.run=0;resetPC();if(f.spot){M.los=f.x;if(!M.pat)firstTen();}else if(f.post){M.los=r.x+Math.min(15,(100-r.x)/2);if(!M.pat)firstTen();}else markOff(f);M.ban=[f.n,'on the '+(f.side==='O'?'offense':'defense')];checkQ();}
 function cpuFlag(f){const r=L.res,g=r.t==='inc'?0:r.x-M.los,first=r.x>=M.ltg&&r.t!=='inc';if(f.side==='D')return r.t!=='td'&&(f.spot&&(['inc','int','fum'].includes(r.t)||r.x<f.x)||f.post||!first&&g<f.y+3||f.auto&&!first);return r.t==='td'||first||g>2||(M.down<3&&r.t!=='sack');}
 function overturn(){const r=L.res,k=L.rev.k;if(k==='catch'){L.caught=L.tgt;stat(L.qb,'cmp',1);const x=cl(L.air.tx,-9,110);if(L.tgt){stat(L.tgt,'rec',1);stat(L.tgt,'recy',Math.round(x-M.los));stat(L.qb,'py',Math.round(x-M.los));M.stats[M.pos*2]+=Math.round(x-M.los);if(x>=100){stat(L.qb,'ptd',1);stat(L.tgt,'rctd',1);}}L.res=x>=100?{t:'td',x:100}:{t:'tackle',x};}else if(k==='fumble')L.res={t:'tackle',x:r.x};else{const y=Math.round(r.x-M.los),c=L.caught;stat(L.qb,'cmp',-1);stat(c,'rec',-1);stat(c,'recy',-y);stat(L.qb,'py',-y);M.stats[M.pos*2]-=y;if(r.t==='td'){stat(L.qb,'ptd',-1);stat(c,'rctd',-1);}L.res={t:'inc',x:r.x};}M.stop=L.res.t!=='tackle';L.rev=null;}
 function advance(){if(L.flag){const f=L.flag;if(f.dec==null){if((f.side==='O'?1-M.pos:M.pos)===0&&!M.auto||call2()){M.phase='flag';return;}f.dec=cpuFlag(f);}if(f.dec){applyFlag();return;}}
@@ -464,7 +464,7 @@ function advance(){if(L.flag){const f=L.flag;if(f.dec==null){if((f.side==='O'?1-
   M.los=nx;if(M.los>=M.ltg-.05)firstTen();else if(++M.down>(M.pos===0&&rel('fifth')?5:4)){turn(100-M.los);return;}
   checkQ();}
 function turn(x){M.run=0;turnTo(1-M.pos,x);}
-function turnTo(s,x){if(M.ot)M.otp=(M.otp||0)+1;M.pos=s;M.los=cl(x,1,99);firstTen();checkQ();}
+function turnTo(s,x){M.run=0;resetPC();if(M.ot)M.otp=(M.otp||0)+1;M.pos=s;M.los=cl(x,1,99);firstTen();checkQ();}
 function score(s,n){M.sc[s]+=n;}
 // Two players, one phone: both only play offense, so the player holding the phone is always side 0.
 const h2h=()=>!!G&&G.mode==='h2h';
@@ -475,10 +475,17 @@ function swapSides(){const f=(a,i,j)=>{const t=a[i];a[i]=a[j];a[j]=t;};const m=G
 const otWon=o=>M.ot&&M.sc[0]!==M.sc[1]&&(!h2h()||(M.otp||0)>=2||(M.otp||0)===1&&o!=null&&M.sc[o]>M.sc[1-o]);
 function kickoff(o,onside){M.run=0;if(o===0&&onside===undefined&&!M.auto&&M.clk>0&&(M.q>=4||M.sc[1]-M.sc[0]>=8)&&!otWon(o)){M.phase='kchoice';return;}if(o===1&&M.q===4&&M.sc[1]<M.sc[0]&&M.clk<G.opt.ql*.35&&!onside)onside=.14;M.phase='call';if(otWon(o)){M.phase='final';return;}if(onside&&R()<onside){M.ban=['Onside recovered!',''];turnTo(o,ri(46,54));return;}turnTo(1-o,onside?ri(54,62):R()<.02?ri(55,80):ri(18,34)+(M.bn[1-o].ret||0));}
 function checkQ(){if(M.phase==='final')return;M.phase='call';if(M.pat)return;if(otWon()){M.phase='final';return;}if(M.clk>0)return;endQ();}
-function endQ(){M.run=0;if(h2h()&&M.ot&&M.sc[0]!==M.sc[1]&&!otWon()){M.clk=G.opt.ql;M.phase='call';return;}M.q++;M.clk=G.opt.ql;if(M.q===3){M.pos=1-M.first;M.los=ri(20,32);firstTen();M.to=[3,3];M.half=1;[0,1].forEach(s=>teamOf(s).ros.forEach(p=>p.en=Math.min(100,p.en+35)));M.note='Halftime';}
+function endQ(){M.run=0;resetPC();if(h2h()&&M.ot&&M.sc[0]!==M.sc[1]&&!otWon()){M.clk=G.opt.ql;M.phase='call';return;}M.q++;M.clk=G.opt.ql;if(M.q===3){M.pos=1-M.first;M.los=ri(20,32);firstTen();M.to=[3,3];M.half=1;[0,1].forEach(s=>teamOf(s).ros.forEach(p=>p.en=Math.min(100,p.en+35)));M.note='Halftime';}
   else if(M.q>4){if(M.sc[0]===M.sc[1]){M.ot=1;M.pos=ri(0,1);M.los=ri(22,32);firstTen();M.note='Overtime, next score wins';}else{M.phase='final';return;}}else M.note='End of quarter '+(M.q-1);M.phase='call';}
 const RUNOFF={hurry:6,normal:16,milk:30};
-function runoff(tempo){M.tempo=tempo;if(!M.run)return true;M.run=0;const s=RUNOFF[tempo]*G.opt.ql/150*(arc()?.35:1);M.clk-=s;if(M.clk<=0){M.clk=0;endQ();return false;}return true;}
+// what is left to run off before the next snap, in game clock seconds
+const huddle=tempo=>liveClk()?Math.max(0,PACE[tempo]-(M.used||0))*clkRate():RUNOFF[tempo]*G.opt.ql/150*(arc()?.35:1);
+// ---- Pro rules (Sam): the game clock keeps running after a tackle in bounds, and there is a play clock. clockTick in f_play.js runs both. ----
+// M.used = seconds since the ball was ready, M.lim = when the play has to start. PACE = when a team at that tempo snaps. RUSH = how long a hurrying offense gives you to pick a defense.
+const PCLOCK=25,RUSH=9,PACE={hurry:5,normal:13,milk:24};
+const liveClk=()=>!!G&&!!M&&!arc()&&!call2(),clkRate=()=>Math.min(1,G.opt.ql/120);
+function resetPC(){M.used=0;M.lim=0;}
+function runoff(tempo){M.tempo=tempo;if(!M.run)return true;const s=huddle(tempo);M.run=0;M.clk-=s;if(M.clk<=0){M.clk=0;endQ();return false;}return true;}
 // ---- CPU brains ----
 // time for one throw to the end zone
 const lastShot=()=>!M.pat&&(M.q===2||M.q>=4)&&M.clk>0&&M.clk<8&&M.los<78&&M.los>=45&&(M.q===2?M.los<64:M.sc[M.pos]<M.sc[1-M.pos]&&(M.sc[1-M.pos]-M.sc[M.pos]>3||M.los<63));
@@ -498,7 +505,7 @@ function cpuKick(pat){const s=M.pos,k=depth(teamOf(s),'K')[0]||filler('K'),dst=p
 function kickDone(ok,pat,dst,why){const s=M.pos;if(pat){M.pat=0;if(ok)score(s,1);M.ban=[ok?'Extra point good':'Extra point missed',why||''];M.phase='call';kickoff(s);}
   else{M.ban=[ok?dst+'-yard field goal good':'No good from '+dst,why||''];if(ok){score(s,3);kickoff(s);}else turn(Math.max(20,100-M.los+7));}}
 function cpuPat(){const s=M.pos,df=M.sc[s]-M.sc[1-s];if(M.q>=4&&(df===-2||df===-5||df===1)){M.pat=1;twoPt();return;}cpuKick(true);}
-function twoPt(){M.los=98;M.down=4;M.ltg=100;M.phase='call';}
+function twoPt(){resetPC();M.los=98;M.down=4;M.ltg=100;M.phase='call';}
 const NEED0=4.5;
 // QB decision for CPU and autoplay
 function qbAI(dt){const q=L.qb;if(L.st!=='qb'||L.play.run)return;L.qt=(L.qt||0)-dt;if(L.qt>0||L.t<1.25+(call2()&&L.play.pa?CALL.late:0))return;L.qt=.14;
