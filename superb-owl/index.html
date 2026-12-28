@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: superb_owl_v1.32.html
-  version: 1.32
+  file: superb_owl_v1.33.html
+  version: 1.33
   author: Sam Cao
   created: 2026-12-25
   last_updated: 2026-12-28
@@ -12,7 +12,7 @@
 <head>
 <meta charset="utf-8">
 <title>Superb Owl</title>
-<meta name="claude:search" content="A retro pixel football game for a phone held sideways. The player calls plays, drags back to throw, runs with a joystick plus juke, spin, dash and dive, and kicks against the wind. Between games it is a general manager sim with depth chart, training, trades, free agents, scouting and a draft. Two players can also pass one phone back and forth. Similar to a pocket arcade football franchise game.">
+<meta name="claude:search" content="A retro pixel football game for a phone held sideways. The player calls plays, drags back to throw, runs with a joystick plus juke, spin, slide, dash and dive, and kicks against the wind. Between games it is a general manager sim with depth chart, training, trades, free agents, scouting and a draft. Two players can also pass one phone back and forth. Similar to a pocket arcade football franchise game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -85,8 +85,8 @@ table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:ta
 #gest>div{position:absolute;opacity:.85;color:#fff;transition:opacity .15s}#gest>.known{opacity:.32}#gest>.hit{opacity:1;color:var(--gold)}
 #gs{left:57px;top:46px;width:76px;height:76px;border-radius:50%;box-shadow:inset 0 0 0 3px currentColor;background:#0a1f1566;display:flex;align-items:center;justify-content:center;line-height:1.15}
 #gu{left:45px;width:100px;top:0}#gj{left:45px;width:100px;bottom:0}#gd{top:62px;right:0;width:50px}#gest.left #gd{right:auto;left:0}
-#gu svg,#gj svg,#gd svg{display:block;margin:0 auto;width:26px;height:20px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}#gest.left #gd svg,#gest.left #gc svg{transform:scaleX(-1)}#gc{top:52px;left:0;width:44px}#gest.left #gc{left:auto;right:0}#gc svg{display:block;margin:0 auto;width:24px;height:37px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}
-#gw,#gt{display:none;left:0;width:190px;font-size:16px}#gw{top:16px}#gt{bottom:18px}#gest.def>#gu,#gest.def>#gj,#gest.def>#gd,#gest.def>#gc{display:none}#gest.def>#gw,#gest.def>#gt{display:block}
+#gu svg,#gj svg,#gd svg{display:block;margin:0 auto;width:26px;height:20px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}#gest.left #gd svg,#gest.left #gc svg{transform:scaleX(-1)}#gc{top:52px;left:0;width:44px}#gest.left #gc{left:auto;right:0}#gb{bottom:0;left:0;width:44px}#gest.left #gb{left:auto;right:0}#gest.left #gb svg{transform:scaleX(-1)}#gb svg{display:block;margin:0 auto;width:26px;height:20px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}#gc svg{display:block;margin:0 auto;width:24px;height:37px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}
+#gw,#gt{display:none;left:0;width:190px;font-size:16px}#gw{top:16px}#gt{bottom:18px}#gest.def>#gu,#gest.def>#gj,#gest.def>#gd,#gest.def>#gc,#gest.def>#gb{display:none}#gest.def>#gw,#gest.def>#gt{display:block}
 #pad button{position:absolute;pointer-events:auto;border-radius:50%;width:84px;height:84px;padding:0;background:#0a1f15c0;box-shadow:inset 0 0 0 3px #f6f3e6aa;touch-action:none}
 #pre{position:absolute;right:max(12px,var(--r));bottom:max(12px,var(--b));display:flex;gap:8px;align-items:flex-end}
 #pre .hot{min-width:112px;min-height:66px;font-size:22px}
@@ -115,7 +115,7 @@ table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:ta
   <canvas id="cv"></canvas>
   <div id="match" class="hide">
     <div id="hud"></div><div id="ban"></div><div id="hint"></div><div id="keys"></div>
-    <div id="gest" class="hide"><div id="gw">Swipe: Cut</div><div id="gt">Tap to switch</div><div id="gu">Juke<svg viewBox="0 0 26 20"><path d="M13 1 25 19H1z"/></svg></div><div id="gs">Hold to sprint</div><div id="gj"><svg viewBox="0 0 26 20"><path d="M13 19 1 1h24z"/></svg>Juke</div><div id="gc"><svg viewBox="0 0 26 40"><path d="M24 17H13Q7 17 7 9M24 23H13Q7 23 7 31" fill="none" stroke="currentColor" stroke-width="4"/><path d="M7 0 14 10H0zM7 40 0 30h14z"/></svg>Spin</div><div id="gd"><svg viewBox="0 0 26 20"><path d="M22 10 4 0v20z"/></svg>Dive</div></div>
+    <div id="gest" class="hide"><div id="gw">Swipe: Cut</div><div id="gt">Tap to switch</div><div id="gu">Juke<svg viewBox="0 0 26 20"><path d="M13 1 25 19H1z"/></svg></div><div id="gs">Hold to sprint</div><div id="gj"><svg viewBox="0 0 26 20"><path d="M13 19 1 1h24z"/></svg>Juke</div><div id="gc"><svg viewBox="0 0 26 40"><path d="M24 17H13Q7 17 7 9M24 23H13Q7 23 7 31" fill="none" stroke="currentColor" stroke-width="4"/><path d="M7 0 14 10H0zM7 40 0 30h14z"/></svg>Spin</div><div id="gb"><svg viewBox="0 0 26 20"><path d="M4 10 22 0v20z"/></svg>Slide</div><div id="gd"><svg viewBox="0 0 26 20"><path d="M22 10 4 0v20z"/></svg>Dive</div></div>
     <div id="pad" class="hide"><button id="bJ" style="right:0;bottom:74px">JUKE</button><button id="bD" style="right:92px;bottom:34px">DASH</button><button id="bV" style="right:18px;bottom:-6px;width:74px;height:74px">DIVE</button></div>
     <div id="pre" class="hide"></div><div id="call" class="hide"></div>
     <div id="duo"><div class="seat s1"><div class="dm"></div><div class="dp"></div><div class="dh"></div></div><div class="seat s2"><div class="dm"></div><div class="dp"></div><div class="dh"></div></div></div>
@@ -708,7 +708,7 @@ try{const x=JSON.parse(localStorage.getItem('sunday_dynasty_1_adapt'));if(x&&isF
 const saveAD=()=>{try{localStorage.setItem('sunday_dynasty_1_adapt',JSON.stringify(AD));}catch(e){}};
 const lvl=side=>{const d=G.opt.diff==null?1:G.opt.diff;return d===3?AD[side]:d;};
 const mixC={};function mix(T,v,id){if(v===Math.floor(v)&&T[v])return T[v];const key=id+v.toFixed(3);if(mixC[id]&&mixC[id].key===key)return mixC[id].o;const i=Math.min(T.length-2,Math.floor(v)),f=v-i,o={};for(const k in T[i])o[k]=T[i][k]+(T[i+1][k]-T[i][k])*f;mixC[id]={key,o};return o;}
-function adapt(){if(G.opt.diff!==3||h2h()||M.auto||UI.coach||M.pat||!L||!L.res||L.ret||L.play.sneak||L.play.fake)return;const r=L.res,g=r.t==='inc'||r.t==='int'?0:r.x-M.los,need=(M.ltg-M.los)*(M.down===1?.4:M.down===2?.6:1),to=r.t==='int'||r.t==='fum';
+function adapt(){if(G.opt.diff!==3||h2h()||M.auto||UI.coach||M.pat||!L||!L.res||L.ret||L.play.sneak||L.play.fake||L.res.slide)return;const r=L.res,g=r.t==='inc'||r.t==='int'?0:r.x-M.los,need=(M.ltg-M.los)*(M.down===1?.4:M.down===2?.6:1),to=r.t==='int'||r.t==='fum';
   let ok=to?-.35:g>=need||r.t==='td'?(g>=18?1.25:1):0;const me_=M.pos===0,side=me_?'o':'d',e=cl(me_?M.edge[0]:-M.edge[1],-15,15)*.006; // e: how much better the offense on the field is
   const diff=ok-((me_?ADT.o:ADT.d)+e);AD[side]=cl(AD[side]+(me_?1:-1)*diff*ADT.k*(AD.n<40?2.4:1),0,2.5);AD.n++;saveAD();}
 const dz=()=>duo()?DEASE[1]:mix(DEASE,lvl('d'),'d'), mine=a=>(a===L.me||a===L.m2)&&a.side==='D'&&!M.auto;
@@ -1023,6 +1023,9 @@ function spin(a,dir){if(L.grab&&L.grab.c===a){a.jcd=1.1;wiggle('spin',dir);retur
   a.spin=SPIN.t;a.sd=dir;a.s0=L.t;a.sv=Math.max(2.2,Math.abs(a.vx)*.75);a.sy=new Map(L.ag.filter(d=>d.side!==a.side).map(d=>[d,a.y-d.y]));a.jcd=1.1;a.sta-=a.user&&rel('cleats')?6:SPIN.cost;sfx('juke');return true;}
 function juke(a,dir){if(L.grab&&L.grab.c===a){a.dx=0;a.dy=dir;a.jcd=.95;wiggle('juke',dir);return;}if(a.jcd>0||a.spin>0||a.dive>0||a.stun||a.sta<8)return;a.juke=.2;a.jv=Math.max(1.5,a.vx*.5);{const e=dir<0?a.y:FW-a.y;if(a.side==='O'&&e<3.4){a.juke=Math.max(.2,(e+.4)/9.5);a.ob=1;}} // near the sideline it carries him out and stops the clock
   a.jm=L.t+.34;a.jcd=.95;a.sta-=a.user&&rel('cleats')?4:12;a.dx=0;a.dy=dir;sfx('juke');}
+// The slide (Sam): he gives himself up. The play is over as he goes down: no hit, no fumble, no injury, and in bounds the clock keeps running. The ball is spotted where he stops, less than a yard on.
+// Just short of the goal line it leaves him down instead of scoring. Off on two point tries, where it could only throw the try away.
+function slide(a){if(!L||L.st!=='run'||L.car!==a||a.side!=='O'||M.pat||a.dive>0||a.spin>0||a.juke>0||a.stun)return false;const g=L.grab;L.grab=null;if(g)stat(g.d,'tk',1);sfx('juke');finish({t:'tackle',x:Math.min(99.4,ballX(a)+cl(a.vx*.12,0,.9)),slide:1});return true;}
 function doDive(a,jx,jy){if(L.grab&&L.grab.c===a){const d=L.grab.d;L.grab=null;d.cd=.6;const m=Math.hypot(jx,jy)>.2&&jx>.3?Math.hypot(jx,jy):0;a.dx=m?jx/m:1;a.dy=m?jy/m:0;a.dive=.13+R()*.07;a.gd=1;sfx('juke');return;}if(a.dive>0||a.stun)return;const m=Math.hypot(jx,jy);if(a.side==='O'){a.dx=m>.2?jx/m:1;a.dy=m>.2?jy/m:0;a.dive=DIVE.t;}else{const c=L.car;a.big=a.dash&&c&&L.st==='run'?1:0;if(c&&dist(a,c)<4.5)lunge(a,c);else{a.dx=m>.2?jx/m:a.face;a.dy=m>.2?jy/m:0;a.dive=.24;}}sfx('juke');}
 function rushMove(d,kind){if(!d.eng||d.mc>L.t)return false;d.mc=L.t+.5;d.tr=(d.tr||0)+1;const b=d.eng;const k=kind==='swim'?eff(d,'skl')-eff(b,'skl'):eff(d,'pow')-eff(b,'pow');if(R()<cl(.36+dz().move+k*.011+Math.min(.24,(d.tr-1)*.12)+(has(d.p,'Wrecker')?.15:0)-(has(b.p,'Brick Wall')?.15:0),.08,.9)){shed(d);d.tr=0;d.brst=L.t+1.1;if(kind==='bull'){b.stun=.7;}addTxt(d,kind==='swim'?'Swim move!':'Bull rush!','#ffd84a');sfx('hit');return true;}addTxt(d,'Stuffed','#fff');return false;}
 
@@ -1108,18 +1111,18 @@ function finish(r){if(L.st==='dead')return;const c=L.car;L.st='dead';L.res=r;L.d
   else if(r.t==='fum'){b='Fumble!';s=nm(r.by)+' forces it and the defense recovers';stat(r.by,'ff',1);sfx('bad');}
   else if(r.t==='inc'){b=r.drop?'Dropped':r.broke?'Broken up':'Incomplete';sfx('whistle');}
   else if(r.t==='sack'){b='Sack';s=(r.by?nm(r.by)+', ':'')+yd(g);clockStops=false;sfx('whistle');}
-  else{b=yd(g);s=nm(c)+(r.t==='oob'?', out of bounds':'');clockStops=r.t==='oob';sfx('whistle');}
+  else{b=yd(g);s=nm(c)+(r.t==='oob'?', out of bounds':r.slide?r.x>=94?' stops short of the goal line':' slides down':'');clockStops=r.t==='oob';sfx('whistle');}
   if(['td','int','sack'].includes(r.t)||(r.t!=='inc'&&g>=15)){const h=r.t==='td'||g>=15?c:r.by;if(h&&!h.p.fill)M.hot[h.p.id]=6;const os=r.t==='td'||g>=15?o:1-o;M.mom=cl(M.mom+(os?-1:1),-4,4);}
   const po=pm(o),pd=pm(1-o),z=R();
   if(L.fp&&!(L.bump&&L.bump.flag&&L.fp.side==='D'))L.flag=L.fp; // seen before the snap: offside or an illegal shift
   else if(L.bump&&L.bump.flag)L.flag={side:'D',n:'Pass interference',x:cl(L.bump.x,M.los+1,99),spot:1};
   else if((G.opt.flags||foe('refs')||rel('ref'))&&r.t!=='int'&&r.t!=='fum'){if(r.t==='inc'&&r.broke&&R()<.1*pd)L.flag={side:'D',n:'Pass interference',x:cl(r.x,M.los+1,99),spot:1};
-    else if(z<.03*po)L.flag={side:'O',n:'Holding',y:10};else if(z<.03*po+.012*pd)L.flag={side:'D',n:'Defensive holding',y:5,auto:1};else if(z>1-.012*pd&&(r.t==='tackle'||r.t==='sack'))L.flag={side:'D',n:'Facemask',y:15,post:1};}
+    else if(z<.03*po)L.flag={side:'O',n:'Holding',y:10};else if(z<.03*po+.012*pd)L.flag={side:'D',n:'Defensive holding',y:5,auto:1};else if(z>1-.012*pd&&(r.t==='tackle'&&!r.slide||r.t==='sack'))L.flag={side:'D',n:'Facemask',y:15,post:1};}
   // close calls the user may challenge: only ones that went against the user
   if(G.opt.flags&&!L.flag&&!M.pat){let k='';if(o===0&&r.t==='inc'&&r.broke&&R()<.4)k='catch';else if(o===0&&r.t==='fum')k='fumble';else if(o===1&&L.caught&&L.cont&&r.t!=='fum'&&R()<.45)k='drop';if(k){const good=R()<.45;L.rev={k,gap:(good?1:-1)*(1+R()*7),good};}}
   if(L.flag)s=(s?s+'. ':'')+'Flag: '+L.flag.n+' on the '+(L.flag.side==='O'?'offense':'defense');
   // injuries
-  if(c&&['tackle','sack','fum'].includes(r.t)&&!c.p.fill&&G.opt.inj&&R()<.009*hurtRisk(c.p)*(o===0?1-.15*G.fac.med:1)){hurtP(c.p);s+='. '+nm(c)+' is hurt: '+c.p.it.toLowerCase()+', out '+c.p.inj+' wk';}
+  if(c&&!r.slide&&['tackle','sack','fum'].includes(r.t)&&!c.p.fill&&G.opt.inj&&R()<.009*hurtRisk(c.p)*(o===0?1-.15*G.fac.med:1)){hurtP(c.p);s+='. '+nm(c)+' is hurt: '+c.p.it.toLowerCase()+', out '+c.p.inj+' wk';}
   if(r.by&&!r.by.p.fill&&G.opt.inj&&R()<.003*hurtRisk(r.by.p)*(r.by.user?1-.15*G.fac.med:1)){hurtP(r.by.p);s+='. '+nm(r.by)+' is shaken up: '+r.by.p.it.toLowerCase();}
   M.stop=clockStops;M.ban=[b,s];M.log.unshift((o?TEAMS[M.opp].a:TEAMS[G.me].a)+': '+L.play.n+', '+b+(s?' ('+s+')':''));}
 // moves the game on after a dead play. returns nothing; sets M.phase
@@ -1386,8 +1389,8 @@ function puntOver(r){const f=L.fl,u=L.rt,nm=lastN(u.p),at=x=>x<=50?'the '+Math.m
   else if(r.t==='lost'){b=(L.muffed==='m'?'Muffed':'Fumble')+', kicking team ball!';s=(r.by?lastN(r.by.p):'')+' recovers';sfx(r.by&&r.by.user?'td':'bad');}
   else if(r.t==='kept'&&r.x<=0){b='Touchback';s='A muff, but recovered in the end zone';r.t='tb';sfx('whistle');}
   else if(r.t==='kept'){b=L.muffed==='m'?'Muffed, but they keep it':'Loose ball, but they keep it';if(M.pos===0)b=b.replace('they keep','you keep');s='At '+at(r.x);sfx('whistle');}
-  else{b=(ran>0?'+':'')+ran+'-yard return';s=nm+(r.t==='oob'?', out of bounds':'')+' at '+at(cl(r.x,1,99))+', '+ky(L.start)+'-yard punt';if(r.x<=0){if(L.ez){b='Touchback';s='Ball at the 20';r.t='tb';}else{b='Safety';s=nm+' is caught in the end zone';}}sfx('whistle');}
-  if(L.car&&L.car===u&&['tackle','lost'].includes(r.t)&&!u.p.fill&&G.opt.inj&&R()<.009*hurtRisk(u.p)*(u.user?1-.15*G.fac.med:1)){hurtP(u.p);s+='. '+nm+' is hurt: '+u.p.it.toLowerCase()+', out '+u.p.inj+' wk';}
+  else{b=(ran>0?'+':'')+ran+'-yard return';s=nm+(r.slide?' slides down':r.t==='oob'?', out of bounds':'')+' at '+at(cl(r.x,1,99))+', '+ky(L.start)+'-yard punt';if(r.x<=0){if(L.ez){b='Touchback';s='Ball at the 20';r.t='tb';}else{b='Safety';s=nm+' is caught in the end zone';}}sfx('whistle');}
+  if(L.car&&L.car===u&&['tackle','lost'].includes(r.t)&&!r.slide&&!u.p.fill&&G.opt.inj&&R()<.009*hurtRisk(u.p)*(u.user?1-.15*G.fac.med:1)){hurtP(u.p);s+='. '+nm+' is hurt: '+u.p.it.toLowerCase()+', out '+u.p.inj+' wk';}
   const big=r.t==='td'||r.t==='lost'||ran>=20&&r.t!=='tb';if(big){const os=r.t==='lost'?1-M.pos:M.pos;M.mom=cl(M.mom+(os?-1:1),-4,4);}
   M.stop=true;M.ban=[b,s];M.log.unshift(TEAMS[M.pos?G.me:M.opp].a+': Punt, '+b+(s?' ('+s+')':''));}
 function puntNext(){const r=L.res,o=M.pos,spot=x=>{resetPC();M.pos=o;M.los=cl(x,1,99);firstTen();checkQ();};L=null;M.run=0;
@@ -1542,6 +1545,8 @@ const POSE={
   // tackled: sat down, flat
   fall:{hip:[-1,-3],sh:[-5,-6.8],hd:[-6.6,-10.4,0],lb:[3,-5.5,6.5,-2.5],lf:[3,-4.5,7.5,-4.5],ab:[-8,-4,-8.5,-1],af:[-2,-6,1,-6.5]},
   back:{hip:[0,-2.6],sh:[-6,-2.8],hd:[-10,-3.6,3],lb:[4,-5,6.5,-1],lf:[4,-2.4,8.5,-1.4],ab:[-5,-1,-2,0],af:[-4,-3.4,0,-4]},
+  // giving himself up: feet first, sitting back, one leg tucked under, the ball held in
+  slide:{hip:[-1,-2.4],sh:[-4.4,-7.4],hd:[-4.6,-11.4,0],lb:[4,-4.6,1.5,-1],lf:[5,-2.8,11,-1.6],ab:[-7.4,-4.4,-8,-1],af:[-1.5,-5.4,1.5,-5]},
   // getting up on hands and knees
   crawl:{hip:[-3,-5],sh:[2.5,-6.6],hd:[6,-8.6,0],lb:[-2,-1,-6,-.4],lf:[-3,-1,-7,-.4],ab:[3.5,-3.5,4.5,0],af:[2.5,-3.5,3,0]},
   // defender wrapping up
@@ -1554,7 +1559,7 @@ const POSE={
   chop:{hip:[-1.6,-5.8],sh:[1,-10.6],hd:[2.4,-14.4,0],lb:[-4.6,-3.4,-6,0],lf:[1.6,-3.4,2.2,0],ab:[4.6,-9.4,7.6,-8],af:[4,-14.4,7.6,-16.4]},
   swim:{hip:[-1,-6.2],sh:[1.8,-11],hd:[2.2,-14.8,0],lb:[-4,-3.6,-6,0],lf:[2.2,-3.6,3.4,0],ab:[4.8,-8,7,-6],af:[3.4,-16.4,8,-18.4]}
 };
-const HANDS={dive0:[12.5,-12,-.2],dive1:[15,-7.6,0],dive2:[14.5,-2.6,0],face:[6.4,-2.4,0],fall:[0,-6.6,-.4],back:[-1.5,-4.6,.3],crawl:[4.6,-1,0],wrap:[3,-7,-.4]};
+const HANDS={dive0:[12.5,-12,-.2],dive1:[15,-7.6,0],dive2:[14.5,-2.6,0],face:[6.4,-2.4,0],fall:[0,-6.6,-.4],back:[-1.5,-4.6,.3],slide:[.8,-6,-.2],crawl:[4.6,-1,0],wrap:[3,-7,-.4]};
 function helmet(put,h,tr,sk,q,cx,cy){const T=(c,a,b,w,g)=>{for(let i=0;i<w;i++)for(let j=0;j<g;j++){let u=a+i-4.5,v=b+j-3;for(let n=0;n<q;n++)[u,v]=[-v,u];put(c,Math.round(cx+u-.01),Math.round(cy+v-.01),1,1);}};
   T(h,1,0,7,6);T(h,0,1,9,4);T(tr,4,0,2,3);T(sk,6,3,2,2);T('#d8d8d8',8,3,2,1);T('#d8d8d8',8,5,2,1);T('#d8d8d8',9,3,1,3);}
 // Men on their feet: one plain body that never bends, moved a pixel or two, with different legs and hands. Coordinates are the first version's 15 by 20 man.
@@ -1640,6 +1645,8 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
   const scored=dead&&L.res.t==='td'&&a===L.car,down=dead&&a===L.car&&!scored&&L.res.t!=='oob';
   if(z.d&&dead){const g=T-z.g,c=a.dive>0?a.dive*(a===L.car?DIVE.v:10.5):0,sl=c+.75*(1-Math.exp(-g*7));q.ox=(a.dx||0)*sl;q.oy=(a.dy||0)*sl;if(a!==L.car||scored)q.rot*=Math.exp(-g*5);
     if(a===L.car&&!scored||g<.55){q.n='dive2';q.flat=1;return q;}if(g<.85){q.n=g<.7?'crawl':'knee';q.rot=0;return q;}q.rot=0;}
+  else if(down&&L.res.slide){q.n='slide';q.flat=1;q.oy=a.vy*.12*(1-Math.exp(-e*9)); // onSpot() slides him along until the ball is on the spot
+    if(e<.35&&v0>3&&Math.random()<.5)L.parts.push({x:a.x+q.ox+q.f*.9,y:a.y+q.oy+.1,vx:q.f*2+(Math.random()-.5)*3,vy:-Math.random()*2.4,t:.28,c:M.wx.t==='snow'?'#eef4f4':Math.random()<.6?'#6fae5c':'#6b5a34'});return q;}
   else if(down){const by=L.res.by,S=L.res.x-a.x,on=S>=1.3||S>=.9&&by&&(by.x-a.x)*q.f<0;q.ox=a.vx*.07*(1-Math.exp(-e*8));q.oy=a.vy*.07*(1-Math.exp(-e*8));if(on)q.n=e<.1?'hit':S>=2.1?'dive2':'face';else q.n=e<.1?'hit':e<.22?'fall':'back';q.flat=e>.2;return q;}
   else if(dead&&a===L.res.by&&['tackle','sack','fum'].includes(L.res.t)&&L.car){const c=L.car;q.f=Math.sign(c.x-a.x)||q.f;const w=1-Math.exp(-e*9);q.ox=(c.x-a.x)*.35*w;q.oy=(c.y-a.y)*.35*w;if(e<.2){q.n='wrap';return q;}if(e<.95){q.n=e<.6?'dive2':e<.78?'crawl':'knee';q.flat=e<.6;return q;}if(L.res.t==='sack'){q.n='yay';q.up=Math.abs(Math.sin(e*8))*.6;return q;}}
   const st=a.stun-e;
@@ -2101,7 +2108,7 @@ const angTo=(a,b,k)=>{let d=(b-a)%6.283;if(d>3.1416)d-=6.283;if(d<-3.1416)d+=6.2
 function drawTop(a){const s=cam.s,home=a.user?M.home!==0:M.home===0,ti=a.user?G.me:M.opp,big=(lineMan(a)?1.16:1)*1.08,q=poseOf(a),z=a.pz,x=sx(a.x+q.ox),y=sy(a.y+q.oy),D=dir(),v=Math.hypot(a.vx,a.vy),dead=L.st==='dead',P_=pal(ti,home),sk=SKIN[a.p.sk],ink='#14100c';
   let want=null;const ang=(dx,dy)=>Math.atan2(dy,dx*D);if(z.h==null)z.h=ang(a.side==='O'?1:-1,0);
   if(a.eng)want=ang(a.eng.x-a.x,a.eng.y-a.y);else if(a.dive>0||z.d)want=ang(a.dx||.01,a.dy||0);else if(a===L.qb&&(L.st==='qb'||a.anT))want=AIM&&AIM.on?ang(AIM.tx-a.x,AIM.ty-a.y):v>4?ang(a.vx,a.vy):ang(1,0);else if(L.st==='pre')want=v>.7?ang(a.vx,a.vy):ang(a.side==='O'?1:-1,0);else if(a.side==='D'&&L.st==='qb'&&a.vx>0&&v<4.8)want=ang(-1,0);else if(v>.7&&!dead)want=ang(a.vx,a.vy);
-  if(want!=null)z.h=angTo(z.h,want,.28);let h=z.h;if(a.spin>0&&!dead)h+=(1-a.spin/SPIN.t)*6.283*a.sd*D;
+  if(want!=null)z.h=angTo(z.h,want,.28);let h=z.h;if(a.spin>0&&!dead)h+=(1-a.spin/SPIN.t)*6.283*a.sd*D;if(q.n==='slide')h+=Math.PI; // feet first
   const flat=q.flat||q.n==='dive1'||q.n==='dive2'||q.n==='back',yay=q.n==='yay',u=s*big*(1+q.up*.12);
   X.fillStyle='#0004';X.beginPath();X.ellipse(x+s*(.12+q.up*.3),y+s*(.16+q.up*.3),s*(flat?1.2:.85)*big,s*.8*big,h,0,7);X.fill();
   const seat=a===L.me?seatOff():a===L.m2?seatDef():0;if(seat){X.strokeStyle='#0a1f15';X.lineWidth=6;X.beginPath();X.arc(x,y,s*1.35,0,7);X.stroke();X.strokeStyle=SEATC[seat];X.lineWidth=3.5;X.stroke();}
@@ -2346,7 +2353,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
 document.addEventListener('keydown',e=>{if(e.target.id==='nm'&&e.key==='Enter'){e.preventDefault();A.doren(e.target.dataset.p);}});
 document.addEventListener('change',e=>{if(e.target.id==='cfile'&&e.target.files[0]){e.target.files[0].text().then(t=>{$('code').value=t.trim();});return;}if(e.target.id==='tsel'){TR_={ti:+e.target.value,g:TR_.g,t:[]};gm();}});
 const live=()=>L&&M&&M.phase==='live'&&!paused;
-// ---- PC (Sam): WASD moves, Space snaps and then sprints while held, left mouse throws a bullet or jukes, right mouse throws a lob or dives, Q and E spin up and down. Works anywhere on the field. ----
+// ---- PC (Sam): WASD moves, Space snaps and then sprints while held, left mouse throws a bullet, right mouse throws a lob. With the ball in his hands every move is a click: left jukes, right goes by the key he is steering with (see rightMove). Q and E still spin. ----
 let PC=false;
 function setPC(v){if(PC===v)return;PC=v;document.body.classList.toggle('pc',v);}
 setPC(!!(window.matchMedia&&matchMedia('(hover: hover) and (pointer: fine)').matches));
@@ -2355,6 +2362,8 @@ function dropAim(){if(AIM&&AIM.id==='m')AIM=null;dash(false);}
 cv.addEventListener('mousedown',e=>{if(!PC||duo()||!live()||UI.coach||K)return;e.preventDefault();const p=pt(e);
   if(M.pos===0&&L.st==='qb'&&!L.play.run){if(e.button!==0&&e.button!==2)return;A.lob(e.button===2?1:0);if(!AIM)AIM={id:'m',btn:e.button,x0:p.x,y0:p.y,on:false};else if(AIM.p)aimAt(AIM.p);return;}
   if(e.button===2)actV();else if(e.button===0){const u=L.me;if(M.pos===0&&u&&u===L.car&&L.st==='run')juke(u,Math.abs(inp.jy)>.2?Math.sign(inp.jy):p.y<sy(u.y)-cam.s*1.1?-1:1);else actJ();}}); // W or S picks the side, otherwise he jukes toward the click
+// Right click and a direction (Sam): W or S without the forward key spins that way, back alone slides. Holding forward, also on a diagonal, or nothing dives, so a runner cutting upfield can still reach for the marker.
+const rightMove=()=>inp.jx>.2?'dive':Math.abs(inp.jy)>.2?'spin':inp.jx<-.2?'slide':'dive';
 addEventListener('mousemove',e=>{if(AIM&&AIM.id==='m'&&L)aimAt(pt(e));});
 addEventListener('mouseup',e=>{if(AIM&&AIM.id==='m'&&AIM.btn===e.button){const a=AIM;AIM=null;if(a.on&&live()&&L.st==='qb')throwBall(a.tx,a.ty,UI.lob);}});
 addEventListener('blur',()=>{for(const k in KEYS)KEYS[k]=0;dropAim();});
@@ -2364,7 +2373,7 @@ function keysUI(){const e=$('keys');let l=null;if(PC&&M&&!paused&&SCREEN==='matc
     else if(live()&&M.pos===1){const g=L.me&&L.me.eng,air=L.st==='air'&&!g;l=[['WASD','Move'],['Space',g?'Bull rush':'Hold to sprint',inp.dash],['Left click',g?'Swim':air?'Pick':'Switch player'],['Right click',g?'Swim':air?'Swat':L.me&&L.me.dash&&L.st==='run'?'Big hit':'Tackle']];}
     else if(live()&&L.ret&&L.st!=='run')l=[['WASD',L.st==='punt'?'Move away, let it bounce':'Get to the ball'],L.st==='punt'?['Left click','Fair catch',!!L.fc]:null];
     else if(live()&&L.st==='qb'&&!L.play.run)l=[['WASD','Move'],['Left drag','Bullet',AIM&&!UI.lob],['Right drag','Lob',AIM&&UI.lob]];
-    else if(live()&&(L.st==='run'||L.play.run))l=[['WASD','Take over'],['Space','Hold to sprint',inp.dash],['Left click','Juke',L.me&&L.me.juke>0],['Q E','Spin up, down',L.me&&L.me.spin>0],['Right click','Dive']];}
+    else if(live()&&(L.st==='run'||L.play.run))l=[['WASD','Take over'],['Space','Hold to sprint',inp.dash],['Left click','Juke',L.me&&L.me.juke>0],...(m=>[['Right click','Dive',m==='dive'],['W S + right click','Spin',m==='spin'],[(dir()>0?'A':'D')+' + right click','Slide',m==='slide']])(rightMove())];}
   const h=l?l.filter(Boolean).map(([k,t,on])=>'<span class="'+(on?'hit':'')+'"><kbd>'+k+'</kbd>'+t+'</span>').join(''):'';if(e._h!==h){e._h=h;e.innerHTML=h;}}
 cv.addEventListener('pointerdown',e=>{if(duo()){audio();try{cv.setPointerCapture(e.pointerId);}catch(_){}duoDown(e);return;}audio();setPC(e.pointerType==='mouse');const p=pt(e);try{cv.setPointerCapture(e.pointerId);}catch(_){}if(!M||paused)return;if(K){kickDown(e,p);return;}
   // On defense a thumb can already be resting when the ball is snapped. A quick tap before the snap still picks a defender.
@@ -2373,7 +2382,7 @@ cv.addEventListener('pointerdown',e=>{if(duo()){audio();try{cv.setPointerCapture
   if(!live()||UI.coach||e.pointerType==='mouse')return;const throwSide=lefty()?p.x<W*.56:p.x>W*.44;if(throwSide){if(M.pos===0&&L.st==='qb'&&!L.play.run){if(!AIM)AIM={id:e.pointerId,x0:p.x,y0:p.y,on:false};}else if(!SW)SW=newSW(e,p);return;}if(!JOY)JOY={id:e.pointerId,x0:p.x,y0:p.y,sx:p.x,sy:p.y,jx:0,jy:0,t1:performance.now()};});
 cv.addEventListener('pointermove',e=>{if(ownsDef(e))asDef(()=>moved(e));else moved(e);});
 function moved(e){const p=pt(e);if(K&&K.id===e.pointerId){kickMove(kp(p));return;}if(AIM&&AIM.id===e.pointerId&&L){aimAt(p);}else if(SW&&SW.id===e.pointerId)swipe(p);else if(JOY&&JOY.id===e.pointerId){JOY.far=Math.max(JOY.far||0,Math.hypot(p.x-JOY.sx,p.y-JOY.sy));let dx=(p.x-JOY.x0)/46,dy=(p.y-JOY.y0)/46;const m=Math.hypot(dx,dy);if(m>1){JOY.x0+=(dx-dx/m)*46*.5;JOY.y0+=(dy-dy/m)*46*.5;dx/=m;dy/=m;}JOY.jx=dx;JOY.jy=dy;}}
-// Running with the throwing thumb: down = sprint, a quick flick = juke (up, down) or dive (toward the end zone), back and then up or down = spin that way. A slow slide is just a resting thumb.
+// Running with the throwing thumb: down = sprint, a quick flick = juke (up, down) or dive (toward the end zone), back and then up or down = spin that way, straight back = slide. A slow slide is just a resting thumb.
 let SW=null,padDash=false;
 const newSW=(e,p,pre)=>({id:e.pointerId,x0:p.x,y0:p.y,sx:p.x,sy:p.y,t0:performance.now(),t1:performance.now(),cd:0,pre});
 function pickMan(x,y){if(M.phase!=='pre'||!L)return;let b=null,bd=34;L.ag.forEach(a=>{if(a.side!=='D')return;const d=Math.hypot(sx(a.x)-x,sy(a.y)-cam.s*1.4-y);if(d<bd){bd=d;b=a;}});if(b){L.me=b;if(duo()){sfx('switch');return;}UI.auto=4;$('hint').textContent=defJob();}}
@@ -2382,12 +2391,15 @@ function learn(k){const g=G.gl=G.gl||{};g[k]=(g[k]||0)+1;GL[k]=performance.now()
 const GL={},MOVE={shed:'Shed block',tackle:'Tackle',swat:'Swat',pick:'Pick',bump:'Bump',cut:'Cut'},swipeOn=()=>G.opt.runc!=='btn';
 function gest(){const e=$('gest'),df=M&&M.pos===1,on=!!L&&live()&&!UI.coach&&G.opt.runc!=='btn'&&G.opt.gd!==0&&(df||L.st==='run'&&L.me===L.car||L.play.run);e.classList.toggle('def',!!df);e.classList.toggle('hide',!on);if(!on)return;const f=dir()>0;if(e.dataset.f!==String(f)){e.dataset.f=String(f);e.classList.toggle('left',!f);}
   if(df){const g=G.gl||{},n=performance.now();if(SW&&!SW.gl&&n-SW.t1>250){SW.gl=1;learn('dh');}const mv=MOVE[defMove(L.me)]||'Cut';if($('gw').textContent!=='Swipe: '+mv)$('gw').textContent='Swipe: '+mv;[['gw','ds'],['gs','dh'],['gt','dt']].forEach(([i,k])=>{const c=(GL[k]>n||k==='dh'&&SW?'hit':'')+((g[k]||0)>=6?' known':'');if($(i).className!==c)$(i).className=c;});return;}
-  const g=G.gl||{},n=performance.now();if(SW&&!SW.gl&&n-SW.t1>250){SW.gl=1;learn('s');}[['gu','u'],['gj','j'],['gd','d'],['gc','c'],['gs','s']].forEach(([i,k])=>{const c=(GL[k]>n||k==='s'&&SW?'hit':'')+((g[k]||0)>=6?' known':'');if($(i).className!==c)$(i).className=c;});}
+  const g=G.gl||{},n=performance.now();if(SW&&!SW.gl&&n-SW.t1>250){SW.gl=1;learn('s');}[['gu','u'],['gj','j'],['gd','d'],['gc','c'],['gb','b'],['gs','s']].forEach(([i,k])=>{const c=(GL[k]>n||k==='s'&&SW?'hit':'')+((g[k]||0)>=6?' known':'');if($(i).className!==c)$(i).className=c;});}
+// far: a pull this long is a slide at once, lift: a shorter one counts when the thumb comes off, in pixels
+const SLD={far:52,lift:28},flatBack=(bk,dy)=>Math.abs(dy)<bk*.3;
 function swipe(p){const n=performance.now(),dx=(p.x-SW.x0)*dir(),dy=p.y-SW.y0;const re=()=>{SW.x0=p.x;SW.y0=p.y;SW.t0=n;};SW.far=Math.max(SW.far||0,Math.hypot(p.x-SW.sx,p.y-SW.sy));if(n<SW.cd){re();return;}
   if(M&&M.pos===1){const d=Math.hypot(dx,dy);if(d>28){if(live()&&L.me&&defSwipe(dx/d,dy/d,n-SW.t1>350))learn('ds');SW.done=1;re();SW.cd=n+220;}else if(n-SW.t0>200)re();return;}
   const u=L&&L.me,can=live()&&M.pos===0&&u&&u===L.car&&L.st==='run';
-  const bk=-dx; // pulling back and curling up or down is a spin to that side. Straight back does nothing yet, so the curl has time to come.
+  const bk=-dx; // pulling back and curling up or down is a spin to that side. Straight back waits until the thumb has gone well past where a curl starts, or lifts, and then it is a slide.
   if(can&&bk>16&&bk>=Math.abs(dy)*.85&&Math.abs(dy)>=Math.max(12,bk*.3)&&Math.hypot(dx,dy)>27){if(spin(u,Math.sign(dy)))learn('c');re();SW.cd=n+350;}
+  else if(can&&bk>=SLD.far&&flatBack(bk,dy)){if(slide(u))learn('b');re();SW.cd=n+350;}
   else if(Math.abs(dy)>26&&Math.abs(dy)>=Math.abs(dx)){if(can){juke(u,Math.sign(dy));learn(dy<0?'u':'j');}re();SW.cd=n+220;}
   else if(dx>38&&dx>Math.abs(dy)*1.4){if(can&&u.x>M.los-3){doDive(u,1,0);learn('d');}re();SW.cd=n+220;}
   else if(n-SW.t0>(bk>16?420:200))re();}
@@ -2396,13 +2408,13 @@ function swipe(p){const n=performance.now(),dx=(p.x-SW.x0)*dir(),dy=p.y-SW.y0;co
 let COAST=null;
 const passing=()=>live()&&!UI.coach&&M.pos===0&&L.st==='qb'&&!L.play.run,isTap=(j,n)=>j.t1!=null&&!j.pre&&(j.far||0)<14&&n-j.t1<230;
 function stick(){const n=performance.now();if(COAST&&(!passing()||(JOY?!isTap(JOY,n):n-COAST.t>220)))COAST=null;return COAST||JOY||{jx:0,jy:0};}
-function up(e){if(SW&&SW.id===e.pointerId){const s=SW;SW=null;if(e.type==='pointerup'&&L&&L.ret&&M.pos===0&&(s.far||0)<14&&performance.now()-s.t1<230)fairCatch();if(e.type==='pointerup'&&M&&M.pos===1&&!s.done&&(s.far||0)<14&&performance.now()-s.t1<230){if(s.pre)pickMan(s.sx,s.sy);else if(live()&&L.me){takeOver(tapMan());learn('dt');}}}
+function up(e){if(SW&&SW.id===e.pointerId){const s=SW,p=pt(e),bk=(s.x0-p.x)*dir(),u=L&&L.me,n=performance.now();SW=null;if(e.type==='pointerup'&&live()&&M.pos===0&&u&&u===L.car&&L.st==='run'&&n>=s.cd&&n-s.t0<420&&bk>=SLD.lift&&flatBack(bk,p.y-s.y0)&&slide(u)){learn('b');return;}if(e.type==='pointerup'&&L&&L.ret&&M.pos===0&&(s.far||0)<14&&performance.now()-s.t1<230)fairCatch();if(e.type==='pointerup'&&M&&M.pos===1&&!s.done&&(s.far||0)<14&&performance.now()-s.t1<230){if(s.pre)pickMan(s.sx,s.sy);else if(live()&&L.me){takeOver(tapMan());learn('dt');}}}
   if(JOY&&JOY.pre&&JOY.id===e.pointerId&&e.type==='pointerup'&&performance.now()-JOY.t1<230&&Math.hypot(JOY.jx,JOY.jy)<.3)pickMan(JOY.pre.x,JOY.pre.y);if(K&&K.id===e.pointerId)kickUp(e);if(AIM&&AIM.id===e.pointerId){const a=AIM;AIM=null;if(a.on&&e.type==='pointerup'&&live()&&L.st==='qb')throwBall(a.tx,a.ty,UI.lob);}if(JOY&&JOY.id===e.pointerId){const j=JOY,n=performance.now(),tap=isTap(j,n);JOY=null;if(passing()){if(!tap)COAST={jx:j.jx,jy:j.jy,t:n};else if(e.type==='pointerup'){if(COAST)COAST.t=n;A.lob();UI.lobT=n;sfx('switch');}}}}
 const upAny=e=>{if(ownsDef(e))asDef(()=>up(e));else up(e);};cv.addEventListener('pointerup',upAny);cv.addEventListener('pointercancel',upAny);
 const jd=()=>({x:inp.jx,y:inp.jy});
 function actJ(){if(!live()||!L.me)return;const u=L.me;if(L.ret&&M.pos===0&&L.st==='punt'){fairCatch();return;}if(M.pos===1){if(u.eng){rushMove(u,'swim');return;}if(L.st==='air'){playBall(u,'pick');return;}takeOver(tapMan());return;}if(u===L.car&&L.st==='run')(inp.jx<-.35?spin:juke)(u,Math.abs(inp.jy)>.2?Math.sign(inp.jy):(nearest(u,L.ag.filter(a=>a.side==='D'))||{y:0}).y>u.y?-1:1);} // with buttons: stick held back + Juke = spin
 function actS(k){const u=L&&L.me;if(live()&&!UI.coach&&M.pos===0&&u&&u===L.car&&L.st==='run')spin(u,k);}
-function actV(){if(!live()||!L.me)return;const u=L.me;if(M.pos===1){if(L.st==='air'&&!u.eng)playBall(u,'swat');else if(!u.eng)doDive(u,inp.jx,inp.jy);else rushMove(u,'swim');}else if(u===L.car&&L.st==='run'&&u.x>M.los-3)doDive(u,inp.jx,inp.jy);}
+function actV(){if(!live()||!L.me)return;const u=L.me;if(M.pos===1){if(L.st==='air'&&!u.eng)playBall(u,'swat');else if(!u.eng)doDive(u,inp.jx,inp.jy);else rushMove(u,'swim');}else if(u===L.car&&L.st==='run'){const k=PC?rightMove():inp.jx<-.35?'slide':'dive';if(k==='slide')slide(u);else if(k==='spin')spin(u,Math.sign(inp.jy));else if(u.x>M.los-3)doDive(u,inp.jx,inp.jy);}} // with buttons: stick held back + Dive = slide
 function dash(on){if(on&&live()&&L.me&&M.pos===1&&L.me.eng){rushMove(L.me,'bull');return;}padDash=on;inp.dash=on;}
 [['bJ',actJ],['bV',actV]].forEach(([i,f])=>$(i).addEventListener('pointerdown',e=>{e.preventDefault();audio();f();}));
 $('bD').addEventListener('pointerdown',e=>{e.preventDefault();dash(true);});['pointerup','pointercancel','pointerleave'].forEach(t=>$('bD').addEventListener(t,()=>dash(false)));
@@ -2481,6 +2493,7 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.30 (2026-12-28): The aiming label shows the chance of a catch as a percentage, to the nearest 5%, such as Open 80%. It was checked against 45,000 test throws. The words now follow that number, so Open and Tight window mean the same on every difficulty.
   v1.31 (2026-12-28): Live punts. After you punt, you cover it: the view goes to the field, hang time lets your men get there, and a crowded returner waves for a fair catch. Aim for the sideline or the corner, down it near the goal line, or let it roll in for a touchback. Returners can muff it, and a big hit right after the catch can jar it loose. On their punts you are the returner: do nothing to catch and run, tap for a fair catch, steer away to let it bounce. Pick your returner on the Lineup screen, under Returns. Punters can have Hang Time, Backspin or Knuckler. Aiming lower now buys real distance on punts and field goals. Any healthy kicker can reach 60 yards on a low, narrow window, and the strongest legs can get there kicking higher over the rush. Ribbons on the uprights show the wind. Extra points are close to automatic. On a computer, WASD aims and Space kicks, so Space twice kicks it straight. A kick hurried off right after the snap sprays, more so from farther out, so take a moment and line it up. Now and then a man shoots up the middle: aim over him or wait for the lane to open. Fakes: after the snap, Keep it (F on a computer) and the holder or punter runs or throws, for two on an extra point. A low miss can hit a referee, with an achievement.
   v1.32 (2026-12-28): Live two players on one tablet. In 2 players, choose Live, face to face (already picked on a tablet): sit facing each other across the long sides, one on offense and one on defense, on the same field at the same time. Each side has its own score, hints, menus and thumbs. Both pick a play at once, picks stay hidden, and routes and the landing spot are not shown until the throw. Players are drawn from above so they look right from both sides, or standing up if you prefer. Kicks turn to face the kicker, and punts are returned live. Also: a punt from right at the goal line no longer freezes.
+  v1.33 (2026-12-28): Slide. While running, swipe straight back to give yourself up: no hit, no fumble, no injury, and the clock keeps running. Just short of the goal line it leaves him down instead of scoring. On a computer every runner move is now a click: left jukes, right dives, right with W or S spins that way, and right while steering back slides. With buttons: hold the stick back and press Dive.
 -->
 </body>
 </html>
