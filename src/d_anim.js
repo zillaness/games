@@ -149,16 +149,13 @@ function drawAgent(a){const s=cam.s,home=(a.user?M.home!==0:M.home===0),ti=a.use
   const P_=pal(ti,home),im=poseSprite(P_[0],P_[1],P_[2],P_[3],SKIN[a.p.sk],q.n,q.ball);
   X.save();X.translate(x,y-q.up*s);X.scale(q.f*dir()*(q.sq||1),1);if(q.rot)X.rotate(q.rot);X.drawImage(im,-PX*u,-PY*u,PW*u,PH*u);X.restore();}
 // ---- the ball ----
-// One ball for passes and kicks: real points, two stripes, a seam, and more laces the bigger it is drawn. roll turns it about its long axis, so a spiral reads as a spiral.
-function leather(r,out,roll){const h=r*.54,line=k=>{const p=new Path2D(),R_=r+k*1.7,q=h+k;p.moveTo(-R_,0);p.bezierCurveTo(-R_*.66,-q*.5,-R_*.36,-q,0,-q);p.bezierCurveTo(R_*.36,-q,R_*.66,-q*.5,R_,0);p.bezierCurveTo(R_*.66,q*.5,R_*.36,q,0,q);p.bezierCurveTo(-R_*.36,q,-R_*.66,q*.5,-R_,0);return p;},bar=(c,w,l,y)=>{X.strokeStyle=c;X.lineWidth=w;X.beginPath();X.moveTo(-l,y);X.lineTo(l,y);X.stroke();};
-  X.fillStyle='#14100c';X.fill(line(out));const p=line(0);X.fillStyle='#96501f';X.fill(p);X.save();X.clip(p);
-  X.fillStyle='#6f3714';X.beginPath();X.ellipse(0,h*1.12,r*1.05,h*.8,0,0,7);X.fill();X.fillStyle='#b56a35';X.beginPath();X.ellipse(0,-h*.86,r*.62,h*.4,0,0,7);X.fill();
-  X.strokeStyle='#f7f4ea';X.lineWidth=Math.max(1.4,r*.1);[-1,1].forEach(e=>{X.beginPath();X.ellipse(e*r*.5,0,r*.13,h*1.1,0,e>0?-1.57:1.57,e>0?1.57:4.71);X.stroke();});
-  const c=Math.cos(roll),y=Math.sin(roll)*h*.84,w=r*.32,seam=v=>{X.strokeStyle='#4a230c';X.lineWidth=Math.max(1,r*.04);X.beginPath();X.moveTo(-r,0);X.quadraticCurveTo(0,v*2,r,0);X.stroke();};
-  if(c>-.1){const n=r>24?8:r>15?6:r>10?4:3,k=h*(.1+.16*Math.max(0,c));if(r>9)seam(y);bar('#4a230c',Math.max(2,r*.12),w,y);bar('#fffdf4',Math.max(1.3,r*.06),w*1.08,y);
-    X.lineWidth=Math.max(1.1,r*.045);for(let i=0;i<n;i++){const x=-w+w*2*i/(n-1);X.beginPath();X.moveTo(x,y-k);X.lineTo(x,y+k);X.stroke();}}
-  else seam(-y);X.restore();}
-function pigskin(x,y,r,an,spin){X.save();X.translate(x,y);X.rotate(an);leather(r*1.12,Math.max(1.3,r*.16),spin);X.restore();}
+// One ball for passes and kicks, in the same chunky pixels as the men (Sam: not too realistic, not too pointed). l light, m middle, d dark, w stripe.
+// roll turns it about its long axis: the laces slide over the side you see and away, so a spiral reads as a spiral.
+const PIG=['....lllll....','..wlllllllw..','.mwmmmmmmmwm.','mmwmmmmmmmwmm','.mwmmmmmmmwm.','..wdddddddw..','....ddddd....'],PIGC={l:'#b06a38',m:'#96542a',d:'#74391a',w:'#f4f1e6'};
+function leather(r,out,roll){const u=r*2/13,at=(i,j,w,h,o)=>X.fillRect((i-6.5)*u-o,(j-3.5)*u-o,w*u+o*2,h*u+o*2),each=f=>PIG.forEach((q,j)=>{for(let i=0;i<13;){const c=q[i];let n=i+1;while(n<13&&q[n]===c)n++;if(c!=='.')f(c,i,j,n-i);i=n;}});
+  X.fillStyle='#14100c';each((c,i,j,n)=>at(i,j,n,1,out));each((c,i,j,n)=>{X.fillStyle=PIGC[c];at(i,j,n,1,.25);});
+  if(Math.cos(roll)>-.1){const y=3+Math.round(Math.sin(roll)*2);X.fillStyle='#fff';at(4,y,5,1,0);if(Math.abs(y-3)<2)[4,6,8].forEach(i=>at(i,y-1,1,3,0));}}
+function pigskin(x,y,r,an,spin){X.save();X.translate(x,y);X.rotate(an);leather(r*1.05,Math.max(1.3,r*.16),spin);X.restore();}
 // Snap, handoff and toss: the ball travels between the two men instead of jumping.
 function ballWatch(){if(L.st==='pre'||L.st==='air'||L.st==='dead'&&!L.bw){L.bc=null;if(L.st!=='dead')L.bw=null;return;}const c=L.car;if(!c){L.bw=null;return;}
   if(c!==L.bc){const f=L.bc;if(f)L.bw={x:f.x,y:f.y,z:.9,t:L.t,T:L.play.toss?.26:.12};else if(L.st==='qb'&&L.t<.15)L.bw={x:M.los,y:CY,z:.4,t:L.t,T:Math.abs(c.x-M.los)>3?.24:.1};L.bc=c;}
@@ -195,5 +192,5 @@ function puntBallArt(b,s,r){if(L.st==='dead'&&['fair','td','tackle','oob'].inclu
     pigskin(x,Math.max(y,46),r*(1+Math.min(.7,b.z*.035)),Math.atan2(-(q.z-p.z)*.72+(q.y-p.y),(q.x-p.x)*dir()),g.t*21);return;}
   const o=L.ro;pigskin(x,y,r,o?o.t*9*(L.st==='dead'?0:1)+o.n*1.7:0,o?o.t*7:0);}
 function drawPunt(){const g=L.fl,s=cam.s;if(L.st==='punt'){const lf=Math.max(0,g.T-Math.max(0,g.t)),x=sx(g.lx),y=sy(cl(g.ly,0,FW)),hot=lf<.6;X.strokeStyle=hot?'#ffd84a':'#ffffffcc';X.lineWidth=hot?5:3;X.beginPath();X.ellipse(x,y,s*(1.1+lf*1.5),s*(.6+lf*.8),0,0,7);X.stroke();X.fillStyle='#ffffff44';X.beginPath();X.ellipse(x,y,s*1.1,s*.6,0,0,7);X.fill();if(g.t>0)label(g.oob?'Going out':lf.toFixed(1)+' s',x,y+s*2,hot?'#ffd84a':'#fff',15);
-    const u=L.rt;if(u===L.me&&!M.auto){X.strokeStyle='#ffd84a';X.lineWidth=3;X.beginPath();X.ellipse(sx(u.x),sy(u.y)+s*.15,s*1.3,s*.65,0,0,7);X.stroke();label(L.fc?'Fair catch':lastN(u.p),sx(u.x),sy(u.y)-s*3.7,'#ffd84a',14);}}
+    const u=L.rt;if(u===L.me&&!M.auto){X.strokeStyle='#ffd84a';X.lineWidth=3;X.beginPath();X.ellipse(sx(u.x),sy(u.y)+s*.15,s*1.3,s*.65,0,0,7);X.stroke();label(lastN(u.p),sx(u.x),sy(u.y)-s*3.7,'#ffd84a',14);}}
   else if(L.st==='loose')label(L.ro.muff?'Loose ball!':L.ks===0?'Down it!':'',sx(L.ro.x),sy(L.ro.y)-s*3.2,'#ffd84a',17);}

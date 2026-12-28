@@ -112,7 +112,7 @@ function puntNext(){const r=L.res,o=M.pos,spot=x=>{resetPC();M.pos=o;M.los=cl(x,
   if(r.x<=0){if(['tackle','oob'].includes(r.t)){score(1-o,2);turnTo(1-o,ri(30,42));return;}spot(20);return;}
   spot(r.x);}
 // ---- without playing it out ----
-// The same outcomes by dice, set to match the live play: for simulated kicks, computer games and the call-only duel. harness/punts.py compares the two.
+// The same outcomes by dice, set to match the live play: for simulated kicks, computer games and the call-only duel. harness/punts_balance.py compares the two.
 const DICE={fair:.12,oob:.05,down:.05,muff:.012,td:.006};
 function puntDice(){const s=M.pos,p=kicker(teamOf(s),'P'),v=pooch(puntLeg(p,s),M.los),f=flight(cl(52+gs()*4,42,64),v,0,0,0),yd=f.x-PUNT.back+PUNT.leg+(M.bn[s].punt||0)+gs()*4*(1.4-p.skl/100);let x=100-M.los-yd,z=R(),r=1-s,ret=0;M.clk=Math.max(0,M.clk-9);
   if(x<8&&R()<.4+(has(p,'Coffin Corner')?-.25:0)-p.skl*.002)x=0;if(x<=0){M.ban=['Touchback',''];turn(20);return;}

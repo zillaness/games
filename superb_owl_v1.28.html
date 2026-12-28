@@ -1363,7 +1363,7 @@ function puntNext(){const r=L.res,o=M.pos,spot=x=>{resetPC();M.pos=o;M.los=cl(x,
   if(r.x<=0){if(['tackle','oob'].includes(r.t)){score(1-o,2);turnTo(1-o,ri(30,42));return;}spot(20);return;}
   spot(r.x);}
 // ---- without playing it out ----
-// The same outcomes by dice, set to match the live play: for simulated kicks, computer games and the call-only duel. harness/punts.py compares the two.
+// The same outcomes by dice, set to match the live play: for simulated kicks, computer games and the call-only duel. harness/punts_balance.py compares the two.
 const DICE={fair:.12,oob:.05,down:.05,muff:.012,td:.006};
 function puntDice(){const s=M.pos,p=kicker(teamOf(s),'P'),v=pooch(puntLeg(p,s),M.los),f=flight(cl(52+gs()*4,42,64),v,0,0,0),yd=f.x-PUNT.back+PUNT.leg+(M.bn[s].punt||0)+gs()*4*(1.4-p.skl/100);let x=100-M.los-yd,z=R(),r=1-s,ret=0;M.clk=Math.max(0,M.clk-9);
   if(x<8&&R()<.4+(has(p,'Coffin Corner')?-.25:0)-p.skl*.002)x=0;if(x<=0){M.ban=['Touchback',''];turn(20);return;}
@@ -1621,16 +1621,13 @@ function drawAgent(a){const s=cam.s,home=(a.user?M.home!==0:M.home===0),ti=a.use
   const P_=pal(ti,home),im=poseSprite(P_[0],P_[1],P_[2],P_[3],SKIN[a.p.sk],q.n,q.ball);
   X.save();X.translate(x,y-q.up*s);X.scale(q.f*dir()*(q.sq||1),1);if(q.rot)X.rotate(q.rot);X.drawImage(im,-PX*u,-PY*u,PW*u,PH*u);X.restore();}
 // ---- the ball ----
-// One ball for passes and kicks: real points, two stripes, a seam, and more laces the bigger it is drawn. roll turns it about its long axis, so a spiral reads as a spiral.
-function leather(r,out,roll){const h=r*.54,line=k=>{const p=new Path2D(),R_=r+k*1.7,q=h+k;p.moveTo(-R_,0);p.bezierCurveTo(-R_*.66,-q*.5,-R_*.36,-q,0,-q);p.bezierCurveTo(R_*.36,-q,R_*.66,-q*.5,R_,0);p.bezierCurveTo(R_*.66,q*.5,R_*.36,q,0,q);p.bezierCurveTo(-R_*.36,q,-R_*.66,q*.5,-R_,0);return p;},bar=(c,w,l,y)=>{X.strokeStyle=c;X.lineWidth=w;X.beginPath();X.moveTo(-l,y);X.lineTo(l,y);X.stroke();};
-  X.fillStyle='#14100c';X.fill(line(out));const p=line(0);X.fillStyle='#96501f';X.fill(p);X.save();X.clip(p);
-  X.fillStyle='#6f3714';X.beginPath();X.ellipse(0,h*1.12,r*1.05,h*.8,0,0,7);X.fill();X.fillStyle='#b56a35';X.beginPath();X.ellipse(0,-h*.86,r*.62,h*.4,0,0,7);X.fill();
-  X.strokeStyle='#f7f4ea';X.lineWidth=Math.max(1.4,r*.1);[-1,1].forEach(e=>{X.beginPath();X.ellipse(e*r*.5,0,r*.13,h*1.1,0,e>0?-1.57:1.57,e>0?1.57:4.71);X.stroke();});
-  const c=Math.cos(roll),y=Math.sin(roll)*h*.84,w=r*.32,seam=v=>{X.strokeStyle='#4a230c';X.lineWidth=Math.max(1,r*.04);X.beginPath();X.moveTo(-r,0);X.quadraticCurveTo(0,v*2,r,0);X.stroke();};
-  if(c>-.1){const n=r>24?8:r>15?6:r>10?4:3,k=h*(.1+.16*Math.max(0,c));if(r>9)seam(y);bar('#4a230c',Math.max(2,r*.12),w,y);bar('#fffdf4',Math.max(1.3,r*.06),w*1.08,y);
-    X.lineWidth=Math.max(1.1,r*.045);for(let i=0;i<n;i++){const x=-w+w*2*i/(n-1);X.beginPath();X.moveTo(x,y-k);X.lineTo(x,y+k);X.stroke();}}
-  else seam(-y);X.restore();}
-function pigskin(x,y,r,an,spin){X.save();X.translate(x,y);X.rotate(an);leather(r*1.12,Math.max(1.3,r*.16),spin);X.restore();}
+// One ball for passes and kicks, in the same chunky pixels as the men (Sam: not too realistic, not too pointed). l light, m middle, d dark, w stripe.
+// roll turns it about its long axis: the laces slide over the side you see and away, so a spiral reads as a spiral.
+const PIG=['....lllll....','..wlllllllw..','.mwmmmmmmmwm.','mmwmmmmmmmwmm','.mwmmmmmmmwm.','..wdddddddw..','....ddddd....'],PIGC={l:'#b06a38',m:'#96542a',d:'#74391a',w:'#f4f1e6'};
+function leather(r,out,roll){const u=r*2/13,at=(i,j,w,h,o)=>X.fillRect((i-6.5)*u-o,(j-3.5)*u-o,w*u+o*2,h*u+o*2),each=f=>PIG.forEach((q,j)=>{for(let i=0;i<13;){const c=q[i];let n=i+1;while(n<13&&q[n]===c)n++;if(c!=='.')f(c,i,j,n-i);i=n;}});
+  X.fillStyle='#14100c';each((c,i,j,n)=>at(i,j,n,1,out));each((c,i,j,n)=>{X.fillStyle=PIGC[c];at(i,j,n,1,.25);});
+  if(Math.cos(roll)>-.1){const y=3+Math.round(Math.sin(roll)*2);X.fillStyle='#fff';at(4,y,5,1,0);if(Math.abs(y-3)<2)[4,6,8].forEach(i=>at(i,y-1,1,3,0));}}
+function pigskin(x,y,r,an,spin){X.save();X.translate(x,y);X.rotate(an);leather(r*1.05,Math.max(1.3,r*.16),spin);X.restore();}
 // Snap, handoff and toss: the ball travels between the two men instead of jumping.
 function ballWatch(){if(L.st==='pre'||L.st==='air'||L.st==='dead'&&!L.bw){L.bc=null;if(L.st!=='dead')L.bw=null;return;}const c=L.car;if(!c){L.bw=null;return;}
   if(c!==L.bc){const f=L.bc;if(f)L.bw={x:f.x,y:f.y,z:.9,t:L.t,T:L.play.toss?.26:.12};else if(L.st==='qb'&&L.t<.15)L.bw={x:M.los,y:CY,z:.4,t:L.t,T:Math.abs(c.x-M.los)>3?.24:.1};L.bc=c;}
@@ -1667,7 +1664,7 @@ function puntBallArt(b,s,r){if(L.st==='dead'&&['fair','td','tackle','oob'].inclu
     pigskin(x,Math.max(y,46),r*(1+Math.min(.7,b.z*.035)),Math.atan2(-(q.z-p.z)*.72+(q.y-p.y),(q.x-p.x)*dir()),g.t*21);return;}
   const o=L.ro;pigskin(x,y,r,o?o.t*9*(L.st==='dead'?0:1)+o.n*1.7:0,o?o.t*7:0);}
 function drawPunt(){const g=L.fl,s=cam.s;if(L.st==='punt'){const lf=Math.max(0,g.T-Math.max(0,g.t)),x=sx(g.lx),y=sy(cl(g.ly,0,FW)),hot=lf<.6;X.strokeStyle=hot?'#ffd84a':'#ffffffcc';X.lineWidth=hot?5:3;X.beginPath();X.ellipse(x,y,s*(1.1+lf*1.5),s*(.6+lf*.8),0,0,7);X.stroke();X.fillStyle='#ffffff44';X.beginPath();X.ellipse(x,y,s*1.1,s*.6,0,0,7);X.fill();if(g.t>0)label(g.oob?'Going out':lf.toFixed(1)+' s',x,y+s*2,hot?'#ffd84a':'#fff',15);
-    const u=L.rt;if(u===L.me&&!M.auto){X.strokeStyle='#ffd84a';X.lineWidth=3;X.beginPath();X.ellipse(sx(u.x),sy(u.y)+s*.15,s*1.3,s*.65,0,0,7);X.stroke();label(L.fc?'Fair catch':lastN(u.p),sx(u.x),sy(u.y)-s*3.7,'#ffd84a',14);}}
+    const u=L.rt;if(u===L.me&&!M.auto){X.strokeStyle='#ffd84a';X.lineWidth=3;X.beginPath();X.ellipse(sx(u.x),sy(u.y)+s*.15,s*1.3,s*.65,0,0,7);X.stroke();label(lastN(u.p),sx(u.x),sy(u.y)-s*3.7,'#ffd84a',14);}}
   else if(L.st==='loose')label(L.ro.muff?'Loose ball!':L.ks===0?'Down it!':'',sx(L.ro.x),sy(L.ro.y)-s*3.2,'#ffd84a',17);}
 // ===================== SCREENS =====================
 let SCREEN='title',TAB='home',SUB={},TR_=null;
@@ -1961,9 +1958,9 @@ function clockTick(dt){UI.tk=false;if(!liveClk()||!$('modal').classList.contains
   else{const f=M.down<4||M.pat?'go':G.opt.pk?UI.s4:fourth(0);if(f!=='go')startKick(f);else{M.used=PCLOCK-5;lineUp(recPlay(),cpuDef(),1);}}}
 function delayGame(){sfx('whistle');L=null;hideCtl();M.phase='dead';markOff({side:'O',y:5});M.run=0;resetPC();UI.dl=(UI.dl||0)+1;
   banner('Delay of game',TEAMS[G.me].n+', 5 yards',1.5,()=>{checkQ();route();if(UI.dl>1&&M&&M.phase==='call'){UI.dl=0;pauseUI();}});} // twice in a row means nobody is there, so pause
-function hud(){const a=TEAMS[G.me],b=TEAMS[M.opp];if(call2()){hudCall();return;}const h='<div style="background:'+a.c1+';box-shadow:inset 0 -4px 0 '+a.c2+'">'+(M.pos===0?'● ':'')+(h2h()?'P'+M.who+' ':'')+a.a+'&nbsp; '+M.sc[0]+'</div><div>'+(M.phase==='final'?'Final':M.ot?'OT':'Q'+M.q)+'&nbsp; <span'+(UI.tk||M.phase==='live'&&!M.pat?'':' class="stopd"')+'>'+mmss(M.clk)+'</span></div>'+pcBox()+'<div>'+(M.pat?'Two-point try':dn()+' at '+(M.los>50?'opp ':'own ')+Math.round(M.los>50?100-M.los:M.los))+'</div><div style="background:'+b.c1+';box-shadow:inset 0 -4px 0 '+b.c2+'">'+M.sc[1]+'&nbsp; '+b.a+(h2h()?' P'+(3-M.who):'')+(M.pos===1?' ●':'')+'</div><button data-a="pause">Menu</button>';if(h!==hudS){hudS=h;$('hud').innerHTML=h;}}
+function hud(){const a=TEAMS[G.me],b=TEAMS[M.opp];if(call2()){hudCall();return;}const h='<div style="background:'+a.c1+';box-shadow:inset 0 -4px 0 '+a.c2+'">'+(M.pos===0?'● ':'')+(h2h()?'P'+M.who+' ':'')+a.a+'&nbsp; '+M.sc[0]+'</div><div>'+(M.phase==='final'?'Final':M.ot?'OT':'Q'+M.q)+'&nbsp; <span'+(UI.tk||M.phase==='live'&&!M.pat?'':' class="stopd"')+'>'+mmss(M.clk)+'</span></div>'+pcBox()+'<div>'+(M.pat?'Two-point try':L&&L.ret?'Punt':dn()+' at '+(M.los>50?'opp ':'own ')+Math.round(M.los>50?100-M.los:M.los))+'</div><div style="background:'+b.c1+';box-shadow:inset 0 -4px 0 '+b.c2+'">'+M.sc[1]+'&nbsp; '+b.a+(h2h()?' P'+(3-M.who):'')+(M.pos===1?' ●':'')+'</div><button data-a="pause">Menu</button>';if(h!==hudS){hudS=h;$('hud').innerHTML=h;}}
 // in the play calling duel player 1 stays on the left, since the sides swap on every pick
-function hudCall(){const k=M.who===1?0:1,t=i=>TEAMS[(i^k)?M.opp:G.me],box=i=>'<div style="background:'+t(i).c1+';box-shadow:inset 0 -4px 0 '+t(i).c2+'">',ball=i=>M.pos===(i^k);const h=box(0)+(ball(0)?'● ':'')+'P1 '+t(0).a+'&nbsp; '+M.sc[k]+'</div><div>'+(M.phase==='final'?'Final':M.ot?'OT':'Q'+M.q)+'&nbsp; '+mmss(M.clk)+'</div><div>'+(M.pat?'Two-point try':dn()+' at '+(M.los>50?'opp ':'own ')+Math.round(M.los>50?100-M.los:M.los))+'</div>'+box(1)+M.sc[1-k]+'&nbsp; '+t(1).a+' P2'+(ball(1)?' ●':'')+'</div><button data-a="pause">Menu</button>';if(h!==hudS){hudS=h;$('hud').innerHTML=h;}}
+function hudCall(){const k=M.who===1?0:1,t=i=>TEAMS[(i^k)?M.opp:G.me],box=i=>'<div style="background:'+t(i).c1+';box-shadow:inset 0 -4px 0 '+t(i).c2+'">',ball=i=>M.pos===(i^k);const h=box(0)+(ball(0)?'● ':'')+'P1 '+t(0).a+'&nbsp; '+M.sc[k]+'</div><div>'+(M.phase==='final'?'Final':M.ot?'OT':'Q'+M.q)+'&nbsp; '+mmss(M.clk)+'</div><div>'+(M.pat?'Two-point try':L&&L.ret?'Punt':dn()+' at '+(M.los>50?'opp ':'own ')+Math.round(M.los>50?100-M.los:M.los))+'</div>'+box(1)+M.sc[1-k]+'&nbsp; '+t(1).a+' P2'+(ball(1)?' ●':'')+'</div><button data-a="pause">Menu</button>';if(h!==hudS){hudS=h;$('hud').innerHTML=h;}}
 function banner(a,b,t,fn){$('ban').innerHTML=a+(b?'<small>'+esc(b)+'</small>':'');UI.wait=t||1.3;UI.after=fn;}
 // decide what the player sees next
 // ---- pick up where you left off: the match is stored between plays, so a reload costs at most the play in progress ----
@@ -2288,6 +2285,7 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.25 (2026-12-28): Bye week. After week 6 the whole league takes a week off and you pick one: heal up (injuries heal 2 extra weeks, nagging ones clear), 3 extra training sessions, or $5M. Dynasty and Front office. The Medical screen shows Rest as a choice, picked by default, and says when it leaves a nagging injury. Offseason surgery: when the season ends, Home lists players with old injuries, and an operation heals over the offseason. Computer teams follow the same rules.
   v1.26 (2026-12-28): Spin move. While running, swipe back and curl up or down to spin that way. Spin away from the tackler right as he arrives and he slides off, and you keep your speed. Spin into him, or too early, and it is worse than no move and the ball can come loose. It also breaks a wrap-up on the flash. Costs more stamina than a juke. On a computer: Q spins up, E spins down. With buttons: hold the stick back and press Juke. Other runners spin now and then.
   v1.27 (2026-12-28): New kicking, no more timed taps. Field goals, extra points and punts: touch to snap, the ball goes to the holder, pull back to aim and let go. Rushers are real men who push in and jump, so kick through a gap or over them, before they get there. Always full power, unless the kicker is hurt. Onside kicks: the ball hops around and once it crosses the 10 yard line you tap it to grab it before they fall on it. The camera follows every field goal to the posts. Kicks can doink off the iron, with three achievements for it. Officials in stripes signal good or no good. New ball for passes and kicks: pointed ends and laces that roll with the spiral.
+  v1.27.1 (2026-12-28): The ball is drawn in the same chunky pixels as the players, less pointed, with simple laces.
   v1.28 (2026-12-28): Live punts. After you punt, you cover it: the view goes to the field, hang time lets your men get there, and a crowded returner waves for a fair catch. Aim for the sideline or the corner, down it near the goal line, or let it roll in for a touchback. Returners can muff it, and a big hit right after the catch can jar it loose. On their punts you are the returner: do nothing to catch and run, tap for a fair catch, steer away to let it bounce. Pick your returner on the Lineup screen, under Returns. Punters can have Hang Time, Backspin or Knuckler.
 -->
 </body>
