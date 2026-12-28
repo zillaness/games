@@ -19,7 +19,7 @@ with sync_playwright() as p:
     screen('train',"gm('train')",'train',"me().ros.filter(p=>p.ovr<p.pot).length")
     screen('market',"gm('fa');A.fapos('All')",'fa',"Math.min(120,G.fa.length)");g.locator('.sort [data-v="fa:price"]').tap();g.wait_for_timeout(80);g.screenshot(path='/tmp/so2.png')
     screen('market, one position',"A.fapos('WR')",'fa',"G.fa.filter(p=>p.pos==='WR').length")
-    screen('trade',"gm('trade')",'trade',"G.teams[TR_.ti].ros.length");g.screenshot(path='/tmp/so3.png')
+    screen('trade',"SUB.tv='team';gm('trade')",'trade',"G.teams[TR_.ti].ros.length");g.screenshot(path='/tmp/so3.png')
     ok('sorting does not reorder the real roster or depth chart',g.evaluate("()=>{const a=me().ros.map(p=>p.id).join(),d=JSON.stringify(me().dep);A.sort('ros:age');A.sort('trade:pos');return a===me().ros.map(p=>p.id).join()&&d===JSON.stringify(me().dep)}"))
     # draft: compare with what each row prints
     g.evaluate("()=>{G.cls.slice(0,9).forEach(p=>p.sc=1);gm('scout')}")
