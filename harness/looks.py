@@ -1,0 +1,15 @@
+# v1.16 checks: every pose draws, drawing never changes the game, and the crowd zooms with the field.
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch();g=b.new_page(viewport={'width':844,'height':390});E=[];g.on('pageerror',lambda e:E.append(str(e)));g.on('console',lambda x:E.append(x.text) if x.type=='error' else None);bad=0
+    def ok(n,v,x=''):
+        global bad
+        print('ok' if v else 'FAIL',n,x);bad+=0 if v else 1
+    g.goto('file:///tmp/superb_owl_test.html')
+    r=g.evaluate("""()=>{const n=[...Object.keys(POSE),...[0,1,2,3,4,5,6,7].flatMap(i=>['jog'+i,'run'+i,'aim'+i])],out=[];for(const k of n)for(const b of[false,true]){const c=poseSprite('#204080','#f4f1e8','#c9c5b8','#204080','#5b3a24',k,b),d=c.getContext('2d').getImageData(0,0,PW,PH).data;let px=0,edge=0;for(let i=0;i<PW*PH;i++)if(d[i*4+3]){px++;const x=i%PW,y=Math.floor(i/PW);if(!x||!y||x===PW-1||y===PH-1)edge++;}if(px<120||edge)out.push([k,b,px,edge]);}return[n.length,out]}""");ok('every pose draws and fits its frame',not r[1],r)
+    g.evaluate("""()=>{requestAnimationFrame=()=>0;setup0=Object.assign({diff:1,snd:0,push:0,auto:1},DEF.dynasty,{flags:0,inj:0});newLeague(12,'dynasty');kick0(3,1,()=>{});A.recv('1');}""")
+    r=g.evaluate("""()=>{const snap=()=>JSON.stringify([L.st,L.t,L.ball,L.res&&L.res.t,L.ag.map(a=>[a.x,a.y,a.vx,a.vy,a.face,a.stun,a.dive,a.juke,a.dx,a.dy,a.cd,a.imm,a.an])]);let moved=0,n=0;const seen={},res={},f=poseOf;poseOf=a=>{const q=f(a);seen[q.n.replace(/\\d$/,'')]=1;return q};
+      for(let k=0;k<60;k++){UI.after=null;UI.wait=0;M.ban=null;M.pos=k%2;M.phase='call';M.los=30+k%50;M.ltg=M.los+10;lineUp(PLAYS[k%PLAYS.length],DPLAYS[k%DPLAYS.length]);drawMatch(1/60);doSnap();for(let i=0;i<900&&L;i++){if(L.st!=='dead'){const o=UI.coach;step(1/60,null);if(L.st==='qb'&&!L.play.run&&L.t>1.6){const r=L.rec[k%3];throwBall(r.x+3,r.y,k%2===1);}if(L.st==='run'&&L.car&&k%5===0&&L.car.x>M.los+4)doDive(L.car,1,0);}else L.dt+=1/60;const s=snap();drawMatch(1/60);n++;if(snap()!==s)moved++;if(L.st==='dead'&&L.dt>1.4){res[L.res.t]=1;break;}}}poseOf=f;return{moved,n,seen:Object.keys(seen),res:Object.keys(res)}}""");ok('drawing never changes the game',r['moved']==0 and r['n']>2000,(r['moved'],r['n'],r['res']))
+    need={'dive','punch','drive','chop','three','ready','run','jog','whip','thru','wrap'};ok('the poses turn up in real plays',need<=set(r['seen']),sorted(need-set(r['seen'])))
+    r=g.evaluate("""()=>{const rec=[],o=X.drawImage;X.drawImage=function(...a){if(a.length===5&&CROWD&&CROWD.set.flat().includes(a[0]))rec.push([a[1],a[3]]);return o.apply(this,a)};const at=k=>{rec.length=0;cam.s=10*k;cam.x=50;cam.y=4;drawCrowd(sy(-2.6),sy(FW+2.6));return rec.slice()};const w=[1,1.4].map(k=>{const r=at(k);return[r[0][1],Math.min(...r.map(q=>Math.abs((q[0]-sx(0))/cam.s%CRW)).map(v=>Math.min(v,CRW-v)))]});X.drawImage=o;return w}""");ok('the crowd zooms and stays put on the field',abs(r[1][0]/r[0][0]-1.4)<.02 and max(r[0][1],r[1][1])<.2,r)
+    ok('no errors',not E,E[:3]);print('RESULT','FAIL' if bad else 'PASS')

@@ -1,5 +1,5 @@
 // What each bonus is worth. Same two average teams; one side gets the thing. usage: node harness/balance.js [plays per case]
-const fs=require('fs');global.sfx=()=>{};const N=+process.argv[2]||1500;
+const fs=require('fs');global.sfx=()=>{};global.UI={};global.inp={jx:0,jy:0};const N=+process.argv[2]||1500;
 const src=['b_league','c_match'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n')+`
 let G0;setup0={flags:0,inj:0};newLeague(3);G.teams.forEach(t=>{t.ros=[];POS.forEach(p=>{for(let k=0;k<NEED[p];k++){const q=mkP(p,74,26,74);ATT.forEach(a=>q[a]=74);calc(q);q.tr=-1;t.ros.push(q);}});t.co={};autoDepth(t);t.os='none';t.ds='none';});OSCH.none={p:[]};DSCH.none={p:[]};TEAMS.forEach(t=>{t.b0=t.b;t.b={};});
 function run(n,o){ // yards per play and success for offense side o.pos given setup hook
