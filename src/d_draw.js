@@ -29,9 +29,8 @@ const dirOf=pos=>G?(optDir(G.opt,pos===1&&!call2()?'dirD':'dirO')==='R'?1:-1):1;
 const dir=()=>dirOf(M?M.pos:0);
 const sx=x=>W/2+(x-cam.x)*dir()*cam.s, sy=y=>H*.565+(y-cam.y)*cam.s;
 const wx=px=>cam.x+(px-W/2)/cam.s*dir(), wy=py=>cam.y+(py-H*.565)/cam.s;
-function crowd(){const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');x.fillStyle='#20281f';x.fillRect(0,0,256,96);const h=TEAMS[M.home===1?G.me:M.opp];for(let r=0;r<8;r++)for(let i=0;i<32;i++){x.fillStyle=pick([h.c1,h.c1,h.c2,'#e9e3d0','#6b5a48','#38506b']);x.fillRect(i*8+(r%2)*4,r*12+5,6,7);x.fillStyle=pick(SKIN);x.fillRect(i*8+(r%2)*4+1,r*12,4,5);}return CROWD=c;}
 function drawField(){const s=cam.s,snow=M.wx.t==='snow',g1=snow?'#cfdcdc':M.wx.t==='rain'?'#2b6b3e':'#3a8a48',g2=snow?'#c2d1d2':M.wx.t==='rain'?'#27623a':'#348042';
-  X.fillStyle='#20281f';X.fillRect(0,0,W,H);const C=CROWD||crowd();const top=sy(-2.6),bot=sy(FW+2.6);const off=((sx(0)%256)+256)%256-256;for(let x=off;x<W;x+=256){X.drawImage(C,x,top-96);X.drawImage(C,x,bot);}
+  X.fillStyle='#20281f';X.fillRect(0,0,W,H);const top=sy(-2.6),bot=sy(FW+2.6);drawCrowd(top,bot);
   X.fillStyle='#8a7a62';X.fillRect(0,top,W,bot-top);X.fillStyle='#f4f1e6';const y0=sy(0),y1=sy(FW),xa=Math.min(sx(-10),sx(110)),xb=Math.max(sx(-10),sx(110));X.fillRect(xa-.5*s,y0-.5*s,xb-xa+s,y1-y0+s);
   for(let i=0;i<20;i++){const a=sx(i*5),b=sx(i*5+5);X.fillStyle=i%2?g1:g2;X.fillRect(Math.min(a,b)-.5,y0,Math.abs(b-a)+1,y1-y0);}
   const ez=(a,b,ti)=>{const t=TEAMS[ti],l=Math.min(sx(a),sx(b)),w=10*s;X.fillStyle=t.c1;X.fillRect(l,y0,w,y1-y0);X.save();X.translate(l+w/2,(y0+y1)/2);X.rotate(-Math.PI/2);X.fillStyle=t.c2;X.font='900 '+(s*4.6)+'px Impact,"Arial Narrow",sans-serif';X.textAlign='center';X.textBaseline='middle';X.fillText(t.n.toUpperCase(),0,0,(y1-y0)*.92);X.restore();};

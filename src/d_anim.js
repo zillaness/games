@@ -147,3 +147,13 @@ function drawBall(){const b=L.ball,s=cam.s,r=s*.62;
   // loose: drops, bounces off its point and rolls out
   const e=L.dt||0,g=L.air,m=L.res.t==='inc'&&g?Math.hypot(g.tx-g.x0,g.ty-g.y0)||1:0,ux=m?(g.tx-g.x0)/m:-.5,uy=m?(g.ty-g.y0)/m:.6,z0=Math.max(.2,b.z),tf=Math.sqrt(z0/5),o=2.4*(1-Math.exp(-e*1.7)),n=e-tf,z=n<0?z0-5*e*e:Math.exp(-n*2.6)*Math.abs(Math.sin(n*8))*.95,x=sx(b.x+ux*o),y=sy(b.y+uy*o);
   X.fillStyle='#0005';X.beginPath();X.ellipse(x,y,s*.45,s*.18,0,0,7);X.fill();pigskin(x,y-z*s*.85-s*.12,r,11*(1-Math.exp(-e*1.5)),.4);}
+// ---- the crowd ----
+// Drawn in yards like the field, so it pans and zooms with it. Four pictures of the same fans: in each a different few are on their feet, and a second set where most of the stand is up.
+const CRW=26,CRH=9.75,FAN=8; // one tile in yards, and one fan in pixels
+function crowd(){const h=TEAMS[M.home===1?G.me:M.opp],fans=[];for(let r=0;r<8;r++)for(let i=0;i<32;i++)fans.push({x:i*FAN+(r%2)*4,y:r*12+2,c:pick([h.c1,h.c1,h.c2,'#e9e3d0','#6b5a48','#38506b']),s:pick(SKIN),p:Math.floor(Math.random()*4),q:Math.random()<.35});
+  const art=(f,loud)=>{const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');x.fillStyle='#20281f';x.fillRect(0,0,256,96);
+    fans.forEach(a=>{const up=loud?(a.p+f)%4<2:a.q&&a.p===f,y=a.y-(up?2:0);[a.x,a.x-256].forEach(X_=>{x.fillStyle=a.c;x.fillRect(X_,y+5,6,8);x.fillStyle=a.s;x.fillRect(X_+1,y,4,5);if(up){x.fillRect(X_-1,y-(loud?1:-3),1,6);x.fillRect(X_+6,y-(loud?1:-3),1,6);}});});return c;};
+  CROWD=art(0,0);CROWD.set=[0,1].map(l=>[0,1,2,3].map(f=>art(f,l)));return CROWD;}
+// Loud for a score, a pick, a sack or a long run by the home side. Both sides cheer on a neutral field.
+function crowdLoud(){if(!L||L.st==='pre'||L.st==='qb'||L.st==='air')return 0;const d=L.st==='dead',t=d&&L.res.t,m=d?t==='int'||t==='sack'?L.res.by:t==='td'||L.res.x-M.los>14?L.car:null:L.car&&L.car.x-M.los>12?L.car:null;return m&&(M.home>1||m.user===(M.home===1))?1:0;}
+function drawCrowd(top,bot){const C=CROWD||crowd(),s=cam.s,l=crowdLoud(),im=C.set[l][Math.floor(performance.now()/(l?130:420))%4],w=CRW*s,h=CRH*s,o=sx(0);let x=o-Math.ceil(o/w)*w;for(;x<W;x+=w){const a=Math.round(x),b=Math.round(x+w)-a;for(let y=top;y>0;y-=h)X.drawImage(im,a,y-h,b,h+.5);for(let y=bot;y<H;y+=h)X.drawImage(im,a,y,b,h+.5);}}
