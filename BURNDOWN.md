@@ -29,6 +29,7 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 2026-12-28 DONE v1.14.2: Simple play menu (Sam): plays by type (run, short, long, trick) with a suggested type; types come from ptype() in c_match.js, so new plays sort themselves (k:'long' on a play overrides); simple.py
 - 2026-12-28 DONE v1.15 (Sam): pocket and pass rush, snap to snap variety (vary), checkdown back (backAI), tight end plays and Spread and Ace sets, deep plays with Hail Mary and Prevent, throw read that shares its math with the catch (readThrow, catchOdds), chase speed, wrapped-up catches with a timed juke (grab), sideline juke, pile on the sneak, lighter slow motion; plays.js measures, realism.py checks. Average test player wins 32 of 32 Rookie, 19 of 32 Veteran, 9 of 32 All-star
 - 2026-12-28 DONE v1.16: new player poses, dive, line fighting, ball flight, crowd that zooms and cheers (Sam); drawing only, all in src/d_anim.js; looks.py
+- 2026-12-28 DONE v1.16.1: swap bullet and lob with a quick tap of the steering thumb, also mid pull back (Sam); the button is gone to cut clutter (Sam); the last steering direction carries on through the tap (stick() in f_play.js); bullet.py rewritten
 ## Handoff
-- Done: everything on the queue. Live: Superb Owl v1.16 (site and artifact), Drift Gymkhana v1.23 (beta only).
+- Done: everything on the queue. Live: Superb Owl v1.16.1 (site and artifact), Drift Gymkhana v1.23 (beta only).
 - Next: Sam's feel notes on v1.7; he wants to rename things. Known soft spot: no CPU challenges.
