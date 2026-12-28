@@ -112,20 +112,21 @@ function lineup(s,pos,n,skip){const t=teamOf(s);let l=depth(t,pos).filter(avail)
   if(['RB','WR','TE','DL','LB','CB'].includes(pos)&&(s||G.opt.auto)){const fresh=l.filter(p=>p.en>=45),tired=l.filter(p=>p.en<45);l=[...fresh,...tired];}
   l=l.slice(skip||0,(skip||0)+n);while(l.length<n)l.push(filler(pos));return l;}
 
-function setup(play,dp,flip){
+function setup(play,dp,flip,prev){ // prev: the same men line up again (audible)
+  const lu=prev?(s_,pos)=>prevMen(prev,pos,play,flip):lineup;
   const f=FORM[play.f],o=M.pos,d=1-o,fl=flip?-1:1,los=M.los;L={play,dp,fit:{O:OSCH[teamOf(o).os].p.includes(play.n),D:DSCH[teamOf(d).ds].p.includes(dp.n)},flip:fl,t:0,ag:[],st:'pre',ball:{x:los,y:CY,z:.4},car:null,me:null,time:1,parts:[],txt:[]};
   const add=(p,side,role,x,y)=>{const a={p,side,role,x:los+x,y:cl(CY+y,1,FW-1),vx:0,vy:0,face:side==='O'?1:-1,user:(side==='O'?o:d)===0,an:R()*6,stun:0,cd:0,juke:0,jcd:0,dive:0,sta:100,hist:[]};L.ag.push(a);return a;};
-  lineup(o,'OL',5).forEach((p,i)=>add(p,'O','OL',-.5-Math.abs(i-2)*.12,(i-2)*1.45));
-  const qb=add(lineup(o,'QB',1)[0],'O','QB',...f.QB);
-  const wr=lineup(o,'WR',3),rb=lineup(o,'RB',2),te=lineup(o,'TE',2);
+  lu(o,'OL',5).forEach((p,i)=>add(p,'O','OL',-.5-Math.abs(i-2)*.12,(i-2)*1.45));
+  const qb=add(lu(o,'QB',1)[0],'O','QB',...f.QB);
+  const wr=lu(o,'WR',3),rb=lu(o,'RB',2),te=lu(o,'TE',2);
   const S=f.s==='WR'?wr[2]:f.s==='RB'?rb[1]:te[1];
   [['X',wr[0]],['Z',wr[1]],['S',S],['T',te[0]],['R',rb[0]]].forEach(([k,p])=>{const a=add(p,'O',k,f[k][0],f[k][1]*fl);a.rt=play.r[k];setRoute(a);});
   L.qb=qb;L.rec=L.ag.filter(a=>'XZSTR'.includes(a.role));L.rb=L.rec[4];
   // defense
-  const fr=FRONT[dp.f];lineup(d,'DL',fr.DL).forEach((p,i)=>add(p,'D','DL',1.1,(i-(fr.DL-1)/2)*(fr.DL>4?1.9:2.3)));
-  const lbs=lineup(d,'LB',fr.LB).map((p,i)=>{const a=add(p,'D','LB',dp.a.LB[i]===B_?2.6:4.6,(i-(fr.LB-1)/2)*(fr.LB>3?4.2:4.6));a.as=dp.a.LB[i];return a;});
-  const cbs=lineup(d,'CB',fr.CB).map((p,i)=>{const w=[L.rec[0],L.rec[1],L.rec[2]][i];const a=add(p,'D','CB',dp.a.CB[i]===M_?3.2:6,w.y-CY);a.as=dp.a.CB[i];if(a.as===M_){a.man=w;}return a;});
-  lineup(d,'S',fr.S).forEach((p,i)=>{const as=dp.a.S[i];const a=add(p,'D','S',Array.isArray(as)?Math.max(6,as[0]*.75):7,Array.isArray(as)?as[1]*.8:(i?5:-5));a.as=as;});
+  const fr=FRONT[dp.f];lu(d,'DL',fr.DL).forEach((p,i)=>add(p,'D','DL',1.1,(i-(fr.DL-1)/2)*(fr.DL>4?1.9:2.3)));
+  const lbs=lu(d,'LB',fr.LB).map((p,i)=>{const a=add(p,'D','LB',dp.a.LB[i]===B_?2.6:4.6,(i-(fr.LB-1)/2)*(fr.LB>3?4.2:4.6));a.as=dp.a.LB[i];return a;});
+  const cbs=lu(d,'CB',fr.CB).map((p,i)=>{const w=[L.rec[0],L.rec[1],L.rec[2]][i];const a=add(p,'D','CB',dp.a.CB[i]===M_?3.2:6,w.y-CY);a.as=dp.a.CB[i];if(a.as===M_){a.man=w;}return a;});
+  lu(d,'S',fr.S).forEach((p,i)=>{const as=dp.a.S[i];const a=add(p,'D','S',Array.isArray(as)?Math.max(6,as[0]*.75):7,Array.isArray(as)?as[1]*.8:(i?5:-5));a.as=as;});
   // leftover man assignments go to the nearest uncovered receiver
   const un=L.rec.filter(r=>!L.ag.some(a=>a.man===r));L.ag.filter(a=>a.as===M_&&!a.man).sort((a,b)=>Math.abs(a.y-CY)-Math.abs(b.y-CY)).forEach(a=>{un.sort((x,y)=>Math.hypot(x.y-a.y,(x.x-a.x)*.5)-Math.hypot(y.y-a.y,(y.x-a.x)*.5));const r=un.shift();if(r){a.man=r;if(a.p.pos==='S'||a.p.pos==='CB'){a.y=cl(r.y,1,FW-1);}}else a.as=B_;});
   L.ag.forEach(a=>{if(a.x<-9)a.x=-9;if(a.side==='D'){a.x=Math.min(a.x,109);a.rd=.75+ez().react-eff(a,'iq')*.005-(has(a.p,'Radar')?.2:0)-(M.bn[d].read||0);if(Array.isArray(a.as))a.zn={x:Math.min(107,los+a.as[0]),y:cl(CY+a.as[1],1,FW-1)};}});
@@ -331,7 +332,8 @@ function finish(r){if(L.st==='dead')return;const c=L.car;L.st='dead';L.res=r;L.d
   else{b=yd(g);s=nm(c)+(r.t==='oob'?', out of bounds':'');clockStops=r.t==='oob';sfx('whistle');}
   if(['td','int','sack'].includes(r.t)||(r.t!=='inc'&&g>=15)){const h=r.t==='td'||g>=15?c:r.by;if(h&&!h.p.fill)M.hot[h.p.id]=6;const os=r.t==='td'||g>=15?o:1-o;M.mom=cl(M.mom+(os?-1:1),-4,4);}
   const po=pm(o),pd=pm(1-o),z=R();
-  if(L.bump&&L.bump.flag)L.flag={side:'D',n:'Pass interference',x:cl(L.bump.x,M.los+1,99),spot:1};
+  if(L.fp&&!(L.bump&&L.bump.flag&&L.fp.side==='D'))L.flag=L.fp; // seen before the snap: offside or an illegal shift
+  else if(L.bump&&L.bump.flag)L.flag={side:'D',n:'Pass interference',x:cl(L.bump.x,M.los+1,99),spot:1};
   else if((G.opt.flags||foe('refs')||rel('ref'))&&r.t!=='int'&&r.t!=='fum'){if(r.t==='inc'&&r.broke&&R()<.1*pd)L.flag={side:'D',n:'Pass interference',x:cl(r.x,M.los+1,99),spot:1};
     else if(z<.03*po)L.flag={side:'O',n:'Holding',y:10};else if(z<.03*po+.012*pd)L.flag={side:'D',n:'Defensive holding',y:5,auto:1};else if(z>1-.012*pd&&(r.t==='tackle'||r.t==='sack'))L.flag={side:'D',n:'Facemask',y:15,post:1};}
   // close calls the user may challenge: only ones that went against the user
@@ -343,11 +345,15 @@ function finish(r){if(L.st==='dead')return;const c=L.car;L.st='dead';L.res=r;L.d
   M.stop=clockStops;M.ban=[b,s];M.log.unshift((o?TEAMS[M.opp].a:TEAMS[G.me].a)+': '+L.play.n+', '+b+(s?' ('+s+')':''));}
 // moves the game on after a dead play. returns nothing; sets M.phase
 const pm=i=>(1+(M.bn[i].pen||0))*(i===0&&foe('refs')?3:1)*(i===1&&rel('ref')?4:1);
-function presnap(){if(!G.opt.flags&&!foe('refs')&&!rel('ref'))return null;const o=M.pos,l=R();const fs=.014*pm(o)+loudFor(o)*.03,of=.012*pm(1-o)+loudFor(1-o)*.012;
+// odds: how often a play with motion uses it. set: how long the offense must stand still after a shift. fs, jump: chance per snap that a lineman flinches or a defender jumps.
+// late: chance one defender is slow to react to an audible, learn: how much each audible in the same down or game sharpens the defense, cpu: how often the computer's quarterback audibles
+const PRE={odds:.65,set:.45,fs:.018,jump:.032,late:.4,again:.55,learn:.22,cpu:.1};
+// who twitches on this snap, if anyone. n: audibles already called on this down, each makes the line likelier to flinch
+function presnap(n){if(!G.opt.flags&&!foe('refs')&&!rel('ref'))return null;const o=M.pos,l=R(),fs=PRE.fs*pm(o)+loudFor(o)*.03+(n||0)*.02,of=PRE.jump*pm(1-o)+loudFor(1-o)*.012;
   if(l<fs)return{side:'O',n:'False start',y:5};if(l<fs+of)return{side:'D',n:'Offside',y:5};return null;}
 function markOff(f){const x=M.los;if(f.side==='O')M.los=x-Math.min(f.y,x/2);else M.los=x+Math.min(f.y,(100-x)/2);if(M.pat)return;if(f.auto||M.los>=M.ltg-.05)firstTen();}
 function applyFlag(){const r=L.res,f=L.flag;if(!f.post&&L.keep){M.stats=L.keep.s;L.keep.p.forEach(([p,s,g])=>{p.st=JSON.parse(s);if(g)p.gm=JSON.parse(g);else delete p.gm;});}L=null;M.run=0;if(f.spot){M.los=f.x;if(!M.pat)firstTen();}else if(f.post){M.los=r.x+Math.min(15,(100-r.x)/2);if(!M.pat)firstTen();}else markOff(f);M.ban=[f.n,'on the '+(f.side==='O'?'offense':'defense')];checkQ();}
-function cpuFlag(f){const r=L.res,g=r.t==='inc'?0:r.x-M.los,first=r.x>=M.ltg&&r.t!=='inc';if(f.side==='D')return r.t!=='td'&&(f.spot&&(['inc','int','fum'].includes(r.t)||r.x<f.x)||f.post||!first&&g<f.y+3||f.auto&&!first);return r.t==='td'||first||g>2||(M.down<3&&r.t!=='sack');}
+function cpuFlag(f){const r=L.res;if((r.t==='int'||r.t==='fum')&&!f.spot)return f.side==='D';const g=r.t==='inc'?0:r.x-M.los,first=r.x>=M.ltg&&r.t!=='inc';if(f.side==='D')return r.t!=='td'&&(f.spot&&(['inc','int','fum'].includes(r.t)||r.x<f.x)||f.post||!first&&g<f.y+3||f.auto&&!first);return r.t==='td'||first||g>2||(M.down<3&&r.t!=='sack');}
 function overturn(){const r=L.res,k=L.rev.k;if(k==='catch'){L.caught=L.tgt;stat(L.qb,'cmp',1);const x=cl(L.air.tx,-9,110);if(L.tgt){stat(L.tgt,'rec',1);stat(L.tgt,'recy',Math.round(x-M.los));stat(L.qb,'py',Math.round(x-M.los));M.stats[M.pos*2]+=Math.round(x-M.los);if(x>=100){stat(L.qb,'ptd',1);stat(L.tgt,'rctd',1);}}L.res=x>=100?{t:'td',x:100}:{t:'tackle',x};}else if(k==='fumble')L.res={t:'tackle',x:r.x};else{const y=Math.round(r.x-M.los),c=L.caught;stat(L.qb,'cmp',-1);stat(c,'rec',-1);stat(c,'recy',-y);stat(L.qb,'py',-y);M.stats[M.pos*2]-=y;if(r.t==='td'){stat(L.qb,'ptd',-1);stat(c,'rctd',-1);}L.res={t:'inc',x:r.x};}M.stop=L.res.t!=='tackle';L.rev=null;}
 function advance(){if(L.flag){const f=L.flag;if(f.dec==null){if((f.side==='O'?1-M.pos:M.pos)===0&&!M.auto||call2()){M.phase='flag';return;}f.dec=cpuFlag(f);}if(f.dec){applyFlag();return;}}
   const r=L.res,o=M.pos;L=null;const pt=M.pat;M.run=M.stop?0:1;
