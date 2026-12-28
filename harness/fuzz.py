@@ -5,7 +5,7 @@ JS="""([cfg,team,mode,seed])=>{const log=[];setup0=Object.assign({diff:1,snd:0,p
   const s=M?[M.phase,M.q,Math.round(M.clk*10),M.sc,M.down,L&&L.st,L&&Math.round(L.t*5),K&&K.st,UI.wait].join():'';if(s===lastS)idle++;else idle=0;lastS=s;if(idle>400)return 'STUCK '+s+' modal '+$('modal').className+' '+$('box').textContent.slice(0,80)+' call '+$('call').className+' '+$('pre').innerHTML;
   if(i%6===0&&M){let b=[];if(!$('modal').classList.contains('hide'))b=[...$('box').querySelectorAll('button')].filter(x=>!['opt','lineup','simrest'].includes(x.dataset.a));else if(!$('call').classList.contains('hide'))b=[...$('call').querySelectorAll('button')].filter(x=>x.dataset.a!=='simd'||R()<.03);else if(!$('pre').classList.contains('hide'))b=[...$('pre').querySelectorAll('button')].filter(x=>x.dataset.a!=='audible'||R()<.1);
    if(b.length){const x=pick(b);kinds[x.dataset.a]=(kinds[x.dataset.a]||0)+1;(A[x.dataset.a]||A.lob)(x.dataset.v);}
-   if(!M)break;if(K){if(K.st==='aim'){K.ang=20+R()*45;K.st='pow';}else if(K.st==='pow'&&R()<.3)strike();}
+   if(!M)break;if(K){if(K.st==='set'||K.st==='aim'){K.ang=30+R()*25;K.az=(R()-.5)*.1;kickKey();}else if(K.st==='hop'&&R()<.2){const q=hopXY();hopTap({x:q.x+gs()*30,y:q.y},0);}}
    else if(live()&&L.st==='qb'&&!L.play.run&&M.pos===0&&!UI.coach&&L.t>1&&R()<.5){const w=pick(L.rec);throwBall(w.x+4,w.y,R()<.3);}
    else if(live()){JOY={x0:0,y0:0,jx:R()*2-1,jy:R()*2-1};if(R()<.3)actJ();if(R()<.15)actV();dash(R()<.4);}}
  }return done?'ok '+done+' iters '+i+' '+Object.keys(kinds).join(' '):'TIMEOUT '+lastS}"""

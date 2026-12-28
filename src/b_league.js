@@ -20,7 +20,7 @@ const TRAIT={
  LB:[['Hunter','Rarely misses a tackle'],['Radar','Reads plays instantly']],
  CB:[['Island','Sticks tight in man coverage'],['Ballhawk','Turns breakups into picks']],
  S:[['Ballhawk','Turns breakups into picks'],['Enforcer','Big hits cause fumbles']],
- K:[['Big Leg','Extra kick distance'],['Metronome','Slower power meter']],P:[['Coffin Corner','Pins punts deep']]};
+ K:[['Big Leg','Extra kick distance'],['Metronome','Kicks go where he aims']],P:[['Coffin Corner','Pins punts deep']]};
 const FN='Marcus,Deion,Tyrell,Jalen,Cody,Brock,Malik,Andre,Xavier,Trey,Caleb,Dante,Isaiah,Jaxon,Kofi,Leo,Mateo,Nolan,Omar,Preston,Quincy,Rashad,Silas,Terrell,Uriah,Victor,Wes,Zane,Keanu,Darius,Emmett,Felix,Grady,Hector,Ivan,Jonah,Kendrick,Luca,Micah,Beau,Tomasi,Elijah,Ronan,Desmond'.split(',');
 const LN='Abara,Banks,Calloway,Drummond,Ellery,Foster,Grimes,Hollis,Ibarra,Jennings,Kealoha,Lockett,Mercer,Nakamura,Okafor,Pruitt,Quarles,Rollins,Stokes,Tuiasosopo,Underhill,Vance,Whitlock,Yates,Zeller,Barlow,Crowder,Dawes,Easton,Fontaine,Gentry,Hargrove,Ives,Joyner,Kowalski,Langford,Maddox,Norwood,Osei,Pettway,Redd,Salazar,Thibodeaux,Vega,Winslow,Bright,Castellan,Dupree'.split(',');
 const SKIN=['#5b3a24','#7a4d2c','#a8713f','#d9a06b','#f0c79a','#8d5a34'];
