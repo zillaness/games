@@ -3,7 +3,7 @@
 // PATCH='from=>to' in the environment replaces text in the code first, to try a number without editing it.
 const fs=require('fs');global.sfx=()=>{};global.UI={};global.inp={jx:0,jy:0};
 let code;if(process.argv[3]&&process.argv[3]!=='-'){const h=fs.readFileSync(process.argv[3],'utf8');code=h.slice(h.indexOf('<script>')+8,h.indexOf('// ===================== DRAWING + SOUND'));}
-else code=['b_league','c_match'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n').replace(/^<script>/m,'');
+else code=['b_league','b_hof','c_match'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n').replace(/^<script>/m,'');
 if(process.env.PATCH)process.env.PATCH.split(';;').forEach(p=>{const[a,b]=p.split('=>');if(!code.includes(a))throw Error('no '+a);code=code.replace(a,b);});
 const src=code+`
 const part=process.argv[4],on=k=>!part||part===k;

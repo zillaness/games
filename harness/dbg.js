@@ -1,5 +1,5 @@
 const fs=require('fs');global.sfx=()=>{};global.UI={};global.inp={jx:0,jy:0};
-const src=fs.readFileSync(__dirname+'/../src/b_league.js','utf8')+fs.readFileSync(__dirname+'/../src/c_match.js','utf8').replace("if(out){finish","L.sepA=dd;if(out){finish").replace("L.tgt=bd<9?best:null;","L.tgt=bd<9?best:null;if(L.tgt)L.sepT=Math.min(...L.ag.filter(a=>a.side==='D').map(a=>dist(a,L.tgt)));")+`
+const src=fs.readFileSync(__dirname+'/../src/b_league.js','utf8')+fs.readFileSync(__dirname+'/../src/b_hof.js','utf8')+fs.readFileSync(__dirname+'/../src/c_match.js','utf8').replace("if(out){finish","L.sepA=dd;if(out){finish").replace("L.tgt=bd<9?best:null;","L.tgt=bd<9?best:null;if(L.tgt)L.sepT=Math.min(...L.ag.filter(a=>a.side==='D').map(a=>dist(a,L.tgt)));")+`
 const DBG={n:0,air:0,sep:0,c:0,yac:0,st:0,o:0};newLeague(0);const S={};let games=+process.argv[2]||20,pts=0,plays=0;const cnt={};const pn={};
 for(let g=0;g<games;g++){if(g%5==0)newLeague(g%32);newMatch((G.me+1+ri(0,30))%32,ri(0,1));M.auto=true;M.phase='call';let n=0;
  while(M.phase!=='final'&&n++<400){
