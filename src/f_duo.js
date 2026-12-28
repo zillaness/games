@@ -58,7 +58,7 @@ const DA={
 // Buttons answer the moment they are touched. A browser only makes a click out of the first finger down, and the other player's thumb is usually on the glass already.
 $('duo').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-d]');if(!b||!M||paused&&b.dataset.d!=='pause')return;e.preventDefault();e.stopPropagation();audio();const s=b.closest('.s2')?2:1;DA[b.dataset.d](b.dataset.v,s);});
 // Score, messages and hints on both sides. The game writes them once, in #ban and #hint, and this copies them to the seats.
-function duoHud(){setPC(false);const ban=$('ban').innerHTML,hint=$('hint').textContent,clk=M.phase==='final'?'Final':(M.ot?'OT':'Q'+M.q)+' '+mmss(M.clk),sit=M.pat?'Two-point try':L&&L.ret?'Punt':M.phase==='pat'||M.phase==='kchoice'?'':dn()+' at '+(M.los>50?'opp ':'own ')+Math.round(M.los>50?100-M.los:M.los);
+function duoHud(){setPC(false);const ban=$('ban').innerHTML,hint=$('hint').textContent,clk=M.phase==='final'?'Final':(M.ot?'OT':'Q'+M.q)+' '+mmss(M.clk),sit=K&&K.kind==='xp'?'Extra point':M.pat?'Two-point try':L&&L.ret?'Punt':M.phase==='pat'||M.phase==='kchoice'?'':dn()+' at '+(M.los>50?'opp ':'own ')+Math.round(M.los>50?100-M.los:M.los);
   let mv='';if(live()&&L.m2&&(G.gl&&G.gl.ds||0)<12){const k=asDef(()=>defMove(L.me));if(k&&k!=='cut')mv='Swipe: '+MOVE[k];}
   [1,2].forEach(s=>{const me_=s===M.who?0:1,t=i=>TEAMS[i?M.opp:G.me],box=i=>'<div style="background:'+t(i).c1+';box-shadow:inset 0 -3px 0 '+t(i).c2+'">'+(i===0?'● ':'')+t(i).a+' '+M.sc[i]+'</div>',e=seatEl(s);
     const h=box(me_)+'<div>'+clk+'</div>'+(sit?'<div>'+sit+'</div>':'')+box(1-me_)+'<button data-d="pause" aria-label="Pause">❚❚</button>',d=e.querySelector('.dh');if(d._h!==h){d._h=h;d.innerHTML=h;}
