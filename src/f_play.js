@@ -288,7 +288,13 @@ function drawSmooth(dt){const k=ac*60;if(!L||!live()||L.ball.ox==null||k>=1){dra
   try{ag.forEach(a=>{if(a.ox==null)return;a.x=a.ox+(a.x-a.ox)*k;a.y=a.oy+(a.y-a.oy)*k;a.an=a.on+(a.an-a.on)*k;});b.x=b.ox+(b.x-b.ox)*k;b.y=b.oy+(b.y-b.oy)*k;b.z=b.oz+(b.z-b.oz)*k;drawMatch(dt);}
   finally{ag.forEach((a,i)=>{[a.x,a.y,a.an]=keep[i];});[b.x,b.y,b.z]=kb;}}
 function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;try{tick(dt);}catch(err){console.error(err);if(!loop.e){loop.e=1;toast('Something broke on that play. Moving on.');}L=null;K=null;if(M){M.phase=M.phase==='final'?'final':'call';UI.after=null;try{route();}catch(e2){console.error(e2);}}setTimeout(()=>loop.e=0,3000);}requestAnimationFrame(loop);}
-addEventListener('resize',size);size();title();resumeLive(true);requestAnimationFrame(loop);
+addEventListener('resize',size);
+// iPhones do not always report the new size after the app is reopened or turned, so look again shortly after.
+let fitT=[];const refit=()=>{fitT.forEach(clearTimeout);fitT=[0,120,400,1000].map(t=>setTimeout(()=>{if((ROT?H:W)!==innerWidth||(ROT?W:H)!==innerHeight)size();},t));};
+['orientationchange','pageshow'].forEach(e=>addEventListener(e,refit));document.addEventListener('visibilitychange',()=>{if(!document.hidden)refit();});
+// On the website the game can be installed to the home screen and played offline (site/sw.js). Other copies skip this.
+if('serviceWorker'in navigator&&/(^|\.)github\.io$|^localhost$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
+size();title();resumeLive(true);requestAnimationFrame(loop);
 </script>
 <!-- CHANGELOG
   v1.0 (2026-12-25): Initial release. On-field offense, defense and kicking, 32 parody teams, Quick game, Dynasty, Front office and Gauntlet modes.
@@ -310,6 +316,7 @@ addEventListener('resize',size);size();title();resumeLive(true);requestAnimation
   v1.11 (2026-12-26): PC controls. WASD moves, Space snaps, jukes and switches, left mouse throws a bullet or sprints, right mouse throws a lob or dives. The keys show on screen when a mouse or keyboard is in use.
   v1.11.1 (2026-12-26): On PC, hold Space to sprint. Left click jukes, and switches, picks or swims on defense.
   v1.12 (2026-12-27): Defense by feel on a phone. Hold anywhere to dash, swipe for the move that fits the moment (shed a block, tackle, swat, pick or cut), tap to switch. Swiping into a receiver before the ball arrives bumps him off the catch and risks a pass interference flag. No fixed buttons to find. The game no longer switches players on its own unless you turn that on, and every switch shows a trail, a name and a buzz.
+  v1.13 (2026-12-28): Installs to the home screen: opens full screen with its own icon and plays offline. Menus and controls keep clear of the camera cutout and the home bar. Load a save code from the menu of any saved mode.
 -->
 </body>
 </html>
