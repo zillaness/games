@@ -34,6 +34,7 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 2026-12-28 DONE v1.18 (Sam): three save slots per saved mode and renaming your players, all in src/b_saves.js. Slot 1 keeps the old storage key; idle slots are gzipped; G.sl is the slot. Code that upgrades old saves goes in onLoad.push(fn). Draw last names with lastN(p), since a renamed player may have one name; slots.py
 - 2026-12-28 DONE v1.19 (Sam): Hall of Fame in src/b_hof.js. G.hof is keyed by player and coach id, filled from p.gm at the top of finishWeek(). Entry is automatic at 100 points (hofScore); everyone near the bar is kept, so entry could become Sam's pick later. hof.py checks totals against a separate count over 22 seasons
 - 2026-12-28 DONE v1.20: before the snap (Sam): motion (MOT), shifts after an audible (realign), illegal shifts, visible false starts, encroachment and free plays, all in src/c2_presnap.js with rates in PRE (c_match.js); presnap.py. presnap_balance.py: audibling every down gains nothing on average; motion_balance.py: motion is neutral
+- 2026-12-28 DONE v1.21 (Sam): coach contracts, diva prices and the title cap bonus, in b_league.js (COACH, STAFF, DIVA, TITLE.cap) and coachCard in e_ui.js. c.sal is locked pay, c.yrs seasons left, c.deal the record on this deal, G.cexp the roles that are up; coachDeals() upgrades old saves. Divas never refuse and the franchise tag keeps its rules (Sam). contracts.py
 ## Handoff
-- Done: everything on the queue. Live: Superb Owl v1.20 (site and artifact), Drift Gymkhana v1.23 (beta only).
+- Done: everything on the queue. Live: Superb Owl v1.21 (site and artifact), Drift Gymkhana v1.23 (beta only).
 - Next: Sam's feel notes on v1.7; he wants to rename things. Known soft spot: no CPU challenges.
