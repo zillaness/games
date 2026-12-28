@@ -22,7 +22,7 @@ function hofInit(live){if(!hofOn()||G.hof)return;const now=(G.phase==='season'||
 if(typeof onLoad!=='undefined')onLoad.push(()=>hofInit(!!M));
 // after every game of yours, before anything else moves
 function hofGame(s,po){if(!hofOn())return;hofInit(true);const H=G.hof,m=me(),k=s[0]>s[1]?'w':s[0]<s[1]?'l':'d';H.nw=[];
-  m.ros.forEach(p=>{const st=(m.dep[p.pos]||[]).filter(i=>{const q=byId(m,i);return q&&avail(q);}).slice(0,START[p.pos]).includes(p.id),gm=p.gm;if(!st&&!gm)return;const r=hofYear(hofP(p),G.year);r.g++;r.pk=Math.max(r.pk,p.ovr);r.n=p.n;for(const x in gm||{})if(HOFS[x]&&gm[x]){const v=Math.round(gm[x]);r.s[x]=(r.s[x]||0)+v;r.ss[x]=(r.ss[x]||0)+v;}delete p.gm;});
+  m.ros.forEach(p=>{const st=(m.dep[p.pos]||[]).filter(i=>{const q=byId(m,i);return q&&avail(q);}).slice(0,START[p.pos]).includes(p.id),gm=p.gm;if(!st&&!gm)return;const r=hofYear(hofP(p),G.year);r.g++;r.pk=Math.max(r.pk,p.ovr);r.n=p.n;for(const x in gm||{})if(HOFS[x]&&gm[x]){const v=Math.round(gm[x]);r.s[x]=(r.s[x]||0)+v;r.ss[x]=(r.ss[x]||0)+v;}});
   const add=r=>{if(po)r[k==='w'?'pw':'pl']++;else r[k]++;};Object.values(m.co).forEach(c=>c&&add(hofYear(hofC(c),G.year)));add(H.g);}
 // when the last game of the year is over, before anyone ages, retires or leaves
 function hofSeason(){if(!hofOn())return;hofInit(false);const m=me(),won=G.champ===G.me;
