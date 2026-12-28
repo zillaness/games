@@ -33,14 +33,29 @@ function kickTick(dt){if(K.kind==='on'){hopTick(dt);return;}if(K.st==='set')retu
   if(K.st==='snap'){if(K.t>=KICK.snap*(K.kind==='punt'?1.5:1)){K.st='aim';K.t=0;if(K.go)strike();}return;}
   if(K.st==='aim'){if(!K.end&&K.df.some(d=>d.k==='edge'&&d.u>=1)){K.late=1;blocked(K.df.find(d=>d.u>=1),{x:.3,y:0,z:.4});}if(K.end&&(K.end-=dt)<=0)kickOver();return;}
   if(K.st==='swing'){if(K.t>=KICK.swing)boot();return;}
-  K.t+=dt*.15;const b=kpos(K.t,K.ang,K.v,K.az,K.hook),a=K.b0;
+  if(K.dk){doinkTick(dt);return;}
+  // once it clears the rush the camera follows it from the same angle, and time slows as the ball gets to the posts. A tap hurries it along.
+  if(K.kind!=='punt'&&!K.far&&!K.res&&K.b0.x>=11)K.far=1;if(K.far){K.fz=Math.min(1,(K.fz||0)+dt*1.1);K.cam=(K.cam||0)+(cl(K.b0.x-2,0,K.d-9)-(K.cam||0))*(1-Math.exp(-dt*5));const q=kpos(K.t,K.ang,K.v,K.az,K.hook),y=kpr(q.x,q.y,Math.max(0,q.z)).y-(K.pan||0);K.pan=(K.pan||0)+(Math.min(H*.8,Math.max(0,100-y))-(K.pan||0))*(1-Math.exp(-dt*12));}const slow=K.far&&!K.res&&K.b0.x>K.d-9?.42:1;K.t+=dt*((K.quick?2.4:1.15*slow)-1);const b=kpos(K.t,K.ang,K.v,K.az,K.hook),a=K.b0;
   if(!K.res&&b.x<11)for(const d of K.df)if(d.x>=a.x&&d.x<b.x){const k=(d.x-a.x)/(b.x-a.x||1),y=a.y+(b.y-a.y)*k,z=a.z+(b.z-a.z)*k;if(Math.abs(y-d.y)<KICK.wide&&z<d.arm+KICK.jump){blocked(d,{x:d.x,y,z});break;}}
   K.b0=b;
-  if(!K.end){if(K.kind==='punt'){if(b.z<=0&&K.t>.3){K.res='land';K.lx=b.x;K.ly=b.y;K.end=.7;}}else if(b.x>=K.d&&!K.res){K.res=b.z>=3.33&&Math.abs(b.y)<=3.1?'good':b.z<3.33?'short':'wide';K.end=1;if(K.res==='good'){sfx('whistle');if(K.d>=55)ach('fg55');}else sfx('bad');}else if(b.z<=0&&K.t>.3&&!K.res){K.res='short';K.end=.8;sfx('bad');}}
+  if(!K.end){if(K.kind==='punt'){if(b.z<=0&&K.t>.3){K.res='land';K.lx=b.x;K.ly=b.y;K.end=.7;}}else if(b.x>=K.d&&!K.res){if(doink(a,b))return;K.res=b.z>=3.33&&Math.abs(b.y)<=3.1?'good':b.z<3.33?'short':'wide';K.end=1.3;kickCall();}else if(b.z<=0&&K.t>.3&&!K.res){K.res='short';K.end=.8;sfx('bad');}}
+  if(K.end&&(K.end-=dt)<=0)kickOver();}
+function kickCall(){if(K.res==='good'){sfx('whistle');if(K.d>=55)ach('fg55');}else sfx('bad');}
+// ---- doinks (Sam) ----
+// The ball meets the iron when it gets to the posts within DOINK.w yards of an upright or the crossbar. Which side of the metal it hit decides most of it, luck the rest.
+const DOINK={w:.27,dbl:.14};
+function doink(a,b){const k=(K.d-a.x)/(b.x-a.x||1),y=a.y+(b.y-a.y)*k,z=a.z+(b.z-a.z)*k,s=Math.sign(y)||1,off=Math.abs(y)-3.1,up=Math.abs(off)<DOINK.w&&z>3.33&&z<11,bar=!up&&Math.abs(z-3.33)<DOINK.w&&off<0;if(!up&&!bar)return false;
+  startDoink(up?'up':'bar',{x:K.d,y:up?s*3.1:y,z:bar?3.33:z},R()<(up?(off<0?.68:.14):(z>3.33?.7:.18)),up&&R()<DOINK.dbl);return true;}
+function startDoink(kind,p,ok,dbl){const s=Math.sign(p.y)||1;K.dk={kind,ok,dbl,s,t:0,n:1,sh:1};K.p0=p;K.hold=.16;if(dbl){const T=.55;K.dv={x:0,y:(s*.6-p.y)/T,z:(3.33-p.z)/T+5.35*T};K.dk.T=T;}else doinkOff();clang();}
+function clang(){shake=.25;if(!FAST&&G.opt.snd){tone(1180,.5,'square',.06,1120);tone(1770,.7,'triangle',.07,1700);}haptic('hit');}
+function doinkOff(){const d=K.dk,s=d.s;d.T=9;K.dv=d.ok?{x:4.5,y:d.kind==='up'&&!d.dbl?-s*3:0,z:d.kind==='up'&&!d.dbl?.5:4}:{x:d.kind==='up'&&!d.dbl?2:-4.5,y:d.kind==='up'&&!d.dbl?s*4.5:s,z:d.kind==='up'&&!d.dbl?1:4.5};}
+const doinkPos=()=>{const p=K.p0,v=K.dv,t=K.dk.t;return{x:p.x+v.x*t,y:p.y+v.y*t,z:p.z+v.z*t-5.35*t*t};};
+function doinkTick(dt){const d=K.dk;d.sh*=Math.exp(-dt*3.2);K.pan=(K.pan||0)*Math.exp(-dt*2.5);if(K.hold>0){K.hold-=dt;return;}d.t+=dt*(K.quick?1.6:.8);if(d.dbl&&d.n===1&&d.t>=d.T){K.p0=doinkPos();d.n=2;d.t=0;d.sh=1;K.hold=.16;doinkOff();clang();return;}
+  if(!K.res&&d.T===9&&d.t>.55){K.res=d.ok?'good':'wide';K.end=1.3;K.why=(d.dbl?'Double doink':d.kind==='up'?'Doink off the upright':'Doink off the crossbar')+(d.ok?', and in':'');kickCall();ach('doink');if(d.ok)ach('doinkin');if(d.dbl)ach('doink2');}
   if(K.end&&(K.end-=dt)<=0)kickOver();}
 // A man who gets to the kicker can leave him with a minor injury. He stays in, with less leg.
 function kickHurt(k){const p=k.p;if(!k.hit||!G.opt.inj||p.fill||p.inj||R()>.15*(1-.15*G.fac.med))return'';p.sev=1;p.it=pick(['Ankle sprain','Tight hamstring']);p.inj=ri(1,2);p.ph=1;p.sx=0;return lastN(p)+' is shaken up: '+p.it.toLowerCase()+', less leg on his kicks';}
-function kickOver(){const k=K;K=null;M.phase='call';const hurt=kickHurt(k);const w={blk:k.late?'Too slow, they got there first':'Blocked',short:'Short',wide:kpos(k.t,k.ang,k.v||20,k.az,k.hook||0).y>0?'Wide right':'Wide left',good:''}[k.res],why=[w,hurt].filter(Boolean).join('. ');
+function kickOver(){const k=K;K=null;M.phase='call';const hurt=kickHurt(k);const w={blk:k.late?'Too slow, they got there first':'Blocked',short:'Short',wide:kpos(k.t,k.ang,k.v||20,k.az,k.hook||0).y>0?'Wide right':'Wide left',good:''}[k.res],w2=k.why||w,why=[w2,hurt].filter(Boolean).join('. ');
   if(k.kind==='punt'){M.clk=Math.max(0,M.clk-6);if(k.res==='blk'){M.ban=['Punt blocked!',hurt];turn(cl(100-M.los+8,1,95));}else{let x=M.los+k.lx-8+(M.bn[0].punt||0);const oob=Math.abs(k.ly)>16;if(x>=100)x=has(k.p,'Coffin Corner')?ri(90,97):80;else if(!oob){const hang=k.ang/50;x-=Math.max(0,ri(0,14)*(1.5-hang));}M.ban=[Math.round(x-M.los)+'-yard punt',oob&&x>88?'Coffin corner!':x>=80&&x<80.1?'Touchback':''];turn(100-x);}}
   else{if(k.kind==='fg')M.clk=Math.max(0,M.clk-5);kickDone(k.res==='good',k.kind==='xp',k.d,why);}M.banShow=1;route();}
 // ---- the onside kick ----
@@ -57,20 +72,20 @@ function hopTick(dt){if(K.st!=='hop')return;K.t+=dt;const b=K.b,v=K.v;K.cd=Math.
 const hopXY=()=>kpr(K.b.x,K.b.y,K.b.z+.1);
 function hopTap(p,mouse){if(!K.live){K.soon=K.t;K.mx=p;sfx('juke');return;}if(K.end||K.cd>0)return;const q=hopXY(),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<=K.r*(mouse?.7:1)){K.res='got';K.end=.9;K.b.z=.2;sfx('catch');}else{K.cd=HOP.miss;K.mx=p;sfx('juke');}}
 // ---- touches ----
-function kickDown(e,p){if(K.st==='set'){if(K.kind==='on'){hopKick();return;}snapKick();}if(K.st==='hop'){hopTap(p,e.pointerType==='mouse');return;}if((K.st==='snap'&&!K.go||K.st==='aim')&&K.id==null){K.id=e.pointerId;K.x0=p.x;K.y0=p.y;K.a0=K.ang;K.z0=K.az;K.mv=0;}}
+function kickDown(e,p){if(K.st==='fly'&&K.far){K.quick=1;return;}if(K.st==='set'){if(K.kind==='on'){hopKick();return;}snapKick();}if(K.st==='hop'){hopTap(p,e.pointerType==='mouse');return;}if((K.st==='snap'&&!K.go||K.st==='aim')&&K.id==null){K.id=e.pointerId;K.x0=p.x;K.y0=p.y;K.a0=K.ang;K.z0=K.az;K.mv=0;}}
 function kickMove(p){if(K.st!=='snap'&&K.st!=='aim')return;const f=G.opt.push?-1:1,dx=p.x-K.x0,dy=p.y-K.y0;if(Math.hypot(dx,dy)>7)K.mv=1;if(!K.mv)return;K.ang=cl(K.a0+dy*f*.22,12,75);K.az=cl(K.z0-dx*.0011*f,-.35,.35);}
 function kickUp(e){K.id=null;if(e.type==='pointerup'&&K.mv)strike();K.mv=0;}
 function kickKey(){if(K.st==='set')K.kind==='on'?hopKick():snapKick();else if(K.kind!=='on')strike();}
 // ---- drawing ----
-// Perspective: the camera is 9 yards behind the ball and 4 yards up. On an onside kick it runs after the ball.
-function kpr(x,y,z){const f=H*1.25,d=Math.max(1.2,x+9-(K.cam||0));return{x:W*(K.kind==='on'?.5:.42)+y*f/d,y:H*.4+(KICK.cam-z)*f/d*.9,s:f/d};}
+// Perspective: the camera is 9 yards behind the ball and 4 yards up. It runs after the ball, up to 18 yards short of the posts on a field goal.
+function kpr(x,y,z){const f=H*1.25,d=Math.max(1.2,x+9-(K.cam||0));return{x:W*(K.kind==='on'?.5:.42+.08*(K.fz||0))+y*f/d,y:H*.4+(K.pan||0)+(KICK.cam+1.3*(K.fz||0)-z)*f/d*.9,s:f/d};}
 function kman(ti,home,x,y,n,o){o=o||{};const q=kpr(x,y,o.z||0),g=kpr(x,y,0),p=pal(ti,home),im=poseSprite(p[0],p[1],p[2],p[3],SKIN[Math.abs(Math.round((o.id||0)*7+ti))%6],n,!!o.ball),k=q.s*(o.h||2.15)/21;
   X.fillStyle='#0004';X.beginPath();X.ellipse(g.x,g.y,q.s*.55,q.s*.16,0,0,7);X.fill();X.save();X.translate(q.x,q.y);X.scale(o.f||1,1);X.drawImage(im,-PX*k,-PY*k,PW*k,PH*k);X.restore();}
 function kball(b,spin,min){const q=kpr(b.x,b.y,b.z),sh=kpr(b.x,b.y,0),bs=Math.max(min||4,q.s*.24);X.fillStyle='#0005';X.beginPath();X.ellipse(sh.x,sh.y,Math.max(3,sh.s*.25),Math.max(1.5,sh.s*.09),0,0,7);X.fill();X.save();X.translate(q.x,q.y);X.rotate(spin);X.fillStyle='#14100c';X.beginPath();X.ellipse(0,0,bs*1.25,bs*.85,0,0,7);X.fill();X.fillStyle='#a45c2b';X.beginPath();X.ellipse(0,0,bs,bs*.62,0,0,7);X.fill();if(bs>9){X.fillStyle='#fff';X.fillRect(-bs*.4,-bs*.09,bs*.8,bs*.18);}X.restore();}
-function kfield(){const hz=H*.4;X.setTransform(DPR,0,0,DPR,0,0);X.imageSmoothingEnabled=false;X.fillStyle=M.wx.t==='dome'?'#3a3f4a':M.wx.t==='snow'?'#93a6b5':M.wx.t==='rain'?'#5b6b78':'#5aa7d6';X.fillRect(0,0,W,hz);const C=CROWD||crowd();for(let x=0;x<W;x+=256)X.drawImage(C,x,hz-72,256,72);
+function kfield(){const hz=H*.4+(K.pan||0);X.setTransform(DPR,0,0,DPR,0,0);X.imageSmoothingEnabled=false;X.fillStyle=M.wx.t==='dome'?'#3a3f4a':M.wx.t==='snow'?'#93a6b5':M.wx.t==='rain'?'#5b6b78':'#5aa7d6';X.fillRect(0,0,W,hz);const C=CROWD||crowd();for(let x=0;x<W;x+=256)X.drawImage(C,x,hz-72,256,72);
   if(shake>0){shake-=1/60;X.translate(gs()*3,gs()*3);}
   X.fillStyle=M.wx.t==='snow'?'#c2d1d2':'#348042';X.fillRect(0,hz,W,H-hz);const c=K.cam||0;for(let i=24+Math.ceil(c/5);i>=Math.floor(c/5)-1;i--){const a=kpr(i*5+5,0,0),b=kpr(Math.max(c-7.5,i*5),0,0);if(i*5+5<=c-7.5)continue;X.fillStyle=M.wx.t==='snow'?(i%2?'#cfdcdc':'#c2d1d2'):i%2?'#3a8a48':'#348042';X.fillRect(0,a.y,W,b.y-a.y+1);X.fillStyle='#f4f1e688';X.fillRect(0,a.y,W,Math.max(1,a.s*.08));}}
-function drawKick(){if(K.kind==='on'){drawHop();return;}kfield();const cx=W*.42,punt_=K.kind==='punt',dst=punt_?100-M.los+8:K.d,v=K.v||kv(),fly=K.st==='fly',us=[G.me,M.home!==0],them=[M.opp,M.home===0];
+function drawKick(){if(K.kind==='on'){drawHop();return;}if(K.far){drawPosts();return;}kfield();const cx=W*.42,punt_=K.kind==='punt',dst=punt_?100-M.los+8:K.d,v=K.v||kv(),fly=K.st==='fly',us=[G.me,M.home!==0],them=[M.opp,M.home===0];
   if(dst<95){const L1=kpr(dst,-3.1,0),R1=kpr(dst,3.1,0),z=kpr(dst,0,3.33),t=kpr(dst,0,11);X.fillStyle='#ffd84a';const w=Math.max(3,L1.s*.25);X.fillRect(L1.x-w/2,t.y,w,z.y-t.y);X.fillRect(R1.x-w/2,t.y,w,z.y-t.y);X.fillRect(L1.x-w/2,z.y-w/2,R1.x-L1.x+w,w);X.fillRect((L1.x+R1.x)/2-w/2,z.y,w,L1.y-z.y);}
   const aiming=K.st==='set'||K.st==='snap'||K.st==='aim',way=aiming&&!K.end?inWay(K.ang,K.az,v):null,col=way?'#ff6a2b':'#fff',men=[],set=K.st==='set';
   K.df.forEach(d=>{const c=Math.abs(d.y)<.2?1:-Math.sign(d.y),r=(Math.floor(K.s*8)+d.i*3)%4,run=d.k==='edge'||d.k==='loose'&&K.s>d.go,down=K.by===d;
@@ -101,3 +116,16 @@ function drawHop(){kfield();const us=[G.me,M.home!==0],them=[M.opp,M.home===0],b
   men.sort((p,q)=>q[0]-p[0]).forEach(m=>m[1]());ball();
   if(!K.live&&K.soon!=null&&K.t-K.soon<.6)label('Too early',K.mx.x,K.mx.y-34,'#ff6a2b',20);else if(K.cd>0&&K.mx)label('Missed',K.mx.x,K.mx.y-34,'#ffb13a',16);
   label(K.res?won?'Got it!':'They got it':K.live?'Tap the ball!':set?'Onside kick':'Let it cross the gold line',W/2,54,K.res&&!won?'#ffb13a':K.live?'#ffd84a':'#fff',K.live||K.res?28:20);weather();}
+
+// The same shot, following the ball to the posts. The ball is in front of the iron until it gets there, behind it after.
+function drawPosts(){const d=K.d,us=[G.me,M.home!==0],them=[M.opp,M.home===0];kfield();const zc=TEAMS[M.opp].c1;if(d+9-K.cam>1.2){const a=kpr(d,0,0),q=kpr(Math.max(K.cam-7.5,d-10),0,0);X.fillStyle=zc;X.fillRect(0,a.y,W,q.y-a.y);X.fillStyle='#f4f1e6';X.fillRect(0,a.y,W,Math.max(2,a.s*.12));X.fillRect(0,q.y,W,Math.max(2,q.s*.12));}
+  const see=x=>x+9-K.cam>2.4;K.df.slice().sort((p,q)=>q.x-p.x).forEach(m=>{if(see(m.x))kman(...them,m.x,m.y,'yay',{id:m.i,h:2.3});});if(see(6.4))for(let i=0;i<7;i++)kman(...us,6.4,(i-3)*1.3,'drive',{id:i+9});if(see(-.25))kman(...us,-.25,-.6,'kswing',{id:20});
+  const b=K.dk?doinkPos():kpos(K.t,K.ang,K.v,K.az,K.hook),spin=K.dk?K.dk.t*24+K.dk.n:K.t*14;b.z=Math.max(.15,b.z);
+  const ball=()=>kball(b,spin,8),iron=()=>{const sh=K.dk?K.dk.sh*Math.sin(performance.now()/16)*(K.dk.kind==='up'?5:3):0,L1=kpr(d,-3.1,0),R1=kpr(d,3.1,0),z=kpr(d,0,3.33),t=kpr(d,0,11),w=Math.max(5,z.s*.26),hit=K.dk&&K.hold>0,bar=(c,g)=>{X.fillStyle=c;[L1,R1].forEach(q=>{for(let i=0;i<6;i++){const y0=t.y+(z.y-t.y)*i/6;X.fillRect(q.x-w/2-g+sh*(6-i)/6,y0-g,w+g*2,(z.y-t.y)/6+1+g*2);}});X.fillRect(Math.min(L1.x,R1.x)-w/2-g,z.y-w/2-g+sh*.3,Math.abs(R1.x-L1.x)+w+g*2,w+g*2);X.fillRect(z.x-w/2-g,z.y,w+g*2,L1.y-z.y+g);};bar('#14251b',2);bar(hit?'#fff':'#ffd84a',0);};
+  // the officials under the posts make the call
+  const refs=()=>[-1,1].forEach(e=>{const q=kpr(d+.8,e*4.3,0),n=!K.res?'idle':K.res==='good'?'yay':'juke',im=poseSprite('#14100c','#f4f1e6','#1a1712','#14100c',SKIN[e>0?1:4],n),k=q.s*2.1/21;X.save();X.translate(q.x,q.y);X.scale(e,1);X.drawImage(im,-PX*k,-PY*k,PW*k,PH*k);X.restore();});
+  refs();if(b.x<=d){iron();ball();}else{ball();iron();}
+  if(K.dk&&K.dk.sh>.45){const q=kpr(K.p0.x,K.p0.y,K.p0.z),r_=(1-K.dk.sh)*70+14;X.strokeStyle='#fff3a0';X.lineWidth=4;for(let i=0;i<9;i++){const a=i*.698+.3;X.beginPath();X.moveTo(q.x+Math.cos(a)*r_*.6,q.y+Math.sin(a)*r_*.6);X.lineTo(q.x+Math.cos(a)*r_,q.y+Math.sin(a)*r_);X.stroke();}}
+  const dk=K.dk;
+  if(K.res)label(K.res==='good'?'Good!':K.res==='short'?'Short':dk?'No good':kpos(K.t,K.ang,K.v,K.az,K.hook).y>0?'Wide right':'Wide left',W/2,H*.19,K.res==='good'?'#8fe388':'#ff6a2b',38);else if(dk)label(dk.n===2?'Double doink!':'Doink!',W/2,H*.19,'#ffd84a',40+dk.sh*14);
+  weather();}

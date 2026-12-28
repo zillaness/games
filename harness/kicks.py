@@ -18,6 +18,12 @@ with sync_playwright() as p:
     g.evaluate("go('xp',98,1)");T('touchStart',(500,150));T('touchMove',(500,170));T('touchEnd');r=g.evaluate("done()");ok('extra point',r[1]==1,r)
     g.evaluate("G.opt.push=1;go('fg',80,1)");T('touchStart',(500,200));T('touchMove',(540,170));ok('push toward: up is higher, right is right',g.evaluate("K.ang>45&&K.az>0"));T('touchEnd');g.evaluate("done();G.opt.push=0")
     g.evaluate("go('fg',80,1);snapKick();adv(.7);K.az=.3;strike()");r=g.evaluate("done()");ok('wide right',r[3]=='Wide right' and r[1]==0,r)
+    # doinks: off the iron, in or out, and the ball stays in the picture on the way there
+    r=g.evaluate("(()=>{const o={};for(const [k,p,i,d] of[['in',{y:3.0,z:6},1,0],['out',{y:3.2,z:6},0,0],['bar',{y:0,z:3.4},1,0],['dbl',{y:-3.1,z:7},0,1]]){go('fg',80,1);snapKick();adv(.8);strike();while(!K.far)tick(1/60);while(K.b0.x<K.d-1)tick(1/60);startDoink(k==='bar'?'bar':'up',{x:K.d,...p},!!i,!!d);o[k]=done();}return o})()")
+    ok('doinks score or not, and say so',r['in'][1]==3 and r['bar'][1]==3 and r['out'][1]==0 and r['dbl'][1]==0 and 'Double doink' in r['dbl'][3] and 'crossbar' in r['bar'][3],r)
+    ok('doink achievements',g.evaluate("['doink','doinkin','doink2'].every(k=>got[k]&&ACH.some(a=>a[0]===k))"))
+    r=g.evaluate("(()=>{let n=0,b=0,t=0;for(let i=0;i<60;i++){go('fg',117-ri(25,52),1);K.ang=34+R()*20;K.az=(R()-.5)*.1;snapKick();adv(.8);strike();let f=0;while(K&&!K.res&&f++<900){tick(1/60);if(K&&K.far&&!K.res&&!K.dk&&K.b0.x>20){const q=kpr(K.b0.x,K.b0.y,Math.max(.1,K.b0.z));n++;if(q.y<30||q.x<0||q.x>W)b++;}}t=Math.max(t,f);if(K)done();}return[b/n,t]})()");ok('you can see the ball come in',r[0]<.12 and r[1]<420,r)
+    g.evaluate("go('fg',80,1);snapKick();adv(.8);strike();while(!K.far)tick(1/60)");T('touchStart',(400,200));T('touchEnd');ok('a tap hurries it',g.evaluate("K&&K.quick")==1);g.evaluate("done()")
     # the rush
     g.evaluate("go('fg',80);snapKick()");r=g.evaluate("done()");ok('too slow = blocked',r[1]==0 and 'Too slow' in r[3] and r[2]==1,r)
     r=g.evaluate("""()=>{const dk=drawKick;drawKick=()=>{};let w=0,wb=0,c=0,cb=0;for(let i=0;i<400;i++){go('fg',75);snapKick();adv(.7+R()*2);if(!K||K.st!=='aim')continue;K.ang=30+R()*28;K.az=(R()-.5)*.12;const x=!!inWay(K.ang,K.az,kv());strike();let n=0,b=0;while(K&&n++<900){if(K.res==='blk')b=1;tick(1/60);}x?(w++,wb+=b):(c++,cb+=b);}drawKick=dk;return[w,wb/w,c,cb/c]}""");ok('orange means blocked, white means clear',r[0]>30 and r[1]>.85 and r[2]>30 and r[3]<.06,r)
