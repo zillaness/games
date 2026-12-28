@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")"
 V=$(grep -m1 -oP '^  version: \K.*' src/a_head.html)
 OUT=superb_owl_v$V.html
-cat src/a_head.html src/b_league.js src/b_saves.js src/c_match.js src/d_draw.js src/d_anim.js src/e_ui.js src/f_play.js > "$OUT"
+cat src/a_head.html src/b_league.js src/b_saves.js src/b_hof.js src/c_match.js src/d_draw.js src/d_anim.js src/e_ui.js src/f_play.js > "$OUT"
 sed -n '/^<script>$/,/^<\/script>$/p' "$OUT" | sed '1d;$d' > /tmp/g.js
 node --check /tmp/g.js
 cp "$OUT" /tmp/superb_owl_test.html
