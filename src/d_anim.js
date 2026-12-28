@@ -49,7 +49,8 @@ const POSE={
 const HANDS={dive0:[12.5,-12,-.2],dive1:[15,-7.6,0],dive2:[14.5,-2.6,0],hit:[1,-10,-.5],fall:[0,-6.6,-.4],back:[-1.5,-4.6,.3],crawl:[4.6,-1,0],knee:[4,-6.5,-.4],juke:[3.4,-8.6,-.5],yay:[4.6,-21.5,-.5],reach:[9.4,-15,-.4],leap:[7.4,-22.4,-.6],ready:[4,-7,-.4],idle:[3.4,-8.6,-.5],wrap:[3,-7,-.4]};
 function helmet(put,h,tr,sk,q,cx,cy){const T=(c,a,b,w,g)=>{for(let i=0;i<w;i++)for(let j=0;j<g;j++){let u=a+i-4.5,v=b+j-3;for(let n=0;n<q;n++)[u,v]=[-v,u];put(c,Math.round(cx+u-.01),Math.round(cy+v-.01),1,1);}};
   T(h,1,0,7,6);T(h,0,1,9,4);T(tr,4,0,2,3);T(sk,6,3,2,2);T('#d8d8d8',8,3,2,1);T('#d8d8d8',8,5,2,1);T('#d8d8d8',9,3,1,3);}
-function poseArt(n,ball){const m=/^(jog|run)(\d)$/.exec(n);if(m)return runPose(+m[2],m[1]==='run'?1:0,ball);const p=POSE[n]||stand;if(!ball||p.b)return ball?p:{...p,b:null};const b=HANDS[n]||HANDS.idle,q={...p,b};if(n==='idle'||n==='juke')q.af=[2.5,-8.6,4,-8.4];return q;}
+function poseArt(n,ball){if(n.startsWith('aim')){const p=runPose(+n[3],0,false),[x,y]=p.sh;return{...p,ab:[x-3.5,y-1,x-3.5,y-5],af:[x+3,y+1,x+6.5,y],b:[x-4,y-6.5,-.5]};} // passer on the move, ball cocked
+  const m=/^(jog|run)(\d)$/.exec(n);if(m)return runPose(+m[2],m[1]==='run'?1:0,ball);const p=POSE[n]||stand;if(!ball||p.b)return ball?p:{...p,b:null};const b=HANDS[n]||HANDS.idle,q={...p,b};if(n==='idle'||n==='juke')q.af=[2.5,-8.6,4,-8.4];return q;}
 // h helmet, j jersey, p pants, tr trim, sk skin. Drawn once, then kept.
 let SPN=0;
 function poseSprite(h,j,p,tr,sk,n,ball){const key=h+j+p+tr+sk+n+(ball?'b':'');if(SPR[key])return SPR[key];if(++SPN>3000){for(const k in SPR)delete SPR[k];SPN=1;}
@@ -63,7 +64,7 @@ function poseSprite(h,j,p,tr,sk,n,ball){const key=h+j+p+tr+sk+n+(ball?'b':'');if
   const mx=o.hip[0]+(o.sh[0]-o.hip[0])*.68,my=o.hip[1]+(o.sh[1]-o.hip[1])*.68;put(tr,Math.round(mx-1),Math.round(my),3,3);
   helmet(put,h,tr,sk,o.hd[2],o.hd[0],o.hd[1]);
   const pig=()=>{const[bx,by,an]=o.b,ux=Math.cos(an),uy=Math.sin(an);limb(bx-ux*2,by-uy*2,bx+ux*2,by+uy*2,2,'#8a4a20');limb(bx-ux,by-uy,bx+ux,by+uy,3,'#9a5527');put('#fff',Math.round(bx-1),Math.round(by-1),2,1);};
-  if(o.b&&n!=='cock')pig();arm(o.af,1);if(n==='cock'&&o.b)pig();
+  const hi=n==='cock'||n.startsWith('aim');if(o.b&&!hi)pig();arm(o.af,1);if(hi&&o.b)pig();
   const q=document.createElement('canvas');q.width=PW;q.height=PH;const y=q.getContext('2d');[[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>y.drawImage(c,d[0],d[1]));y.globalCompositeOperation='source-in';y.fillStyle='#14100c';y.fillRect(0,0,PW,PH);y.globalCompositeOperation='source-over';y.drawImage(c,0,0);return SPR[key]=q;}
 // The title, the kicks and the replay booth use the same men, cut to the old 20 by 24 frame. 0 standing, 1 to 3 running, 4 arms up.
 function sprite(h,j,p,tr,sk,fr){const key='s'+h+j+p+tr+sk+fr;if(SPR[key])return SPR[key];const s=poseSprite(h,j,p,tr,sk,['idle','run1','run3','run6','yay'][fr]||'idle');const c=document.createElement('canvas');c.width=20;c.height=24;c.getContext('2d').drawImage(s,10-PX,22-PY);return SPR[key]=c;}
@@ -106,7 +107,7 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
   if(a.side==='O'&&a!==L.car&&a.cd>1.08&&a.slow>0&&!dead){q.n='hit';return q;}
   // --- passer ---
   if(a===L.qb&&a.anT){q.f=L.air&&L.air.tx<a.x-1?-1:1;q.n=a.anT>.25?'whip':'thru';return q;}
-  if(a===L.qb&&L.st==='qb'){if(a.vx<4)q.f=1;if(AIM&&AIM.on&&v<3.2){q.f=AIM.tx<a.x-1?-1:1;q.n='cock';return q;}q.n=v>.7?runName(a.vx<0&&q.f===1?-an:an,v):'hold';return q;}
+  if(a===L.qb&&L.st==='qb'){if(a.vx<4)q.f=1;if(AIM&&AIM.on){q.f=AIM.tx<a.x-1?-1:1;q.n=v>.7?'aim'+runName(a.vx*q.f<0?-an:an,0).slice(3):'cock';return q;}q.n=v>.7?runName(a.vx<0&&q.f===1?-an:an,v):'hold';return q;}
   // --- ball in the air ---
   if(L.st==='air'){const g=L.air,left=g.T-g.t,d=Math.hypot(a.x-g.tx,a.y-g.ty);if(left<.3&&d<2.5&&(a===L.tgt||a.side==='D')){q.n=g.lob||a.ply?'leap':'reach';if(q.n==='leap')q.up=(1-left/.3)*.45;if(Math.abs(g.x0-a.x)>1&&v<3)q.f=Math.sign(g.x0-a.x);return q;}}
   if(ball&&L.caught===a){if(z.c==null)z.c=T;if(T-z.c<.13){q.n='reach';return q;}}
