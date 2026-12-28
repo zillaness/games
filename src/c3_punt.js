@@ -118,8 +118,9 @@ function puntNext(){const r=L.res,o=M.pos,spot=x=>{resetPC();M.pos=o;M.los=cl(x,
 // ---- without playing it out ----
 // The same outcomes by dice, set to match the live play: for simulated kicks, computer games and the call-only duel. harness/punts_balance.py compares the two.
 const DICE={fair:.12,oob:.05,down:.05,muff:.012,td:.006};
-function puntDice(){const s=M.pos,p=kicker(teamOf(s),'P'),v=pooch(puntLeg(p,s),M.los),f=flight(cl(52+gs()*4,42,64),v,0,0,0),yd=f.x-PUNT.back+PUNT.leg+(M.bn[s].punt||0)+gs()*4*(1.4-p.skl/100);let x=100-M.los-yd,z=R(),r=1-s,ret=0;M.clk=Math.max(0,M.clk-9);
-  if(x<8&&R()<.4+(has(p,'Coffin Corner')?-.25:0)-p.skl*.002)x=0;if(x<=0){M.ban=['Touchback',''];turn(20);return;}
-  if(R()<DICE.muff+(has(p,'Knuckler')?.025:0)&&x>8){M.ban=['Muffed punt!','Recovered by the kicking team'];if(M.ot)M.otp=(M.otp||0)+2;M.run=0;resetPC();M.los=cl(100-x,1,99);firstTen();checkQ();return;}
-  if((z-=DICE.oob)<0||(z-=DICE.down)<0)x=Math.max(1,x-(z<-DICE.down?0:R()*5));else if((z-=DICE.fair*hangPlus(p))>=0){ret=Math.max(0,10+gs()*7+(M.bn[r].ret||0)*.5+(retScore(returner(teamOf(r)))-75)*.12);if(R()<.05)ret+=ri(10,30);}
+// f0: a punt kicked by hand in the play calling duel, where nobody steers the coverage.
+function puntDice(f0){const s=M.pos,p=kicker(teamOf(s),'P'),v=pooch(puntLeg(p,s),M.los),f=f0||flight(cl(52+gs()*4,42,64),v,0,0,0),yd=f.x-PUNT.back+PUNT.leg+(M.bn[s].punt||0)+(f0?0:gs()*4*(1.4-p.skl/100));let x=100-M.los-yd,z=R(),r=1-s,ret=0;M.clk=Math.max(0,M.clk-9);
+  if(x<8&&!f.oob&&R()<.4+(has(p,'Coffin Corner')?-.25:0)-p.skl*.002)x=0;if(x<=0){M.ban=['Touchback',''];turn(20);return;}
+  if(!f.oob&&R()<DICE.muff+(has(p,'Knuckler')?.025:0)&&x>8){M.ban=['Muffed punt!','Recovered by the kicking team'];if(M.ot)M.otp=(M.otp||0)+2;M.run=0;resetPC();M.los=cl(100-x,1,99);firstTen();checkQ();return;}
+  if(f.oob);else if((z-=DICE.oob)<0||(z-=DICE.down)<0)x=Math.max(1,x-(z<-DICE.down?0:R()*5));else if((z-=DICE.fair*hangPlus(p))>=0){ret=Math.max(0,10+gs()*7+(M.bn[r].ret||0)*.5+(retScore(returner(teamOf(r)))-75)*.12);if(R()<.05)ret+=ri(10,30);}
   M.ban=['Punt',Math.round(100-M.los-x)+' yards'+(ret>=1?', '+Math.round(ret)+' back':'')];turn(cl(x+ret,1,85));}

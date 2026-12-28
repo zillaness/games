@@ -1369,10 +1369,11 @@ function puntNext(){const r=L.res,o=M.pos,spot=x=>{resetPC();M.pos=o;M.los=cl(x,
 // ---- without playing it out ----
 // The same outcomes by dice, set to match the live play: for simulated kicks, computer games and the call-only duel. harness/punts_balance.py compares the two.
 const DICE={fair:.12,oob:.05,down:.05,muff:.012,td:.006};
-function puntDice(){const s=M.pos,p=kicker(teamOf(s),'P'),v=pooch(puntLeg(p,s),M.los),f=flight(cl(52+gs()*4,42,64),v,0,0,0),yd=f.x-PUNT.back+PUNT.leg+(M.bn[s].punt||0)+gs()*4*(1.4-p.skl/100);let x=100-M.los-yd,z=R(),r=1-s,ret=0;M.clk=Math.max(0,M.clk-9);
-  if(x<8&&R()<.4+(has(p,'Coffin Corner')?-.25:0)-p.skl*.002)x=0;if(x<=0){M.ban=['Touchback',''];turn(20);return;}
-  if(R()<DICE.muff+(has(p,'Knuckler')?.025:0)&&x>8){M.ban=['Muffed punt!','Recovered by the kicking team'];if(M.ot)M.otp=(M.otp||0)+2;M.run=0;resetPC();M.los=cl(100-x,1,99);firstTen();checkQ();return;}
-  if((z-=DICE.oob)<0||(z-=DICE.down)<0)x=Math.max(1,x-(z<-DICE.down?0:R()*5));else if((z-=DICE.fair*hangPlus(p))>=0){ret=Math.max(0,10+gs()*7+(M.bn[r].ret||0)*.5+(retScore(returner(teamOf(r)))-75)*.12);if(R()<.05)ret+=ri(10,30);}
+// f0: a punt kicked by hand in the play calling duel, where nobody steers the coverage.
+function puntDice(f0){const s=M.pos,p=kicker(teamOf(s),'P'),v=pooch(puntLeg(p,s),M.los),f=f0||flight(cl(52+gs()*4,42,64),v,0,0,0),yd=f.x-PUNT.back+PUNT.leg+(M.bn[s].punt||0)+(f0?0:gs()*4*(1.4-p.skl/100));let x=100-M.los-yd,z=R(),r=1-s,ret=0;M.clk=Math.max(0,M.clk-9);
+  if(x<8&&!f.oob&&R()<.4+(has(p,'Coffin Corner')?-.25:0)-p.skl*.002)x=0;if(x<=0){M.ban=['Touchback',''];turn(20);return;}
+  if(!f.oob&&R()<DICE.muff+(has(p,'Knuckler')?.025:0)&&x>8){M.ban=['Muffed punt!','Recovered by the kicking team'];if(M.ot)M.otp=(M.otp||0)+2;M.run=0;resetPC();M.los=cl(100-x,1,99);firstTen();checkQ();return;}
+  if(f.oob);else if((z-=DICE.oob)<0||(z-=DICE.down)<0)x=Math.max(1,x-(z<-DICE.down?0:R()*5));else if((z-=DICE.fair*hangPlus(p))>=0){ret=Math.max(0,10+gs()*7+(M.bn[r].ret||0)*.5+(retScore(returner(teamOf(r)))-75)*.12);if(R()<.05)ret+=ri(10,30);}
   M.ban=['Punt',Math.round(100-M.los-x)+' yards'+(ret>=1?', '+Math.round(ret)+' back':'')];turn(cl(x+ret,1,85));}
 // ===================== DRAWING + SOUND =====================
 const $=i=>document.getElementById(i),cv=$('cv'),X=cv.getContext('2d');
@@ -1628,8 +1629,9 @@ function drawAgent(a){const s=cam.s,home=(a.user?M.home!==0:M.home===0),ti=a.use
 // One ball for passes and kicks, in the same chunky pixels as the men (Sam: not too realistic, not too pointed). l light, m middle, d dark, w stripe.
 // roll turns it about its long axis: the laces slide over the side you see and away, so a spiral reads as a spiral.
 const PIG=['....lllll....','..wlllllllw..','.mwmmmmmmmwm.','mmwmmmmmmmwmm','.mwmmmmmmmwm.','..wdddddddw..','....ddddd....'],PIGC={l:'#b06a38',m:'#96542a',d:'#74391a',w:'#f4f1e6'};
+// Sam picked this one for every use. The outline grows with the ball, so it looks the same on the ground, in the air and on a big screen.
 function leather(r,out,roll){const u=r*2/13,at=(i,j,w,h,o)=>X.fillRect((i-6.5)*u-o,(j-3.5)*u-o,w*u+o*2,h*u+o*2),each=f=>PIG.forEach((q,j)=>{for(let i=0;i<13;){const c=q[i];let n=i+1;while(n<13&&q[n]===c)n++;if(c!=='.')f(c,i,j,n-i);i=n;}});
-  X.fillStyle='#14100c';each((c,i,j,n)=>at(i,j,n,1,out));each((c,i,j,n)=>{X.fillStyle=PIGC[c];at(i,j,n,1,.25);});
+  out=Math.max(out,r*.17);X.fillStyle='#14100c';each((c,i,j,n)=>at(i,j,n,1,out));each((c,i,j,n)=>{X.fillStyle=PIGC[c];at(i,j,n,1,.25);});
   if(Math.cos(roll)>-.1){const y=3+Math.round(Math.sin(roll)*2);X.fillStyle='#fff';at(4,y,5,1,0);if(Math.abs(y-3)<2)[4,6,8].forEach(i=>at(i,y-1,1,3,0));}}
 function pigskin(x,y,r,an,spin){X.save();X.translate(x,y);X.rotate(an);leather(r*1.05,Math.max(1.3,r*.16),spin);X.restore();}
 // Snap, handoff and toss: the ball travels between the two men instead of jumping.
@@ -1845,7 +1847,7 @@ function kickTick(dt){if(K.kind==='on'){hopTick(dt);return;}if(K.st==='set')retu
   if(K.kind!=='punt'&&!K.far&&!K.res&&K.b0.x>=11)K.far=1;if(K.far){K.fz=Math.min(1,(K.fz||0)+dt*1.1);K.cam=(K.cam||0)+(cl(K.b0.x-2,0,K.d-9)-(K.cam||0))*(1-Math.exp(-dt*5));const q=kpos(K.t,K.ang,K.v,K.az,K.hook),y=kpr(q.x,q.y,Math.max(0,q.z)).y-(K.pan||0);K.pan=(K.pan||0)+(Math.min(H*.8,Math.max(0,100-y))-(K.pan||0))*(1-Math.exp(-dt*12));}const slow=K.far&&!K.res&&K.b0.x>K.d-9?.42:1;K.t+=dt*((K.quick?2.4:1.15*slow)-1);const b=kpos(K.t,K.ang,K.v,K.az,K.hook),a=K.b0;
   if(!K.res&&b.x<11)for(const d of K.df)if(d.x>=a.x&&d.x<b.x){const k=(d.x-a.x)/(b.x-a.x||1),y=a.y+(b.y-a.y)*k,z=a.z+(b.z-a.z)*k;if(Math.abs(y-d.y)<KICK.wide&&z<d.arm+KICK.jump){blocked(d,{x:d.x,y,z});break;}}
   K.b0=b;
-  if(K.kind==='punt'&&!K.res&&b.x>=11&&K.t>=.75){const k=K;K=null;const f=flight(k.ang,k.v,k.az,k.hook,1);puntLive({s:0,p:k.p,f,at:k.t/f.t*f.T*hangPlus(k.p),head:cl((k.s-.6)*5.2,3,14)});return;} // from here it is a live play
+  if(K.kind==='punt'&&!K.res&&b.x>=11&&K.t>=.75){const k=K;K=null;const f=flight(k.ang,k.v,k.az,k.hook,1);if(call2()){M.phase='call';puntDice(f);M.banShow=1;route();return;}puntLive({s:0,p:k.p,f,at:k.t/f.t*f.T*hangPlus(k.p),head:cl((k.s-.6)*5.2,3,14)});return;} // from here it is a live play
   if(!K.end){if(K.kind==='punt'){if(b.z<=0&&K.t>.3){K.b0.x=11;K.t=Math.max(K.t,.75);}}else if(b.x>=K.d&&!K.res){if(doink(a,b))return;K.res=b.z>=3.33&&Math.abs(b.y)<=3.1?'good':b.z<3.33?'short':'wide';K.end=1.3;kickCall();}else if(b.z<=0&&K.t>.3&&!K.res){K.res='short';K.end=.8;sfx('bad');}}
   if(K.end&&(K.end-=dt)<=0)kickOver();}
 function kickCall(){if(K.res==='good'){sfx('whistle');if(K.d>=55)ach('fg55');}else sfx('bad');}
@@ -1873,7 +1875,7 @@ function bounce(){const b=K.b,v=K.v;K.n++;b.z=.15;if(!K.live){v.z=2.6+R()*1.4;v.
   // an oval ball never comes off the turf the way it went in: a new direction every hop, drifting back toward the middle so it stays on the screen
   const m=3.4+R()*4.4,s=Math.abs(b.y)>3?-Math.sign(b.y):R()<.6?-Math.sign(v.y||1):Math.sign(v.y||1);v.y=s*m;v.x=(b.x>14?-1.2:.8)+(R()-.5)*5;v.z=1.7+R()*R()*5;noise&&!FAST&&G.opt.snd&&noise(.05,.25,300);}
 function hopTick(dt){if(K.st!=='hop')return;K.t+=dt;const b=K.b,v=K.v;K.cd=Math.max(0,K.cd-dt);
-  if(!K.end){v.z-=HOP.g*dt;b.x+=v.x*dt;b.y+=v.y*dt;b.z+=v.z*dt;if(b.z<=.15&&v.z<0)bounce();if(!K.live&&b.x>=10){K.live=1;K.lt=0;v.x*=.25;sfx('switch');}if(K.live){K.lt+=dt;if(K.lt>=K.win){K.res='lost';K.end=1;sfx('bad');}}}
+  if(!K.end){v.z-=HOP.g*dt;b.x+=v.x*dt;b.y+=v.y*dt;b.z+=v.z*dt;if(K.live){const q=hopXY();if(q.x<44&&v.y<0||q.x>W-44&&v.y>0)v.y*=-.5;}if(b.z<=.15&&v.z<0)bounce();if(!K.live&&b.x>=10){K.live=1;K.lt=0;v.x*=.25;sfx('switch');}if(K.live){K.lt+=dt;if(K.lt>=K.win){K.res='lost';K.end=1;sfx('bad');}}}
   const u=K.live?cl(K.lt/K.win,0,1):0,run=1-Math.exp(-dt*2.6);K.men.forEach(m=>{const g=m.me?1.9-u*.6:2.2-u*1.9;const tx=K.res&&(K.res==='got')===!!m.me&&m.ox===K.men[m.me?0:1].ox?b.x:b.x+m.ox*g,ty=K.res&&tx===b.x?b.y:b.y+m.oy*g;m.vx=tx-m.x;m.vy=ty-m.y;m.x+=m.vx*run;m.y+=m.vy*run;});
   K.cam+=(Math.max(0,b.x-1.5)-K.cam)*(1-Math.exp(-dt*3));
   if(K.end&&(K.end-=dt)<=0){const ok=K.res==='got';K=null;$('hint').textContent='';M.phase='call';kickoff(0,ok?1.1:1e-9);if(ok)ach('onside');else M.ban=['Onside kick fails','They fell on it first'];M.banShow=1;route();}}
@@ -1889,7 +1891,7 @@ function kickKey(){if(K.st==='set')K.kind==='on'?hopKick():snapKick();else if(K.
 function kpr(x,y,z){const f=H*1.25,d=Math.max(1.2,x+9-(K.cam||0));return{x:W*(K.kind==='on'?.5:.42+.08*(K.fz||0))+y*f/d,y:H*.4+(K.pan||0)+(KICK.cam+1.3*(K.fz||0)-z)*f/d*.9,s:f/d};}
 function kman(ti,home,x,y,n,o){o=o||{};const q=kpr(x,y,o.z||0),g=kpr(x,y,0),p=pal(ti,home),im=poseSprite(p[0],p[1],p[2],p[3],SKIN[Math.abs(Math.round((o.id||0)*7+ti))%6],n,!!o.ball),k=q.s*(o.h||2.15)/21;
   X.fillStyle='#0004';X.beginPath();X.ellipse(g.x,g.y,q.s*.55,q.s*.16,0,0,7);X.fill();X.save();X.translate(q.x,q.y);X.scale(o.f||1,1);X.drawImage(im,-PX*k,-PY*k,PW*k,PH*k);X.restore();}
-function kball(b,spin,min){const q=kpr(b.x,b.y,b.z),sh=kpr(b.x,b.y,0),r=Math.max(min||5,q.s*.3);X.fillStyle='#0005';X.beginPath();X.ellipse(sh.x,sh.y,Math.max(3,sh.s*.27),Math.max(1.5,sh.s*.09),0,0,7);X.fill();X.save();X.translate(q.x,q.y);X.rotate(spin);leather(r,r>14?2.6:1.8,-.2);X.restore();}
+function kball(b,spin,min){const q=kpr(b.x,b.y,b.z),sh=kpr(b.x,b.y,0),r=Math.max(min||5,q.s*.3);X.fillStyle='#0005';X.beginPath();X.ellipse(sh.x,sh.y,Math.max(3,sh.s*.27),Math.max(1.5,sh.s*.09),0,0,7);X.fill();X.save();X.translate(q.x,q.y);X.rotate(spin);leather(r,1.4,-.2);X.restore();}
 function kfield(){const hz=H*.4+(K.pan||0);X.setTransform(DPR,0,0,DPR,0,0);X.imageSmoothingEnabled=false;X.fillStyle=M.wx.t==='dome'?'#3a3f4a':M.wx.t==='snow'?'#93a6b5':M.wx.t==='rain'?'#5b6b78':'#5aa7d6';X.fillRect(0,0,W,hz);const C=CROWD||crowd();for(let x=0;x<W;x+=256)X.drawImage(C,x,hz-72,256,72);
   if(shake>0){shake-=1/60;X.translate(gs()*3,gs()*3);}
   X.fillStyle=M.wx.t==='snow'?'#c2d1d2':'#348042';X.fillRect(0,hz,W,H-hz);const c=K.cam||0;for(let i=24+Math.ceil(c/5);i>=Math.floor(c/5)-1;i--){const a=kpr(i*5+5,0,0),b=kpr(Math.max(c-7.5,i*5),0,0);if(i*5+5<=c-7.5)continue;X.fillStyle=M.wx.t==='snow'?(i%2?'#cfdcdc':'#c2d1d2'):i%2?'#3a8a48':'#348042';X.fillRect(0,a.y,W,b.y-a.y+1);X.fillStyle='#f4f1e688';X.fillRect(0,a.y,W,Math.max(1,a.s*.08));}}
