@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--
-  file: superb_owl_v1.12.html
-  version: 1.12
+  file: superb_owl_v1.13.html
+  version: 1.13
   author: Sam Cao
   created: 2026-12-25
-  last_updated: 2026-12-27
+  last_updated: 2026-12-28
   description: Landscape mobile football game with drag-to-throw passing, called plays and a full general manager mode.
   ai_update: Update last_updated and version. Rename file to match. Append changelog comment at bottom.
 -->
@@ -13,12 +13,23 @@
 <meta charset="utf-8">
 <title>Superb Owl</title>
 <meta name="claude:search" content="A retro pixel football game for a phone held sideways. The player calls plays, drags back to throw, runs with a joystick plus juke, dash and dive, and kicks against the wind. Between games it is a general manager sim with depth chart, training, trades, free agents, scouting and a draft. Two players can also pass one phone back and forth. Similar to a pocket arcade football franchise game.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Superb Owl">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#081710">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <style>
 :root{--bg:#0f2a1d;--bg2:#163a28;--bg3:#1f4d36;--ink:#f6f3e6;--dim:#a9c2b0;--hot:#ff6a2b;--gold:#ffd84a;--line:#2c6347;--bad:#ff8f7a;--ok:#8fe388;color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#081710;overscroll-behavior:none}
 body{color:var(--ink);font:15px/1.35 "Avenir Next Condensed","Roboto Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+/* Room for the camera cutout and the home bar, in the game's own directions. When the game turns itself sideways (.rot), its left edge is the top of the phone. */
+#app{--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+#app.rot{--l:env(safe-area-inset-top,0px);--r:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-right,0px);--b:env(safe-area-inset-left,0px)}
 #app{position:absolute;left:0;top:0;overflow:hidden;background:var(--bg);transform-origin:0 0}
 canvas#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 button{font:inherit;color:inherit;border:0;background:var(--bg3);border-radius:6px;padding:0 14px;min-height:42px;font-weight:700;cursor:pointer;touch-action:manipulation}
@@ -31,12 +42,12 @@ h1,h2,h3{margin:0;line-height:1.05;font-weight:800}h2{font-size:24px}h3{font-siz
 .row{display:flex;gap:8px;align-items:center}.sp{flex:1}
 /* GM shell */
 #gm{position:absolute;inset:0;display:flex;background:var(--bg)}
-#rail{width:92px;flex:none;background:#0a1f15;display:flex;flex-direction:column;overflow-y:auto;touch-action:pan-x pan-y;padding-left:env(safe-area-inset-left)}
+#rail{width:calc(92px + var(--l));padding-bottom:var(--b);flex:none;background:#0a1f15;display:flex;flex-direction:column;overflow-y:auto;touch-action:pan-x pan-y;padding-left:var(--l)}
 #rail button{background:none;border-radius:0;min-height:46px;flex:1;padding:0 4px 0 12px;text-align:left;color:var(--dim)}
 #rail button.on{background:var(--hot);color:#1d0b02}
-#main{flex:1;display:flex;flex-direction:column}
+#main{padding-right:var(--r);flex:1;display:flex;flex-direction:column}
 #top{height:40px;flex:none;display:flex;align-items:center;gap:14px;padding:0 14px;color:#fff;font-weight:700}
-#view{flex:1;overflow-y:auto;touch-action:pan-x pan-y;padding:12px 14px 20px}
+#view{flex:1;overflow-y:auto;touch-action:pan-x pan-y;padding:12px 14px max(20px,var(--b))}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .pan{background:var(--bg2);border-radius:8px;padding:12px}
 .tabs{display:flex;gap:4px;overflow-x:auto;touch-action:pan-x pan-y;margin-bottom:8px}.tabs button{flex:none;padding:0 11px;min-height:40px}.tabs .on{background:var(--ink);color:#0a1f15}.sort span{flex:none;align-self:center;font-size:14px}.sort button{padding:0 9px;font-size:14px;min-height:38px}
@@ -48,38 +59,38 @@ h1,h2,h3{margin:0;line-height:1.05;font-weight:800}h2{font-size:24px}h3{font-siz
 .pl button{min-height:38px;padding:0 10px}
 .bar{height:8px;border-radius:4px;background:#0a1f15;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}td,th{padding:4px 6px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}tr.me{color:var(--gold);font-weight:700}
-#modal{position:absolute;inset:0;background:#05100bd0;display:grid;place-items:center;z-index:30}
+#modal{position:absolute;inset:0;padding:var(--t) var(--r) var(--b) var(--l);background:#05100bd0;display:grid;place-items:center;z-index:30}
 #box{background:var(--bg2);border-radius:10px;padding:14px 16px;width:min(620px,94%);max-height:94%;overflow-y:auto;touch-action:pan-x pan-y}
 #toast{position:absolute;left:50%;top:46px;transform:translateX(-50%);background:var(--ink);color:#0a1f15;font-weight:700;padding:8px 16px;border-radius:6px;z-index:40;pointer-events:none;max-width:80%;text-align:center}
 /* Title */
 #title{position:absolute;inset:0;z-index:10}
-#title .menu{position:absolute;left:max(28px,env(safe-area-inset-left));right:16px;bottom:22px;display:flex;flex-wrap:wrap;gap:10px}
+#title .menu{position:absolute;left:max(28px,var(--l));right:max(16px,var(--r));bottom:max(22px,var(--b));display:flex;flex-wrap:wrap;gap:10px}
 #title button{min-height:50px;font-size:16px;padding:0 14px;white-space:nowrap}
 .teams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px}
 .teams button{min-height:52px;line-height:1.1;padding:4px;color:#fff}
 /* Match */
 #hud{position:absolute;top:0;left:0;right:0;height:34px;display:flex;justify-content:center;pointer-events:none;font-weight:800;font-size:17px;font-variant-numeric:tabular-nums}
 #hud>div{display:flex;align-items:center;padding:0 12px;background:#0a1f15}
-#hud button{pointer-events:auto;position:absolute;right:max(8px,env(safe-area-inset-right));top:3px;min-height:40px}
+#hud button{pointer-events:auto;position:absolute;right:max(8px,var(--r));top:3px;min-height:40px}
 #ban{position:absolute;left:0;right:0;top:34%;text-align:center;font-size:44px;font-weight:900;line-height:1;pointer-events:none;color:#fff;text-shadow:0 4px 0 #0a1f15,0 0 14px #0a1f15}#ban small{display:block;font-size:18px;margin-top:8px}
 #hint{position:absolute;left:0;right:0;top:46px;text-align:center;pointer-events:none;font-weight:700;text-shadow:0 2px 0 #0a1f15,0 0 6px #0a1f15}
-#hint.low{top:auto;bottom:8px}#hint.vs{width:max-content;max-width:74%;margin:0 auto;padding:8px 14px;background:#0a1f15e8;border-radius:6px;font-size:17px;white-space:pre-wrap}#hint.vs:empty{display:none}
-#pad{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:14px;width:210px;height:150px;pointer-events:none}
+#hint.low{top:auto;bottom:max(8px,var(--b))}#hint.vs{width:max-content;max-width:74%;margin:0 auto;padding:8px 14px;background:#0a1f15e8;border-radius:6px;font-size:17px;white-space:pre-wrap}#hint.vs:empty{display:none}
+#pad{position:absolute;right:max(14px,var(--r));bottom:max(14px,var(--b));width:210px;height:150px;pointer-events:none}
 #keys{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:8px;pointer-events:none;font-size:15px;font-weight:700}#keys span{background:#0a1f15cc;border-radius:7px;padding:6px 11px 6px 6px;display:flex;align-items:center;gap:8px}#keys kbd{font:inherit;background:#f4f1e6;color:#0a1f15;border-radius:4px;padding:3px 8px}#keys .hit{background:var(--gold);color:#1a1712}
 .pc #pad,.pc #gest,.pc #pre.mid{display:none}
-#gest{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:12px;width:190px;height:168px;pointer-events:none;font-weight:800;font-size:14px;text-align:center;text-shadow:0 1px 0 #0a1f15,0 0 4px #0a1f15}
-.lefty #gest{right:auto;left:max(16px,env(safe-area-inset-left))}
+#gest{position:absolute;right:max(16px,var(--r));bottom:max(12px,var(--b));width:190px;height:168px;pointer-events:none;font-weight:800;font-size:14px;text-align:center;text-shadow:0 1px 0 #0a1f15,0 0 4px #0a1f15}
+.lefty #gest{right:auto;left:max(16px,var(--l))}
 #gest>div{position:absolute;opacity:.85;color:#fff;transition:opacity .15s}#gest>.known{opacity:.32}#gest>.hit{opacity:1;color:var(--gold)}
 #gs{left:57px;top:46px;width:76px;height:76px;border-radius:50%;box-shadow:inset 0 0 0 3px currentColor;background:#0a1f1566;display:flex;align-items:center;justify-content:center;line-height:1.15}
 #gu{left:45px;width:100px;top:0}#gj{left:45px;width:100px;bottom:0}#gd{top:62px;right:0;width:50px}#gest.left #gd{right:auto;left:0}
 #gu svg,#gj svg,#gd svg{display:block;margin:0 auto;width:26px;height:20px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}#gest.left #gd svg{transform:scaleX(-1)}
 #gw,#gt{display:none;left:0;width:190px;font-size:16px}#gw{top:16px}#gt{bottom:18px}#gest.def>#gu,#gest.def>#gj,#gest.def>#gd{display:none}#gest.def>#gw,#gest.def>#gt{display:block}
 #pad button{position:absolute;pointer-events:auto;border-radius:50%;width:84px;height:84px;padding:0;background:#0a1f15c0;box-shadow:inset 0 0 0 3px #f6f3e6aa;touch-action:none}
-#pre{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:12px;display:flex;gap:8px;align-items:flex-end}
+#pre{position:absolute;right:max(12px,var(--r));bottom:max(12px,var(--b));display:flex;gap:8px;align-items:flex-end}
 #pre .hot{min-width:112px;min-height:66px;font-size:22px}
 #pre.mid button{min-width:96px;min-height:48px}#pre #bL{padding:0;display:flex;overflow:hidden;touch-action:none}#bL span{flex:1;padding:0 13px;line-height:48px;opacity:.65}#bL span.on{opacity:1;background:var(--gold);color:#1a1712}
-.lefty #pad{right:auto;left:max(14px,env(safe-area-inset-left))}.lefty #pre{right:auto;left:max(12px,env(safe-area-inset-left));flex-direction:row-reverse}
-#call{position:absolute;left:0;right:0;bottom:0;background:#0f2a1df2;padding:8px max(10px,env(safe-area-inset-left));z-index:5}
+.lefty #pad{right:auto;left:max(14px,var(--l))}.lefty #pre{right:auto;left:max(12px,var(--l));flex-direction:row-reverse}
+#call{position:absolute;left:0;right:0;bottom:0;background:#0f2a1df2;padding:8px max(10px,var(--r)) max(8px,var(--b)) max(10px,var(--l));z-index:5}
 #cards{display:flex;gap:8px;overflow-x:auto;touch-action:pan-x pan-y;padding-bottom:2px}
 #cards button{flex:1 0 128px;max-width:200px;padding:4px;min-height:0;background:var(--bg3);text-align:center;line-height:1.15}
 #cards button.rec{box-shadow:inset 0 0 0 3px var(--gold)}
@@ -813,7 +824,7 @@ function simDrive(){if(M.pat){const s=M.pos,ok=R()<.48;if(ok)score(s,2);M.pat=0;
 // ===================== DRAWING + SOUND =====================
 const $=i=>document.getElementById(i),cv=$('cv'),X=cv.getContext('2d');
 let W=844,H=390,ROT=false,DPR=1;
-function size(){const w=innerWidth,h=innerHeight;ROT=h>w*1.05;W=ROT?h:w;H=ROT?w:h;const a=$('app').style;a.width=W+'px';a.height=H+'px';a.transform=ROT?'translateX('+w+'px) rotate(90deg)':'none';DPR=Math.min(2,devicePixelRatio||1);cv.width=W*DPR;cv.height=H*DPR;if(typeof SCREEN!=='undefined'&&SCREEN==='title')drawTitle();}
+function size(){const w=innerWidth,h=innerHeight;ROT=h>w*1.05;W=ROT?h:w;H=ROT?w:h;const a=$('app').style;a.width=W+'px';a.height=H+'px';a.transform=ROT?'translateX('+w+'px) rotate(90deg)':'none';$('app').classList.toggle('rot',ROT);DPR=Math.min(2,devicePixelRatio||1);cv.width=W*DPR;cv.height=H*DPR;if(typeof SCREEN!=='undefined'&&SCREEN==='title')drawTitle();}
 const pt=e=>ROT?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY};
 let AC=null;
 function audio(){if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});}
@@ -917,7 +928,7 @@ function drawTitle(){X.setTransform(DPR,0,0,DPR,0,0);X.imageSmoothingEnabled=fal
   const L_=(x)=>{X.fillStyle='#120a1e';X.fillRect(x-3,H*.06,6,H*.42);X.fillStyle='#fff6cf';for(let i=0;i<3;i++)for(let j=0;j<2;j++)X.fillRect(x-24+i*17,H*.05+j*13,13,9);const q=X.createRadialGradient(x,H*.1,4,x,H*.1,H*.5);q.addColorStop(0,'#fff6cf66');q.addColorStop(1,'#fff6cf00');X.fillStyle=q;X.fillRect(x-H*.5,0,H,H*.6);};L_(W*.05);L_(W*.95);
   const S=(t,x,y,h,f,fl)=>{const p=pal(t,true);const im=sprite(p[0],p[1],p[2],p[3],SKIN[(t*5)%6],f);X.save();X.translate(x,y);X.scale(fl||1,1);X.fillStyle='#0005';X.beginPath();X.ellipse(0,0,h*.32,h*.06,0,0,7);X.fill();X.drawImage(im,-h*.42,-h*.95,h*.84,h);X.restore();};
   S(6,W*.93,H*.8,H*.32,1,-1);S(27,W*.84,H*.88,H*.4,3,-1);S(15,W*.68,H*.96,H*.52,1,1);X.fillStyle='#9a5527';X.save();X.translate(W*.72,H*.78);X.rotate(-.4);X.beginPath();X.ellipse(0,0,H*.05,H*.03,0,0,7);X.fill();X.restore();
-  X.textAlign='left';X.textBaseline='alphabetic';const f=Math.min(W*.115,H*.25);X.font='900 '+f+'px Impact,"Haettenschweiler","Arial Narrow Bold","Arial Black",sans-serif';['Superb','Owl'].forEach((t,i)=>{const y=H*.3+i*f*.98;for(let k=7;k>0;k--){X.fillStyle='#160b26';X.fillText(t,W*.05+k,y+k);}X.fillStyle=i?'#ffd84a':'#fff8e6';X.fillText(t,W*.05,y);});
+  X.textAlign='left';X.textBaseline='alphabetic';const f=Math.min(W*.115,H*.25),tx=Math.max(W*.05,parseFloat(getComputedStyle($('tmenu')).left)||0);X.font='900 '+f+'px Impact,"Haettenschweiler","Arial Narrow Bold","Arial Black",sans-serif';['Superb','Owl'].forEach((t,i)=>{const y=H*.3+i*f*.98;for(let k=7;k>0;k--){X.fillStyle='#160b26';X.fillText(t,tx+k,y+k);}X.fillStyle=i?'#ffd84a':'#fff8e6';X.fillText(t,tx,y);});
 }
 // playbook card art
 function cardArt(c,p,def){const x=c.getContext('2d'),w=c.width,h=c.height;x.fillStyle='#2f7a40';x.fillRect(0,0,w,h);const s=w/30,ox=w/2,ly=h*(def?.72:.7);x.strokeStyle='#ffffff55';x.lineWidth=2;x.beginPath();x.moveTo(0,ly);x.lineTo(w,ly);x.stroke();
@@ -961,7 +972,7 @@ function optsHTML(o,m){const line=(l,h)=>'<div class="row" style="margin-top:7px
   return (m==='h2h'&&SET.m?line('You both',seg('call',[[0,'Play offense'],[1,'Only call plays']],{call:o.call||0})):'')+(m==='h2h'&&o.call?'':m==='h2h'?[1,2].map(n=>line('Player '+n,seg((M?M.who:1)===n?'diff':'diff2',[[0,'Rookie'],[1,'Veteran'],[2,'All-star']],o))).join(''):line('Difficulty',seg('diff',[[0,'Rookie'],[1,'Veteran'],[2,'All-star'],[3,'Adaptive']],o)))+(o.diff===3?'<div class="dim" style="margin:4px 0 0 100px">'+(m==='office'?'You do not play the games in this mode, so it stays put.':AD.n?'Now: offense '+lvName(AD.o)+', defense '+lvName(AD.d)+'. It moves a little after each play you play, judged against how good your roster is. '+btn('Start over','adreset','','ghost'):'Starts gentle, then follows how you play. Offense and defense move separately.')+'</div>':'')+(m==='office'?'':(m==='h2h'?'':line('Offense',seg('off',[['play','Play it'],['coach','Call and watch'],['skip','Skip']],o)))+(m==='h2h'?'':line('Defense',seg('dfn',[['play','Play it'],['coach','Call and watch'],['skip','Skip']],o)))+line('Kicking',seg('kick',[[1,'Play it'],[0,'Automatic']],o)))
   +line('Rules',seg('rules',[['arcade','Arcade'],['pro','Pro']],o))+line('Flags',seg('flags',[[1,'Penalties and challenges'],[0,'Off']],o))+line('Injuries',seg('inj',[[1,'On'],[0,'Off']],o))
   +(m==='office'||m==='h2h'&&o.call?'':line('Aim snaps',seg('help',[[0,'Off'],[1,'A little'],[2,'More'],[3,'Fully']],{help:Math.round(helpLv(o))})))+(m==='h2h'&&o.call?line('Offense goes',seg('dirO',[['L','← Left'],['R','Right →']],{dirO:optDir(o,'dirO')}))+line('Quarter',seg('ql',[[60,'1 min'],[90,'1:30'],[120,'2 min'],[180,'3 min']],o)):m==='office'?'':line('Throw with',seg('hand',[['R','Right thumb'],['L','Left thumb']],{hand:o.hand||'R'}))+line('Offense goes',seg('dirO',[['L','← Left'],['R','Right →']],{dirO:optDir(o,'dirO')}))+line('Moves',seg('runc',[['swipe','Swipe'],['btn','Buttons and swipe']],{runc:o.runc||'swipe'}))+(o.runc==='btn'?'':line('Control guide',seg('gd',[[1,'Show'],[0,'Hide']],{gd:o.gd==null?1:o.gd})))+(m==='h2h'?'':line('On defense',seg('dirD',[['L','← They go left'],['R','They go right →']],{dirD:optDir(o,'dirD')})))+(m==='h2h'?'':line('Switching',seg('asw',[[0,'Only when I tap'],[1,'Automatic on defense']],{asw:o.asw||0})))+line('Quarter',seg('ql',[[60,'1 min'],[90,'1:30'],[120,'2 min'],[180,'3 min']],o)))+(G&&!SET.m?(m==='h2h'&&o.call?'':line('Aiming',seg('push',[[0,'Pull back'],[1,'Push toward']],o)))+line('Sound',seg('snd',[[1,'On'],[0,'Off']],o))+line('Vibration',seg('vib',[[1,'On'],[0,'Off']],{vib:o.vib==null?1:o.vib})):'');}
-function setupSheet(){const m=SET.m;modal('<div class="row"><h2 class="sp">'+MODES[m][0]+'</h2>'+(hasSave(m)?btn('Continue','cont',m,'hot'):'')+btn('Pick team','teams','',hasSave(m)?'':'hot')+btn('Back','close','','ghost')+'</div><p class="dim" style="margin:6px 0 2px">'+MODES[m][1]+(m==='run'?' Feathers: '+meta.f+'.':'')+'</p>'+(m==='run'?'<div class="row" style="flex-wrap:wrap">'+META.map((x,i)=>meta.own.includes(x[0])?'<span class="ok">'+x[1]+' owned</span>':btn(x[1]+', '+x[3]+' feathers','meta',i,'ghost')).join('')+'</div>':'')+optsHTML(SET.o,m));}
+function setupSheet(){const m=SET.m;modal('<div class="row"><h2 class="sp">'+MODES[m][0]+'</h2>'+(hasSave(m)?btn('Continue','cont',m,'hot'):'')+btn('Pick team','teams','',hasSave(m)?'':'hot')+(m==='quick'||m==='h2h'?'':btn('Load a save code','restore','','ghost'))+btn('Back','close','','ghost')+'</div><p class="dim" style="margin:6px 0 2px">'+MODES[m][1]+(m==='run'?' Feathers: '+meta.f+'.':'')+'</p>'+(m==='run'?'<div class="row" style="flex-wrap:wrap">'+META.map((x,i)=>meta.own.includes(x[0])?'<span class="ok">'+x[1]+' owned</span>':btn(x[1]+', '+x[3]+' feathers','meta',i,'ghost')).join('')+'</div>':'')+optsHTML(SET.o,m));}
 function teamGrid(two){modal('<div class="row"><h2 class="sp">'+(SET.m==='h2h'?'Player '+(two?2:1)+', choose your team':two?'Choose the opponent':'Choose your team')+'</h2>'+btn('Random','rnd',two?1:0,'hot')+btn('Back','close','','ghost')+'</div><p class="dim" style="margin:4px 0">Each franchise has its own perk and stadium.</p><div class="teams">'+TEAMS.slice(0,32).map((t,i)=>'<button data-a="'+(two?'opp':'team')+'" data-v="'+i+'" style="background:'+t.c1+';box-shadow:inset 0 -5px 0 '+t.c2+'">'+t.c+'<br>'+t.n+'</button>').join('')+'</div>');}
 function teamCard(i){const t=TEAMS[i];modal('<div style="background:'+t.c1+';box-shadow:inset 0 -6px 0 '+t.c2+';border-radius:8px;padding:14px;color:#fff"><h1 style="font-size:30px">'+t.c+' '+t.n+'</h1></div><p><b class="gd">'+t.pk+'.</b> '+t.pd+'.</p><p><b class="gd">'+t.sn+'.</b> '+STAD[t.st]+'.</p><p class="dim">Offense: '+OS[(i*5+2)%6]+'. Defense: '+DS[(i*7+1)%6]+'. You can change both later.</p><div class="row">'+btn('Take this team','start',i,'hot')+btn('Random again','rnd',0)+btn('Look at others','teams','','ghost')+'</div>');}
 // ---- front office screens ----
@@ -1318,7 +1329,13 @@ function drawSmooth(dt){const k=ac*60;if(!L||!live()||L.ball.ox==null||k>=1){dra
   try{ag.forEach(a=>{if(a.ox==null)return;a.x=a.ox+(a.x-a.ox)*k;a.y=a.oy+(a.y-a.oy)*k;a.an=a.on+(a.an-a.on)*k;});b.x=b.ox+(b.x-b.ox)*k;b.y=b.oy+(b.y-b.oy)*k;b.z=b.oz+(b.z-b.oz)*k;drawMatch(dt);}
   finally{ag.forEach((a,i)=>{[a.x,a.y,a.an]=keep[i];});[b.x,b.y,b.z]=kb;}}
 function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;try{tick(dt);}catch(err){console.error(err);if(!loop.e){loop.e=1;toast('Something broke on that play. Moving on.');}L=null;K=null;if(M){M.phase=M.phase==='final'?'final':'call';UI.after=null;try{route();}catch(e2){console.error(e2);}}setTimeout(()=>loop.e=0,3000);}requestAnimationFrame(loop);}
-addEventListener('resize',size);size();title();resumeLive(true);requestAnimationFrame(loop);
+addEventListener('resize',size);
+// iPhones do not always report the new size after the app is reopened or turned, so look again shortly after.
+let fitT=[];const refit=()=>{fitT.forEach(clearTimeout);fitT=[0,120,400,1000].map(t=>setTimeout(()=>{if((ROT?H:W)!==innerWidth||(ROT?W:H)!==innerHeight)size();},t));};
+['orientationchange','pageshow'].forEach(e=>addEventListener(e,refit));document.addEventListener('visibilitychange',()=>{if(!document.hidden)refit();});
+// On the website the game can be installed to the home screen and played offline (site/sw.js). Other copies skip this.
+if('serviceWorker'in navigator&&/(^|\.)github\.io$|^localhost$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
+size();title();resumeLive(true);requestAnimationFrame(loop);
 </script>
 <!-- CHANGELOG
   v1.0 (2026-12-25): Initial release. On-field offense, defense and kicking, 32 parody teams, Quick game, Dynasty, Front office and Gauntlet modes.
@@ -1340,6 +1357,7 @@ addEventListener('resize',size);size();title();resumeLive(true);requestAnimation
   v1.11 (2026-12-26): PC controls. WASD moves, Space snaps, jukes and switches, left mouse throws a bullet or sprints, right mouse throws a lob or dives. The keys show on screen when a mouse or keyboard is in use.
   v1.11.1 (2026-12-26): On PC, hold Space to sprint. Left click jukes, and switches, picks or swims on defense.
   v1.12 (2026-12-27): Defense by feel on a phone. Hold anywhere to dash, swipe for the move that fits the moment (shed a block, tackle, swat, pick or cut), tap to switch. Swiping into a receiver before the ball arrives bumps him off the catch and risks a pass interference flag. No fixed buttons to find. The game no longer switches players on its own unless you turn that on, and every switch shows a trail, a name and a buzz.
+  v1.13 (2026-12-28): Installs to the home screen: opens full screen with its own icon and plays offline. Menus and controls keep clear of the camera cutout and the home bar. Load a save code from the menu of any saved mode.
 -->
 </body>
 </html>
