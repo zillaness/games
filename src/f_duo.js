@@ -3,6 +3,8 @@
 // Inside a play the offense is always side 0 (M.pos 0) and swapSides() turns the teams over when the ball changes hands, so M.who is the player with the ball. Player 1 sits at the bottom of the screen, player 2 at the top.
 // The offense uses the normal globals (JOY, SW, AIM, inp, L.me). The defense keeps its own set in D2 and L.m2, and asDef() lends them to the normal defense code.
 // Touches stay in screen coordinates for both seats, because pushing a thumb across the screen means the same place on the field whichever side you sit on. Only words, menus and the kicking view are turned around.
+// What it is running on. Live two players needs two pairs of thumbs, so it is offered on any touch screen and picked by default on a big one. iPads call themselves Macs, so ask about touch and size, not the name.
+const touchy=()=>!!(navigator.maxTouchPoints>0||window.matchMedia&&matchMedia('(any-pointer: coarse)').matches),tablet=()=>touchy()&&!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches)&&Math.min(screen.width,screen.height)>=700;
 const IN2={jx:0,jy:0,dash:false},D2={JOY:null,SW:null,pad:false};
 const SEATC=['','#ffd84a','#5fe0ff'],seatOff=()=>M.who,seatDef=()=>3-M.who,seatHand=s=>(s===2?G.opt.hand2:G.opt.hand)||'R';
 const kp=p=>duo()&&M.who===2?{x:W-p.x,y:H-p.y}:p; // the kick is seen from behind the kicker, so its picture is turned for player 2
