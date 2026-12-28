@@ -50,7 +50,7 @@ function preStep(dt){const p=L&&L.pre;if(!p||L.st!=='pre')return;p.t+=dt;const m
 // what the ball being snapped right now means. Returns a dead ball foul, or marks a live one that is settled after the play
 function snapFoul(){const p=L.pre;if(!p)return null;const jp=p.jp;
   if(jp&&jp.k==='fs')return{side:'O',n:'False start',y:5}; // he would have flinched before a longer count too
-  if(jp&&jp.on||jp&&R()<.3){if(!jp.on){jp.a.x-=1.4;}L.fp={side:'D',n:'Offside',y:5};addTxt(jp.a,'Offside, free play!','#ffd84a');}
+  if(jp&&jp.on||jp&&R()<.3){if(!jp.on){jp.a.x-=1.4;}L.fp={side:'D',n:'Offside',y:5};L.txt=[];addTxt(jp.a,'Offside, free play!','#ffd84a');}
   else if(!offSet()&&flagsOn()){L.fp={side:'O',n:'Illegal shift',y:5};addTxt(L.qb,'Not set: flag','#ff6a2b');}
   L.ag.forEach(a=>{if(a.side==='D'&&(a.dl>0||Math.hypot(a.hx-a.x,a.hy-a.y)>1))a.rd+=.2;if(a.wp&&a.side==='O')a.wi=0;});return null;}
 // The computer's quarterback changes the play at the line. Your defense adjusts, and the ball comes out once his men are set.
