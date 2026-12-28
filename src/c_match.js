@@ -420,7 +420,7 @@ function ballSkill(r){const u=L.me;if(!u||!mine(u)||!u.ply)return false;const g=
 function burst(x,y,n,c){for(let i=0;i<n;i++)L.parts.push({x,y,vx:gs()*3,vy:gs()*3,t:.5,c});}
 
 // ---- result of a play ----
-function finish(r){if(L.st==='dead')return;const c=L.car;L.st='dead';L.res=r;L.dt=0;const g=Math.round(r.x-M.los);const o=M.pos,nm=a=>a?a.p.n.split(' ').slice(1).join(' '):'';let b='',s='';
+function finish(r){if(L.st==='dead')return;const c=L.car;L.st='dead';L.res=r;L.dt=0;const g=Math.round(r.x-M.los);const o=M.pos,nm=a=>a?lastN(a.p):'';let b='',s='';
   const yd=n=>(n>0?'+':'')+n+' yards';
   if(r.t==='td'||r.t==='tackle'||r.t==='oob'||r.t==='sack'||r.t==='fum'){
     const G_=r.t==='td'?100-M.los:g;
