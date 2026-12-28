@@ -26,6 +26,7 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 2026-12-28 DONE v1.12: defense by feel on touch (Sam): hold dashes, one contextual swipe (shed, tackle, swat, pick, bump, cut), tap switches, automatic switching off by default, visible switches, pass interference on bumps; swipe_defense.py. Difficulty matched to v1.11.1 with defense.py
 - 2026-12-28 DONE v1.13: installs to the home screen (Sam): full screen, icon, offline play, cutout and home bar room, load a save code from the menu; install.py
 - 2026-12-28 DONE v1.14: Just play (Sam): the coach calls plays and the clock, the user plays them, separately for offense and defense; fourth downs, two point tries and late kickoffs still ask (autoDown in f_play.js); autocall.py
+- 2026-12-28 DONE v1.14.2: Simple play menu (Sam): plays by type (run, short, long, trick) with a suggested type; types come from ptype() in c_match.js, so new plays sort themselves (k:'long' on a play overrides); simple.py
 ## Handoff
-- Done: everything on the queue. Live: Superb Owl v1.13 (site), v1.14 (artifact), Drift Gymkhana v1.23 (beta only).
+- Done: everything on the queue. Live: Superb Owl v1.13 (site), v1.14.2 (artifact), Drift Gymkhana v1.23 (beta only).
 - Next: Sam's feel notes on v1.7; he wants to rename things. Known soft spot: no CPU challenges.

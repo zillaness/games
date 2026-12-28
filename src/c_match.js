@@ -20,6 +20,18 @@ const PLAYS=[
  RUN('IForm','Power',3,{lead:1,tag:'Between tackles'}),RUN('IForm','Iso Dive',.3,{lead:1,tag:'Short yardage'}),RUN('IForm','Toss',10,{lead:1,toss:1,tag:'Outside'}),P('IForm','PA Deep Cross','cross','post','flat','corner','block',{pa:1,tag:'Play action'}),P('IForm','FB Flat','comeback','slant','flat','seam','block',{tag:'Safe'}),
  P('Single','Flea Flicker','go','post','drag','block','block',{pa:2,tag:'Trick play'}),RUN('Gun','Statue of Liberty',-7,{delay:.9,tag:'Trick play'}),
  RUN('Heavy','Goal Line Dive',.6,{tag:'Short yardage'}),RUN('Heavy','Off Tackle',4.6,{tag:'Power'}),RUN('Heavy','QB Sneak',.2,{sneak:1,tag:'One yard'}),P('Heavy','PA Leak','go','drag','corner','flat','block',{pa:1,tag:'Play action'})];
+// ---- simple play types, for the Simple play menu. Worked out from the play itself, so new plays sort themselves; put k:'long' (or run, short, trick) on a play to override ----
+const PTYPE={run:'Run',short:'Short throw',long:'Long throw',trick:'Trick play'};
+const deepRt=k=>{const r=RT[k];return!r||k==='slant'?0:Math.max(...r.map(w=>Array.isArray(w)?w[0]:0))>=20?1:k==='dig'||k==='comeback'?.5:0;};
+const deepN=p=>Object.values(p.r).reduce((s,k)=>s+deepRt(k),0);
+function ptype(p){return p.k||(p.tag==='Trick play'?'trick':p.run?'run':deepN(p)+(p.pa?1:0)>=2?'long':'short');}
+function plain(p){if(p.run){const h=Math.abs(p.hole);return p.sneak?'QB dives for a yard':p.keep?'The QB runs it':p.tag==='Trick play'?'Fake a throw, then run':((p.delay?'Fake first, then ':'')+(h<2?'up the middle':h<6?'just off the middle':'around the outside')).replace(/^./,c=>c.toUpperCase());}
+  const n=Object.values(p.r).filter(k=>deepRt(k)===1).length,v=Object.values(p.r);return p.pa===2?'Fake run, pitch back, go deep':p.pa?'Fake a run, then throw':v.includes('screen')?'Quick toss, blockers ahead':ptype(p)==='long'?(n>1?n+' players go deep':'Throw past the first down'):v.filter(k=>k==='drag'||k==='slant'||k==='cross').length>1?'Quick, over the middle':v.filter(k=>k==='curl'||k==='hitch').length>1?'They stop and turn':'Quick and safe';}
+// which type fits the down, distance, field and clock
+function suggType(){const tg=M.ltg-M.los,d=M.down,x=R(),t=cpuTempo();
+  const k=M.pat?(x<.5?'run':'short'):t==='hurry'?(tg>12||M.clk<G.opt.ql*.1?'long':'short'):tg<=2?(d===2&&x<.2&&M.los<80?'long':'run'):t==='milk'?(d>=3&&tg>4?'short':'run'):d>=3?(tg<=9?'short':'long'):d===2?(tg<=6?(x<.55?'run':'short'):x<.2?'run':x<.75?'short':'long'):x<.48?'run':x<.78?'short':x<.94?'long':'trick';
+  return M.los>85&&(k==='long'||k==='trick')?'short':k;}
+function suggPlay(){const k=suggType(),tg=M.ltg-M.los,sc=OSCH[teamOf(M.pos).os].p;let l=PLAYS.filter(p=>ptype(p)===k&&(tg<=2||!p.sneak&&p.n!=='Goal Line Dive'));if(tg<=2&&k==='run')l=l.filter(p=>p.f==='Heavy'||p.f==='IForm'&&!p.toss);const m=l.filter(p=>sc.includes(p.n));return pick(m.length&&R()<.55?m:l);}
 // defense: zone = [depth, y offset]; 'M' man, 'B' blitz, 'Y' spy
 const FRONT={'4-3':{DL:4,LB:3,CB:2,S:2},'3-4':{DL:3,LB:4,CB:2,S:2},Nickel:{DL:4,LB:2,CB:3,S:2},'Goal line':{DL:5,LB:3,CB:2,S:1}};
 const D=(f,n,lb,cb,s,tag)=>({f,n,a:{LB:lb,CB:cb,S:s},tag});
