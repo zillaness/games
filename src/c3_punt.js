@@ -17,7 +17,7 @@ function retTab(){const t=me(),now=returner(t),l=t.ros.filter(p=>RETPOS.includes
 // ---- the kick ----
 const puntLeg=(p,s)=>(18.6+p.pow*.08+(has(p,'Big Leg')?1:0))*Math.sqrt(1+(M.bn[s].leg||0)+(M.std==='alt'?.09:0))*hurtLeg(p);
 // Close to the goal line he takes something off it, so a normal arc comes down near the goal line and a higher one shorter.
-const pooch=(v,los)=>Math.min(v,Math.sqrt(10.7*(100-los+PUNT.back-PUNT.leg-6)));
+const pooch=(v,los)=>Math.min(v,Math.sqrt(10.7*Math.max(4,100-los+PUNT.back-PUNT.leg-6)));
 // The whole flight from where he stands: lx yards downfield, ly to his right, T seconds up. A ball that crosses the sideline ends there.
 function flight(ang,v,az,hook,w){const pos=t=>kpos(t,ang,v,az,hook,w);let t=.3;while(t<9&&pos(t).z>0){if(Math.abs(pos(t).y)>CY)break;t+=1/60;}const e=pos(t);return{pos,t,x:e.x,y:e.y,oob:Math.abs(e.y)>CY,T:t*PUNT.hang,ang,v};}
 const hangPlus=p=>has(p,'Hang Time')?1.12:1;
