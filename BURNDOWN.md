@@ -41,6 +41,7 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 2026-12-28 DONE v1.24 (Sam): shop trades by position, in src/e_shop.js. wants(p) searches offers of up to 3 pieces and keeps the cheapest of each kind; tradeEval() still decides, so prices did not change. SUB.tv==='team' is the old screen; shop.py
 - 2026-12-28 DONE v1.25 (Sam): bye week in src/b_bye.js (numbers in BYE; code that simulates seasons calls takeBye(k) when byeOn()), Rest shown on the Medical screen, offseason surgery (offSurgery, canOp in b_league.js, opPanel in e_ui.js); bye.py
 - 2026-12-28 DONE v1.26: spin move (Sam): back and curl on the throwing side, the side matters (spin, spinOn, SPIN in c_match.js); one tackler, equal players: tackled about 70% with no move, 26% after a juke across his face, 17% after a spin away from him, 85% after a spin into him; whole games won stay level; spin.py
+- 2026-12-28 PREVIEW v1.32 (Sam): run-pass options (OPT plays, RPO tuning, rpo functions in c_match.js; drawKey in d_draw.js). L.rp: 1 held out, 2 pulled, 3 handed off. L.key is the unblocked linebacker, L.up whether he runs up. On a handoff L.play becomes a copy with run set. Built on v1.27.1, waiting for Sam's OK; rpo.py, and `practice.py out.html rpo` for the practice page
 ## Handoff
 - Done: everything on the queue. Live: Superb Owl v1.26 (site and artifact), Drift Gymkhana v1.23 (beta only).
 - Next: Sam's feel notes on v1.7; he wants to rename things. Known soft spot: no CPU challenges.
