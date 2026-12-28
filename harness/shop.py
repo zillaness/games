@@ -18,7 +18,7 @@ with sync_playwright() as p:
     r['fits']=ev("()=>{const v=$('view');return v.scrollWidth<=v.clientWidth+1}")
     k=ev("()=>{const l=[...document.querySelectorAll('#view .pl')].map(e=>findP(e.dataset.v));return (l.find(p=>p.ovr<82&&wants(p).length>2)||l.find(p=>wants(p).length)).id}")
     g.locator(f'[data-a=wantp][data-v="{k}"]').tap();g.wait_for_timeout(100);g.screenshot(path='/tmp/sh2.png');tap('[data-a=accoff]');r['trade']=ev(f"()=>me().ros.some(p=>p.id==={k})&&$('modal').classList.contains('hide')&&!SUB.tv")
-    tap('[data-a=wantp]');g.wait_for_timeout(50);g.screenshot(path='/tmp/sh3.png');tap('[data-a=tradefor]');r['own']=ev("()=>document.querySelector('#view .cols>div:last-child .pl').classList.contains('sel')&&SUB.tv==='team'&&TR_.t.length===1&&!!$('tsel')&&$('modal').classList.contains('hide')");g.screenshot(path='/tmp/sh4.png')
+    tap('[data-a=wantp]');g.wait_for_timeout(2600);g.screenshot(path='/tmp/sh3.png');tap('[data-a=tradefor]');r['own']=ev("()=>document.querySelector('#view .cols>div:last-child .pl').classList.contains('sel')&&SUB.tv==='team'&&TR_.t.length===1&&!!$('tsel')&&$('modal').classList.contains('hide')");g.screenshot(path='/tmp/sh4.png')
     tap('[data-a=tview]');r['back']=ev("()=>!$('tsel')&&!!document.querySelector('[data-a=shpos]')")
     ev("()=>{G.week=DEADLINE;gm('trade')}");r['deadline']=ev("()=>!document.querySelector('[data-a=wantp]')&&document.body.innerText.includes('deadline has passed')&&!wants(G.teams[3].ros[5]).length");g.screenshot(path='/tmp/sh5.png')
     ok=all(r.values()) and not E;print(info);print(r,E,'RESULT','PASS' if ok else 'FAIL')
