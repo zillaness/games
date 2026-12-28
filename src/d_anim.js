@@ -35,6 +35,9 @@ const POSE={
   // defender wrapping up
   wrap:{hip:[-2.5,-5.5],sh:[2.5,-9],hd:[5,-12.4,0],lb:[-6,-4.2,-8.5,-.5],lf:[0,-3.4,-2.5,0],ab:[6.5,-9.5,10.5,-9],af:[6.5,-7.6,10,-6.6]},
   juke:{...stand,hip:[0,-6],sh:[1.4,-11],hd:[2.4,-14.8,0],lb:[-4,-3.6,-6.5,0],lf:[4,-3.8,6,-.4],ab:[-3,-9,-5,-10.5],af:[4.5,-9,6.5,-10.5]},
+  // spinning off a hit: planted low, then turned with both arms over the ball
+  spin0:{...stand,hip:[-1,-5.8],sh:[1.6,-10.4],hd:[2.8,-14.2,0],lb:[-4,-3.4,-6,0],lf:[2.4,-3.4,2,0],ab:[4,-10.4,5,-7.6],af:[4.6,-7.6,4,-8.4]},
+  spin1:{...stand,hip:[0,-7],sh:[0,-12],hd:[.4,-15.8,0],lb:[-2.4,-4,-1,-1.6],lf:[1.6,-3.6,.6,0],ab:[-3.6,-9,1,-8],af:[3.6,-9,.4,-7.6]},
   yay:{...stand,ab:[-4,-15,-4.5,-20],af:[4,-15,4.5,-20]},
   // before the snap
   three:{hip:[-2.5,-7],sh:[2.8,-7.6],hd:[6,-9.8,0],lb:[-4,-3.6,-5.5,0],lf:[0,-3.8,-1.5,0],ab:[1,-5.6,0,-4.6],af:[4.4,-4,5,0]},
@@ -46,7 +49,7 @@ const POSE={
   chop:{...stand,hip:[-1.6,-5.8],sh:[1,-10.6],hd:[2.4,-14.4,0],lb:[-4.6,-3.4,-6,0],lf:[1.6,-3.4,2.2,0],ab:[4.6,-9.4,7.6,-8],af:[4,-14.4,7.6,-16.4]},
   swim:{...stand,hip:[-1,-6.2],sh:[1.8,-11],hd:[2.2,-14.8,0],lb:[-4,-3.6,-6,0],lf:[2.2,-3.6,3.4,0],ab:[4.8,-8,7,-6],af:[3.4,-16.4,8,-18.4]}
 };
-const HANDS={dive0:[12.5,-12,-.2],dive1:[15,-7.6,0],dive2:[14.5,-2.6,0],hit:[1,-10,-.5],fall:[0,-6.6,-.4],back:[-1.5,-4.6,.3],crawl:[4.6,-1,0],knee:[4,-6.5,-.4],juke:[3.4,-8.6,-.5],yay:[4.6,-21.5,-.5],reach:[9.4,-15,-.4],leap:[7.4,-22.4,-.6],ready:[4,-7,-.4],idle:[3.4,-8.6,-.5],wrap:[3,-7,-.4]};
+const HANDS={dive0:[12.5,-12,-.2],dive1:[15,-7.6,0],dive2:[14.5,-2.6,0],hit:[1,-10,-.5],fall:[0,-6.6,-.4],back:[-1.5,-4.6,.3],crawl:[4.6,-1,0],knee:[4,-6.5,-.4],juke:[3.4,-8.6,-.5],spin0:[3.6,-8.4,-.5],spin1:[1.4,-8.4,-.5],yay:[4.6,-21.5,-.5],reach:[9.4,-15,-.4],leap:[7.4,-22.4,-.6],ready:[4,-7,-.4],idle:[3.4,-8.6,-.5],wrap:[3,-7,-.4]};
 function helmet(put,h,tr,sk,q,cx,cy){const T=(c,a,b,w,g)=>{for(let i=0;i<w;i++)for(let j=0;j<g;j++){let u=a+i-4.5,v=b+j-3;for(let n=0;n<q;n++)[u,v]=[-v,u];put(c,Math.round(cx+u-.01),Math.round(cy+v-.01),1,1);}};
   T(h,1,0,7,6);T(h,0,1,9,4);T(tr,4,0,2,3);T(sk,6,3,2,2);T('#d8d8d8',8,3,2,1);T('#d8d8d8',8,5,2,1);T('#d8d8d8',9,3,1,3);}
 function poseArt(n,ball){if(n.startsWith('aim')){const p=runPose(+n[3],0,false),[x,y]=p.sh;return{...p,ab:[x-3.5,y-1,x-3.5,y-5],af:[x+3,y+1,x+6.5,y],b:[x-4,y-6.5,-.5]};} // passer on the move, ball cocked
@@ -114,6 +117,7 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
   if(ball&&L.caught===a){if(z.c==null)z.c=T;if(T-z.c<.13){q.n='reach';return q;}}
   if(a.ob&&a.juke>0){q.n='run'+Math.floor(L.t*22)%8;q.rot=a.dy*.35;return q;} // running out of bounds
   if(a.bit>L.t&&L.st==='qb'){q.n='juke';q.rot=-.12;return q;} // caught flat-footed by a double move
+  if(a.spin>0&&!dead){const c=Math.cos((1-a.spin/SPIN.t)*Math.PI*2);q.n=Math.abs(c)>.6?'spin0':'spin1';q.sq=(c<0?-1:1)*Math.max(.62,Math.abs(c));q.rot=a.sd*.14;return q;} // once around
   if(a.juke>0||a.cut>L.t){q.n='juke';q.rot=(a.juke>0?a.dy:a.cy||0)*.3;return q;}
   const bp=a.side==='D'&&L.st==='qb'&&a.vx>0&&v<4.8&&a.p.pos!=='DL';if(bp)q.f=-1; // backpedal, eyes on the passer
   q.n=v>.7?runName(bp?-an:an,v):dead?'idle':lineMan(a)?'set':'ready';return q;}
@@ -124,8 +128,9 @@ function drawAgent(a){const s=cam.s,home=(a.user?M.home!==0:M.home===0),ti=a.use
   const hot=M.hot[a.p.id];
   if(a===L.me&&!M.auto&&M.phase!=='coach'){X.strokeStyle='#fff';X.lineWidth=2.5;X.beginPath();X.ellipse(x,y+s*.15,s*1.05,s*.5,0,0,7);X.stroke();}
   if(isStar(a.p)||hot){X.strokeStyle=hot?'#ff6a2b':'#ffd84a';X.lineWidth=2;X.beginPath();X.ellipse(x,y+s*.15,s*.82,s*.38,0,0,7);X.stroke();if(hot&&R()<.25)L.parts.push({x:a.x+gs()*.3,y:a.y-1,vx:0,vy:-2.4,t:.4,c:pick(['#ff6a2b','#ffd84a'])});}
+  if(a.spin>0&&L.st!=='dead'){const w=a.sd*dir(),k=(1-a.spin/SPIN.t)*Math.PI*2*w;X.strokeStyle='#ffffffcc';X.lineWidth=3;X.beginPath();X.ellipse(x,y-s*.5,s*1.15,s*.5,0,k-w*2.2,k,w<0);X.stroke();}
   const P_=pal(ti,home),im=poseSprite(P_[0],P_[1],P_[2],P_[3],SKIN[a.p.sk],q.n,q.ball);
-  X.save();X.translate(x,y-q.up*s);X.scale(q.f*dir(),1);if(q.rot)X.rotate(q.rot);X.drawImage(im,-PX*u,-PY*u,PW*u,PH*u);X.restore();}
+  X.save();X.translate(x,y-q.up*s);X.scale(q.f*dir()*(q.sq||1),1);if(q.rot)X.rotate(q.rot);X.drawImage(im,-PX*u,-PY*u,PW*u,PH*u);X.restore();}
 // ---- the ball ----
 // Pointed ends, two stripes, and laces that roll round the side you can see, so a spiral reads as a spiral.
 function pigskin(x,y,r,an,spin){const b=r*.56,path=k=>{X.beginPath();X.moveTo(-r*k,0);X.quadraticCurveTo(0,-b*2*k,r*k,0);X.quadraticCurveTo(0,b*2*k,-r*k,0);};
