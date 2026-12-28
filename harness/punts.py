@@ -22,7 +22,7 @@ with sync_playwright() as p:
     T('touchEnd');r=ev("(()=>{let n=0;while(K&&n++<300)tick(1/60);return[!!L&&L.ret,M.pos,L&&L.st,L&&L.me&&L.me.side,M.phase,L&&L.ag.filter(a=>a.side==='D').length,L&&L.ag.filter(a=>a.side==='O').length]})()");ok('it becomes a live play and you cover it',r==[1,1,'punt','D','live',11,11],r)
     T('touchStart',(120,280));T('touchMove',(80,280));x0=ev("L.me.x");ev("adv(1.2)");x1=ev("L.me.x");ok('the stick moves your man downfield',x1<x0-2,[x0,x1]);T('touchEnd');m=ev("L.ag.indexOf(L.me)");T('touchStart',(700,250));T('touchEnd');ok('a tap switches men',ev("L.ag.indexOf(L.me)")!=m);r=ev("rest()");ok('and the other side gets the ball',r['pos']==(0 if r['t']=='lost' else 1) and r['down']==1,r)
     # endings
-    r=ev("live_(0,-2),rest()");ok('into the end zone is a touchback at the 20',r['t']=='tb' and r['los']==20 and r['pos']==1,r)
+    r=ev("live_(0,-2),L.think=L.away=1,rest()");ok('into the end zone is a touchback at the 20',r['t']=='tb' and r['los']==20 and r['pos']==1,r)
     r=ev("live_(0,9,50,L=>{L.fl.oob=1}),rest()");ok('out of bounds is spotted there',r['t']=='kob' and abs(r['los']-9)<.1 and 'corner' in r['ban'][0],r)
     r=ev("(()=>{live_(0,20);L.st='loose';L.rt.x=60;L.rt.stun=99;L.ro={x:3,y:16,z:0,vx:-.5,vy:0,vz:0,t:1,n:3};L.me.x=3.4;L.me.y=16;return rest()})()");ok('you can down it near the goal line',r['t']=='down' and 1<=r['los']<3.5 and 'Pinned' in r['ban'][0],r)
     r=ev("(()=>{live_(0,20);clear_();L.me.x=100;L.st='loose';L.rt.x=60;L.rt.stun=99;L.ro={x:3,y:16,z:0,vx:-6,vy:0,vz:0,t:1,n:3};return rest()})()");ok('if nobody gets there it rolls in for a touchback',r['t']=='tb' and r['los']==20,r)
