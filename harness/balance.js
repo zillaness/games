@@ -1,6 +1,6 @@
 // What each bonus is worth. Same two average teams; one side gets the thing. usage: node harness/balance.js [plays per case]
 const fs=require('fs');global.sfx=()=>{};global.UI={};global.inp={jx:0,jy:0};const N=+process.argv[2]||1500;
-const src=['b_league','b_hof','c_match'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n')+`
+const src=['b_league','b_saves','b_hof','b_perf','c_match'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n')+`
 let G0;setup0={flags:0,inj:0};newLeague(3);G.teams.forEach(t=>{t.ros=[];POS.forEach(p=>{for(let k=0;k<NEED[p];k++){const q=mkP(p,74,26,74);ATT.forEach(a=>q[a]=74);calc(q);q.tr=-1;t.ros.push(q);}});t.co={};autoDepth(t);t.os='none';t.ds='none';});OSCH.none={p:[]};DSCH.none={p:[]};TEAMS.forEach(t=>{t.b0=t.b;t.b={};});
 function run(n,o){ // yards per play and success for offense side o.pos given setup hook
  let y=0,sd=0,suc=0,to=0;newMatch(4,2);M.auto=true;M.wx={t:'clear',x:0,y:0,w:0};M.hs=-1;M.clim=[0,0];if(o.hook)o.hook();for(let i=0;i<n;i++){M.pos=o.pos||0;M.los=35;firstTen();M.clk=99;M.hot={};M.pat=0;if(i%60===0)G.teams.forEach(t=>t.ros.forEach(p=>p.en=100));const pl=o.play?o.play():cpuOff0(),dp=o.def?o.def():cpuDef0();setup(pl,dp,R()<.5);snap();let k=0;while(L.st!=='dead'&&k++<1500){qbAI(1/60);step(1/60,null);}const r=L.res,g=r.t==='inc'||r.t==='int'?0:Math.min(100,r.x)-35;y+=Math.min(g,40);if(g>=4)suc++;if(r.t==='int'||r.t==='fum')to++;L=null;}return{y:y/n,s:suc/n,to:to/n};}

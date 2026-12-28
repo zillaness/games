@@ -3,8 +3,8 @@ from playwright.sync_api import sync_playwright
 JS=r"""async()=>{const o=[],T=(n,v)=>o.push((v?'PASS ':'FAIL ')+n);requestAnimationFrame=()=>0;const NL=(m,x)=>{setup0=Object.assign({diff:1,snd:0,push:0,auto:1},DEF[m||'dynasty'],x||{});m==='run'?newRun(4):newLeague(4,m||'dynasty');};
 const GO=(x)=>{NL('dynasty',Object.assign({flags:0},x));kick0(9,1,()=>{});A.recv('1');UI.after=null;};
 // trades
-NL();gm('home');const star=me().ros.slice().sort((a,b)=>b.ovr-a.ovr)[0];A.tab('trade');A.tg(star.id);release(star);A.tab('trade');T('released player leaves the trade table',!TR_.g.length);
-save();A.tab('trade');A.tg(me().ros[0].id);A.cont('dynasty');A.tab('trade');T('trade table cleared on load',!TR_.g.length);
+NL();SUB.tv='team';gm('home');const star=me().ros.slice().sort((a,b)=>b.ovr-a.ovr)[0];A.tab('trade');A.tg(star.id);release(star);A.tab('trade');T('released player leaves the trade table',!TR_.g.length);
+save();A.tab('trade');A.tg(me().ros[0].id);A.cont('dynasty');SUB.tv='team';A.tab('trade');T('trade table cleared on load',!TR_.g.length);
 let v=0;{NL();const n0=Math.max(...me().ros.map(p=>pval(p)));let cur=me().ros.find(p=>pval(p)>150&&pval(p)<250),v0=pval(cur);for(let k=0;k<30;k++){let best=null;G.teams.forEach(t=>{if(t.i===G.me)return;t.ros.forEach(p=>{if(pval(p)>pval(best||cur)&&tradeEval(t.i,[cur],[p]).ok)best=p,best.T=t.i;});});if(!best)break;const ti=best.T;delete best.T;doTrade(ti,[cur],[best]);cur=best;}v=pval(cur)/v0;}T('no 1-for-1 value loop (x'+v.toFixed(2)+')',v<1.05);
 // season flow
 NL();{const n=me().ros[5];const c=ask(n);release(n);T('no reunion discount in the year he left',askMe(n)===c);}

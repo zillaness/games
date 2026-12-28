@@ -4,76 +4,76 @@
 // hip, sh: ends of the body. hd: helmet x, y, quarter turns. ab/af: back and front arm (elbow x,y, hand x,y). lb/lf: back and front leg (knee, foot). b: ball x, y, angle.
 const PW=60,PH=48,PX=28,PY=40;
 const shade=(c,k)=>{const n=parseInt(c.slice(1),16),f=v=>Math.round(v*k);return'rgb('+f(n>>16)+','+f((n>>8)&255)+','+f(n&255)+')';};
-function legAt(hx,hy,t,b){const kx=hx+4.3*Math.sin(t),ky=hy+4.3*Math.cos(t);return[kx,ky,kx+4.3*Math.sin(t-b),ky+4.3*Math.cos(t-b)];}
-// One stride has eight pictures. k = 0 jog, 1 sprint. The body leans in and the knees come up with speed.
-function runPose(i,k,ball){const f=i/8*Math.PI*2,A=.6+k*.35,ln=.12+k*.2,leg=q=>{const c=Math.cos(q);return legAt(0,0,A*Math.sin(q)+.12,.25+(c>0?c*(1.1+k*.5):0));};
-  const l=leg(f),r=leg(f+Math.PI),low=Math.max(l[3],r[3]),air=Math.abs(Math.cos(f))<.5?0:k*.8,hy=-low-air-.6;[l,r].forEach(g=>{g[1]+=hy;g[3]+=hy;});
-  const sx_=5.4*Math.sin(ln),sy_=hy-5*Math.cos(ln),arm=q=>{const t=-Math.sin(q)*(.8+k*.3),ex=sx_+3*Math.sin(t),ey=sy_+1+3*Math.cos(t);return[ex,ey,ex+3*Math.sin(t+1.5),ey+3*Math.cos(t+1.5)];};
-  const p={hip:[0,hy],sh:[sx_,sy_],hd:[sx_+1.2+k*.6,sy_-3.8,0],lb:r,lf:l,ab:arm(f+Math.PI),af:arm(f)};if(ball){p.af=[sx_-.5,sy_+3.5,sx_+3,sy_+4];p.b=[sx_+2.6,sy_+3.4,-.5];}return p;}
-const stand={hip:[0,-8],sh:[0,-13],hd:[1,-16.8,0],lb:[-2,-4,-2.6,0],lf:[2,-4,2.4,0],ab:[-3,-9.5,-2.5,-7],af:[3,-9.5,4,-7.5]};
 const POSE={
-  idle:stand,
-  hold:{...stand,ab:[-1,-9,3,-9.5],af:[3,-8.5,5,-9.5],b:[5,-10,-.9]},
-  // passer: ball by the ear, whip over the top, follow through
-  cock:{...stand,sh:[-1,-12.4],hd:[0,-16.2,0],lb:[-3,-3.5,-4,0],lf:[3,-3.8,4,0],ab:[-4.5,-14,-4.5,-18],af:[3,-12,6.5,-13],b:[-5,-19.5,-.5]},
-  whip:{...stand,sh:[1.2,-12.2],hd:[2.4,-16,0],lb:[-3,-4,-5,-.5],lf:[3,-3.6,4.5,0],ab:[2.5,-17,6.5,-19.5],af:[2,-9,-.5,-8]},
-  thru:{...stand,sh:[2.4,-11.6],hd:[4,-15.2,0],lb:[-3,-4.5,-6,-2],lf:[3.4,-3.6,4,0],ab:[6,-11.5,7.5,-7.5],af:[1,-8.5,-2,-8]},
-  // hands up for the ball, then hauling it in
-  reach:{...stand,sh:[1.4,-12.2],hd:[1.8,-16,0],lb:[-2.6,-3.6,-5,-.4],lf:[2.6,-4,4,0],ab:[5,-14.5,8.5,-15.5],af:[5.5,-13,9,-14]},
-  leap:{...stand,hip:[0,-8],sh:[1,-13.4],hd:[1,-17,0],lb:[-2.5,-5,-5,-3],lf:[3,-5.5,2,-2.5],ab:[3.5,-18,6,-22],af:[4.5,-17,7.5,-21]},
   // the dive: push off, full stretch, on the turf. The helmet stays up, eyes on the marker.
   dive0:{hip:[-2,-7.5],sh:[3,-10.5],hd:[6.2,-13.4,0],lb:[-5,-4.5,-8.5,-1.5],lf:[1,-4.5,-2.5,-2],ab:[7,-11,11,-12],af:[7,-9.5,11.5,-11]},
   dive1:{hip:[-4,-5.5],sh:[2.5,-6.6],hd:[6,-9.2,0],lb:[-8,-6.6,-12,-7.6],lf:[-8,-4.4,-12.5,-4],ab:[8,-7.4,13.5,-8],af:[8,-5.6,13.5,-6.8]},
   dive2:{hip:[-4,-2.6],sh:[2.4,-3],hd:[6,-6,0],lb:[-8,-2.4,-11.5,-5.4],lf:[-8,-1.4,-12.5,-1],ab:[7.5,-3.4,12.5,-3],af:[7.5,-1.6,13,-1.6]},
-  // tackled: knocked back, sat down, flat
-  hit:{...stand,hip:[-1,-6.5],sh:[-3.2,-11],hd:[-3,-14.8,0],lb:[1.5,-4.5,3.5,-1],lf:[2.5,-5.5,6,-4],ab:[-5,-13,-2,-14.5],af:[0,-10,2,-12]},
+  // tackled: sat down, flat
   fall:{hip:[-1,-3],sh:[-5,-6.8],hd:[-6.6,-10.4,0],lb:[3,-5.5,6.5,-2.5],lf:[3,-4.5,7.5,-4.5],ab:[-8,-4,-8.5,-1],af:[-2,-6,1,-6.5]},
   back:{hip:[0,-2.6],sh:[-6,-2.8],hd:[-10,-3.6,3],lb:[4,-5,6.5,-1],lf:[4,-2.4,8.5,-1.4],ab:[-5,-1,-2,0],af:[-4,-3.4,0,-4]},
-  // getting up: hands and knees, then one knee
+  // getting up on hands and knees
   crawl:{hip:[-3,-5],sh:[2.5,-6.6],hd:[6,-8.6,0],lb:[-2,-1,-6,-.4],lf:[-3,-1,-7,-.4],ab:[3.5,-3.5,4.5,0],af:[2.5,-3.5,3,0]},
-  knee:{hip:[-1,-5],sh:[1,-10],hd:[2.6,-13.8,0],lb:[-1,-1,-5,-.4],lf:[3.5,-4,3.5,0],ab:[-1,-7,1,-5.5],af:[4,-7.5,4,-4.5]},
   // defender wrapping up
   wrap:{hip:[-2.5,-5.5],sh:[2.5,-9],hd:[5,-12.4,0],lb:[-6,-4.2,-8.5,-.5],lf:[0,-3.4,-2.5,0],ab:[6.5,-9.5,10.5,-9],af:[6.5,-7.6,10,-6.6]},
-  juke:{...stand,hip:[0,-6],sh:[1.4,-11],hd:[2.4,-14.8,0],lb:[-4,-3.6,-6.5,0],lf:[4,-3.8,6,-.4],ab:[-3,-9,-5,-10.5],af:[4.5,-9,6.5,-10.5]},
-  yay:{...stand,ab:[-4,-15,-4.5,-20],af:[4,-15,4.5,-20]},
-  // kicks (f_kick.js): the leg swing, the holder, hands up, the jump, waiting
-  kswing:{hip:[0,-8],sh:[-1.5,-12.6],hd:[-.6,-16.4,0],lb:[-1,-4,-1.6,0],lf:[4,-8.6,8,-11],ab:[-5,-14,-7,-16],af:[2.5,-11,5,-13]},
-  khold:{hip:[-1,-4.6],sh:[1.6,-8.8],hd:[3.2,-12.6,0],lb:[-2,-1,-6,-.4],lf:[3,-3.8,3,0],ab:[4,-5.5,5.5,-2.5],af:[4.5,-7,6,-5]},
-  kready:{hip:[-1,-6.4],sh:[1.4,-11],hd:[2.8,-14.8,0],lb:[-2.4,-3.4,-3,0],lf:[2,-3.6,1.6,0],ab:[-.5,-8,1,-6],af:[3.6,-8,3,-5.4]},
-  kup:{hip:[0,-8],sh:[0,-13],hd:[1,-16.8,0],lb:[-2,-4,-2.8,0],lf:[2,-4,2.8,0],ab:[-3.2,-17,-3.4,-21.5],af:[3.4,-17,3.8,-21.5]},
-  kjump:{hip:[0,-8],sh:[0,-13.2],hd:[.8,-17,0],lb:[-2.4,-5,-3.6,-2.4],lf:[2.4,-5.2,2,-2.2],ab:[-2.8,-18,-2.6,-23],af:[3,-18,3,-23]},
-  // before the snap
   three:{hip:[-2.5,-7],sh:[2.8,-7.6],hd:[6,-9.8,0],lb:[-4,-3.6,-5.5,0],lf:[0,-3.8,-1.5,0],ab:[1,-5.6,0,-4.6],af:[4.4,-4,5,0]},
-  ready:{...stand,hip:[-1,-6.4],sh:[1.4,-11],hd:[2.8,-14.8,0],lb:[-2.4,-3.4,-3,0],lf:[2,-3.6,1.6,0],ab:[-.5,-8,1,-6],af:[3.6,-8,3,-5.4]},
-  // the line: set, punch, lock out, drive, and for the rusher a chop, a swim and a bull rush
-  set:{...stand,hip:[-1.6,-5.6],sh:[.4,-10.4],hd:[1.6,-14.2,0],lb:[-4,-3.2,-4.6,0],lf:[1.6,-3.2,2,0],ab:[2.4,-8,4.6,-10.4],af:[3,-7.4,5.6,-9.6]},
-  punch:{...stand,hip:[-2,-5.6],sh:[1.4,-10],hd:[2.8,-13.8,0],lb:[-5,-3.4,-6.6,0],lf:[1.2,-3.2,1.4,0],ab:[5,-10.4,8.6,-11.4],af:[5,-8.6,8.8,-9.6]},
-  drive:{...stand,hip:[-3,-5.4],sh:[1.8,-8.8],hd:[4,-12.4,0],lb:[-6,-4,-9,-.4],lf:[-.4,-2.8,-2,0],ab:[5,-8.4,8,-9.4],af:[5,-7,8,-8]},
-  chop:{...stand,hip:[-1.6,-5.8],sh:[1,-10.6],hd:[2.4,-14.4,0],lb:[-4.6,-3.4,-6,0],lf:[1.6,-3.4,2.2,0],ab:[4.6,-9.4,7.6,-8],af:[4,-14.4,7.6,-16.4]},
-  swim:{...stand,hip:[-1,-6.2],sh:[1.8,-11],hd:[2.2,-14.8,0],lb:[-4,-3.6,-6,0],lf:[2.2,-3.6,3.4,0],ab:[4.8,-8,7,-6],af:[3.4,-16.4,8,-18.4]}
+  // the line: set, punch, drive, and for the rusher a chop and a swim. The sleeve is a shade darker so the hands read in the pile
+  set:{hip:[-1.6,-5.6],sh:[.4,-10.4],hd:[1.6,-14.2,0],lb:[-4,-3.2,-4.6,0],lf:[1.6,-3.2,2,0],ab:[2.4,-8,4.6,-10.4],af:[3,-7.4,5.6,-9.6]},
+  punch:{hip:[-2,-5.6],sh:[1.4,-10],hd:[2.8,-13.8,0],lb:[-5,-3.4,-6.6,0],lf:[1.2,-3.2,1.4,0],ab:[5,-10.4,8.6,-11.4],af:[5,-8.6,8.8,-9.6]},
+  drive:{hip:[-3,-5.4],sh:[1.8,-8.8],hd:[4,-12.4,0],lb:[-6,-4,-9,-.4],lf:[-.4,-2.8,-2,0],ab:[5,-8.4,8,-9.4],af:[5,-7,8,-8]},
+  chop:{hip:[-1.6,-5.8],sh:[1,-10.6],hd:[2.4,-14.4,0],lb:[-4.6,-3.4,-6,0],lf:[1.6,-3.4,2.2,0],ab:[4.6,-9.4,7.6,-8],af:[4,-14.4,7.6,-16.4]},
+  swim:{hip:[-1,-6.2],sh:[1.8,-11],hd:[2.2,-14.8,0],lb:[-4,-3.6,-6,0],lf:[2.2,-3.6,3.4,0],ab:[4.8,-8,7,-6],af:[3.4,-16.4,8,-18.4]}
 };
-const HANDS={dive0:[12.5,-12,-.2],dive1:[15,-7.6,0],dive2:[14.5,-2.6,0],hit:[1,-10,-.5],fall:[0,-6.6,-.4],back:[-1.5,-4.6,.3],crawl:[4.6,-1,0],knee:[4,-6.5,-.4],juke:[3.4,-8.6,-.5],yay:[4.6,-21.5,-.5],reach:[9.4,-15,-.4],leap:[7.4,-22.4,-.6],ready:[4,-7,-.4],idle:[3.4,-8.6,-.5],wrap:[3,-7,-.4]};
+const HANDS={dive0:[12.5,-12,-.2],dive1:[15,-7.6,0],dive2:[14.5,-2.6,0],fall:[0,-6.6,-.4],back:[-1.5,-4.6,.3],crawl:[4.6,-1,0],wrap:[3,-7,-.4]};
 function helmet(put,h,tr,sk,q,cx,cy){const T=(c,a,b,w,g)=>{for(let i=0;i<w;i++)for(let j=0;j<g;j++){let u=a+i-4.5,v=b+j-3;for(let n=0;n<q;n++)[u,v]=[-v,u];put(c,Math.round(cx+u-.01),Math.round(cy+v-.01),1,1);}};
   T(h,1,0,7,6);T(h,0,1,9,4);T(tr,4,0,2,3);T(sk,6,3,2,2);T('#d8d8d8',8,3,2,1);T('#d8d8d8',8,5,2,1);T('#d8d8d8',9,3,1,3);}
-function poseArt(n,ball){if(n.startsWith('aim')){const p=runPose(+n[3],0,false),[x,y]=p.sh;return{...p,ab:[x-3.5,y-1,x-3.5,y-5],af:[x+3,y+1,x+6.5,y],b:[x-4,y-6.5,-.5]};} // passer on the move, ball cocked
-  const m=/^(jog|run)(\d)$/.exec(n);if(m)return runPose(+m[2],m[1]==='run'?1:0,ball);const p=POSE[n]||stand;if(!ball||p.b)return ball?p:{...p,b:null};const b=HANDS[n]||HANDS.idle,q={...p,b};if(n==='idle'||n==='juke')q.af=[2.5,-8.6,4,-8.4];return q;}
-// h helmet, j jersey, p pants, tr trim, sk skin. Drawn once, then kept.
-let SPN=0;
-function poseSprite(h,j,p,tr,sk,n,ball){const key=h+j+p+tr+sk+n+(ball?'b':'');if(SPR[key])return SPR[key];if(++SPN>3000){for(const k in SPR)delete SPR[k];SPN=1;}
-  const c=document.createElement('canvas');c.width=PW;c.height=PH;const x=c.getContext('2d'),o=poseArt(n,ball),dk='#1a1712';const put=(cl_,a,b,w,q)=>{x.fillStyle=cl_;x.fillRect(PX+a,PY+b,w,q);};
+// Men on their feet: one plain body that never bends, moved a pixel or two, with different legs and hands. Coordinates are the first version's 15 by 20 man.
+const LEGS={0:[['p',4,13,3,4],['p',8,13,3,4],['s',4,17,2,1],['s',9,17,2,1],['k',4,18,3,2],['k',9,18,3,2]],
+  1:[['p',3,13,4,3],['s',1,15,3,2],['k',0,16,3,2],['p',8,13,4,3],['s',11,15,2,2],['k',12,16,3,2]],
+  2:[['p',5,13,5,3],['s',6,16,3,2],['k',6,18,4,2]],
+  3:[['p',4,13,4,4],['s',3,16,2,2],['k',2,18,4,2],['p',7,13,4,2],['s',9,14,3,2],['k',11,14,2,3]],
+  w:[['p',2,13,4,3],['p',9,13,4,3],['s',2,16,2,2],['s',11,16,2,2],['k',1,18,4,2],['k',11,18,4,2]],
+  d:[['p',1,13,5,3],['p',7,13,4,4],['s',0,16,2,2],['s',8,17,2,1],['k',-2,18,4,2],['k',8,18,4,2]],
+  k:[['p',4,13,3,4],['s',4,17,2,1],['k',4,18,3,2],['p',8,12,5,3],['s',12,10,3,2],['k',14,7,2,4]],
+   n:[['p',2,16,4,3],['s',-1,18,3,1],['k',-3,17,2,3],['p',8,14,4,3],['s',10,17,2,1],['k',10,18,3,2]]};
+const DOWNS=[['s',2,9,2,3],['s',11,9,2,3]];
+// l legs, dx dy upper body, hx helmet, a hands in front, u behind, b ball in his hands: x, y
+const UP={
+  idle:{l:0,a:DOWNS,b:[10,9]},ready:{l:0,dy:1,a:DOWNS,b:[10,9]},hold:{l:0,a:[['s',10,8,3,2],['s',10,11,2,1]],b:[10,8]},
+  jog0:{l:1,a:[['s',11,9,3,2],['s',1,8,2,2]],b:[10,8]},jog1:{l:2,a:DOWNS,b:[10,8]},jog2:{l:3,a:[['s',1,9,2,3],['s',10,10,2,2]],b:[10,8]},jog3:{l:2,a:DOWNS,b:[10,8]},
+  cock:{l:0,u:[['j',0,5,4,3],['s',0,2,2,3]],a:[['s',11,8,3,2]],b:[-2,0]},whip:{l:1,a:[['j',11,3,2,4],['s',11,0,2,3],['s',2,9,2,3]]},thru:{l:1,dx:1,a:[['j',10,7,2,2],['s',12,8,3,2],['s',1,9,2,2]]},
+  reach:{l:1,a:[['j',10,6,2,3],['s',12,6,3,2]],b:[13,4]},leap:{l:3,u:[['j',2,3,2,4],['s',2,0,2,3]],a:[['j',11,3,2,4],['s',11,0,2,3]],b:[9,-3]},yay:{l:0,u:[['j',2,3,2,4],['s',2,0,2,3]],a:[['j',11,3,2,4],['s',11,0,2,3]],b:[10,-3]},
+  kswing:{l:'k',dx:-1,a:[['s',12,9,3,2],['s',0,6,2,3]]},kjump:{l:3,u:[['j',2,3,2,4],['s',2,-1,2,4]],a:[['j',11,3,2,4],['s',11,-1,2,4]]}, // kicks: the leg swing, and the leap to block it
+   hit:{l:1,dx:-2,hx:-1,a:[['s',12,8,2,2],['s',2,9,2,2]],b:[9,9]},knee:{l:'n',dy:3,a:DOWNS,b:[10,9]},juke:{l:'w',dy:1,a:[['s',0,9,3,2],['s',12,9,3,2]],b:[9,9]}
+};
+['jog0','jog1','jog2','jog3'].forEach((k,i)=>{UP['run'+i]={...UP[k],hx:1};UP['aim'+i]={...UP[k],u:UP.cock.u,a:UP.cock.a,b:UP.cock.b};});
+function poseArt(n,ball){const p=POSE[n],b=HANDS[n];return ball&&b?{...p,b}:{...p,b:null};}
+function manArt(put,C,o,ball){const dx=o.dx||0,dy=o.dy||0,hx=dx+(o.hx||0),R_=(l,x,y)=>l.forEach(q=>put(C[q[0]],q[1]-7+x,q[2]-20+y,q[3],q[4]));
+  R_(LEGS[o.l],0,0);if(o.u)R_(o.u,dx,dy);
+  R_([['p',4,11,7,3]],Math.round(dx/2),dy);R_([['j',4,6,7,6],['j',3,6,9,3],['t',6,8,3,3],['t',3,8,1,1],['t',11,8,1,1]],dx,dy);
+  R_([['h',4,0,7,6],['h',3,1,9,4],['t',7,0,2,3],['s',9,3,2,2]],hx,dy);[[11,3,2,1],[11,5,2,1],[12,3,1,3]].forEach(q=>put('#d8d8d8',q[0]-7+hx,q[1]-20+dy,q[2],q[3]));
+  if(ball&&o.b){const x=o.b[0]-7+dx,y=o.b[1]-20+dy;put('#8f4a22',x,y+1,5,1);put('#9a5527',x+1,y,3,3);put('#fff',x+1,y+1,2,1);}
+  if(o.a)R_(ball&&o.b&&(o.a===DOWNS||o.a[0][1]===11&&o.l!==0||o.l===3)?[['s',10,o.b[1]+2,2,2]]:o.a,dx,dy);}
+// Men who are low, flat or flying are drawn from the skeletons above, in the same flat colors.
+function lowArt(put,C,o){const{h,j,p,tr,sk,dk,sl}=C;
   const limb=(x0,y0,x1,y1,w,col)=>{const m=Math.max(1,Math.ceil(Math.max(Math.abs(x1-x0),Math.abs(y1-y0))));for(let i=0;i<=m;i++)put(col,Math.round(x0+(x1-x0)*i/m-w/2),Math.round(y0+(y1-y0)*i/m-w/2),w,w);};
-  const leg=(g,k)=>{const flat=Math.abs(g[3]-g[1])<Math.abs(g[2]-g[0])*.7;limb(g[2],g[3]-1.5,g[0],g[1],2,k<1?shade(sk,k):sk);limb(o.hip[0],o.hip[1]+.5,g[0],g[1],3,k<1?shade(p,k):p);if(flat)put(dk,Math.round(g[2]-1),Math.round(g[3]-3),2,3);else put(dk,Math.round(g[2]-1),Math.round(g[3]-2),4,2);};
-  const arm=(g,k)=>{const s=[o.sh[0],o.sh[1]+1];limb(g[0],g[1],g[2],g[3],2,k<1?shade(sk,k):sk);limb(s[0],s[1],g[0],g[1],3,shade(j,k<1?k:.84));put(k<1?shade(sk,k):sk,Math.round(g[2]-1),Math.round(g[3]-1),3,2);};
-  arm(o.ab,.72);leg(o.lb,.76);leg(o.lf,1);
+  const leg=g=>{const flat=Math.abs(g[3]-g[1])<Math.abs(g[2]-g[0])*.7;limb(g[2],g[3]-1.5,g[0],g[1],2,sk);limb(o.hip[0],o.hip[1]+.5,g[0],g[1],3,p);if(flat)put(dk,Math.round(g[2]-1),Math.round(g[3]-3),2,3);else put(dk,Math.round(g[2]-1),Math.round(g[3]-2),4,2);};
+  const arm=g=>{const s=[o.sh[0],o.sh[1]+1];limb(g[0],g[1],g[2],g[3],2,sk);limb(s[0],s[1],g[0],g[1],3,sl);put(sk,Math.round(g[2]-1),Math.round(g[3]-1),3,2);};
+  arm(o.ab);leg(o.lb);leg(o.lf);
   limb(o.hip[0],o.hip[1],o.hip[0]+(o.sh[0]-o.hip[0])*.2,o.hip[1]+(o.sh[1]-o.hip[1])*.2,5,p);
   limb(o.hip[0]+(o.sh[0]-o.hip[0])*.55,o.hip[1]+(o.sh[1]-o.hip[1])*.55,o.sh[0],o.sh[1]+1,7,j);put(j,Math.round(o.sh[0]-4),Math.round(o.sh[1]-1),9,4);
   const mx=o.hip[0]+(o.sh[0]-o.hip[0])*.68,my=o.hip[1]+(o.sh[1]-o.hip[1])*.68;put(tr,Math.round(mx-1),Math.round(my),3,3);
   helmet(put,h,tr,sk,o.hd[2],o.hd[0],o.hd[1]);
   const pig=()=>{const[bx,by,an]=o.b,ux=Math.cos(an),uy=Math.sin(an);limb(bx-ux*2,by-uy*2,bx+ux*2,by+uy*2,2,'#8a4a20');limb(bx-ux,by-uy,bx+ux,by+uy,3,'#9a5527');put('#fff',Math.round(bx-1),Math.round(by-1),2,1);};
-  const hi=n==='cock'||n.startsWith('aim');if(o.b&&!hi)pig();arm(o.af,1);if(hi&&o.b)pig();
+  if(o.b)pig();arm(o.af);}
+// h helmet, j jersey, p pants, tr trim, sk skin. Drawn once, then kept.
+let SPN=0;
+function poseSprite(h,j,p,tr,sk,n,ball){const key=h+j+p+tr+sk+n+(ball?'b':'');if(SPR[key])return SPR[key];if(++SPN>3000){for(const k in SPR)delete SPR[k];SPN=1;}
+  const c=document.createElement('canvas');c.width=PW;c.height=PH;const x=c.getContext('2d'),dk='#1a1712';const put=(cl_,a,b,w,q)=>{x.fillStyle=cl_;x.fillRect(PX+a,PY+b,w,q);};
+  if(UP[n])manArt(put,{h,j,p,t:tr,s:sk,k:dk},UP[n],ball);else lowArt(put,{h,j,p,tr,sk,dk,sl:/set|punch|drive|chop|swim/.test(n)?shade(j,.84):j},poseArt(n,ball));
   const q=document.createElement('canvas');q.width=PW;q.height=PH;const y=q.getContext('2d');[[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>y.drawImage(c,d[0],d[1]));y.globalCompositeOperation='source-in';y.fillStyle='#14100c';y.fillRect(0,0,PW,PH);y.globalCompositeOperation='source-over';y.drawImage(c,0,0);return SPR[key]=q;}
 // The title, the kicks and the replay booth use the same men, cut to the old 20 by 24 frame. 0 standing, 1 to 3 running, 4 arms up.
-function sprite(h,j,p,tr,sk,fr){const key='s'+h+j+p+tr+sk+fr;if(SPR[key])return SPR[key];const s=poseSprite(h,j,p,tr,sk,['idle','run1','run3','run6','yay'][fr]||'idle');const c=document.createElement('canvas');c.width=20;c.height=24;c.getContext('2d').drawImage(s,10-PX,22-PY);return SPR[key]=c;}
+function sprite(h,j,p,tr,sk,fr){const key='s'+h+j+p+tr+sk+fr;if(SPR[key])return SPR[key];const s=poseSprite(h,j,p,tr,sk,['idle','jog0','jog1','jog2','whip'][fr]||'idle');const c=document.createElement('canvas');c.width=20;c.height=24;c.getContext('2d').drawImage(s,10-PX,22-PY);return SPR[key]=c;}
 // ---- drawing the men ----
 // Reads the game and never changes it: what is happening to a man picks his pose. a.pz keeps what the drawing needs to remember between pictures.
 const clockT=()=>L.t+(L.st==='dead'?L.dt||0:0);
@@ -108,7 +108,7 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
     if(won===a.side&&star&&e>.35&&(a===star||Math.hypot(a.x-star.x,a.y-star.y)<13)){q.n='yay';q.up=Math.abs(Math.sin(e*8+(a===star?0:a.an)))*(a===star?1.1:.6);return q;}}
   if(L.st==='pre'){q.n=v>.7?runName(an,v):lineMan(a)?'three':'ready';return q;}
   // --- contact ---
-  if(L.grab&&!dead){const{c,d}=L.grab,sh_=Math.sin(L.t*31)*.05;if(a===d){q.f=Math.sign(c.x-a.x)||q.f;q.n='wrap';q.ox=(c.x-a.x)*.2+sh_;return q;}if(a===c){q.n='jog'+Math.floor(L.t*11)%8;q.rot=.2;q.ox=sh_;return q;}} // wrapped up, legs still driving
+  if(L.grab&&!dead){const{c,d}=L.grab,sh_=Math.sin(L.t*31)*.05;if(a===d){q.f=Math.sign(c.x-a.x)||q.f;q.n='wrap';q.ox=(c.x-a.x)*.2+sh_;return q;}if(a===c){q.n='jog'+Math.floor(L.t*8)%4;q.rot=.2;q.ox=sh_;return q;}} // wrapped up, legs still driving
   if(a.eng&&!dead){fightPose(a,q);return q;}
   if(a.side==='D'&&(a.imm>.98||a.brst>L.t+.85)&&!dead){q.n='swim';return q;}
   if(a.side==='O'&&a!==L.car&&a.cd>1.08&&a.slow>0&&!dead){q.n='hit';return q;}
@@ -118,12 +118,12 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
   // --- ball in the air ---
   if(L.st==='air'){const g=L.air,left=g.T-g.t,d=Math.hypot(a.x-g.tx,a.y-g.ty);if(left<.3&&d<2.5&&(a===L.tgt||a.side==='D')){q.n=g.lob||a.ply?'leap':'reach';if(q.n==='leap')q.up=(1-left/.3)*.45;if(Math.abs(g.x0-a.x)>1&&v<3)q.f=Math.sign(g.x0-a.x);return q;}}
   if(ball&&L.caught===a){if(z.c==null)z.c=T;if(T-z.c<.13){q.n='reach';return q;}}
-  if(a.ob&&a.juke>0){q.n='run'+Math.floor(L.t*22)%8;q.rot=a.dy*.35;return q;} // running out of bounds
+  if(a.ob&&a.juke>0){q.n='run'+Math.floor(L.t*14)%4;q.rot=a.dy*.35;return q;} // running out of bounds
   if(a.bit>L.t&&L.st==='qb'){q.n='juke';q.rot=-.12;return q;} // caught flat-footed by a double move
   if(a.juke>0||a.cut>L.t){q.n='juke';q.rot=(a.juke>0?a.dy:a.cy||0)*.3;return q;}
   const bp=a.side==='D'&&L.st==='qb'&&a.vx>0&&v<4.8&&a.p.pos!=='DL';if(bp)q.f=-1; // backpedal, eyes on the passer
   q.n=v>.7?runName(bp?-an:an,v):dead?'idle':lineMan(a)?'set':'ready';return q;}
-function runName(an,v){return(v>6?'run':'jog')+(((Math.floor(an/Math.PI*4)%8)+8)%8);}
+function runName(an,v){return(v>6?'run':'jog')+(((Math.floor(an)%4)+4)%4);}
 function drawAgent(a){const s=cam.s,home=(a.user?M.home!==0:M.home===0),ti=a.user?G.me:M.opp,big=(lineMan(a)?1.13:1)*(!a.user&&foe('giant')&&lineMan(a)?1.45:1),h=s*3.1*big,u=h/24;
   const q=poseOf(a),x=sx(a.x+q.ox),y=sy(a.y+q.oy);
   X.fillStyle='#0004';X.beginPath();X.ellipse(x,y+s*.15,s*(q.flat?1.35:.7)*big,s*.3,0,0,7);X.fill();

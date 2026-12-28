@@ -1,0 +1,21 @@
+// ===================== SHOP BY POSITION =====================
+// Sam: usually it is a position you are after, not a team. Every player at one position across the league, and what each team would take for him. Trading team by team is still there (SUB.tv==='team').
+const SHOP={max:3,show:120,starter:1.35}; // most pieces in one offer, rows shown, how much more we count a starter you would lose
+const capLeft=(give,p)=>capOf(me())-capUsed(me())+give.reduce((s,a)=>s+(a.pos?a.sal*(a.fr?.5:1):0),0)-p.sal;
+const capNote=c=>c>=0?v$(c)+' cap space after':'<span class="bad">'+v$(-c)+' over the cap after, '+v$(taxFor(-c))+' a week in tax</span>';
+const tradeStop=()=>G.phase==='playoffs'?'No trades during the playoffs.':G.phase==='season'&&G.week>=DEADLINE?'The trade deadline has passed. Trades open again after the season.':'';
+// The cheapest offers they would accept, one of each kind: picks, one player, players, or a mix. tradeEval() has the final word, so these are the same prices as trading by hand.
+function wants(p){const t=G.teams.find(t=>t.ros.includes(p)),m=me();if(!t||t===m)return[];const need=tradeEval(t.i,[],[p]).out,first=new Set(POS.flatMap(k=>starters(m,k).map(x=>x.id)));
+  const A=[...m.ros.filter(a=>!a.fr).map(a=>({a,v:pval(a)*Math.min(1,needMul(t,a.pos,a.ovr)),c:pval(a)*(first.has(a.id)&&a.pos!==p.pos?SHOP.starter:1)})),...G.picks.filter(k=>k.own===G.me&&pickLive(k)).map(a=>({a,v:kval(a),c:kval(a)}))].filter(x=>x.v>need*.04);
+  const left=k=>m.ros.filter(x=>x.pos===k).length+(k===p.pos?1:0),kind=l=>{const n=l.filter(x=>x.a.pos).length;return n===0?'picks':n<l.length?'mix':n===1?'one':'players';},best={};
+  const go=(i,l,c)=>{if(l.length&&bundle(l.map(x=>x.v))>=need){const k=kind(l);if(!best[k]||c<best[k].c){const g=l.map(x=>x.a);if(g.every(a=>!a.pos||left(a.pos)-g.filter(b=>b.pos===a.pos).length>=START[a.pos])&&tradeEval(t.i,g,[p]).ok)best[k]={c,ti:t.i,give:g,get:[p]};}return;}
+    if(l.length<SHOP.max)for(let j=i;j<A.length;j++)go(j+1,[...l,A[j]],c+A[j].c);};
+  go(0,[],0);return Object.values(best).sort((x,y)=>x.c-y.c);}
+function wantUI(p){const t=G.teams.find(t=>t.ros.includes(p));if(!t)return;const l=wants(p);SUB.off=l;const line=a=>a.pos?a.pos+' '+esc(a.n)+' <span class="dim">('+a.ovr+', age '+a.age+', '+v$(a.sal)+')</span>':kname(a);
+  modal('<div class="row"><h2 class="sp">'+p.pos+' '+esc(p.n)+', '+p.ovr+'</h2>'+btn('Build my own offer','tradefor',p.id,'ghost')+btn('Close','close','','ghost')+'</div><p class="dim" style="margin:4px 0 0">'+tn(t.i)+'. Age '+p.age+', potential '+p.pot+', '+v$(p.sal)+' for '+p.yrs+' year'+(p.yrs===1?'':'s')+'. '+(l.length?'They would take any of these:':'')+'</p>'
+  +(l.map((o,i)=>'<div class="pan" style="margin-top:8px;background:var(--bg3)"><div class="row"><span class="sp"><b>'+o.give.map(line).join('<br>')+'</b><br><small>'+capNote(capLeft(o.give,p))+'</small></span>'+btn('Trade','accoff',i,'hot')+'</div></div>').join('')||'<p>'+(tradeStop()||(me().ros.length>MAXR?'Your roster is over '+MAXR+' players. Release someone first.':'No offer of up to '+SHOP.max+' pieces gets him. '+(G.cash<0?'Being out of cash and over the cap also blocks trades that add salary.':'You can still build a bigger one yourself.')))+'</p>'));}
+function shopView(){const k=SUB.sp||(SUB.sp=weakSpot()),m=me(),stop=tradeStop(),T=new Map();G.teams.forEach(t=>{if(t!==m)t.ros.forEach(p=>{if(p.pos===k)T.set(p,t.i);});});const l=sortL('shop',[...T.keys()],'ovr');
+  return'<div class="tabs">'+POS.map(p=>btn(p,'shpos',p,p===k?'on':'')).join('')+btn('By team','tview','team','ghost')+'</div><p style="margin:0 0 6px"><span class="dim">Yours:</span> '+(depth(m,k).map(p=>p.ovr+' '+esc(lastN(p))+' <span class="dim">'+v$(p.sal)+'</span>').join(', ')||'nobody')+'</p>'+(stop?'<p class="bad" style="margin:0 0 6px">'+stop+'</p>':'')+sortBar('shop',['ovr','pot','price','age','val','spd','pow','skl','iq'])
+  +l.slice(0,SHOP.show).map(p=>prow(p,'<small>'+TEAMS[T.get(p)].n+'</small>'+(stop?'':btn('What they want','wantp',p.id)))).join('');}
+// opens on the position where your starters trail the league most
+function weakSpot(){const av=(t,k)=>{const l=starters(t,k);return l.length?l.reduce((s,p)=>s+p.ovr,0)/l.length:50;};return POS.filter(k=>k!=='K'&&k!=='P').map(k=>[k,av(me(),k)-G.teams.reduce((s,t)=>s+av(t,k),0)/32]).sort((a,b)=>a[1]-b[1])[0][0];}
