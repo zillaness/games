@@ -21,7 +21,7 @@ with sync_playwright() as p:
     before={k:g.evaluate(RAW,k) for k in('dynasty','office','run','live')}
     put('/tmp/superb_owl_test.html');g.goto(U);g.wait_for_timeout(300)
     ok('paused game from the older version comes back',g.evaluate("SCREEN==='match'&&G.me===12&&M.sc.join()==='7,3'"))
-    ok('nothing was rewritten by the update',all(g.evaluate(RAW,k)==v for k,v in before.items() if k!='live'))
+    ok('nothing was changed by the update (idle slots may get compressed)',all(g.evaluate("async([k,v])=>{const o=async s=>packed(s)?await gunz(s):s;return await o(localStorage.getItem('sunday_dynasty_1_'+k))===await o(v)}",[k,v]) for k,v in before.items() if k!='live'))
     g.click('[data-a=leave]');g.click('[data-a=mode][data-v=dynasty]');t=g.inner_text('#box');ok('old save is listed as slot 1',"Slot 1: 2027, week 5, 4-0, game in progress" in t and t.count('empty')==2);g.screenshot(path='/tmp/sl1.png')
     g.click('[data-a=cont]');ok('Continue returns to the paused game',g.evaluate("SCREEN==='match'&&M.sc.join()==='7,3'"))
     g.evaluate("A.leave()")
