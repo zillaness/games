@@ -33,6 +33,7 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 2026-12-28 DONE v1.17: Pro rules clocks (Sam): the game clock runs from a tackle in bounds to the snap, 25 second play clock, delay of game, the computer snaps on its own tempo; clockTick in f_play.js, constants PCLOCK, PACE and RUSH in c_match.js; clock.py
 - 2026-12-28 DONE v1.18 (Sam): three save slots per saved mode and renaming your players, all in src/b_saves.js. Slot 1 keeps the old storage key; idle slots are gzipped; G.sl is the slot. Code that upgrades old saves goes in onLoad.push(fn). Draw last names with lastN(p), since a renamed player may have one name; slots.py
 - 2026-12-28 DONE v1.19 (Sam): Hall of Fame in src/b_hof.js. G.hof is keyed by player and coach id, filled from p.gm at the top of finishWeek(). Entry is automatic at 100 points (hofScore); everyone near the bar is kept, so entry could become Sam's pick later. hof.py checks totals against a separate count over 22 seasons
+- 2026-12-28 DONE v1.23 (Sam): receivers get open at breaks (SEP), contested throws are a gamble (CON), receivers sprint to the ball and man defenders have their backs to it (TRACK, blind) in c_match.js; plays.js sep, contest and lead measure it, realism.py checks it. Average test player over 36 games each: Rookie 36, Veteran 26, All-star 18
 ## Handoff
 - Done: everything on the queue. Live: Superb Owl v1.19 (site and artifact), Drift Gymkhana v1.23 (beta only).
 - Next: Sam's feel notes on v1.7; he wants to rename things. Known soft spot: no CPU challenges.
