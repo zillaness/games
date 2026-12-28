@@ -30,6 +30,11 @@ with sync_playwright() as p:
     g.evaluate("()=>{gm('home')}");ok('then week 7 is ready to play','Week 7 of 12' in g.inner_text('#view'))
     g.evaluate("()=>{SUB.lg='Schedule';gm('league')}");ok('schedule shows it','Made money' in g.inner_text('#view'))
     ok('kept through save and load',g.evaluate("()=>{save();load('dynasty');return G.bye===G.year&&G.bk==='cash'&&!byeOn()}"))
+    # Rest is a visible choice on the Medical screen
+    r=g.evaluate("()=>{newLeague(12,'dynasty');well();const p=me().ros[0];harm(p,4);gm('med');return p.id}");t=g.inner_text('#view');ok('knee sprain: Rest is shown, picked, with its catch','✓ Rest, 4 weeks' in t and 'leaves a nagging injury' in t and 'Surgery, 6 to 9 weeks' in t and 'Play hurt' in t);ok('medical screen fits',g.evaluate("$('view').scrollWidth<=$('view').clientWidth+1"));g.screenshot(path='/tmp/rest.png')
+    g.locator('#view [data-a=hurtplay]').tap();g.wait_for_timeout(80);a='✓ Play hurt' in g.inner_text('#view') and g.evaluate("me().ros[0].ph")==1;g.locator('#view [data-a=sit]').tap();g.wait_for_timeout(80);ok('switch to playing hurt and back to rest',a and '✓ Rest' in g.inner_text('#view') and g.evaluate("me().ros[0].ph")==0)
+    ok('the catch is true: rest leaves it nagging, a small sprain does not',g.evaluate("()=>{const [p,q]=me().ros;harm(p,4);harm(q,2,{sev:1});for(let i=0;i<4;i++){healWeek(p);healWeek(q);}return p.inj===0&&p.wk===1&&q.inj===0&&!q.wk}"))
+    g.evaluate("()=>{well();harm(me().ros[0],1,{sev:1});harm(me().ros[1],7,{sx:1});gm('med')}");t=g.inner_text('#view');ok('small sprain and after surgery: fully healed, no catch',t.count('comes back fully healed')==2 and 'leaves a nagging' not in t and 'Rest, 1 week\n' in t+'\n')
     # saves from an older version
     for w,want in((4,True),(6,True),(9,False)):
         g.goto('file://'+os.path.abspath(OLD));g.evaluate(H);tx=g.evaluate("w=>{to(w);return JSON.stringify(G)}",w)
