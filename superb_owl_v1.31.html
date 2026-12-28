@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: superb_owl_v1.29.1.html
-  version: 1.29.1
+  file: superb_owl_v1.31.html
+  version: 1.31
   author: Sam Cao
   created: 2026-12-25
   last_updated: 2026-12-28
@@ -1046,13 +1046,18 @@ function readThrow(tx,ty,lob){const q=L.qb,d=Math.hypot(tx-q.x,ty-q.y)||1,T=Math
   let safe=1,ln=0;const g={d,lob};D_.forEach(z=>{let b=0;for(let i=1;i<=N;i++){const k=Math.min(1,i*dt/T);if(k<.25||k>.96)continue;const h=1.5+4*pk*k*(1-k);if(h>(z.see?LANE.hi:LANE.lo))continue;const e=Math.hypot(z.P[i][0]-q.x-(tx-q.x)*k,z.P[i][1]-q.y-(ty-q.y)*k);if(e<LANE.r+.25)b=Math.max(b,inLane(z.a,z.see,Math.min(e,LANE.r))*(e<LANE.r?1:.5));}if(b){o.i+=safe*b*(z.see?(LANE.int+(has(z.a.p,'Ballhawk')?.25:0))*ez().int:0);safe*=1-b;if(b>ln){ln=b;o.by=z.a;}}});
   const S=[[0,0],[1,0],[-1,0],[0,1],[0,-1]];let p=0,pi=0,c=0;S.forEach(([sx_,sy_])=>{const X=tx+sx_*sg,Y=ty+sy_*sg,dr=Math.max(0,Math.hypot(rp[0]-X,rp[1]-Y)-.45);let b=null,dd=9,cr=0;D_.forEach(z=>{const e=Math.max(.15,Math.hypot(z.P[N][0]-X,z.P[N][1]-Y)-.2);if(e<2)cr++;if(e<dd){dd=e;b=z;}});if(b&&dd<2)cr--;
     if(dr>1.35){if(dr<3.2)p+=.35;if(dd<1.5)pi+=.5*ez().int;return;}const fr=b?((b.P[N][0]-rp[0])*(q.x-tx)+(b.P[N][1]-rp[1])*(q.y-ty))/d:0,u=catchOdds(r,b&&b.a,dd,dr,fr,Math.max(0,cr),g,dr>1);const w=cl(u.p,0,.985);p+=w;pi+=(1-w)*u.pk;if(u.cont){c++;if(!ln)o.by=b.a;}});
-  o.p=safe*p/5;o.i+=safe*pi/5;o.cont=c/5;o.lane=ln;return o;}
-// The same in words. k: open, tight, jump, risk, none
+  o.p=safe*p/5;o.i+=safe*pi/5;o.cont=c/5;o.lane=ln;o.c=catchPct(o.p,T);return o;}
+// How often a throw like this is really caught. The forecast above is too sure of itself, because players keep reacting while the ball is up, so good throws come down a bit and bad ones go up.
+// PCT: start, how much the forecast counts, what each extra second in the air costs, for Rookie, Veteran, All-star. Fitted to 45,000 test throws; 'node harness/plays.js 300 - read' checks it
+const PCT=[{a:.39,b:.48,t:.06},{a:.24,b:.54,t:.155},{a:.2,b:.58,t:.16}];
+function catchPct(p,T){const k=mix(PCT,cl(lvl('o'),0,2),'pct');return cl(k.a+k.b*p-k.t*(T-1),.05,.95);}
+// The same in words, with the chance of a catch to the nearest 5%. The words come from that chance, so they mean the same on every difficulty. k: open, tight, jump, risk, none
 function verdict(o,lob){if(o.out)return{k:'none',t:'Out of bounds',c:'#ffffff'};if(!o.r)return{k:'none',t:'Nobody there',c:'#ffffff'};
-  if(o.i>READ.risk)return{k:'risk',t:'Pick risk',c:'#ff5a4a'};if(o.p>READ.open)return{k:'open',t:'Open',c:'#8fe388'};if(o.p>READ.tight)return{k:'tight',t:'Tight window',c:'#ffd84a'};return{k:'jump',t:lob?'Jump ball':'Covered',c:'#ff9a4a'};}
+  const n=Math.round(o.c*20)*5,s=' '+n+'%';
+  if(o.i>READ.risk)return{k:'risk',n,t:'Pick risk, catch'+s,c:'#ff5a4a'};if(n>=READ.open)return{k:'open',n,t:'Open'+s,c:'#8fe388'};if(n>=READ.tight)return{k:'tight',n,t:'Tight window'+s,c:'#ffd84a'};return{k:'jump',n,t:(lob?'Jump ball':'Covered')+s,c:'#ff9a4a'};}
 // Getting open. win: chance an even matchup is beaten at a break in the route. hold, more: how long he is frozen. trail, sp: how long, and how much, he runs behind after that. zone: how late a zone defender reacts
 const SEP={win:.36,hold:.26,more:.3,trail:1,sp:.98,zone:.17};
-const READ={risk:.13,open:.72,tight:.5};
+const READ={risk:.13,open:65,tight:50};
 function stepAir(dt,DF){const g=L.air;g.t+=dt;const k=Math.min(1,g.t/g.T);L.ball.x=g.x0+(g.tx-g.x0)*k;L.ball.y=g.y0+(g.ty-g.y0)*k;L.ball.z=1.5+(1-1.5)*k+4*g.pk*k*(1-k);
   if(k>.03&&k<.97)for(const d of DF){if(g.tip[d.p.id]||d.stun)continue;const e=Math.hypot(d.x-L.ball.x,d.y-L.ball.y),see=watching(d);
     if(e>(d.eng?.6:LANE.r)||L.ball.z>(k<.25?2.3:see?LANE.hi:LANE.lo))continue;g.tip[d.p.id]=1;if(d.eng&&R()>.35)continue;
@@ -1328,7 +1333,7 @@ function drawMatch(dt){
   else if(L.st==='qb'&&showR&&!L.play.run)L.rec.forEach(a=>{X.fillStyle=RC[a.role];X.beginPath();const x=sx(a.x),y=sy(a.y)-cam.s*3.3;X.moveTo(x-5,y-7);X.lineTo(x+5,y-7);X.lineTo(x,y);X.fill();if(a.rt!=='block'&&a.p.pos!=='WR')label(a.p.pos,x,y-14,RC[a.role],12);});
   if(UI.lobT&&!(AIM&&AIM.on)&&L.st==='qb'&&performance.now()-UI.lobT<800)label(UI.lob?'Lob':'Bullet',sx(L.qb.x),sy(L.qb.y)-cam.s*3.9,'#ffd84a',16);// swapped before pulling back: say so over the quarterback
   if(AIM&&AIM.on){const q=L.qb;for(let i=1;i<=16;i++){const k=i/16;const px=q.x+(AIM.tx-q.x)*k,py=q.y+(AIM.ty-q.y)*k,z=1.5+4*AIM.pk*k*(1-k);X.fillStyle='#14251b';X.beginPath();X.arc(sx(px),sy(py)-z*cam.s*.85,4.5,0,7);X.fill();X.fillStyle=AIM.c;X.beginPath();X.arc(sx(px),sy(py)-z*cam.s*.85,3,0,7);X.fill();}
-    if(AIM.v&&G.opt.rd!==0){const o=AIM.o,k=AIM.v.k;if(o.by&&(k==='risk'||k==='tight'||k==='jump')){const a=o.by;X.strokeStyle=AIM.c;X.lineWidth=4;X.beginPath();X.ellipse(sx(a.x),sy(a.y)+cam.s*.15,cam.s*1.3,cam.s*.65,0,0,7);X.stroke();if(k==='risk'){X.setLineDash([5,5]);X.lineWidth=2.5;X.beginPath();X.moveTo(sx(a.x),sy(a.y));X.lineTo(sx(AIM.tx),sy(AIM.ty));X.stroke();X.setLineDash([]);}}}X.strokeStyle=AIM.c;X.lineWidth=4;X.beginPath();X.ellipse(sx(AIM.tx),sy(AIM.ty),cam.s*1.5,cam.s*.9,0,0,7);X.stroke();if(AIM.r){const a=AIM.r;X.strokeStyle=AIM.c;X.lineWidth=3;X.beginPath();X.ellipse(sx(a.x),sy(a.y)+cam.s*.15,cam.s*1.2,cam.s*.6,0,0,7);X.stroke();label(lastN(a.p),sx(a.x),sy(a.y)-cam.s*3.9,AIM.c,14);}label((UI.lob?'Lob ':'Bullet ')+Math.round(AIM.tx-M.los)+' yd',sx(AIM.tx),sy(AIM.ty)+cam.s*1.8,'#fff',14);if(AIM.v&&G.opt.rd!==0)label(AIM.v.t,sx(AIM.tx),sy(AIM.ty)-cam.s*1.7,AIM.c,17);}
+    if(AIM.v&&G.opt.rd!==0){const o=AIM.o,k=AIM.v.k;if(o.by&&(k==='risk'||k==='tight'||k==='jump')){const a=o.by;X.strokeStyle=AIM.c;X.lineWidth=4;X.beginPath();X.ellipse(sx(a.x),sy(a.y)+cam.s*.15,cam.s*1.3,cam.s*.65,0,0,7);X.stroke();if(k==='risk'){X.setLineDash([5,5]);X.lineWidth=2.5;X.beginPath();X.moveTo(sx(a.x),sy(a.y));X.lineTo(sx(AIM.tx),sy(AIM.ty));X.stroke();X.setLineDash([]);}}}X.strokeStyle=AIM.c;X.lineWidth=4;X.beginPath();X.ellipse(sx(AIM.tx),sy(AIM.ty),cam.s*1.5,cam.s*.9,0,0,7);X.stroke();if(AIM.r){const a=AIM.r;X.strokeStyle=AIM.c;X.lineWidth=3;X.beginPath();X.ellipse(sx(a.x),sy(a.y)+cam.s*.15,cam.s*1.2,cam.s*.6,0,0,7);X.stroke();label(lastN(a.p),sx(a.x),sy(a.y)-cam.s*3.9,AIM.c,14);}label((UI.lob?'Lob ':'Bullet ')+Math.round(AIM.tx-M.los)+' yd',sx(AIM.tx),sy(AIM.ty)+cam.s*1.8,'#fff',14);if(AIM.v&&G.opt.rd!==0)label(AIM.v.t,cl(sx(AIM.tx),90,W-90),sy(AIM.ty)-cam.s*1.7,AIM.c,17);}
   if(L.st==='air'&&M.pos===1&&!M.auto&&L.me){const g=L.air,lf=Math.max(0,g.T-g.t),x=sx(g.tx),y=sy(g.ty),hot=lf<.5;X.strokeStyle=hot?'#ffd84a':'#ffffff99';X.lineWidth=hot?5:3;X.beginPath();X.ellipse(x,y,cam.s*(1.1+lf*3.2),cam.s*(.6+lf*1.75),0,0,7);X.stroke();}
   if(L.st==='air'){X.strokeStyle='#ffffffaa';X.lineWidth=3;X.beginPath();X.ellipse(sx(L.air.tx),sy(L.air.ty),cam.s*1.1,cam.s*.6,0,0,7);X.stroke();}
   L.parts=L.parts.filter(p=>(p.t-=dt)>0);L.parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;X.fillStyle=p.c;X.fillRect(sx(p.x)-2,sy(p.y)-2,4,4);});
@@ -2183,7 +2188,8 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.27 (2026-12-28): New kicking, no more timed taps. Field goals, extra points and punts: touch to snap, the ball goes to the holder, pull back to aim and let go. Rushers are real men who push in and jump, so kick through a gap or over them, before they get there. Always full power, unless the kicker is hurt. Onside kicks: the ball hops around and once it crosses the 10 yard line you tap it to grab it before they fall on it. The camera follows every field goal to the posts. Kicks can doink off the iron, with three achievements for it. Officials in stripes signal good or no good. New ball for passes and kicks: pointed ends and laces that roll with the spiral.
   v1.27.1 (2026-12-28): The ball is drawn in the same chunky pixels as the players, less pointed, with simple laces.
   v1.27.2 (2026-12-28): The ball is spotted where the ball is, not the runner's feet: dives, tackles, the sideline and the goal line. After the whistle it lies exactly on the spot. Before the snap its tip touches the line. Sneaks, dives and goal line runs adjusted to match.
-  v1.29.1 (2026-12-28): Slide. While running, swipe straight back to give yourself up: no hit, no fumble, no injury, and the clock keeps running. Just short of the goal line it leaves him down instead of scoring. On a computer every runner move is now a click: left jukes, right dives, right with W or S spins that way, and right while steering back slides. With buttons: hold the stick back and press Dive.
+  v1.30 (2026-12-28): The aiming label shows the chance of a catch as a percentage, to the nearest 5%, such as Open 80%. It was checked against 45,000 test throws. The words now follow that number, so Open and Tight window mean the same on every difficulty.
+  v1.31 (2026-12-28): Slide. While running, swipe straight back to give yourself up: no hit, no fumble, no injury, and the clock keeps running. Just short of the goal line it leaves him down instead of scoring. On a computer every runner move is now a click: left jukes, right dives, right with W or S spins that way, and right while steering back slides. With buttons: hold the stick back and press Dive.
 -->
 </body>
 </html>
