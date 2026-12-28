@@ -120,6 +120,7 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
     const won=L.res.t==='td'?(L.car?L.car.side:'O'):L.res.t==='int'?'D':'',star=L.res.t==='td'?L.car:L.res.by;
     if(won===a.side&&star&&e>.35&&(a===star||Math.hypot(a.x-star.x,a.y-star.y)<13)){q.n='yay';q.up=Math.abs(Math.sin(e*8+(a===star?0:a.an)))*(a===star?1.1:.6);return q;}}
   if(L.st==='pre'){q.n=v>.7?runName(an,v):lineMan(a)?'three':'ready';return q;}
+  if(L.ret&&L.fc&&a===L.rt&&L.st==='punt'&&L.t-L.fc<.9){q.n=Math.sin(L.t*16)>0?'whip':'leap';return q;} // waving for a fair catch
   // --- contact ---
   if(L.grab&&!dead){const{c,d}=L.grab,sh_=Math.sin(L.t*31)*.05;if(a===d){q.f=Math.sign(c.x-a.x)||q.f;q.n='wrap';q.ox=(c.x-a.x)*.2+sh_;return q;}if(a===c){q.n='jog'+Math.floor(L.t*8)%4;q.rot=.2;q.ox=sh_;return q;}} // wrapped up, legs still driving
   if(a.eng&&!dead){fightPose(a,q);return q;}
@@ -163,6 +164,7 @@ function ballWatch(){if(L.st==='pre'||L.st==='air'||L.st==='dead'&&!L.bw){L.bc=n
   if(c!==L.bc){const f=L.bc;if(f)L.bw={x:f.x,y:f.y,z:.9,t:L.t,T:L.play.toss?.26:.12};else if(L.st==='qb'&&L.t<.15)L.bw={x:M.los,y:CY,z:.4,t:L.t,T:Math.abs(c.x-M.los)>3?.24:.1};L.bc=c;}
   if(L.bw&&clockT()-L.bw.t>=L.bw.T)L.bw=null;}
 function drawBall(){const b=L.ball,s=cam.s,r=s*.62;
+  if(L.ret&&L.st!=='run'){puntBallArt(b,s,r);return;}
   if(L.st==='pre'){pigskin(sx(b.x),sy(b.y)-b.z*s*.5,r,0,-.6);return;}
   if(L.st==='air'){const g=L.air,dx=g.tx-g.x0,dy=g.ty-g.y0,k=cl(((b.x-g.x0)*dx+(b.y-g.y0)*dy)/(dx*dx+dy*dy||1),0,1),t=k*g.T;
     // leaves from the hand above the helmet and arrives at the hands, same path in between
@@ -186,3 +188,12 @@ function crowd(){const h=TEAMS[M.home===1?G.me:M.opp],fans=[];for(let r=0;r<8;r+
 // Loud for a score, a pick, a sack or a long run by the home side. Both sides cheer on a neutral field.
 function crowdLoud(){if(!L||L.st==='pre'||L.st==='qb'||L.st==='air')return 0;const d=L.st==='dead',t=d&&L.res.t,m=d?t==='int'||t==='sack'?L.res.by:t==='td'||L.res.x-M.los>14?L.car:null:L.car&&L.car.x-M.los>12?L.car:null;return m&&(M.home>1||m.user===(M.home===1))?1:0;}
 function drawCrowd(top,bot){const C=CROWD||crowd(),s=cam.s,l=crowdLoud(),im=C.set[l][Math.floor(performance.now()/(l?130:420))%4],w=CRW*s,h=CRH*s,o=sx(0);let x=o-Math.ceil(o/w)*w;for(;x<W;x+=w){const a=Math.round(x),b=Math.round(x+w)-a;for(let y=top;y>0;y-=h)X.drawImage(im,a,y-h,b,h+.5);for(let y=bot;y<H;y+=h)X.drawImage(im,a,y,b,h+.5);}}
+// ---- punts ----
+// The ball hangs high over the field, so its shadow and the ring show where it is really going. The ring closes as it comes down.
+function puntBallArt(b,s,r){if(L.st==='dead'&&['fair','td','tackle','oob'].includes(L.res.t)&&L.car)return;const x=sx(b.x),gy=sy(b.y),y=gy-b.z*s*.72-s*.12,f=1/(1+b.z*.09);X.fillStyle='rgba(0,0,0,'+(.42*f+.1)+')';X.beginPath();X.ellipse(x,gy,s*.5*(.6+f*.4),s*.2*(.6+f*.4),0,0,7);X.fill();
+  const g=L.fl;if(L.st==='punt'&&g.t>0&&g.at){const p=g.at(Math.max(0,g.t-.05)),q=g.at(Math.min(g.T,g.t+.05));X.lineCap='round';for(let i=1;i<=7;i++){const a=g.at(Math.max(0,g.t-i*.05)),c=g.at(Math.max(0,g.t-(i-1)*.05));X.strokeStyle='rgba(255,255,255,'+(.3*(1-i/8))+')';X.lineWidth=s*.3*(1-i/9);X.beginPath();X.moveTo(sx(a.x),sy(a.y)-a.z*s*.72);X.lineTo(sx(c.x),sy(c.y)-c.z*s*.72);X.stroke();}X.lineCap='butt';
+    pigskin(x,Math.max(y,46),r*(1+Math.min(.7,b.z*.035)),Math.atan2(-(q.z-p.z)*.72+(q.y-p.y),(q.x-p.x)*dir()),g.t*21);return;}
+  const o=L.ro;pigskin(x,y,r,o?o.t*9*(L.st==='dead'?0:1)+o.n*1.7:0,o?o.t*7:0);}
+function drawPunt(){const g=L.fl,s=cam.s;if(L.st==='punt'){const lf=Math.max(0,g.T-Math.max(0,g.t)),x=sx(g.lx),y=sy(cl(g.ly,0,FW)),hot=lf<.6;X.strokeStyle=hot?'#ffd84a':'#ffffffcc';X.lineWidth=hot?5:3;X.beginPath();X.ellipse(x,y,s*(1.1+lf*1.5),s*(.6+lf*.8),0,0,7);X.stroke();X.fillStyle='#ffffff44';X.beginPath();X.ellipse(x,y,s*1.1,s*.6,0,0,7);X.fill();if(g.t>0)label(g.oob?'Going out':lf.toFixed(1)+' s',x,y+s*2,hot?'#ffd84a':'#fff',15);
+    const u=L.rt;if(u===L.me&&!M.auto){X.strokeStyle='#ffd84a';X.lineWidth=3;X.beginPath();X.ellipse(sx(u.x),sy(u.y)+s*.15,s*1.3,s*.65,0,0,7);X.stroke();label(L.fc?'Fair catch':lastN(u.p),sx(u.x),sy(u.y)-s*3.7,'#ffd84a',14);}}
+  else if(L.st==='loose')label(L.ro.muff?'Loose ball!':L.ks===0?'Down it!':'',sx(L.ro.x),sy(L.ro.y)-s*3.2,'#ffd84a',17);}

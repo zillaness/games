@@ -6,11 +6,11 @@ const KICK={hold:3.5,diff:[.7,0,-.35,0],snap:.45,swing:.14,wide:.62,arm:2.55,jum
 const HOP={win:1.35,r:[44,34,29,34],miss:.6,lead:.95,g:15}; // win = seconds the ball stays loose, r = how close a tap must be in pixels, miss = how long a missed tap costs
 const kicker=(t,pos)=>{const d=depth(t,pos);return d.find(avail)||d[0]||filler(pos);};
 const hurtLeg=p=>p.inj&&p.it!=='Suspended'?(p.sev||1)<2?.95:.89:1;
-const kv=()=>{const p=K.p;return(18.6+p.pow*.08+(has(p,'Big Leg')?1:0))*Math.sqrt(1+(M.bn[0].leg||0)+(M.std==='alt'?.09:0))*hurtLeg(p);};
-function kpos(t,a,v,az,hook){const th=a*Math.PI/180,g=10.7;return{x:v*Math.cos(th)*t+.5*M.wx.x*.05*t*t,z:v*Math.sin(th)*t-.5*g*t*t,y:Math.tan(az+hook)*v*Math.cos(th)*t+.5*M.wx.y*.1*t*t};}
+const kv=()=>{const v=puntLeg(K.p,0);return K.kind==='punt'?pooch(v,M.los):v;};
+function kpos(t,a,v,az,hook,w){const th=a*Math.PI/180,g=10.7;w=w==null?1:w;return{x:v*Math.cos(th)*t+.5*w*M.wx.x*.05*t*t,z:v*Math.sin(th)*t-.5*g*t*t,y:Math.tan(az+hook)*v*Math.cos(th)*t+.5*w*M.wx.y*.1*t*t};}
 const kdiff=a=>a[G.opt.diff]==null?a[1]:a[G.opt.diff];
 function startKick(kind){hideCtl();if(UI.prev){UI.prev=null;L=null;}UI.c2=null;if(M.run&&!liveClk()&&!runoff(UI.tempo||'normal')){route();return;}if(!G.opt.kick){if(kind==='fg')cpuKick(false);else if(kind==='xp')cpuKick(true);else if(kind==='punt')punt();else kickoff(0,.16);M.banShow=1;route();return;}
-  const p=kicker(me(),kind==='punt'?'P':'K'),d=kind==='punt'?0:kind==='xp'?33:Math.round(117-M.los);K={kind,p,d,st:'set',ang:kind==='punt'?50:40,az:0,t:0,s:0,df:[]};if(kind!=='on')rushSet();else hopSet();M.phase='kick';$('hint').className='low';
+  const p=kicker(me(),kind==='punt'?'P':'K'),d=kind==='punt'?0:kind==='xp'?33:Math.round(117-M.los);K={kind,p,d,st:'set',ang:kind==='punt'?52:40,az:0,t:0,s:0,df:[]};if(kind!=='on')rushSet();else hopSet();M.phase='kick';$('hint').className='low';
   $('hint').textContent=kind==='on'?say('Touch to kick. Once the ball crosses the gold line, tap it to grab it.','Click to kick. Once the ball crosses the gold line, click it to grab it.'):say('Touch to snap. ','Hold the mouse to snap. ')+(G.opt.push?'Slide':'Pull back')+' to aim, let go to kick.';}
 // ---- the rush ----
 function rushSet(){const avg=(t,q)=>{const l=depth(t,q).slice(0,4);return l.length?l.reduce((a,p)=>a+p.ovr,0)/l.length:60;},r=cl((avg(me(),'OL')-avg(teamOf(1),'DL'))*.025,-.5,.5);
@@ -38,7 +38,8 @@ function kickTick(dt){if(K.kind==='on'){hopTick(dt);return;}if(K.st==='set')retu
   if(K.kind!=='punt'&&!K.far&&!K.res&&K.b0.x>=11)K.far=1;if(K.far){K.fz=Math.min(1,(K.fz||0)+dt*1.1);K.cam=(K.cam||0)+(cl(K.b0.x-2,0,K.d-9)-(K.cam||0))*(1-Math.exp(-dt*5));const q=kpos(K.t,K.ang,K.v,K.az,K.hook),y=kpr(q.x,q.y,Math.max(0,q.z)).y-(K.pan||0);K.pan=(K.pan||0)+(Math.min(H*.8,Math.max(0,100-y))-(K.pan||0))*(1-Math.exp(-dt*12));}const slow=K.far&&!K.res&&K.b0.x>K.d-9?.42:1;K.t+=dt*((K.quick?2.4:1.15*slow)-1);const b=kpos(K.t,K.ang,K.v,K.az,K.hook),a=K.b0;
   if(!K.res&&b.x<11)for(const d of K.df)if(d.x>=a.x&&d.x<b.x){const k=(d.x-a.x)/(b.x-a.x||1),y=a.y+(b.y-a.y)*k,z=a.z+(b.z-a.z)*k;if(Math.abs(y-d.y)<KICK.wide&&z<d.arm+KICK.jump){blocked(d,{x:d.x,y,z});break;}}
   K.b0=b;
-  if(!K.end){if(K.kind==='punt'){if(b.z<=0&&K.t>.3){K.res='land';K.lx=b.x;K.ly=b.y;K.end=.7;}}else if(b.x>=K.d&&!K.res){if(doink(a,b))return;K.res=b.z>=3.33&&Math.abs(b.y)<=3.1?'good':b.z<3.33?'short':'wide';K.end=1.3;kickCall();}else if(b.z<=0&&K.t>.3&&!K.res){K.res='short';K.end=.8;sfx('bad');}}
+  if(K.kind==='punt'&&!K.res&&b.x>=11&&K.t>=.75){const k=K;K=null;const f=flight(k.ang,k.v,k.az,k.hook,1);puntLive({s:0,p:k.p,f,at:k.t/f.t*f.T*hangPlus(k.p),head:cl((k.s-.6)*5.2,3,14)});return;} // from here it is a live play
+  if(!K.end){if(K.kind==='punt'){if(b.z<=0&&K.t>.3){K.b0.x=11;K.t=Math.max(K.t,.75);}}else if(b.x>=K.d&&!K.res){if(doink(a,b))return;K.res=b.z>=3.33&&Math.abs(b.y)<=3.1?'good':b.z<3.33?'short':'wide';K.end=1.3;kickCall();}else if(b.z<=0&&K.t>.3&&!K.res){K.res='short';K.end=.8;sfx('bad');}}
   if(K.end&&(K.end-=dt)<=0)kickOver();}
 function kickCall(){if(K.res==='good'){sfx('whistle');if(K.d>=55)ach('fg55');}else sfx('bad');}
 // ---- doinks (Sam) ----
@@ -56,7 +57,7 @@ function doinkTick(dt){const d=K.dk;d.sh*=Math.exp(-dt*3.2);K.pan=(K.pan||0)*Mat
 // A man who gets to the kicker can leave him with a minor injury. He stays in, with less leg.
 function kickHurt(k){const p=k.p;if(!k.hit||!G.opt.inj||p.fill||p.inj||R()>.15*(1-.15*G.fac.med))return'';p.sev=1;p.it=pick(['Ankle sprain','Tight hamstring']);p.inj=ri(1,2);p.ph=1;p.sx=0;return lastN(p)+' is shaken up: '+p.it.toLowerCase()+', less leg on his kicks';}
 function kickOver(){const k=K;K=null;M.phase='call';const hurt=kickHurt(k);const w={blk:k.late?'Too slow, they got there first':'Blocked',short:'Short',wide:kpos(k.t,k.ang,k.v||20,k.az,k.hook||0).y>0?'Wide right':'Wide left',good:''}[k.res],w2=k.why||w,why=[w2,hurt].filter(Boolean).join('. ');
-  if(k.kind==='punt'){M.clk=Math.max(0,M.clk-6);if(k.res==='blk'){M.ban=['Punt blocked!',hurt];turn(cl(100-M.los+8,1,95));}else{let x=M.los+k.lx-8+(M.bn[0].punt||0);const oob=Math.abs(k.ly)>16;if(x>=100)x=has(k.p,'Coffin Corner')?ri(90,97):80;else if(!oob){const hang=k.ang/50;x-=Math.max(0,ri(0,14)*(1.5-hang));}M.ban=[Math.round(x-M.los)+'-yard punt',oob&&x>88?'Coffin corner!':x>=80&&x<80.1?'Touchback':''];turn(100-x);}}
+  if(k.kind==='punt'){M.clk=Math.max(0,M.clk-6);M.ban=['Punt blocked!',hurt];turn(cl(100-M.los+8,1,95));}
   else{if(k.kind==='fg')M.clk=Math.max(0,M.clk-5);kickDone(k.res==='good',k.kind==='xp',k.d,why);}M.banShow=1;route();}
 // ---- the onside kick ----
 function hopSet(){K.b={x:0,y:0,z:.15};K.cam=0;K.cy=0;K.cd=0;K.r=kdiff(HOP.r);K.win=HOP.win+(K.p.skl-70)*.012;K.men=[];for(let i=0;i<5;i++){{const e=i%2?1:-1;K.men.push({me:1,x:-.6-(i%2)*.5,y:e*(2.2+Math.floor(i/2)*2.2),ox:.2+R()*1.6,oy:e*(1.7+Math.floor(i/2)*.9)});}K.men.push({me:0,x:11+(i%2)*1.6,y:(i-2)*2.8,ox:1+R()*1.4,oy:(i-2)*1.15});}}
@@ -103,10 +104,10 @@ function drawKick(){if(K.kind==='on'){drawHop();return;}if(K.far){drawPosts();re
   // side view: how high it goes and whether it gets there
   {const pw=Math.min(250,W*.3),ph=112,px=W-pw-Math.max(12,10),py=44;X.fillStyle='#0a1f15e8';X.fillRect(px,py,pw,ph);const rng=punt_?75:Math.max(62,K.d+8),S=(pw-24)/rng,gx=px+12,gy=py+ph-14;X.fillStyle='#348042';X.fillRect(px,gy,pw,14);X.fillStyle='#ff6a2b';K.df.forEach(d=>X.fillRect(gx+d.x*S-1,gy-reach(d)*S*1.5,3,reach(d)*S*1.5));if(!punt_){X.fillStyle='#ffd84a';X.fillRect(gx+K.d*S,gy-11*S*1.3,3,7.7*S*1.3);X.fillRect(gx+K.d*S,gy-3.33*S*1.3,3,3.33*S*1.3);}
     X.fillStyle='#fff';let zf=0;for(let t=0;t<8;t+=.02){const c=kpos(t,K.ang,v,0,0);if(c.x>=K.d){zf=c.z;break;}}for(let t=0;t<6;t+=.13){const c=kpos(t,K.ang,v,0,0);if(c.z<0)break;X.fillRect(gx+c.x*S-1.5,gy-c.z*S*1.3-1.5,3,3);}
-    const msg=way&&!set?'He blocks that':!punt_&&zf<3.6?'Not enough distance':punt_?(K.ang>55?'High hang, less distance':'Good drive'):'Good height';label(Math.round(K.ang)+'°  '+msg,px+pw/2,py+13,msg[0]==='G'||msg[1]==='i'?'#8fe388':'#ffb13a',14);}
+    const msg=way&&!set?'He blocks that':!punt_&&zf<3.6?'Not enough distance':punt_?puntRead().T.toFixed(1)+' s hang':'Good height';label(Math.round(K.ang)+'°  '+msg,px+pw/2,py+13,msg[0]==='G'||punt_&&!way?'#8fe388':'#ffb13a',14);}
   // wind
   {const x=70,y=80;X.fillStyle='#0a1f15e8';X.fillRect(x-56,y-36,112,84);if(M.wx.w){X.save();X.translate(x,y);X.rotate(Math.atan2(-M.wx.x,M.wx.y));X.fillStyle='#9fe3ff';X.fillRect(-22,-3,32,6);X.beginPath();X.moveTo(24,0);X.lineTo(8,-11);X.lineTo(8,11);X.fill();X.restore();}label(M.wx.w?'Wind '+Math.round(M.wx.w)+' mph':'No wind',x,y+34,'#fff',14);}
-  label(punt_?'Punt':K.kind==='xp'?'Extra point':K.d+'-yard field goal',cx,54,'#fff',20);if(hurtLeg(K.p)<1)label(lastN(K.p)+' is hurt: less leg',cx,76,'#ffb13a',14);
+  {const r=punt_&&aiming?puntRead():null;if(r&&!set)label(r.oob?(r.x<=0?'Out the back':'Out of bounds near the '+Math.round(cl(r.x>50?100-r.x:r.x,1,50))):r.x<=0?'Into the end zone':'Comes down near the '+Math.round(cl(r.x>50?100-r.x:r.x,1,50))+', '+r.yd+' yards',cx,78,r.x<=0?'#ffb13a':r.x<=12?'#8fe388':'#fff',16);}label(punt_?'Punt':K.kind==='xp'?'Extra point':K.d+'-yard field goal',cx,54,'#fff',20);if(hurtLeg(K.p)<1)label(lastN(K.p)+' is hurt: less leg',cx,76,'#ffb13a',14);
   if(K.st==='aim'&&!K.end&&K.T-K.s<1.1)label('Kick it!',cx,H*.9,Math.floor(K.s*8)%2?'#ffd84a':'#ff6a2b',26);if(K.res==='blk')label(K.late?'Too slow!':'Blocked!',cx,H*.3,'#ff6a2b',30);
   weather();}
 function drawHop(){kfield();const us=[G.me,M.home!==0],them=[M.opp,M.home===0],b=K.b,men=[],set=K.st==='set',won=K.res==='got';

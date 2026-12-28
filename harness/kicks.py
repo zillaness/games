@@ -31,7 +31,7 @@ with sync_playwright() as p:
     r=g.evaluate("(()=>{go('fg',60,1);const v=kv();K.p.sev=1;K.p.inj=1;K.p.it='Ankle sprain';const w=kv();K=null;return w/v})()");ok('minor injury takes leg',.93<r<.97,r)
     r=g.evaluate("(()=>{G.opt.inj=1;let n=0;for(let i=0;i<300;i++){const p={n:'A B',pos:'K',inj:0};if(kickHurt({p,hit:1})){n++;if(p.sev!==1||!p.ph||p.inj>2)return-1;}}return n})()");ok('contact sometimes hurts him, never badly',15<r<90,r);ok('no contact, no injury',g.evaluate("kickHurt({p:{n:'A B',inj:0}})")=='')
     # punts share it
-    g.evaluate("go('punt',30,1)");T('touchStart',(500,150));T('touchMove',(500,160));T('touchEnd');r=g.evaluate("done()");ok('punt',r[2]==1 and 'yard punt' in r[0],r)
+    g.evaluate("go('punt',30,1)");T('touchStart',(500,150));T('touchMove',(500,160));T('touchEnd');r=g.evaluate("done()");ok('punt goes live',g.evaluate("!!L&&L.ret===1&&M.pos===1"));g.evaluate("L=null")
     # onside: early taps do nothing, a tap on the ball wins it, a miss costs time, too slow loses it
     g.evaluate("go('on',35)");T('touchStart',(400,200));T('touchEnd');ok('touch kicks it',g.evaluate("K.st")=='hop');g.evaluate("adv(.2)");q=g.evaluate("hopXY()");T('touchStart',(q['x'],q['y']));T('touchEnd');ok('too early does not count and says so',g.evaluate("!K.res&&!K.cd&&K.soon!=null"))
     g.evaluate("while(!K.live)tick(1/60);adv(.2)");T('touchStart',(5,380));T('touchEnd');ok('a miss costs a moment',g.evaluate("K.cd>.3&&!K.res"));g.evaluate("hopTap(hopXY());");ok('no mashing',g.evaluate("!K.res"));g.evaluate("adv(.65)");q=g.evaluate("hopXY()");T('touchStart',(q['x']+12,q['y']-10));T('touchEnd');ok('tap on the ball gets it',g.evaluate("K.res")=='got');r=g.evaluate("done()");ok('we keep the ball',r[2]==0 and 'recovered' in r[0],r)
