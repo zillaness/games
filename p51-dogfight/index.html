@@ -1,20 +1,27 @@
 <!DOCTYPE html>
 <!--
-  file: p51_dogfight_v4.7.html
-  version: 4.7
+  file: p51_dogfight_v5.2.html
+  version: 5.2
   author: Sam
   created: 2026-05-15
-  last_updated: 2026-07-11
+  last_updated: 2026-12-28
   description: Single-file WWII P-51 dogfight. Mouse/touch flight, 7 stacking weapon tiers, gold ARMAMENTS SHOP, wingmen, an enemy rogues' gallery, gold pickups, two boss types, collectable powerups, difficulty modes, a top-5 leaderboard, and pilot rank medals. Standalone vanilla HTML with WebAudio sound and game-feel juice. v4.7 adds a second boss — the fast ACE INTERCEPTOR that alternates with the bomber — and a SHIELD powerup. v5.0 wires in cut-out PNG/JPG sprite art (silver P-51, camo bogeys, both bosses, a 7-frame explosion flipbook, cloud puffs) plus a painted sunset title backdrop — all base64-embedded, with the original canvas-path renderer kept as a live fallback.
   ai_update: Update last_updated to today and increment version. Rename file to match (p51_dogfight_vX.Y.html). Append a changelog comment entry at the bottom of this file (before </html>).
 -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="P-51 Dogfight">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#080c18">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
 <title>P-51 Mustang Dogfight</title>
 <style>
+:root{--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
   :root{
     --mono:'Courier New',ui-monospace,monospace;
     --special:'Courier New',ui-monospace,monospace; /* offline stand-in for 'Special Elite' */
@@ -121,6 +128,25 @@
   .btn-retry{background:linear-gradient(135deg,#6A0000,#CC2020);padding:13px 40px;font-size:18px;box-shadow:0 4px 20px rgba(200,30,30,.5)}
   .btn-menu{background:linear-gradient(135deg,#1a1a2a,#2a3a5a);border:1px solid rgba(255,255,255,.2);padding:13px 40px;font-size:18px}
   .btn-retry:hover,.btn-menu:hover{filter:brightness(1.15)}
+
+  /* ── PHONES ── keep clear of the camera cutout and home bar, fit the sky to the screen, and let long screens scroll */
+  body{padding:var(--t) var(--r) var(--b) var(--l);height:100%;min-height:0}
+  canvas#game{max-width:100%;max-height:100%;width:auto;height:auto}
+  .screen:not(canvas){max-height:100%;overflow-y:auto;justify-content:flex-start}
+  .screen>*{flex:none}
+  @media (pointer:coarse){
+    .controls{display:none}
+    .shop-grid{gap:10px}
+  }
+  @media (pointer:coarse) and (max-height:500px){
+    canvas#game{border-radius:0}
+    #screen-title,#screen-shop,#screen-gameover{padding:8px 20px}
+    .eyebrow{margin-bottom:4px} h1.logo{font-size:40px} .sublogo{font-size:16px;margin-bottom:10px}
+    .best,.title-board,.diffdesc,.go-board{margin-bottom:10px} .audio-hint{margin-top:8px}
+    #screen-shop{max-width:640px} .debrief{margin-bottom:2px} h2.shop-title{font-size:24px} .treasury{margin-bottom:8px}
+    .card{padding:10px 14px;gap:6px} .shop-grid{margin-bottom:10px}
+    .boom-emoji{font-size:30px;margin-bottom:0} h2.go-title{font-size:30px}
+  }
 </style>
 </head>
 <body>
@@ -1795,6 +1821,11 @@ el("title-best").textContent = highScore;
 initDiffSelector();
 renderTitleBoard();
 showScreen("title");
+// On the website the game can be installed to the home screen and played offline (sw.js). Other copies skip this.
+if('serviceWorker'in navigator&&/(^|\.)github\.io$|^localhost$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
+// iPhones do not always report the new size after the app is reopened or turned, so look again shortly after.
+(()=>{let w=innerWidth,h=innerHeight;const look=()=>[0,120,400,1000].forEach(t=>setTimeout(()=>{if(w!==innerWidth||h!==innerHeight){w=innerWidth;h=innerHeight;dispatchEvent(new Event('resize'));}},t));
+['orientationchange','pageshow'].forEach(e=>addEventListener(e,look));document.addEventListener('visibilitychange',()=>{if(!document.hidden)look();});})();
 </script>
 </body>
 <!-- CHANGELOG
@@ -1820,6 +1851,6 @@ showScreen("title");
   v4.7 (2026-07-11): Combat variety. Second boss — the ACE INTERCEPTOR (a large crimson fighter) now alternates with the bomber: bombers anchor waves 5/15/25…, interceptors 10/20/30…. The interceptor is fast and aggressive, chasing the player and strafing with rapid aimed twin bursts (contrasting the bomber's stationary bullet-hell); its own draw, health-bar label, and DOWN banner. New SHIELD powerup (🛡) — a ~7s invulnerability bubble that pops incoming fire harmlessly; joins Smart Bomb and Overdrive in the drop pool. Stacked powerup HUD timers.
   v5.0 (2026-07-11): Art pass — optional generated sprite assets, base64-embedded so the file stays single-file and double-clickable. The player is now a detailed silver/orange P-51; normal bogeys are a camo fighter (recoloured per type — crimson aces, steel gunships — via a tint overlay); the HEAVY BOMBER and ACE INTERCEPTOR bosses use their own cut-out sprites; kills play a 7-frame explosion flipbook layered over the existing particle burst; parallax clouds are soft-alpha puffs; and the title screen sits over a painted sunset Mustang scene (Gemini sparkle + signature watermarks inpainted out). All art was cut from painted-checkerboard "fake transparency" into real alpha (border flood-fill for hard sprites, luminance/deviation keying for the soft VFX). Every sprite draw falls back to the v4.7 canvas paths if an image fails to decode, so the game still runs asset-free.
   v5.1 (2026-07-11): Fixes caught by in-game screenshot testing. (1) The sprite tint/flash overlay used a source-atop fill on the main canvas, which keys off the (opaque) sky and painted a solid coloured RECTANGLE around any tinted or hit sprite (glaring pink box around bosses under fire, and around every flashing bogey). Overlays now render on an off-screen scratch canvas that holds only the sprite, so they clip to the plane's own silhouette. (2) The flat 42%-alpha tint muddied the camo bogeys into a washed grey. Recolour now uses a MULTIPLY blend (re-masked to the silhouette) with punchier team colours — aces read as clear crimson, gunships as clean steel — and the red hit-flash is a separate brighter pop on top.
-
+  v5.2 (2026-12-28): Installs to the home screen: opens full screen with its own icon and plays offline. Phones: the sky fits the screen sideways, every screen can be scrolled, and the keyboard list is hidden, so SCRAMBLE is always in reach.
 -->
 </html>

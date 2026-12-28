@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--
-  file: chicken_shooter_v4.1.1.html
-  version: 4.1.1
+  file: chicken_shooter_v4.2.html
+  version: 4.2
   author: Sam Cao
   created: 2026-11-10
-  last_updated: 2026-11-12
+  last_updated: 2026-12-28
   description: Phone-first Chicken Invaders-style roguelike shooter with v2 flow (galaxy map, random 3-5 wave planets, bosses, Coop Shop with cuisine specials) and v3 systems (Chicken Scratch, stackable dishes, combo meals, Peck Streak, graze, cursed items), all-egg enemy fire, and a ship that visibly upgrades with power.
   ai_update: Update last_updated and version. Rename file to match. Append changelog comment at bottom.
 -->
@@ -12,6 +12,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cluck Storm">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#05060f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
 <title>Cluck Storm</title>
 <style>
 html,body{margin:0;height:100%;background:#05060f;overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
@@ -1501,6 +1508,11 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+// On the website the game can be installed to the home screen and played offline (sw.js). Other copies skip this.
+if('serviceWorker'in navigator&&/(^|\.)github\.io$|^localhost$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
+// iPhones do not always report the new size after the app is reopened or turned, so look again shortly after.
+(()=>{let w=innerWidth,h=innerHeight;const look=()=>[0,120,400,1000].forEach(t=>setTimeout(()=>{if(w!==innerWidth||h!==innerHeight){w=innerWidth;h=innerHeight;dispatchEvent(new Event('resize'));}},t));
+['orientationchange','pageshow'].forEach(e=>addEventListener(e,look));document.addEventListener('visibilitychange',()=>{if(!document.hidden)look();});})();
 </script>
 </body>
 <!-- CHANGELOG
@@ -1511,5 +1523,6 @@ requestAnimationFrame(frame);
   v4.0 (2026-11-10): Back to v2 gameplay with v3 art and pickups. Removed abilities, loadout, lane maps, pepper nodes, Nest stops and Quick Recipe. Restored the straight galaxy map; each planet runs a random 3-5 waves back to back (shown as eggs on the map), then its boss, then the Coop Shop. Coop Shop: 4 random offers plus reroll, with a random cuisine of the day whose 2 specials are 20% off; cursed items can appear. Kept Chicken Scratch, drumstick/roast/timed dishes with stacking, combo meals and Full Course, Peck Streak, graze. All enemy fire is eggs: pattern shots are speckled pink eggs. The ship visibly upgrades: wider wings, wingtip pods, tail fins, canards, twin engines, gold trim and a rear turret by PWR tier, a heat aura and hotter flame as damage scales past PWR 12, plus missile racks (Hot Wings) and a spark antenna (Fowl Weather). Fixed bullets visually passing through bosses: boss hit area now covers the wings, an entering boss blocks shots, katsu pierce stops on bosses, and hits show an impact spark.
   v4.1 (2026-11-12): PC mouse control. The ship follows the cursor (capped at 1500 px/s so it never teleports), holding the mouse button fires, right-click drops a bomb, and the cursor hides during play. Arrow keys/WASD take over until the mouse moves again. Touch controls unchanged. Title hint shows mouse controls on mouse devices.
   v4.1.1 (2026-11-12): Fix Esc (and other keys) not reaching the game inside the artifact viewer: clicking the game now gives it keyboard focus. Title hint mentions Esc to pause.
+  v4.2 (2026-12-28): Installs to the home screen: opens full screen with its own icon and plays offline.
 -->
 </html>

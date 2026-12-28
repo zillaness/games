@@ -1,23 +1,32 @@
 <!DOCTYPE html>
 <!--
-  file: drift_gymkhana_v1.23.html
-  version: 1.23
+  file: drift_gymkhana_v1.23.1.html
+  version: 1.23.1
   author: Sam Cao
   created: 2026-12-01
-  last_updated: 2026-12-25
+  last_updated: 2026-12-28
   description: Top-down arcade drift gymkhana with a timed cone course, circuits, CPU races (Roval, Drift Track, Rallycross, RX Crossover, RX Figure-8, and the Stadium and Shoreline for stadium trucks), Passing mode on every circuit and on a Highway full of lane-keeping traffic (around you, wrong way, open exits), street races through traffic, a drag strip with a practice tree and an eliminations ladder, drift-chain scoring, car colours, keyboard and gamepad input with rumble.
   ai_update: Update last_updated and version. Rename file to match. Append changelog comment at bottom.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drift Gymkhana v1.23</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Drift Beta">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#121316">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Drift Gymkhana v1.23.1</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b1d22'/%3E%3Cpath d='M6 56C12 39 21 29 35 25' stroke='%23ff7a1a' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Cpath d='M15 61C20 47 28 38 40 35' stroke='%23ff7a1a' stroke-width='6' fill='none' stroke-linecap='round' opacity='.5'/%3E%3Cg transform='translate(44 25) rotate(-40)'%3E%3Crect x='-13' y='-8' width='26' height='16' rx='5' fill='%23f4f4f4'/%3E%3Crect x='0' y='-6' width='8' height='12' rx='2' fill='%232a2c31'/%3E%3Crect x='-12' y='-8' width='4' height='16' rx='1.5' fill='%23ff7a1a'/%3E%3C/g%3E%3C/svg%3E">
 <style>
+:root{--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
 html,body{margin:0;height:100%;background:#121316;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eee}
-canvas{display:block;width:100vw;height:100vh;outline:none}
-#ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,10,14,.6)}
+canvas{display:block;outline:none}
+#c{position:fixed;left:var(--l);top:var(--t);width:calc(100vw - var(--l) - var(--r));height:calc(100vh - var(--t) - var(--b))}
+#ov{position:fixed;inset:0;padding:var(--t) var(--r) var(--b) var(--l);display:flex;align-items:center;justify-content:center;background:rgba(10,10,14,.6)}
 #ov.hidden{display:none}
 .panel{background:#1b1d22;border:1px solid #33363d;border-radius:14px;padding:24px 30px;max-width:600px;width:calc(100% - 60px);box-shadow:0 20px 60px rgba(0,0,0,.55);max-height:calc(100% - 40px);overflow:auto}
 h1{margin:0 0 2px;font-size:34px;letter-spacing:.05em;font-style:italic;font-weight:900}
@@ -38,13 +47,13 @@ button{background:#ff7a1a;color:#111;border:0;border-radius:8px;padding:10px 18p
 button.alt{background:#33363d;color:#eee}
 .opt{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px;color:#9aa0a8;flex-wrap:wrap}.opt b{width:92px;color:#ddd}
 .seg{display:inline-flex;flex-wrap:wrap;gap:6px}.seg button.sw{width:24px;height:24px;padding:0;border:2px solid #555;border-radius:5px}.seg button.sw.on{border-color:#ff7a1a;box-shadow:0 0 0 2px #ff7a1a}.seg input[type=color]{width:34px;height:26px;padding:0;border:2px solid #555;border-radius:5px;background:#33363d;cursor:pointer}.seg button{padding:5px 11px;font-size:13px;background:#33363d;color:#eee}.seg button.on{background:#ff7a1a;color:#111}
-#menuBtn{position:fixed;left:14px;bottom:34px;padding:7px 14px;font-size:13px;background:rgba(10,11,14,.72);color:#eee;border:1px solid #444;display:none}
+#menuBtn{position:fixed;left:calc(14px + var(--l));bottom:calc(34px + var(--b));padding:7px 14px;font-size:13px;background:rgba(10,11,14,.72);color:#eee;border:1px solid #444;display:none}
 #menuBtn:hover{background:#ff7a1a;color:#111}
-#ed{position:fixed;inset:0;background:#16181c;z-index:5}#ed.hidden{display:none}
+#ed{position:fixed;inset:var(--t) var(--r) var(--b) var(--l);background:#16181c;z-index:5}#ed.hidden{display:none}
 #edbar{position:absolute;left:0;right:0;top:0;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#1b1d22;border-bottom:1px solid #33363d;font-size:14px}
 #edbar button{padding:6px 12px;font-size:13px}#edbar select{background:#33363d;color:#eee;border:0;border-radius:8px;padding:6px 8px;font-size:13px}#edbar input{background:#121316;color:#eee;border:1px solid #444;border-radius:6px;padding:6px 8px;font-size:14px;width:170px}
 #edMsg{flex-basis:100%;color:#9aa0a8;font-size:13px;line-height:1.4}#edMsg .bad{color:#ff8a6a;font-weight:700}#edMsg .warn{color:#ffd36a}
-#edc{position:absolute;left:0;top:96px;width:100vw;height:calc(100vh - 96px);touch-action:none;cursor:crosshair}
+#edc{position:absolute;left:0;top:96px;width:100%;height:calc(100% - 96px);touch-action:none;cursor:crosshair}
 .ldr{display:flex;gap:12px;margin:12px 0}.ldr .col{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-around;gap:8px}.ldr .hd{color:#8a8f98;font-size:12px;font-weight:700}
 .ldr .m{background:#24262c;border:1px solid #33363d;border-radius:8px;padding:4px 9px;font-size:13px}.ldr .m.now{border-color:#ff7a1a}.ldr .m div{display:flex;justify-content:space-between;gap:8px;padding:2px 0;color:#c9ccd2;white-space:nowrap}
 .ldr .m div.lost{color:#7d828b;text-decoration:line-through}.ldr .m div.me{color:#ff9f43;font-weight:800}.ldr .m i{font-style:normal;font-variant-numeric:tabular-nums;color:#9aa0a8;font-weight:400}
@@ -3011,7 +3020,7 @@ function finishRun() {
 // engine power, so it is mostly slower in corners but top speed drops a little too (flat-out layouts need that);
 // s is found by simulating flying laps (skillFor).
 const CPU_VER = 14;
-const BUILD = 'v1.23';   // title-screen version label (update with every build)
+const BUILD = 'v1.23.1';   // title-screen version label (update with every build)
 const DIFF_LEVELS = [['easy', 'Easy'], ['med', 'Medium'], ['hard', 'Hard'], ['alien', 'Alien']];
 const DIFF_NAME = Object.fromEntries(DIFF_LEVELS);
 const DIFF_REL = { easy: 1.05, med: 1.015, hard: 0.995 };
@@ -5980,7 +5989,7 @@ menuBtn.addEventListener('click', e => { e.stopPropagation(); if (state === 'run
 let dpr = 1, vw = 800, vh = 600, hudS = 1;
 function resize() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
-  vw = window.innerWidth; vh = window.innerHeight;
+  vw = canvas.clientWidth || window.innerWidth; vh = canvas.clientHeight || window.innerHeight;   // less than the window when a phone has a camera cutout
   canvas.width = Math.floor(vw * dpr); canvas.height = Math.floor(vh * dpr);
   hudS = clamp(Math.min(vw, vh) / 760, 0.65, 1.35);
 }
@@ -7791,6 +7800,11 @@ resize();
 resetRun();
 showTitle();
 requestAnimationFrame(t => { last = t; loop(t); });
+// On the website the game can be installed to the home screen and played offline (sw.js). Other copies skip this.
+if('serviceWorker'in navigator&&/(^|\.)github\.io$|^localhost$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
+// iPhones do not always report the new size after the app is reopened or turned, so look again shortly after.
+(()=>{let w=innerWidth,h=innerHeight;const look=()=>[0,120,400,1000].forEach(t=>setTimeout(()=>{if(w!==innerWidth||h!==innerHeight){w=innerWidth;h=innerHeight;dispatchEvent(new Event('resize'));}},t));
+['orientationchange','pageshow'].forEach(e=>addEventListener(e,look));document.addEventListener('visibilitychange',()=>{if(!document.hidden)look();});})();
 </script>
 </body>
 <!-- CHANGELOG
@@ -7832,5 +7846,6 @@ requestAnimationFrame(t => { last = t; loop(t); });
   v1.16.1 (2026-12-05): Sam's race options. Clipping zones: a Race menu toggle, Off by default; off, race sessions (qualifying and the race) don't paint the zones, the minimap doesn't mark them and they don't double drift points (3 laps and Free laps unchanged). Qualifying: On / Best lap / Off; Best lap uses your saved best lap for the layout and physics model as your qualifying time (the CPUs' come from the usual simulated laps), with no saved lap you start at the back, and the grid screen offers Drive qualifying. Your 3-lap and Free-lap bests on Rallycross and RX Crossover now count as your best lap (as on the Drift Track), for Best lap and for difficulty.
   v1.16 (2026-12-04): Race mode on Rallycross and RX Crossover (PRD drift_gymkhana_rallycross_race_prd_v1.1, signed off by Sam). Both rally maps now vary in width (16 to 28 m, was a flat 18 m): wide start straight and first sweeper, tight dirt S-bends and small loop, 16 m joker and shortcut; records start fresh (old times kept under the old keys). The joker is a legal alternative route: never a cut, +10 s at the flag without it; the RX Crossover shortcut gap jump is legal too. CPUs: jumps with air time (no control in the air), a straight line through every lip and a lip speed whose flight lands on the road (in the air nothing slows the car, so the lip is no faster than the landing allows), squaring up the last 25 m before a lip, crossover ramp faces, dirt corner and braking limits per model (kDirt: Momentum 0.6, Hybrid 0.6, Tire 0.8, Rally 0.8). Joker lap by personality (Charger early, Steady mid, Defender late, Drafter mid and following the car ahead in), earlier when stuck behind a slower car, always on the last lap; the shortcut by personality and level (Easy: Chargers; Medium: plus Drafters; Hard: plus Defenders; Alien: everyone), only with the speed to clear the gap (about 66 mph). Race HUD on rally maps: a standings tower with a joker mark per car (check when done, arrow when heading in), "J" on each CPU's label once done, joker status in the panel, "no joker" in the results. Standing grids fit the gently curving rally straights. Your drivers are off on rally maps (recordings don't include the joker). Difficulty calibration steps down when the lap-time fit misses (lap time isn't always monotonic near full pace on dirt).
   v1.15 (2026-12-04): New map RX Crossover (1.8 km): after the first sweeper the road cuts west across the infield and the southbound straight later jumps over it; the takeoff and landing ramps wall off the crossing (on the ground the landing ramp is reachable only from the jump approach). A shortcut spur jumps a 30 m gap over the small loop (about 11 s a lap for the autopilot; land short and you are in the grass). All three jumps sit where a straight 25-50 m flight lands on the road. Rallycross jumps moved from 820/1120 to 815/1210: the 1120 jump sat mid S-bend and a straight flight landed 24 m off the road, now 2.4 m. Rally CPU racecraft re-tuned with a scripted player starting last (harness/ga/ga3p): Turn 1 test, 400 starts, starts where a CPU hits you 203 to 148, hits on you 540 to 400, CPU-to-CPU hits in the first 15 s 3774 to 4427 (up); 2-lap sprints 2% faster, whole-race CPU contact down 18%, respawns 4 to 2.
+  v1.23.1 (2026-12-28): Installs to the home screen: opens full screen with its own icon and plays offline. The view and menus keep clear of a phone's camera cutout. Driving still needs a keyboard or gamepad.
 -->
 </html>

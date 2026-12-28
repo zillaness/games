@@ -1,17 +1,26 @@
 <!DOCTYPE html>
 <!--
-  file: naval_commander_v3.0.html
-  version: 3.0
+  file: naval_commander_v3.1.html
+  version: 3.1
   author: Sam
   created: 2026-05-22
-  last_updated: 2026-07-11
+  last_updated: 2026-12-28
   description: Single-file top-down naval combat game. v3.0 combat/economy redesign — ammo role separation (ball=hull, chain=masts, grape=crew), three-bar health (Crew/Hull/Masts) with leaks as a slow status effect, sinking destroys the prize, a boarding outcome menu (ransom/recruit/spare/scuttle) with a banked backup ship, powder-only aiming (elevation deleted), a bidirectional reputation system, a neutral merchant/patrol faction with rep-driven behavior and bounty hunters, and controller rumble. Ships forward all v2.0 systems: ship tiers, weather, day/night, crew specialists, trade, legendary boss, save/load, touch controls.
   ai_update: Update last_updated to today and increment version. Rename file to match (naval_commander_vX.Y.html). Append a changelog comment entry at the bottom of this file (before </html>).
 -->
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="apple-mobile-web-app-capable" content="yes"><title>Naval Commander</title>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Naval Commander">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#060e1c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Naval Commander</title>
 <style>
+:root{--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#060e1c;overflow:hidden;font-family:'Georgia',serif;color:#b8ccd8;user-select:none}
 canvas{display:block}
@@ -178,6 +187,48 @@ input[type=range]{width:100%;height:5px;cursor:pointer;accent-color:#c8a850}
 #legendalert{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(60,0,60,.92);border:2px solid #c050ff;border-radius:8px;padding:12px 28px;font-size:14px;color:#e080ff;display:none;pointer-events:none;text-align:center;z-index:60;letter-spacing:1px}
 /* SHIP TIER BADGE */
 #tierbadge{position:absolute;bottom:56px;right:170px;background:rgba(4,10,24,.85);border:1px solid #1a3558;border-radius:4px;padding:3px 10px;font-size:10px;color:#809ab0;pointer-events:none;display:none}
+/* PHONES: keep clear of the camera cutout and home bar, and give the touch controls their own space */
+#ui,#touchctrl{top:var(--t);right:var(--r);bottom:var(--b);left:var(--l)}
+#mapoverlay,#gover,#victory{top:calc(-1*var(--t));right:calc(-1*var(--r));bottom:calc(-1*var(--b));left:calc(-1*var(--l))}
+#weatherind{margin-top:var(--t)}
+/* The touch controls sit above every panel, so step aside while one is open. */
+@media (pointer:coarse){
+  body:has(#menu[style*="display: block"]) #touchctrl,body:has(#menu[style*="display: block"]) #weatherind,body:has(#gover[style*="display: flex"]) #touchctrl,body:has(#gover[style*="display: flex"]) #weatherind,body:has(#victory[style*="display: flex"]) #touchctrl,body:has(#victory[style*="display: flex"]) #weatherind,body:has(#mapoverlay[style*="display: flex"]) #touchctrl,body:has(#mapoverlay[style*="display: flex"]) #weatherind{display:none!important}
+}
+@media (pointer:coarse) and (max-height:500px),(pointer:coarse) and (max-width:680px){
+  #menu{z-index:70}#apanel #firebtn{display:none}
+  #cbar,#hint,#mmapcaption,#tierbadge{display:none!important}
+  #status{zoom:.72;min-width:215px;font-size:12px;padding:8px 12px}
+  #apanel{zoom:.85;width:250px;z-index:60}
+  #weatherind{zoom:.8}
+  #mmapwrap{top:46px;bottom:auto;right:10px}
+  #mmap{width:88px;height:88px}
+  #joyzone{left:14px;bottom:26px}
+  #firepad{right:10px;bottom:46px}
+  #actstrip{bottom:6px}
+  .actbtn{min-height:40px;min-width:46px;color:#b8ccd8}
+  .actbtn .asub,.fpbtn .fsub{color:#8fa8b8}
+  .fpbtn{color:#b8ccd8}
+  #iprompt{bottom:58px;white-space:nowrap}
+  #repairs{right:auto;left:150px;bottom:58px}
+  #log{left:50%;transform:translateX(-50%);bottom:auto;top:46px;width:270px}
+  #log .lm:nth-last-child(n+3){display:none}
+  #menu{min-width:0;width:min(560px,96%);max-height:94%;padding:14px 16px}
+  #mapovbox{padding:8px}
+  .gobox,.vicbox{padding:16px 24px;max-height:96%;overflow-y:auto}
+  #savepanel{min-width:0;width:min(380px,92vw);max-height:94vh;overflow-y:auto;padding:16px 18px}
+  #tgbox{min-width:0;width:min(400px,92vw);max-height:92vh;overflow-y:auto;padding:12px 16px}
+}
+@media (pointer:coarse) and (max-height:500px){
+  #tgbox{display:grid;grid-template-columns:1fr 252px;column-gap:16px;align-content:center;width:min(640px,92vw)}
+  #tgbox>*{grid-column:1}#tgbox #tgcvs{grid-column:2;grid-row:1/6;margin:0}
+}
+@media (pointer:coarse) and (max-width:680px){
+  #weatherind{left:calc(10px + var(--l));transform:none;top:262px}
+  #log{top:300px}
+  #apanel.minimized #gunlbl{display:none}
+  #joyzone{bottom:66px}#firepad{bottom:86px}#iprompt,#repairs{bottom:264px}#repairs{left:14px}
+}
 /* SPECIALIST ICONS */
 .specicon{display:inline-block;width:16px;height:16px;border-radius:50%;text-align:center;line-height:16px;font-size:10px;margin-right:2px}
 </style>
@@ -275,7 +326,7 @@ input[type=range]{width:100%;height:5px;cursor:pointer;accent-color:#c8a850}
     <h2>&#128142; Treasure Hunt!</h2>
     <div id="tclues"></div>
     <canvas id="tgcvs" width="252" height="252"></canvas>
-    <div id="tgmsg">Navigate to the X with arrow keys, then press Space to dig.</div>
+    <div id="tgmsg">Tap a square or use the arrow keys, then dig.</div>
     <button id="tdigbtn" onclick="tDig()">Dig Here (Space)</button>
     <button onclick="tCancel()">Abandon Search</button>
   </div>
@@ -319,6 +370,7 @@ var $=function(id){return document.getElementById(id);};
 var C=$('c'),X=C.getContext('2d');
 var MC=$('mmap'),MX=MC.getContext('2d');
 var TC=$('tgcvs'),TX=TC.getContext('2d');
+TC.addEventListener('click',function(e){if(!TG_ACTIVE)return;var r=TC.getBoundingClientRect();TG_CX=Math.max(0,Math.min(TG_GRID-1,Math.floor((e.clientX-r.left)/r.width*TG_GRID)));TG_CY=Math.max(0,Math.min(TG_GRID-1,Math.floor((e.clientY-r.top)/r.height*TG_GRID)));drawTreasureGrid();});
 function resize(){C.width=innerWidth;C.height=innerHeight;}
 resize();addEventListener('resize',resize);
 
@@ -1320,7 +1372,7 @@ function openTreasure(isle){
   clues+='\u2022 X marks the spot. Dig here!';
   $('tclues').innerHTML=clues;
   $('tgame').style.display='flex';
-  $('tgmsg').textContent='Navigate with Arrow keys. Press Space or Dig to dig.';
+  $('tgmsg').textContent='Tap a square or use the arrow keys, then dig.';
   drawTreasureGrid();
 }
 function drawTreasureGrid(){
@@ -2107,6 +2159,10 @@ function cycleAmmo(){
   var lbl=$('act-ammo-lbl');if(lbl)lbl.textContent=_AMMO_LBLS[_AMMO_ORDER[next]];
 }
 window.cycleAmmo=cycleAmmo;
+// A tap also sends a pretend mouse press, which ran every strip button twice (Aim opened and closed at once).
+['actstrip','firepad'].forEach(function(id){$(id).addEventListener('touchend',function(e){if(e.cancelable)e.preventDefault();},{passive:false});});
+// On a phone the aim panel starts folded; the Aim button opens it.
+if(matchMedia('(pointer:coarse) and (max-height:500px),(pointer:coarse) and (max-width:680px)').matches)toggleAimMin();
 // Prevent double-fire on mobile (touchstart + mousedown)
 var _lastTF=0;
 var _origFS=fireSel;
@@ -2854,6 +2910,11 @@ log('Aim with POWDER: -/= (or LB/RB) sets range. Dial the reticle onto the targe
 log('A ship SUNK is worthless — cripple it, then board it (E) for gold & a crew choice.','#c88850');
 log('Ransom & spare to build reputation; scuttle & raid to be feared. Both pay.','#28c8a0');
 lastT=performance.now();requestAnimationFrame(loop);
+// On the website the game can be installed to the home screen and played offline (sw.js). Other copies skip this.
+if('serviceWorker'in navigator&&/(^|\.)github\.io$|^localhost$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
+// iPhones do not always report the new size after the app is reopened or turned, so look again shortly after.
+(()=>{let w=innerWidth,h=innerHeight;const look=()=>[0,120,400,1000].forEach(t=>setTimeout(()=>{if(w!==innerWidth||h!==innerHeight){w=innerWidth;h=innerHeight;dispatchEvent(new Event('resize'));}},t));
+['orientationchange','pageshow'].forEach(e=>addEventListener(e,look));document.addEventListener('visibilitychange',()=>{if(!document.hidden)look();});})();
 </script>
 
 <div id="savepanel">
@@ -2885,5 +2946,6 @@ lastT=performance.now();requestAnimationFrame(loop);
   v1.5 (2026-06-10): JSON save/load system — export/import save files, quick save, localStorage autosave, resume-on-startup prompt.
   v2.0 (2026-06-13): Ambitious expansion overhaul — simple aim mode now default (advanced ballistic aiming kept as toggle stub); full controller support (left stick sail, right stick select cannon, RT fire, A interact); 4 ship tiers (Sloop/Brigantine/Frigate/Man-o'-War); wind & weather with storms; day/night cycle with night spawn surge; reputation system; 4 crew specialists; trade-goods economy with cargo hold; legendary boss ship (Daemon's Fury); smoke/wake/fire visual effects. Mobile touch joystick + fire pad retained.
   v3.0 (2026-07-11): Combat & economy redesign. (1) Ammo role separation — cannonball=hull(+leaks), chain=masts only, grape=crew only; no bleed-over, creating the chain->grape->board kill chain. (2) Three-bar health model — Crew / Hull / Masts; leaks collapsed into a slow status effect (droplet on the hull bar) instead of a bar. (3) Sinking destroys the prize — a sunk ship yields nothing; gold comes only from boarding a floating, disabled ship. (4) Boarding outcome menu — gold always taken, then choose Ransom (most gold, +rep) / Recruit (rep-gated, +crew) / Spare (less gold, +rep) / Kill & scuttle (bonus gold, -rep, banks a BACKUP SHIP you respawn into if yours sinks); a skeleton crew always resists so grape can't trivialize boarding. (5) Powder-only aiming — elevation, the SIM/ADV toggle, the trajectory canvas, and auto-aim all removed; powder sets the shot's range, the arc is derived from flight so over-powder flies over and under-powder falls short; a landing reticle shows the reach; bumpers (LB/RB) and -/= adjust powder. (6) Reputation rebuilt as a bidirectional, recoverable signed scale (Hated..Hero) driving prices, recruiting, pirate flee, and a new NEUTRAL FACTION — merchants carry lootable cargo (the evil path's payday) and flee; patrols assist at good reputation and become bounty hunters (capped, quality scaling) at bad reputation. (7) Controller rumble on fire/hit/sink/board/bounty (fails silently when the Gamepad API is blocked). Plus muzzle flash, screen shake, faction ship colors/flags, chain-tattered sails, and a boarding highlight. Save schema bumped to v3 with a clean rejection of v2 saves (the model changed too much to migrate safely).
+  v3.1 (2026-12-28): Installs to the home screen: opens full screen with its own icon and plays offline. Phones: panels no longer cover the touch controls, the aim panel starts folded, strip buttons no longer fire twice per tap, and a tap picks the square in the treasure hunt.
 -->
 </html>
