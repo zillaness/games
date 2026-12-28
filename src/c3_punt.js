@@ -76,8 +76,8 @@ function puntBall(dt,DF,O){const b=L.ball,u=L.rt;
     const cz=u===L.me&&!M.auto?1.5:1.2;
     if(d<cz&&!L.away&&f.lx>-9.5){const near=DF.some(a=>!a.eng&&!a.stun&&dist(a,u)<2.6),bad=PUNT.muff+(M.wx.t==='rain'?.02:M.wx.t==='snow'?.012:0)+(has(L.kp,'Knuckler')?.045:0)+(near&&!L.fc?.02:0)+Math.max(0,75-eff(u,'skl'))*.0008+(d>.9?.03:0);
       if(R()<bad*(L.fc?.6:1)){popOut(u,null,1);return;}
-      sfx('catch');b.x=u.x;b.y=u.y;b.z=1;if(L.fc){L.car=u;finish({t:'fair',x:u.x});return;}
-      L.st='run';L.car=u;L.ct=L.t;L.hand=2;L.ez=f.lx<=0;M.los=u.x;u.vx*=.5;u.vy*=.5;u.sta=100;L.start=u.x;L.seam=R()<ptk('seam')?.4:1;DF.forEach(a=>{a.rd=.1;});return;}
+      sfx('catch');b.x=u.x;b.y=u.y;b.z=1;if(L.fc){L.car=u;finish({t:'fair',x:ballX(u)});return;}
+      L.st='run';L.car=u;L.ct=L.t;L.hand=2;L.ez=f.lx<=0;M.los=u.x;u.vx*=.5;u.vy*=.5;u.sta=100;L.start=ballX(u);L.seam=R()<ptk('seam')?.4:1;DF.forEach(a=>{a.rd=.1;});return;}
     // it hits the grass. The steeper it comes down the sooner it stops, and a football goes where it likes.
     if(f.lx<=0){finish({t:'tb',x:0});return;}
     const th=f.f.ang*Math.PI/180,v=f.f.v*drive(f.f.ang)*Math.cos(th)*f.k/PUNT.hang,bs=has(L.kp,'Backspin'),q=bs?-.12+R()*.2:cl(.15+R()*.6+(50-f.f.ang)*.012,-.05,.95);L.st='loose';L.ro={x:f.lx,y:f.ly,z:.1,vx:-v*q,vy:gs()*1.6,vz:3.2+R()*2.6,t:0,n:0};L.qb.x=f.lx;L.qb.y=f.ly;sfx('hit');return;}
@@ -88,7 +88,7 @@ function puntBall(dt,DF,O){const b=L.ball,u=L.rt;
   if(g.x<=0&&!g.muff){finish({t:'tb',x:0});return;}if(g.x<-9.8){finish({t:'tb',x:0});return;}
   const can=a=>!a.stun&&!a.eng&&g.z<1.6&&Math.hypot(a.x-g.x,a.y-g.y)<(a===L.me?1.15:.95)+(a.dive>0?.5:0);
   if(g.muff){if(g.t<.35)return;const l=L.ag.filter(a=>can(a)&&!(a.miss>L.t)).sort((p,q)=>Math.hypot(p.x-g.x,p.y-g.y)-Math.hypot(q.x-g.x,q.y-g.y));for(const a of l){if(R()<.35){a.miss=L.t+.4;g.vx+=gs()*2.5;g.vy+=gs()*2.5;continue;}a.x=g.x;a.y=g.y;L.car=a;finish({t:a.side==='D'?'lost':'kept',x:g.x,by:a});return;}return;}
-  if(u===L.me&&!M.auto?can(u)&&g.t>.15&&inp&&Math.hypot(inp.jx,inp.jy)>.18:can(u)&&Math.min(...DF.map(a=>dist(a,u)))>5){L.st='run';L.car=u;L.ct=L.t;L.hand=2;M.los=u.x;sfx('catch');L.start=u.x;L.seam=1;return;}
+  if(u===L.me&&!M.auto?can(u)&&g.t>.15&&inp&&Math.hypot(inp.jx,inp.jy)>.18:can(u)&&Math.min(...DF.map(a=>dist(a,u)))>5){L.st='run';L.car=u;L.ct=L.t;L.hand=2;M.los=u.x;sfx('catch');L.start=ballX(u);L.seam=1;return;}
   const d=DF.filter(a=>can(a)&&a!==L.pn).find(a=>mine(a)||sp<3||g.x<10||g.vx>.5||dist(a,u)<6&&g.t>.6);if(d){L.car=null;finish({t:'down',x:Math.max(g.x,.6),by:d});return;}
   if(sp<.45&&g.vz===0||g.t>7)finish({t:'down',x:Math.max(g.x,.6)});}
 // Dropped, or knocked out of his hands. First man on it keeps it, and the kicking team can't run with it.
