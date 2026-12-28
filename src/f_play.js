@@ -80,7 +80,7 @@ function aimAt(p){AIM.p=p;const q=L.qb,dx=p.x-AIM.x0,dy=p.y-AIM.y0,d=Math.hypot(
   const lv=Math.min(3,helpLv(G.opt)+(rel('magnet')?1:0)),lp=T_=>T_[Math.floor(lv)]+((T_[Math.ceil(lv)])-T_[Math.floor(lv)])*(lv%1),rad=lp([0,3,5.5,9]),k=lp([0,.6,.85,1]);let b=null,bd=1e9,w=null,T=Math.max(.25,yd/ballSpeed(q,UI.lob,yd));const ang=Math.atan2(ty-q.y,tx-q.x);
   if(rad)L.rec.forEach(r=>{if(r.rt==='block')return;let t=T,g;for(let i=0;i<3;i++){g=predict(r,t);const d=Math.hypot(g.x-q.x,g.y-q.y);t=Math.max(.25,d/ballSpeed(q,UI.lob,d));}const er=(px,py)=>{const d=Math.hypot(px-q.x,py-q.y);let da=Math.abs(Math.atan2(py-q.y,px-q.x)-ang);if(da>Math.PI)da=6.283-da;return Math.hypot(da*Math.max(d,6),(d-yd)*(lv>1.5?.4:.8));};const e=Math.min(er(g.x,g.y),er(r.x,r.y)+.3)-(r===AIM.r?.6:0);if(e<bd){bd=e;b=r;w=g;}});
   if(b&&bd<rad){tx+=(w.x-tx)*k;ty+=(w.y-ty)*k;const d=Math.hypot(tx-q.x,ty-q.y),mx=armMax(q);T=Math.max(.25,d/ballSpeed(q,UI.lob,d));yd2=d;}else b=null;AIM.r=b;
-  let dd=9;L.ag.forEach(a=>{if(a.side==='D')dd=Math.min(dd,Math.hypot(a.x+a.vx*T*.4-tx,a.y+a.vy*T*.4-ty));});AIM.tx=tx;AIM.ty=ty;AIM.pk=UI.lob?2+yd2*.2:.8+yd2*.055;AIM.c=b?dd>3?'#8fe388':dd>1.6?'#ffd84a':'#ff6a2b':'#ffffff';}
+  let dd=9;L.ag.forEach(a=>{if(a.side==='D')dd=Math.min(dd,Math.hypot(a.x+a.vx*T*.4-tx,a.y+a.vy*T*.4-ty));});AIM.tx=tx;AIM.ty=ty;AIM.pk=UI.lob?2+yd2*.2:.8+yd2*.055;{const n=performance.now();if(!(AIM.vt>n)||!AIM.v||Math.hypot(tx-AIM.vx,ty-AIM.vy)>1.2||AIM.vl!==UI.lob){const o=readThrow(tx,ty,UI.lob);AIM.v=verdict(o,UI.lob);AIM.o=o;AIM.vt=n+90;AIM.vx=tx;AIM.vy=ty;AIM.vl=UI.lob;}}AIM.c=G.opt.rd===0?(b?dd>3?'#8fe388':dd>1.6?'#ffd84a':'#ff6a2b':'#ffffff'):AIM.v.c;}
 function afterPlay(){M.phase='dead';const r=L.res;$('pad').classList.add('hide');$('gest').classList.add('hide');$('pre').className='hide';delete $('pre').dataset.lob;$('hint').textContent='';JOY=null;AIM=null;G.tips++;if(M.pos===0&&(L.play.run||L.caught))G.rt=(G.rt||0)+1;if(['tackle','sack','fum'].includes(r.t))shake=.18;
   adapt();const go=()=>{advance();if(M.phase==='flag'){flagUI();return;}M.banShow=r.t!=='inc'&&M.ban&&L===null&&!!M.ban[2]?1:0;if(['Safety','Onside recovered!'].includes(M.ban&&M.ban[0]))M.banShow=1;else if(!M.banShow)M.ban=null;route();};
   banner(M.ban[0],M.ban[1],r.t==='td'?2.2:1.35,go);if(L.rev&&M.ch>0&&M.to[0]>0&&G.opt[M.pos===0?'off':'dfn']!=='skip'){$('pre').innerHTML=btn('Challenge ('+M.ch+')','review','','gold');$('pre').classList.remove('hide');UI.wait=3;}}
@@ -286,13 +286,15 @@ const KEYS={};addEventListener('keydown',e=>{if(!M)return;if(e.code==='Space')e.
 document.addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('gesturestart',e=>e.preventDefault());
 // ---- main loop ----
 let last=0,ac=0;
+// Slow motion while aiming. ez().slow is the full effect, and these turn it down: off, light (the default since v1.14, Sam found the full one too slow), more, full.
+const SLO=[0,.42,.7,1],sloLv=o=>o.slo==null?1:o.slo;
 function tick(dt){if(SCREEN!=='match'||!M)return;hud();keysUI();if(paused){return;}
   if(K){kickTick(dt);if(K)drawKick();return;}
   if(RV)rvTick(dt);if(!M)return;
   if(UI.wait>0&&UI.after){if($('modal').classList.contains('hide')){UI.wait-=dt;if(UI.wait<=0){const f=UI.after;UI.after=null;$('ban').innerHTML='';f();if(!M)return;if(K||SCREEN!=='match')return;}}}
   if(M.phase==='pre'&&UI.auto>0&&$('modal').classList.contains('hide')){UI.auto-=dt;if(UI.auto<=0)doSnap();}
   if(live()){let jx=JOY?JOY.jx:0,jy=JOY?JOY.jy:0;const kx=(KEYS.ArrowRight||KEYS.KeyD?1:0)-(KEYS.ArrowLeft||KEYS.KeyA?1:0),ky=(KEYS.ArrowDown||KEYS.KeyS?1:0)-(KEYS.ArrowUp||KEYS.KeyW?1:0);if(kx||ky){const m=Math.hypot(kx,ky);jx=kx/m;jy=ky/m;}inp.jx=jx*dir();inp.jy=jy;inp.dash=padDash||(!!SW||!!KEYS.Space)&&!(M.pos===1&&L.me&&L.me.eng);
-    const slow=AIM&&AIM.on&&L.st==='qb'?(rel('glass')?.1:ez().slow*(has(L.qb.p,'Ice Veins')?.6:1)):1;ac+=dt*slow*(arc()?1:.92);const auto=UI.coach;let n=0;if(AIM&&AIM.p&&L.st==='qb')aimAt(AIM.p);while(ac>1/60&&n++<4){ac-=1/60;markPos();if(M.pos===1||auto)qbAI(1/60);if(L&&L.st!=='dead')step(1/60,auto?null:inp);if(L.st==='dead')break;}
+    const slow=AIM&&AIM.on&&L.st==='qb'?Math.pow(rel('glass')?.1:ez().slow*(has(L.qb.p,'Ice Veins')?.6:1),SLO[sloLv(G.opt)]):1;ac+=dt*slow*(arc()?1:.92);const auto=UI.coach;let n=0;if(AIM&&AIM.p&&L.st==='qb')aimAt(AIM.p);while(ac>1/60&&n++<4){ac-=1/60;markPos();if(M.pos===1||auto)qbAI(1/60);if(L&&L.st!=='dead')step(1/60,auto?null:inp);if(L.st==='dead')break;}
     if(L.st==='dead')afterPlay();else{if(L.st!=='qb')AIM=null;padMode();}}
   else if(L&&L.st==='dead')L.dt+=dt;
   if(M)drawSmooth(dt);}
@@ -333,6 +335,7 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.13 (2026-12-28): Installs to the home screen: opens full screen with its own icon and plays offline. Menus and controls keep clear of the camera cutout and the home bar. Load a save code from the menu of any saved mode.
   v1.14 (2026-12-28): Just play. A new choice for offense and for defense in Options: the coach calls the plays and works the clock, and you play them. Fourth downs, two point tries and late kickoffs still ask you, Audible still opens the play menu, and a timeout can be called before the snap. Play it is now named Call and play.
   v1.14.2 (2026-12-28): Simple play menu, a new choice in Options. Plays are sorted into Run, Short throw, Long throw and Trick play instead of formations, each with a plain description, and the menu opens on the type that fits the down, distance and clock. The full playbook stays the default.
+  v1.15 (2026-12-28): More real, more varied plays. The line forms a pocket, rushers work the edge, push the middle, trade places and break through at different times. No two snaps line up or play out the same, and the defense starts to expect a call you repeat. The running back checks for a blitz, slips past the line and settles where you can find him. Tight ends have their own plays and a label, and there are sets with none, one and two. Hail Mary, Sluggo, Post Wheel, Yankee and Spread Verts for going deep. While you aim, the color and a word tell you if a throw is open, a tight window, a jump ball or a pick risk, and which defender is the problem. A defender between you and the receiver now gets to the ball. Defenders sprint after a runner, and corners and safeties are a touch faster than equal receivers. A catch in tight coverage gets wrapped up: juke when he flashes to break free, push the stick for a small chance, or dive for a yard or two. A juke at the sideline carries you out of bounds. The QB sneak runs into a pile. Slow motion while aiming is lighter, with a setting. New dive.
 -->
 </body>
 </html>
