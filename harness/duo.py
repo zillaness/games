@@ -1,4 +1,4 @@
-# Live two players on one tablet: whole games played by random touches from both seats at the same time, checking sides, scores, secrecy and that nobody gets stuck.
+# usage: duo.py [first last]. Live two players on one tablet: whole games played by random touches from both seats at the same time, checking sides, scores, secrecy and that nobody gets stuck.
 import sys
 from playwright.sync_api import sync_playwright
 JS=r"""seed=>{requestAnimationFrame=()=>0;const real=drawMatch;let dn_=0;const RD=(s=>()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;})(seed*7919+11);
@@ -12,7 +12,7 @@ JS=r"""seed=>{requestAnimationFrame=()=>0;const real=drawMatch;let dn_=0;const R
   const P=M.who,s=M.sc,n1=P===1?s[0]:s[1],n2=P===1?s[1]:s[0];chk('team matches player',G.me===(P===1?t1:t2)&&M.opp===(P===1?t2:t1));if(K){if(K!==st.k_){Object.defineProperty(st,'k_',{value:K,writable:true,enumerable:false,configurable:true});st.kn=0;}if(++st.kn>3000)return'STUCK KICK '+JSON.stringify(K,(k,v)=>k==='p'||k==='df'||k==='men'?undefined:v);}chk('scores never drop',n1>=pts[1]&&n2>=pts[2]);if(n1-pts[1]===6||n2-pts[2]===6)st.tds++;pts[1]=n1;pts[2]=n2;if(P!==lw){st.poss++;lw=P;}
   if(L&&(live()||M.phase==='pre')){chk('two humans',L.me&&L.m2);if(L.me&&L.m2){chk('m2 is a defender',L.m2.side==='D');chk('me not a defender',L.me.side==='O');chk('offense is side 0',M.pos===0);}if(JOY&&D2.JOY)st.both++;if(L.m2!==lm2){st.sw++;lm2=L.m2;}}
   if(UI.du){chk('no leak of the call',!['op','dp'].some(k=>UI.du[k]&&[...document.querySelectorAll('.dp')].some(e=>e.textContent.includes('Picked')&&e.textContent.includes(UI.du[k].n))));}
-  if(M.phase+(L&&L.st)!==lp){lp=M.phase+(L&&L.st);if(lp==='liveqb')st.plays++;if(lp==='liveair')st.pass++;if(L&&L.ret&&lp==='livepunt')st.punt++;if(M.phase==='kick'&&K&&K.kind==='on')st.on=(st.on||0)+1;if(M.phase==='kchoice')st.kc=(st.kc||0)+1;}
+  if(M.phase+(L&&L.st)!==lp){lp=M.phase+(L&&L.st);if(lp==='liveqb')st.plays++;if(lp==='liveair')st.pass++;if(L&&L.play.fake&&lp==='liveqb')st.fake=(st.fake||0)+1;if(L&&L.ret&&lp==='livepunt')st.punt++;if(M.phase==='kick'&&K&&K.kind==='on')st.on=(st.on||0)+1;if(M.phase==='kchoice')st.kc=(st.kc||0)+1;}
   const key=[M.phase,M.q,Math.round(M.clk*9),s,M.down,L&&L.st,L&&Math.round(L.t*5),K&&K.st,K&&Math.round(K.t*5),UI.wait].join();idle=key===ls?idle+1:0;ls=key;if(idle>600)return'STUCK '+key+' '+$('box').textContent.slice(0,80)+' | '+$('duo').textContent.slice(0,200)+V.join(';');
   const open=!$('modal').classList.contains('hide');
   if(open&&$('box').querySelector('[data-a=rematch]')){const w=n1>n2?1:2;chk('right winner',$('box').querySelector('h1').textContent.includes('Player '+w)&&n1!==n2);return(V.length?'FAIL ':'ok ')+'P1 '+n1+' P2 '+n2+' '+JSON.stringify(st)+' '+V.join(' | ');}
@@ -25,7 +25,7 @@ JS=r"""seed=>{requestAnimationFrame=()=>0;const real=drawMatch;let dn_=0;const R
 if __name__=='__main__':
   with sync_playwright() as p:
     b=p.chromium.launch();bad=0
-    for n in range(int(sys.argv[1]) if len(sys.argv)>1 else 16):
+    for n in (range(*map(int,sys.argv[1:3])) if len(sys.argv)>1 else range(8)):
         g=b.new_page(viewport={'width':1180,'height':820},has_touch=True);E=[];g.on('pageerror',lambda e:E.append(str(e.stack)[:500]));g.on('console',lambda x:E.append(x.text) if x.type=='error' else None);g.goto('file:///tmp/superb_owl_test.html')
         try:r=g.evaluate(JS,n)
         except Exception as e:r='FAIL '+str(e)[:700]

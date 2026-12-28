@@ -48,6 +48,8 @@ function duoRoute(){if(M.pos===1)swapSides();M.hand=M.who;hudS='';duoClear();con
   if(M.phase==='pat'){seatPanel(s,'<div class="row"><b class="sp">Touchdown! Take the point or go for two?</b>'+db('Kick','go','xp','hot')+db('Go for two','go','two')+'</div>');return;}
   UI.flip=false;UI.tempo='normal';UI.du={ol:dealOff(),dl:dealDef(),kick:M.down>=4};duoOff();duoDefP();}
 function duoPicked(){const u=UI.du;if(!u.op||!u.dp){duoOff();duoDefP();return;}UI.du=null;duoClear();lineUp(u.op,u.dp);}
+// Keep the ball instead of kicking it: a small button for the kicker, gone once the ball is away.
+function duoFake(on){const e=seatEl(seatOff()).querySelector('[data-d=fake]');if(on===!!e)return;if(on)seatPanel(seatOff(),db('Keep it','fake'),'snap '+(seatHand(seatOff())==='R'?'l':''));else duoClear();}
 // At the line only the offense can start the play. The other player can read this hint, so it never says whether a run or a pass is coming.
 function duoPre(){const s=seatOff();$('pre').className='hide';$('hint').textContent=(G.tips<14?'Steer with one thumb. To throw, pull back with the other and let go. Snap when ready.':'');UI.dh=G.tips<14?'Tap any defender to play as him.':'';seatPanel(s,db('Snap','snap','','hot'),'snap '+(seatHand(s)==='R'?'':'l'));}
 const DA={
@@ -56,7 +58,7 @@ const DA={
  deal(v){if(!UI.du)return;if(v==='o'){UI.du.ol=dealOff(UI.du.ol);duoOff();}else{UI.du.dl=dealDef(UI.du.dl);duoDefP();}},
  flip(){UI.flip=!UI.flip;duoOff();},hurry(){UI.tempo=UI.tempo==='hurry'?'normal':'hurry';duoOff();},kpage(v){UI.du.kick=+v;duoOff();},
  tmo(i){i=+i;if(!M.run||!M.to[i])return;M.to[i]--;M.run=0;resetPC();duoOff();duoDefP();},
- kick(k){UI.du=null;duoClear();startKick(k);},clock(k){UI.du=null;duoClear();A[k]();},go(k){duoClear();A[k]();},snap(){if(M.phase==='pre')doSnap();},pause(){pauseUI();}};
+ kick(k){UI.du=null;duoClear();startKick(k);},clock(k){UI.du=null;duoClear();A[k]();},go(k){duoClear();A[k]();},snap(){if(M.phase==='pre')doSnap();},fake(v,s){if(s===seatOff())fakeKick();},pause(){pauseUI();}};
 // Buttons answer the moment they are touched. A browser only makes a click out of the first finger down, and the other player's thumb is usually on the glass already.
 $('duo').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-d]');if(!b||!M||paused&&b.dataset.d!=='pause')return;e.preventDefault();e.stopPropagation();audio();const s=b.closest('.s2')?2:1;DA[b.dataset.d](b.dataset.v,s);});
 // Score, messages and hints on both sides. The game writes them once, in #ban and #hint, and this copies them to the seats.
