@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: superb_owl_v1.28.html
-  version: 1.28
+  file: superb_owl_v1.30.html
+  version: 1.30
   author: Sam Cao
   created: 2026-12-25
   last_updated: 2026-12-28
@@ -98,6 +98,15 @@ table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:ta
 #cards canvas{width:100%;height:84px;display:block;border-radius:4px;pointer-events:none}
 #cards small{display:block;font-weight:500;color:var(--dim);font-size:13px}
 #call .sg{display:block;font-size:11px;font-weight:700;color:var(--gold);line-height:1;margin-top:2px}#call .on .sg{color:#7a4a00}
+/* Live two players: one seat on each long side, player 2's turned around */
+#duo{display:none;pointer-events:none}.duo #duo{display:block}.duo #hud,.duo #ban,.duo #hint,.duo #keys,.duo #gest,.duo #pad,.duo #pre,.duo #call{display:none!important}
+.seat{position:absolute;left:0;right:0;height:50%;bottom:0;padding-bottom:var(--b);display:flex;flex-direction:column;align-items:center;justify-content:flex-end}.seat.s2{bottom:auto;top:0;padding-bottom:var(--t);transform:rotate(180deg)}
+.seat .dh{display:flex;height:28px;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}.seat .dh>div{display:flex;align-items:center;padding:0 11px;background:#0a1f15}.seat .dh button{min-height:28px;height:28px;border-radius:0;padding:0 14px;font-size:12px}
+.seat button{pointer-events:auto;touch-action:none}.seat .dm{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;font-weight:700;text-shadow:0 2px 0 #0a1f15,0 0 6px #0a1f15;max-width:70%}
+.seat .big{font-size:clamp(26px,5vh,44px);font-weight:900;line-height:1;text-shadow:0 4px 0 #0a1f15,0 0 14px #0a1f15}.seat .big small{display:block;font-size:17px;margin-top:6px}
+.seat .dp:empty{display:none}.seat .dp{background:#0f2a1df2;border-radius:10px 10px 0 0;padding:8px 10px;width:min(720px,96%)}.seat .dp .row+.row{margin-top:8px}.seat .dp .dc+.row{margin-top:6px}
+.dc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.dc button{padding:4px;min-height:0;text-align:center;line-height:1.15}.dc button:active{filter:none}.dc canvas{width:100%;height:clamp(56px,13vh,110px);display:block;border-radius:4px;pointer-events:none}.dc small{display:block;font-weight:500;color:var(--dim);font-size:12px}
+.seat .dp.snap{position:absolute;right:calc(14px + var(--r));bottom:calc(14px + var(--b));width:auto;background:none;padding:0}.seat .dp.snap.l{right:auto;left:calc(14px + var(--l))}.seat .dp.snap button{min-width:120px;min-height:76px;font-size:24px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -109,6 +118,7 @@ table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:ta
     <div id="gest" class="hide"><div id="gw">Swipe: Cut</div><div id="gt">Tap to switch</div><div id="gu">Juke<svg viewBox="0 0 26 20"><path d="M13 1 25 19H1z"/></svg></div><div id="gs">Hold to sprint</div><div id="gj"><svg viewBox="0 0 26 20"><path d="M13 19 1 1h24z"/></svg>Juke</div><div id="gc"><svg viewBox="0 0 26 40"><path d="M24 17H13Q7 17 7 9M24 23H13Q7 23 7 31" fill="none" stroke="currentColor" stroke-width="4"/><path d="M7 0 14 10H0zM7 40 0 30h14z"/></svg>Spin</div><div id="gd"><svg viewBox="0 0 26 20"><path d="M22 10 4 0v20z"/></svg>Dive</div></div>
     <div id="pad" class="hide"><button id="bJ" style="right:0;bottom:74px">JUKE</button><button id="bD" style="right:92px;bottom:34px">DASH</button><button id="bV" style="right:18px;bottom:-6px;width:74px;height:74px">DIVE</button></div>
     <div id="pre" class="hide"></div><div id="call" class="hide"></div>
+    <div id="duo"><div class="seat s1"><div class="dm"></div><div class="dp"></div><div class="dh"></div></div><div class="seat s2"><div class="dm"></div><div class="dp"></div><div class="dh"></div></div></div>
   </div>
   <div id="gm" class="hide"><nav id="rail"></nav><div id="main"><div id="top"></div><div id="view"></div></div></div>
   <div id="title"><div class="menu" id="tmenu"></div></div>

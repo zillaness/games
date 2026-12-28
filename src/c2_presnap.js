@@ -3,7 +3,7 @@
 // Motion by play name (before any flip). r: who moves, from: he lines up at this y and motions to his normal spot, to: he leaves his normal spot for this y. x: depth where he ends
 const MOT={Flood:{r:'S',from:-8},'Bubble Screen':{r:'S',from:-7},Smash:{r:'S',from:-8},Counter:{r:'S',to:-6.5},Curls:{r:'S',to:4.4},'HB Draw':{r:'S',to:3.6},'QB Power':{r:'S',to:9.6},
  Stretch:{r:'S',to:6},'PA Post':{r:'S',to:6},Levels:{r:'Z',to:9},Power:{r:'T',from:-3.8},'FB Flat':{r:'S',to:-6,x:-3},'Off Tackle':{r:'S',to:5.6},'PA Leak':{r:'Z',to:5.6},'Ace Zone':{r:'S',to:6},'Spread Draw':{r:'S',to:4}};
-const shifts=()=>!arc()&&!call2(), flagsOn=()=>!!(G.opt.flags||foe('refs')||rel('ref'));
+const shifts=()=>!arc()&&!call2()&&!duo(), flagsOn=()=>!!(G.opt.flags||foe('refs')||rel('ref'));
 // an audible cannot send in substitutes: the same eleven line up again
 function prevMen(prev,pos,play,flip){const O=r=>{const a=prev.ag.find(a=>a.side==='O'&&a.role===r);return a&&a.p;},S=O('S');
   if(pos==='OL')return prev.ag.filter(a=>a.role==='OL').map(a=>a.p);if(pos==='QB')return[prev.qb.p];if(pos==='RB')return[O('R'),S];if(pos==='TE')return[O('T'),S];

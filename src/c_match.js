@@ -82,12 +82,14 @@ const mixC={};function mix(T,v,id){if(v===Math.floor(v)&&T[v])return T[v];const 
 function adapt(){if(G.opt.diff!==3||h2h()||M.auto||UI.coach||M.pat||!L||!L.res||L.ret||L.play.sneak)return;const r=L.res,g=r.t==='inc'||r.t==='int'?0:r.x-M.los,need=(M.ltg-M.los)*(M.down===1?.4:M.down===2?.6:1),to=r.t==='int'||r.t==='fum';
   let ok=to?-.35:g>=need||r.t==='td'?(g>=18?1.25:1):0;const me_=M.pos===0,side=me_?'o':'d',e=cl(me_?M.edge[0]:-M.edge[1],-15,15)*.006; // e: how much better the offense on the field is
   const diff=ok-((me_?ADT.o:ADT.d)+e);AD[side]=cl(AD[side]+(me_?1:-1)*diff*ADT.k*(AD.n<40?2.4:1),0,2.5);AD.n++;saveAD();}
-const dz=()=>mix(DEASE,lvl('d'),'d'), mine=a=>a===L.me&&a.side==='D'&&!M.auto;
+const dz=()=>duo()?DEASE[1]:mix(DEASE,lvl('d'),'d'), mine=a=>(a===L.me||a===L.m2)&&a.side==='D'&&!M.auto;
 // Rules for the play calling duel, where both sides are run by the computer and only the matchup of calls should decide it.
 // bite: how hard each defense falls for a fake, chase: catching runners from behind, late: how much longer a fake takes to set up, front: tackling at the line for the run-stopping calls
 const CALL={cpu:0,lag:-.05,react:-.06,hands:-.07,cont:1.15,int:.45,rush:1.55,quick:.11,run:1.03,slow:0,chase:1.13,late:0,front:1.3};
 const runFront=()=>L.dp.f==='Goal line'||L.dp.n==='Bear', bite=()=>runFront()?1.9:['LB Fire','Edge Blitz','Cover 3','Man Free'].includes(L.dp.n)?.7:0;
-const ez=()=>call2()?CALL:G.opt.diff!=null&&M&&M.pos===0&&!M.auto?mix(EASE,lvl('o'),'o'):G.opt.diff!=null&&M&&M.pos===1&&!M.auto?cpuPass(cl(lvl('d')-1,0,1.5)):NOEASE;
+// Live two players: nobody gets difficulty help. The other ten defenders are the computer's, so they are a shade slower than its best.
+const DUO={cpu:0,lag:.06,react:.06,hands:.02,cont:.85,int:.5,rush:.95,quick:.03,run:.97,slow:0};
+const ez=()=>call2()?CALL:duo()?DUO:G.opt.diff!=null&&M&&M.pos===0&&!M.auto?mix(EASE,lvl('o'),'o'):G.opt.diff!=null&&M&&M.pos===1&&!M.auto?cpuPass(cl(lvl('d')-1,0,1.5)):NOEASE;
 // the computer's passing: its better ratings on All-star already help it, so tight throws get harder for it there
 const CP=Object.assign({},NOEASE), cpuPass=k=>{CP.cont=.62+.5*k;CP.hands=.02-.09*k;return CP;};
 const PASS={win:.5};
@@ -102,7 +104,7 @@ const SNK={mush:.49,fall:.42,tk:.88,eng:.5,push:.75};
 const inPile=a=>L.play.sneak&&a===L.car&&a.x<M.los+3&&L.ag.some(o=>o!==a&&!(o.side==='D'&&o.stun)&&o.x-a.x>-.2&&o.x-a.x<1.25&&Math.abs(o.y-a.y)<.95);
 const topSpd={QB:5.5,RB:6.3,WR:6.5,TE:5.65,OL:4.3,DL:5.1,LB:5.8,CB:6.4,S:6.4,K:5,P:5};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-function eff(a,k){const p=a.p,s=a.user?0:1,b=M.bn[s];return p[k]*(.86+.14*p.en/100)+(a.user||M.auto||call2()?0:mix(EASE,lvl(a.side==='D'?'o':'d'),a.side==='D'?'o':'c').cpu)+(b[BG[p.pos]]||0)+(M.chem[p.id]||0)+M.clim[s]-(p.inj?3+3*(p.sev||1):(p.wk||0)*1.5)+(M.q>=4?b.clutch||0:0)+(M.hot[p.id]?(arc()?9:5):0)+(L&&L.fit&&L.fit[a.side]?4:0)-(!a.user&&rel('turf')?4:0)+(a.fe||0);}
+function eff(a,k){const p=a.p,s=a.user?0:1,b=M.bn[s];return p[k]*(.86+.14*p.en/100)+(a.user||M.auto||call2()||duo()?0:mix(EASE,lvl(a.side==='D'?'o':'d'),a.side==='D'?'o':'c').cpu)+(b[BG[p.pos]]||0)+(M.chem[p.id]||0)+M.clim[s]-(p.inj?3+3*(p.sev||1):(p.wk||0)*1.5)+(M.q>=4?b.clutch||0:0)+(M.hot[p.id]?(arc()?9:5):0)+(L&&L.fit&&L.fit[a.side]?4:0)-(!a.user&&rel('turf')?4:0)+(a.fe||0);}
 // Chasing a runner downfield, defenders sprint too. top: how much faster by position, sec: how long it lasts
 const CHASE={top:{CB:1.15,S:1.15,LB:1.09,DL:1.03,P:1},sec:4.5};
 // Strength of a ball carrier against a tackle, and of a blocker. Receivers use strength, not hands, for both.
@@ -152,7 +154,7 @@ function setup(play,dp,flip,prev){ // prev: the same men line up again (audible)
   const un=L.rec.filter(r=>!L.ag.some(a=>a.man===r));L.ag.filter(a=>a.as===M_&&!a.man).sort((a,b)=>Math.abs(a.y-CY)-Math.abs(b.y-CY)).forEach(a=>{un.sort((x,y)=>Math.hypot(x.y-a.y,(x.x-a.x)*.5)-Math.hypot(y.y-a.y,(y.x-a.x)*.5));const r=un.shift();if(r){a.man=r;if(a.p.pos==='S'||a.p.pos==='CB'){a.y=cl(r.y,1,FW-1);}}else a.as=B_;});
   L.ag.forEach(a=>{if(a.x<-9)a.x=-9;if(a.side==='D'){a.x=Math.min(a.x,109);a.rd=.75+ez().react-eff(a,'iq')*.005-(has(a.p,'Radar')?.2:0)-(M.bn[d].read||0);if(Array.isArray(a.as))a.zn={x:Math.min(107,los+a.as[0]),y:cl(CY+a.as[1],1,FW-1)};}});
   vary(play);
-  if(!M.auto){if(o===0)L.me=qb;else pickDef(M.feat);}
+  if(!M.auto){if(o===0)L.me=qb;else pickDef(M.feat);if(duo()){L.me=null;pickDef('LB');L.m2=L.me;L.me=qb;}}
 }
 // No two snaps are the same: where they line up, how they get off the ball, who has a good rep, how the rush and the coverage are played.
 function vary(play){const los=M.los,D_=L.ag.filter(a=>a.side==='D'),dl=D_.filter(a=>a.p.pos==='DL'),sh=pick([-.8,-.4,0,0,.4,.8]),y=(a,k)=>{a.y=cl(a.y+gs()*k,1,FW-1);};
@@ -192,7 +194,7 @@ function throwBall(tx,ty,lob){const q=L.qb,dx=tx-q.x,dy=ty-q.y;let d=Math.hypot(
   let best=null,bd=1e9;L.rec.forEach(a=>{const w=predict(a,T);const e=Math.min(Math.hypot(w.x-tx,w.y-ty),Math.max(0,Math.hypot(a.x-tx,a.y-ty)-T*topV(a)));if(e<bd){bd=e;best=a;}});L.tgt=bd<9?best:null;
   stat(q,'att',1);sfx('throw');}
 function stat(a,k,n){if(!a||a.p.fill)return;a.p.st[k]=(a.p.st[k]||0)+n;a.p.gm=a.p.gm||{};a.p.gm[k]=(a.p.gm[k]||0)+n;}
-function addTxt(a,s,c){L.txt.push({x:a.x,y:a.y-1.6,s,c:c||'#fff',t:.9});}
+function addTxt(a,s,c){L.txt.push({x:a.x,y:a.y-1.6,o:a.side,s,c:c||'#fff',t:.9});}
 
 // ---- per-frame update. inp = {jx,jy (offense-frame), dash} ----
 function step(dt,inp){
@@ -234,17 +236,18 @@ function step(dt,inp){
   });
   if(ball!=='air'&&car)DF.forEach(a=>{if(ball==='run'&&!a.eng&&R()<dt*.3)a.cd=Math.min(a.cd,.1);});
   if(ball==='air'&&L.air.sw==null){L.air.sw=1;L.sw=0;autoSwitch();}else if(ball==='run'&&car.x>M.los-1)autoSwitch();
-  L.sug=M.pos===1&&!M.auto&&L.me&&(ball==='air'||ball==='run')?betterMan():null;
+  L.sug=L.m2&&(ball==='air'||ball==='run')&&!L.ret?asDef(()=>betterMan())||null:M.pos===1&&!M.auto&&L.me&&(ball==='air'||ball==='run')?betterMan():null;
   // ---- user control ----
-  const u=L.me;if(u&&inp&&!M.auto){const mag=Math.hypot(inp.jx,inp.jy);if(L.ret&&u===L.rt&&ball==='punt'&&mag>.18)L.mvd=L.t;const canC=u!==q||ball==='run'||ball==='qb'&&!run;
+  const steer=(u,inp)=>{const mag=Math.hypot(inp.jx,inp.jy);if(L.ret&&u===L.rt&&ball==='punt'&&mag>.18)L.mvd=L.t;const canC=u!==q||ball==='run'||ball==='qb'&&!run;
     // The joystick overrules the play. Left alone, your man does his job: the passer drops and slides away from pressure, the runner looks for space (carrierAI).
-    const fresh=L.gr&&L.t<L.gr.t&&Math.hypot(inp.jx-L.gr.x,inp.jy-L.gr.y)<.35; // just switched: he plays his own way for a moment, so the old man's stick does not drag him off
+    const fresh=L.gr&&(!L.m2||u===L.m2)&&L.t<L.gr.t&&Math.hypot(inp.jx-L.gr.x,inp.jy-L.gr.y)<.35; // just switched: he plays his own way for a moment, so the old man's stick does not drag him off
     if(u.cut>L.t){u.gx=u.x+u.cx*4;u.gy=u.y+u.cy*4;u.sp=1.1;}
-    else if(!fresh&&mag>.18&&canC&&!(u.side==='O'&&u!==car&&!L.ret)){u.gx=u.x+inp.jx/mag*4;u.gy=u.y+inp.jy/mag*4;u.sp=Math.min(1,mag*1.15);u.man_=1;L.ov={t:L.t,x:inp.jx/mag,y:inp.jy/mag,a:u};}
+    else if(!fresh&&mag>.18&&canC&&!(u.side==='O'&&u!==car&&!L.ret)){u.gx=u.x+inp.jx/mag*4;u.gy=u.y+inp.jy/mag*4;u.sp=Math.min(1,mag*1.15);u.man_=1;if(u!==L.m2)L.ov={t:L.t,x:inp.jx/mag,y:inp.jy/mag,a:u};}
     else if(L.ov&&L.ov.a===u&&L.t-L.ov.t<.22&&canC&&u===car){u.gx=u.x+L.ov.x*4;u.gy=u.y+L.ov.y*4;u.sp=1;} // a brief lift of the thumb does not yank him back
     else if(u===q&&ball==='qb'&&!run)pocket(u,DF);
     if(u===car&&L.hand===1&&(mag>.18||u.x>M.los+1))L.hand=2;
-    u.dash=inp.dash&&u.sta>2&&(u===car&&ball==='run'||u.side==='D');}
+    u.dash=inp.dash&&u.sta>2&&(u===car&&ball==='run'||u.side==='D');};
+  if(inp&&!M.auto){if(L.m2)steer(L.m2,IN2);if(L.me)steer(L.me,inp);}
   // ---- blocking ----
   O.forEach(b=>{if(b===car||b.eng||b.cd>0||b.stun||(ball==='air')&&b.role!=='OL'&&b.rt!=='block')return;if(b.role!=='OL'&&b.rt!=='block'&&!b.pb&&ball!=='run')return;
     const d=nearest(b,DF.filter(d=>!d.eng&&!d.imm&&!d.stun&&!d.dive));if(d&&dist(b,d)<1.15&&!(car&&dist(d,car)<1.1&&ball==='run'&&b.role!=='OL')){b.eng=d;d.eng=b;d.et=0;if((run||ball==='run')&&!L.play.sneak){const z=R();if(z<.05){d.eng=b.eng=null;b.cd=.8;d.imm=.6;return;}if(z>.96){d.stun=.9;}}if(!run&&d.qk==null)d.qk=R()<(M.pos===1&&!M.auto?dz().quick:ez().quick)*Math.exp((eff(d,'skl')-eff(b,'skl'))/18)*(has(d.p,'Wrecker')?2:1)*(has(b.p,'Brick Wall')?.3:1);}});
@@ -345,7 +348,7 @@ function backAI(a,DF){const q=L.qb;if(a.rt==='block'||!a.wp){return;}
   if(!(a.ot>L.t)){a.ot=L.t+.45;let bs=-1e9;const D_=DF.filter(d=>!d.eng);for(const X_ of [1.2,2.6,4.2])for(let i=-4;i<=4;i++){const x=M.los+X_,y=cl(a.y+i*1.7,2,FW-2);let op=9;D_.forEach(d=>{op=Math.min(op,Math.hypot(d.x+d.vx*.4-x,d.y+d.vy*.4-y));});const s=Math.min(op,5)*1.3-Math.abs(y-q.y)*.13-Math.hypot(x-a.x,y-a.y)*.16;if(s>bs){bs=s;a.os={x,y};}}}
   a.gx=a.os.x;a.gy=a.os.y;a.sp=dist(a,{x:a.gx,y:a.gy})<1?.45:.85;}
 function pursue(a,c,k){if(!c)return;const go=L.st==='run'&&c.x>M.los+(L.caught?4:9)&&(a.chs||0)<CHASE.sec,v=topV(a)*(go?CHASE.top[a.p.pos]:1),d=dist(a,c);if(go){a.chs=(a.chs||0)+1/60;a.run_=L.t;}const T=Math.min(2.2,d/(v+1));a.gx=c.x+c.vx*T*.85;a.gy=cl(c.y+c.vy*T*.75,.3,FW-.3);a.sp=k*(c.x>M.los+11?1.07:1)*(call2()&&c.x>M.los+(L.dp.n==='Zero Blitz'?1:6)?(L.dp.n==='Zero Blitz'?.86:CALL.chase):1);if(d>9&&a.p.pos==='S'&&a.x>c.x)a.gx=Math.max(a.gx,c.x+4);
-  if(d<2.4&&!a.eng&&!a.dive&&a!==L.me&&a.x<c.x-.8&&R()<.02&&d>1.2){lunge(a,c);}}
+  if(d<2.4&&!a.eng&&!a.dive&&a!==L.me&&a!==L.m2&&a.x<c.x-.8&&R()<.02&&d>1.2){lunge(a,c);}}
 function lunge(a,c){const dx=c.x+c.vx*.2-a.x,dy=c.y+c.vy*.2-a.y,d=Math.hypot(dx,dy)||1;a.dx=dx/d;a.dy=dy/d;a.dive=.24;}
 // Your quarterback in the pocket: step away from every free rusher at once, stay behind the line and between the tackles.
 function pocket(a,DF){let fx=0,fy=0,n=0;DF.forEach(d=>{if(d.eng||d.stun||d.x>M.los+3)return;const e=dist(d,a);if(e>5.5)return;const w=(5.5-e)/Math.max(.6,e);fx+=(a.x-d.x)*w*.55;fy+=(a.y-d.y)*w;n++;});if(!n||L.t<.9)return;
@@ -441,7 +444,7 @@ function stepAir(dt,DF){const g=L.air;g.t+=dt;const k=Math.min(1,g.t/g.T);L.ball
   finish({t:'inc',x:g.tx});}
 // Pick or swat: press as the ring closes on the ball. A pick is the gamble, a swat is the safe play. Miss a pick and he runs free.
 function playBall(u,kind){const g=L.air;if(!g||u.ply||u.stun||u.eng)return;const left=g.T-g.t,dx=g.tx-u.x,dy=g.ty-u.y,d=Math.hypot(dx,dy);if(left>=.5){if(g.t>.3&&!(u.wt>L.t)){u.wt=L.t+.4;addTxt(u,'Wait for it','#fff');}return;}u.ply={kind,left,ok:true};if(d>.3){u.dx=dx/d;u.dy=dy/d;u.dive=Math.min(.24,Math.max(.08,d/10.5));}addTxt(u,kind==='pick'?'Going for it!':'Swat!','#fff');sfx('juke');}
-function ballSkill(r){const u=L.me;if(!u||!mine(u)||!u.ply)return false;const g=L.air,d=Math.hypot(u.x-g.tx,u.y-g.ty),y=u.ply;if(!y.ok||d>2.1){if(r){u.stun=Math.max(u.stun,.7);u.burn=1;}return false;}
+function ballSkill(r){const u=L.m2||L.me;if(!u||!mine(u)||!u.ply)return false;const g=L.air,d=Math.hypot(u.x-g.tx,u.y-g.ty),y=u.ply;if(!y.ok||d>2.1){if(r){u.stun=Math.max(u.stun,.7);u.burn=1;}return false;}
   const sk=(eff(u,'skl')-(r?eff(r,'skl'):60))*.006,tm=y.left<.28?.08:0,near=cl((1.2-d)*.14,-.12,.14),bh=has(u.p,'Ballhawk')?.15:0;
   if(y.kind==='pick'){if(R()<cl((r?.17:.55)+dz().pick+sk+tm+near+bh,.08,.92)){finish({t:'int',x:u.x,by:u});return true;}if(r){u.stun=.7;u.burn=1;}return false;}
   if(R()<cl(.56+dz().swat+sk+tm+near,.2,.95)){addTxt(u,'Swatted!','#ffd84a');stat(u,'pd',1);finish({t:'inc',x:g.tx,broke:!!r});return true;}return false;}
@@ -502,7 +505,9 @@ function score(s,n){M.sc[s]+=n;}
 // Two players, one phone: both only play offense, so the player holding the phone is always side 0.
 const h2h=()=>!!G&&G.mode==='h2h';
 // Play calling duel: both players only pick plays. Side 0 is whoever is choosing, then the offense once the play runs. Neither side gets difficulty help.
-const call2=()=>h2h()&&!!G.opt.call;
+const call2=()=>h2h()&&G.opt.call===1;
+// Live two players on one tablet, f_duo.js: one on offense, one on defense, on the same field.
+const duo=()=>h2h()&&G.opt.call===2;
 function swapSides(){const f=(a,i,j)=>{const t=a[i];a[i]=a[j];a[j]=t;};const m=G.me;G.me=M.opp;M.opp=m;f(M.sc,0,1);f(M.to,0,1);f(M.bn,0,1);f(M.clim,0,1);f(M.edge,0,1);f(M.stats,0,2);f(M.stats,1,3);M.first=1-M.first;M.pos=1-M.pos;if(M.home<2)M.home=1-M.home;if(M.hs>=0)M.hs=1-M.hs;M.mom=-M.mom;const c=M.ch;M.ch=M.ch2==null?2:M.ch2;M.ch2=c;M.who=3-M.who;const d=G.opt.diff;G.opt.diff=G.opt.diff2;G.opt.diff2=d;}
 // Overtime is next score wins, except head to head, where each player gets a turn first.
 const otWon=o=>M.ot&&M.sc[0]!==M.sc[1]&&(!h2h()||(M.otp||0)>=2||(M.otp||0)===1&&o!=null&&M.sc[o]>M.sc[1-o]);
@@ -516,7 +521,7 @@ const huddle=tempo=>liveClk()?Math.max(0,PACE[tempo]-(M.used||0))*clkRate():RUNO
 // ---- Pro rules (Sam): the game clock keeps running after a tackle in bounds, and there is a play clock. clockTick in f_play.js runs both. ----
 // M.used = seconds since the ball was ready, M.lim = when the play has to start. PACE = when a team at that tempo snaps. RUSH = how long a hurrying offense gives you to pick a defense.
 const PCLOCK=25,RUSH=9,PACE={hurry:5,normal:13,milk:24};
-const liveClk=()=>!!G&&!!M&&!arc()&&!call2(),clkRate=()=>Math.min(1,G.opt.ql/120);
+const liveClk=()=>!!G&&!!M&&!arc()&&!call2()&&!duo(),clkRate=()=>Math.min(1,G.opt.ql/120);
 function resetPC(){M.used=0;M.lim=0;}
 function runoff(tempo){M.tempo=tempo;if(!M.run)return true;const s=huddle(tempo);M.run=0;M.clk-=s;if(M.clk<=0){M.clk=0;endQ();return false;}return true;}
 // ---- CPU brains ----
