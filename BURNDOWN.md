@@ -38,6 +38,8 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 2026-12-28 DONE v1.21.1: no head bob in the run, simpler men from before v1.16 with the new moves kept (Sam); looks.py checks the head stays level
 - 2026-12-28 DONE v1.22: performance XP (Sam): stats, team share for linemen and defenders, win bonus, cap; backups paid by snap share (Sam); numbers in PERF, PS and RSHARE in src/b_perf.js, base pay lowered from 14 to 8 to keep the league level over 20 seasons (seasons.js); perf.py
 - 2026-12-28 DONE v1.23 (Sam): receivers get open at breaks (SEP), contested throws are a gamble (CON), receivers sprint to the ball and man defenders have their backs to it (TRACK, blind), goal line defense and bootlegs (GOAL, loose) in c_match.js; plays.js sep, contest, lead and boot measure it, realism.py checks it. Average test player over 36 games each: Rookie 36, Veteran 26, All-star 18
+- 2026-12-28 DONE v1.24 (Sam): shop trades by position, in src/e_shop.js. wants(p) searches offers of up to 3 pieces and keeps the cheapest of each kind; tradeEval() still decides, so prices did not change. SUB.tv==='team' is the old screen; shop.py
+- 2026-12-28 DONE v1.25 (Sam): bye week in src/b_bye.js (numbers in BYE; code that simulates seasons calls takeBye(k) when byeOn()), Rest shown on the Medical screen, offseason surgery (offSurgery, canOp in b_league.js, opPanel in e_ui.js); bye.py
 ## Handoff
-- Done: everything on the queue. Live: Superb Owl v1.23 (site and artifact), Drift Gymkhana v1.23 (beta only).
+- Done: everything on the queue. Live: Superb Owl v1.25 (site and artifact), Drift Gymkhana v1.23 (beta only).
 - Next: Sam's feel notes on v1.7; he wants to rename things. Known soft spot: no CPU challenges.
