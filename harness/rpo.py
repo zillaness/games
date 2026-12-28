@@ -6,6 +6,9 @@ LIB="""()=>{window.requestAnimationFrame=()=>0;drawMatch=()=>{};hud=()=>{};windo
  // pol: give, throw, read. at: when the ball comes out
  window.PL=(n,up,pol,at)=>{GO([n,up]);M.phase='live';snap();let k=0;while(L.st!=='dead'&&k++<900){if(L.rp===1&&L.t>=.75&&(pol==='throw'||pol==='read'&&(L.key.vx<-2.2||L.key.x<M.los+2)))rpoPull();if(L.st==='qb'&&L.rp===2&&L.t>=(at||1.05)){const w=lead(L.rec.find(r=>r.role===L.play.q));throwBall(w.x,w.y,false);}step(1/60,{jx:0,jy:0,dash:L.st==='run'});}return L.res;};
  window.AV=(n,up,pol,N)=>{let y=0;for(let i=0;i<N;i++){const r=PL(n,up,pol);y+=r.t==='inc'||r.t==='int'?0:Math.min(20,r.x-M.los);}return y/N;};1}"""
+# the control checks need the handoff to happen, and about 1 in 20 is blown up by a lineman first, so the linemen are held back there. The balance checks further down play them for real
+HOLD="L.ag.forEach(a=>{if(a.role==='DL')a.stun=2;});1"
+SNAP="doSnap();"+HOLD
 with sync_playwright() as p:
     b=p.chromium.launch();bad=0;E=[]
     def ok(n,v,x=''):
@@ -19,7 +22,7 @@ with sync_playwright() as p:
         c,g=page(viewport={'width':844,'height':390},has_touch=True,is_mobile=True);cd=c.new_cdp_session(g);g.evaluate(SET,[d,h]);f=1 if d=='R' else -1;X=600 if h=='R' else 240;X2=844-X;w=g.wait_for_timeout;n=h+' thumb, going '+d+': '
         T=lambda t,*pts:cd.send('Input.dispatchTouchEvent',{'type':t,'touchPoints':[{'x':x,'y':y,'id':i} for i,x,y in pts]})
         until=lambda e:g.wait_for_function(e,polling=16,timeout=6000)
-        def snap_(nm='RPO Slant',up=None):g.evaluate("a=>GO(a)",[nm,up,'Cover 3']);w(60);g.evaluate("doSnap()")
+        def snap_(nm='RPO Slant',up=None):g.evaluate("a=>GO(a)",[nm,up,'Cover 3']);w(60);g.evaluate(SNAP)
         snap_(up=False);w(120);hint=g.evaluate("$('hint').textContent")
         if h=='R' and d=='L':
             until("L.t>.7");g.screenshot(path='/tmp/rpo_mesh.png')
@@ -38,8 +41,8 @@ with sync_playwright() as p:
     for d in 'LR':
         c,g=page(viewport={'width':1366,'height':700});g.evaluate(SET,[d,'R']);g.evaluate("setPC(true)");w=g.wait_for_timeout;f=1 if d=='R' else -1;until=lambda e:g.wait_for_function(e,polling=16,timeout=6000);keys=lambda:g.evaluate("$('keys').innerText.replace(/\\s+/g,' ')")
         for btn,lob in (('left',False),('right',True)):
-            g.evaluate("a=>GO(a)",['RPO Slant',True,'Cover 3']);w(60);g.keyboard.press('Space');until("L.t>.5");k=keys();g.mouse.move(700,350);g.mouse.down(button=btn);w(30);a=g.evaluate("L.rp");g.mouse.move(700-f*90,356,steps=4);w(60);r=g.evaluate("[L.rp,AIM&&AIM.on]");g.mouse.up(button=btn);q=g.evaluate(S);ok(f'PC {d}: {btn} drag pulls it and throws a '+('lob' if lob else 'bullet'),a==1 and r==[2,True] and q[0]=='air' and q[3]==lob and 'Hand off' in k,[a,r,q,k])
-        g.evaluate("a=>GO(a)",['RPO Slant',False,'Cover 3']);w(60);g.keyboard.press('Space');until("L.st==='run'")
+            g.evaluate("a=>GO(a)",['RPO Slant',True,'Cover 3']);w(60);g.keyboard.press('Space');g.evaluate(HOLD);until("L.t>.5");k=keys();g.mouse.move(700,350);g.mouse.down(button=btn);w(30);a=g.evaluate("L.rp");g.mouse.move(700-f*90,356,steps=4);w(60);r=g.evaluate("[L.rp,AIM&&AIM.on]");g.mouse.up(button=btn);q=g.evaluate(S);ok(f'PC {d}: {btn} drag pulls it and throws a '+('lob' if lob else 'bullet'),a==1 and r==[2,True] and q[0]=='air' and q[3]==lob and 'Hand off' in k,[a,r,q,k])
+        g.evaluate("a=>GO(a)",['RPO Slant',False,'Cover 3']);w(60);g.keyboard.press('Space');g.evaluate(HOLD);until("L.st==='run'")
         for btn in ('left','right'):g.mouse.click(700,300,button=btn)
         r=g.evaluate(S+".concat(L.t-L.gv<.3)");ok(f'PC {d}: a click just too late is not a juke or a dive',r[4]==False or not r[5],r)
         w(500);g.mouse.click(700,300);ok(f'PC {d}: after that the clicks work as usual',g.evaluate("L.st!=='run'||L.rb.juke>0"));c.close()
