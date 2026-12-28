@@ -181,7 +181,11 @@ function hurtP(p,floor){const again=p.inj>0,z=R();let v=z<.6?1:z<.88?2:3;if(agai
   if(v>=3&&again){ATT.slice(0,3).forEach(a=>p[a]=cl(p[a]-(v===4?4:2),30,99));calc(p);p.pot=Math.max(p.ovr,p.pot-(v===4?6:3));}return v;}
 const hurtRisk=p=>(p.ph&&p.inj?6:1)*(1+.7*(p.wk||0));
 function healWeek(p){if(!p.inj)return;if(p.ph&&R()<.6)return;p.inj--;if(p.inj<=0){p.inj=0;p.ph=0;if(p.sev>=2&&!p.sx)p.wk=Math.min(3,(p.wk||0)+1);p.sx=0;}}
-function surgery(p){const sev=p.inj?p.sev||1:1;if(R()<.05){p.inj=Math.max(p.inj,14);p.sx=1;p.ph=0;p.wk=(p.wk||0)+1;return'Complications. He is out for the season and the joint may never be right.';}p.sx=1;p.ph=0;p.wk=0;p.inj=sev>=3?Math.max(p.inj,16):ri(6,9);return sev>=3?'Surgery went well. He is done for this season and should be good as new for the next one.':'Surgery went well. Out '+p.inj+' weeks, then fully healed.';}
+// Offseason surgery (Sam): once the season ends, recovery counts from the last game, so the 16 offseason weeks cover it. One try per player per offseason (p.ops). Computer teams always use it.
+const offNow=()=>['resign','fa','draft'].includes(G.phase);
+const canOp=p=>offNow()&&p.ops!==G.year&&!p.sx&&(p.wk>0||p.inj>0);
+function offSurgery(p){p.ops=G.year;p.ph=0;p.sx=p.inj?1:0;const late=p.inj?' He still misses the first '+(p.inj===1?'week':p.inj+' weeks')+' of next season.':' He is ready for the opener.';if(R()<.05){p.wk=Math.min(3,(p.wk||0)+1);return'Complications. The joint is worse than before, and he cannot have another operation until next offseason.'+late;}p.wk=0;return'Surgery went well and the old injuries are gone.'+late;}
+function surgery(p){if(offNow())return offSurgery(p);const sev=p.inj?p.sev||1:1;if(R()<.05){p.inj=Math.max(p.inj,14);p.sx=1;p.ph=0;p.wk=(p.wk||0)+1;return'Complications. He is out for the season and the joint may never be right.';}p.sx=1;p.ph=0;p.wk=0;p.inj=sev>=3?Math.max(p.inj,16):ri(6,9);return sev>=3?'Surgery went well. He is done for this season and should be good as new for the next one.':'Surgery went well. Out '+p.inj+' weeks, then fully healed.';}
 function strength(t){const g=(pos,n)=>{const l=depth(t,pos).filter(avail).slice(0,n);let s=0;l.forEach(p=>s+=p.ovr-(p.inj?3+3*(p.sev||1):0)-(p.tired?5:0));return l.length?s/l.length-(n-l.length)*4:50;};
   const b=bonus(t);const h=(...k)=>k.reduce((s,x)=>s+(b[x]||0),0)*.3;return{o:h('QB','RB','REC','OL')+g('QB',1)*.32+g('RB',1)*.1+g('WR',3)*.22+g('TE',1)*.08+g('OL',5)*.28,d:h('DL','LB','DB')+g('DL',4)*.32+g('LB',3)*.23+g('CB',3)*.25+g('S',2)*.2};}
 const ovrT=t=>{const s=strength(t);return Math.round((s.o+s.d)/2);};
@@ -257,7 +261,7 @@ function release(p){p.fr=p.hg=0;p.left=G.year;const m=me();m.ros.splice(m.ros.in
 function mentor(t,p){if(p.age>26||p.ovr>=p.pot||t.dep[p.pos].indexOf(p.id)<START[p.pos])return null;let b=null;t.ros.forEach(q=>{if(q.pos===p.pos&&q!==p&&q.ovr>=p.ovr+3&&(q.age>=p.age+3||isStar(q)&&q.age>p.age)&&(!b||q.ovr>b.ovr))b=q;});return b;}
 const learnXP=(t,p,m)=>(6+Math.max(0,m.ovr-68)*.45+Math.min(5,(m.age-p.age)*.5))*(p.pos==='QB'?1.7:1)*(p.age<25?1:.75);
 function gainXP(p,x,focus){if(p.ovr>=p.pot)x*=.25;p.xp+=x;let up=0;while(p.xp>=100){p.xp-=100;up++;const k=focus||pick(ATT);p[k]=cl(p[k]+3,30,99);const j=pick(ATT.slice(0,4));p[j]=cl(p[j]+1,30,99);calc(p);p.pot=Math.max(p.pot,p.ovr);}return up;}
-const trainGain=p=>Math.round((p.age<=23?70:p.age<=26?48:p.age<=29?30:16)*(p.rk?1.35:1)*(1+(bonus(me()).dev||0)+.15*G.fac.train));
+const trainGain=(p,t=me(),lv=G.fac.train)=>Math.round((p.age<=23?70:p.age<=26?48:p.age<=29?30:16)*(p.rk?1.35:1)*(1+(bonus(t).dev||0)+.15*lv));
 
 // ---- records and achievements ----
 const RECN={py:'passing yards',ptd:'passing touchdowns',ry:'rushing yards',recy:'receiving yards',sk:'sacks',tk:'tackles',di:'interceptions'};
@@ -298,7 +302,7 @@ function startOff(){hofSeason();G.phase='resign';coachYear();const out=i=>G.out&
   G.teams.forEach(t=>{t.ros.slice().forEach(p=>{(p.y=p.y||{})[G.year]=t.i;p.age++;p.rk=0;p.ph=0;{const w=p.inj;p.inj=Math.max(0,w-16);if(w&&!p.inj){if(p.sev>=2&&!p.sx)p.wk=Math.min(3,(p.wk||0)+1);p.sx=0;}if(p.wk&&!p.inj&&R()<.4)p.wk--;}p.yrs--;
       const d=p.age>=30?-(p.age-29)*.8*R()-(p.pos==='QB'||p.pos==='K'||p.pos==='P'?-1.2:0):p.age<=26?R()*1.5:0;const n=Math.round(d);if(n)ATT.slice(0,4).forEach(k=>p[k]=cl(p[k]+n,30,99));calc(p);if(n>0)p.pot=Math.max(p.pot,p.ovr);
       if(p.age>=36||(p.age>=33&&p.ovr<66)){t.ros.splice(t.ros.indexOf(p),1);if(t.i===G.me)news(p.pos+' '+p.n+' retired.');return;}
-      if(p.yrs<=0){if(t.i===G.me)G.exp.push(p.id);else if(R()<(alum(p)?.2:.55)){p.yrs=ri(2,4);p.sal=ask(p);}else{t.ros.splice(t.ros.indexOf(p),1);G.fa.push(p);}}});syncDepth(t);});hofSweep();}
+      if(p.yrs<=0){if(t.i===G.me)G.exp.push(p.id);else if(R()<(alum(p)?.2:.55)){p.yrs=ri(2,4);p.sal=ask(p);}else{t.ros.splice(t.ros.indexOf(p),1);G.fa.push(p);}}});syncDepth(t);if(t.i!==G.me)t.ros.forEach(p=>{if(canOp(p))offSurgery(p);});});hofSweep();}
 function resign(p){const c=askTitle(p);if(G.cash<0&&capUsed(me())-p.sal+c>capOf(me()))return'Over the cap with no cash.';p.sal=c;p.yrs=3;G.exp.splice(G.exp.indexOf(p.id),1);news('Re-signed '+p.pos+' '+p.n+'.');return'';}
 function toFA(){const m=me();(G.cexp||[]).slice().forEach(k=>coachTalk(k,'pay'));G.exp.forEach(id=>{const p=byId(m,id);if(p){p.fr=p.hg=0;p.left=G.year;m.ros.splice(m.ros.indexOf(p),1);G.fa.push(p);}});G.exp=[];syncDepth(m);G.fa=G.fa.filter(p=>p.age<36).sort((a,b)=>b.ovr-a.ovr).slice(0,150);G.phase='fa';hofSweep();G.fa.filter(alum).slice(0,4).forEach(p=>{if(p.y[G.year]!==G.me)news('Former '+TEAMS[G.me].n+' '+p.pos+' '+p.n+' is a free agent at '+p.age+' and would take a discount to return.');});}
 function toDraft(){ // AI signs the best leftovers first
