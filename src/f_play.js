@@ -370,6 +370,7 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.16.1 (2026-12-28): Swap bullet and lob with the steering thumb: a quick tap anywhere on that side, even after pulling back. Sliding still moves the quarterback, and he keeps moving through the tap. The Bullet and Lob button is gone, so there is less on the screen: the aim says which throw is on.
   v1.17 (2026-12-28): Clocks for Rules: Pro. The game clock keeps running after a tackle in bounds, while you pick a play and at the line. A 25 second play clock ends in delay of game. The computer snaps on its own schedule, and your coach picks the defense if you run out of time. Timeout and Run clock buttons at the line. Arcade rules are unchanged.
   v1.18 (2026-12-28): Three save slots each for Dynasty, Front office and Gauntlet. Existing saves are slot 1. Deleting or replacing a slot asks first, a save code can go in any slot, and slots you are not playing are compressed so nine fit on a phone. The game warns before a kickoff drops a game paused in another slot, and says so if a save does not fit. Rename any player on your team from his card; franchise records follow the new name.
+  v1.18.1 (2026-12-28): Runners keep their heads level, and men on their feet are back to the simpler look they had before v1.16. The dive, the line and the other new moves stay.
 -->
 </body>
 </html>

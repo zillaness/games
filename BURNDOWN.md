@@ -32,6 +32,7 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 2026-12-28 DONE v1.16.1: swap bullet and lob with a quick tap of the steering thumb, also mid pull back (Sam); the button is gone to cut clutter (Sam); the last steering direction carries on through the tap (stick() in f_play.js); bullet.py rewritten
 - 2026-12-28 DONE v1.17: Pro rules clocks (Sam): the game clock runs from a tackle in bounds to the snap, 25 second play clock, delay of game, the computer snaps on its own tempo; clockTick in f_play.js, constants PCLOCK, PACE and RUSH in c_match.js; clock.py
 - 2026-12-28 DONE v1.18 (Sam): three save slots per saved mode and renaming your players, all in src/b_saves.js. Slot 1 keeps the old storage key; idle slots are gzipped; G.sl is the slot. Code that upgrades old saves goes in onLoad.push(fn). Draw last names with lastN(p), since a renamed player may have one name; slots.py
+- 2026-12-28 DONE v1.18.1: no head bob in the run, simpler men from before v1.16 with the new moves kept (Sam); looks.py checks the head stays level
 ## Handoff
 - Done: everything on the queue. Live: Superb Owl v1.18 (site and artifact), Drift Gymkhana v1.23 (beta only).
 - Next: Sam's feel notes on v1.7; he wants to rename things. Known soft spot: no CPU challenges.
