@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b=p.chromium.launch();c=b.new_context(viewport={'width':844,'height':390});g=c.new_page();E=[];g.on('pageerror',lambda e:E.append(str(e)));g.on('console',lambda x:E.append(x.text) if x.type=='error' else None)
     ok=lambda n,v:print(('PASS ' if v else 'FAIL ')+n)
-    g.goto('file:///home/claude/dynasty/sunday_dynasty_v1.3.html');g.evaluate("setup0=null;newLeague(7,'dynasty');G.cash=42.5;save();got={win1:2026};localStorage.setItem('sunday_dynasty_1_ach',JSON.stringify(got))")
+    g.goto('file://'+__import__('os').path.abspath(__file__).replace('harness/v14.py','sunday_dynasty_v1.3.html')+'');g.evaluate("setup0=null;newLeague(7,'dynasty');G.cash=42.5;save();got={win1:2026};localStorage.setItem('sunday_dynasty_1_ach',JSON.stringify(got))")
     g.goto('file:///tmp/superb_owl_test.html');ok('title is Superb Owl',g.title()=='Superb Owl');g.wait_for_timeout(200);g.screenshot(path='/tmp/v_title.png')
     g.click('[data-v=dynasty]');g.screenshot(path='/tmp/v_setup.png');g.click('[data-a=cont]');ok('save made under the old name loads',g.evaluate("G.cash===42.5&&G.me===7&&!!got.win1"))
     g.evaluate("A.tab('opt');A.opt('diff:3')");g.screenshot(path='/tmp/v_adapt.png');ok('adaptive can be switched on in an old save',g.evaluate("G.opt.diff===3&&lvl('o')===AD.o"))
