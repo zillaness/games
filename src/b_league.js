@@ -230,7 +230,7 @@ function release(p){p.fr=p.hg=0;p.left=G.year;const m=me();m.ros.splice(m.ros.in
 function mentor(t,p){if(p.age>26||p.ovr>=p.pot||t.dep[p.pos].indexOf(p.id)<START[p.pos])return null;let b=null;t.ros.forEach(q=>{if(q.pos===p.pos&&q!==p&&q.ovr>=p.ovr+3&&(q.age>=p.age+3||isStar(q)&&q.age>p.age)&&(!b||q.ovr>b.ovr))b=q;});return b;}
 const learnXP=(t,p,m)=>(6+Math.max(0,m.ovr-68)*.45+Math.min(5,(m.age-p.age)*.5))*(p.pos==='QB'?1.7:1)*(p.age<25?1:.75);
 function gainXP(p,x,focus){if(p.ovr>=p.pot)x*=.25;p.xp+=x;let up=0;while(p.xp>=100){p.xp-=100;up++;const k=focus||pick(ATT);p[k]=cl(p[k]+3,30,99);const j=pick(ATT.slice(0,4));p[j]=cl(p[j]+1,30,99);calc(p);p.pot=Math.max(p.pot,p.ovr);}return up;}
-const trainGain=p=>Math.round((p.age<=23?70:p.age<=26?48:p.age<=29?30:16)*(p.rk?1.35:1)*(1+(bonus(me()).dev||0)+.15*G.fac.train));
+const trainGain=(p,t=me(),lv=G.fac.train)=>Math.round((p.age<=23?70:p.age<=26?48:p.age<=29?30:16)*(p.rk?1.35:1)*(1+(bonus(t).dev||0)+.15*lv));
 
 // ---- records and achievements ----
 const RECN={py:'passing yards',ptd:'passing touchdowns',ry:'rushing yards',recy:'receiving yards',sk:'sacks',tk:'tackles',di:'interceptions'};
