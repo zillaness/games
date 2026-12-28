@@ -39,7 +39,7 @@ function puntLive(k){const s=k.s,r=1-s,los=100-M.los;M.pos=r;M.los=los;M.down=1;
   [...men(r,'LB',3),...men(r,'S',2),...men(r,'TE',2),...men(r,'RB',1,1)].forEach((p,i)=>{const a=add(p,'O','B',los-2.4-head*.2-(i%2)*1.5,CY+(i-3.5)*1.9);a.rt='block';});
   const u=L.rt=add(rp,'O','PR',Math.max(cl(los-47,8,60),0),CY+cl((ly-CY)*.35,-6,6));L.qb={p:rp,x:lx,y:ly,vx:0,vy:0,side:'O',role:'QB'};
   if(M.ot)M.otp=(M.otp||0)+1;M.run=0;
-  if(!M.auto){L.me=r===0?u:gun.filter(g=>!g.eng)[0]||gun[0];}
+  if(!M.auto){L.me=r===0?u:gun.filter(g=>!g.eng)[0]||gun[0];if(duo())L.m2=gun.filter(g=>!g.eng)[0]||gun[0];}
   M.phase='live';UI.coach=false;UI.lob=false;hideCtl();cam={x:cl(los-18,18,82),y:CY,s:H/36};ac=0;
   $('hint').textContent=r===0?say('Tap for a fair catch, or steer away and let it bounce.','Click for a fair catch, or steer away and let it bounce.'):'';padMode();}
 // The computer's punter: height for hang time, toward a corner when he is close enough.
@@ -86,7 +86,7 @@ function puntBall(dt,DF,O){const b=L.ball,u=L.rt;
   b.x=g.x;b.y=g.y;b.z=g.z+.15;L.qb.x=g.x;L.qb.y=g.y;const sp=Math.hypot(g.vx,g.vy);
   if(g.y<0||g.y>FW){finish(g.muff?{t:'kept',x:g.x}:{t:'kob',x:g.x});return;}
   if(g.x<=0&&!g.muff){finish({t:'tb',x:0});return;}if(g.x<-9.8){finish({t:'tb',x:0});return;}
-  const can=a=>!a.stun&&!a.eng&&g.z<1.6&&Math.hypot(a.x-g.x,a.y-g.y)<(a===L.me?1.15:.95)+(a.dive>0?.5:0);
+  const can=a=>!a.stun&&!a.eng&&g.z<1.6&&Math.hypot(a.x-g.x,a.y-g.y)<(a===L.me||a===L.m2?1.15:.95)+(a.dive>0?.5:0);
   if(g.muff){if(g.t<.35)return;const l=L.ag.filter(a=>can(a)&&!(a.miss>L.t)).sort((p,q)=>Math.hypot(p.x-g.x,p.y-g.y)-Math.hypot(q.x-g.x,q.y-g.y));for(const a of l){if(R()<.35){a.miss=L.t+.4;g.vx+=gs()*2.5;g.vy+=gs()*2.5;continue;}a.x=g.x;a.y=g.y;L.car=a;finish({t:a.side==='D'?'lost':'kept',x:g.x,by:a});return;}return;}
   if(u===L.me&&!M.auto?can(u)&&g.t>.15&&inp&&Math.hypot(inp.jx,inp.jy)>.18:can(u)&&Math.min(...DF.map(a=>dist(a,u)))>5){L.st='run';L.car=u;L.ct=L.t;L.hand=2;M.los=u.x;sfx('catch');L.start=ballX(u);L.seam=1;return;}
   const d=DF.filter(a=>can(a)&&a!==L.pn).find(a=>mine(a)||sp<3||g.x<10||g.vx>.5||dist(a,u)<6&&g.t>.6);if(d){L.car=null;finish({t:'down',x:Math.max(g.x,.6),by:d});return;}
@@ -105,8 +105,8 @@ function puntOver(r){const f=L.fl,u=L.rt,nm=lastN(u.p),at=x=>x<=50?'the '+Math.m
   else if(r.t==='lost'){b=(L.muffed==='m'?'Muffed':'Fumble')+', kicking team ball!';s=(r.by?lastN(r.by.p):'')+' recovers';sfx(r.by&&r.by.user?'td':'bad');}
   else if(r.t==='kept'&&r.x<=0){b='Touchback';s='A muff, but recovered in the end zone';r.t='tb';sfx('whistle');}
   else if(r.t==='kept'){b=L.muffed==='m'?'Muffed, but they keep it':'Loose ball, but they keep it';if(M.pos===0)b=b.replace('they keep','you keep');s='At '+at(r.x);sfx('whistle');}
-  else{b=(ran>0?'+':'')+ran+'-yard return';s=nm+(r.t==='oob'?', out of bounds':'')+' at '+at(cl(r.x,1,99))+', '+ky(L.start)+'-yard punt';if(r.x<=0){if(L.ez){b='Touchback';s='Ball at the 20';r.t='tb';}else{b='Safety';s=nm+' is caught in the end zone';}}sfx('whistle');}
-  if(L.car&&L.car===u&&['tackle','lost'].includes(r.t)&&!u.p.fill&&G.opt.inj&&R()<.009*hurtRisk(u.p)*(u.user?1-.15*G.fac.med:1)){hurtP(u.p);s+='. '+nm+' is hurt: '+u.p.it.toLowerCase()+', out '+u.p.inj+' wk';}
+  else{b=(ran>0?'+':'')+ran+'-yard return';s=nm+(r.slide?' slides down':r.t==='oob'?', out of bounds':'')+' at '+at(cl(r.x,1,99))+', '+ky(L.start)+'-yard punt';if(r.x<=0){if(L.ez){b='Touchback';s='Ball at the 20';r.t='tb';}else{b='Safety';s=nm+' is caught in the end zone';}}sfx('whistle');}
+  if(L.car&&L.car===u&&['tackle','lost'].includes(r.t)&&!r.slide&&!u.p.fill&&G.opt.inj&&R()<.009*hurtRisk(u.p)*(u.user?1-.15*G.fac.med:1)){hurtP(u.p);s+='. '+nm+' is hurt: '+u.p.it.toLowerCase()+', out '+u.p.inj+' wk';}
   const big=r.t==='td'||r.t==='lost'||ran>=20&&r.t!=='tb';if(big){const os=r.t==='lost'?1-M.pos:M.pos;M.mom=cl(M.mom+(os?-1:1),-4,4);}
   M.stop=true;M.ban=[b,s];M.log.unshift(TEAMS[M.pos?G.me:M.opp].a+': Punt, '+b+(s?' ('+s+')':''));}
 function puntNext(){const r=L.res,o=M.pos,spot=x=>{resetPC();M.pos=o;M.los=cl(x,1,99);firstTen();checkQ();};L=null;M.run=0;

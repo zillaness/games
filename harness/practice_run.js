@@ -1,0 +1,19 @@
+// ---- preview only: running plays that start over by themselves. Saves nothing ----
+Storage.prototype.setItem=()=>{};
+{let kind='open',hold=0,first=true;const NM=[['open','Open field'],['goal','Goal line'],['play','Full running play']];
+ const TIP={goal:'Up by 3, they have no timeouts. Slide just short of the goal line to run the clock.',open:'Try every move: juke, spin, dive and slide. It starts over after each play.',play:'A real run from the line. Press Snap.'};
+ const css=document.createElement('style');css.textContent='#prac{position:absolute;left:0;right:0;top:40px;z-index:4;text-align:center;pointer-events:none;font-weight:700;text-shadow:0 1px 0 #0a1f15,0 0 5px #0a1f15}#prac button{pointer-events:auto;min-height:44px;padding:4px 14px;margin:0 3px}#prac p{margin:4px auto 0;width:max-content;max-width:80%;padding:3px 12px;border-radius:6px;background:#0a1f15d0;font-size:15px}[data-a=simrest],[data-a=lineup]{display:none!important}#hint{display:none}';document.head.append(css);
+ const bar=document.createElement('div');bar.id='prac';
+ const draw=()=>{bar.innerHTML='<div>'+NM.map(([k,l])=>'<button data-k="'+k+'" class="'+(k===kind?'hot':'')+'">'+l+'</button>').join('')+'</div>'+'<p>'+(first?say('Touch anywhere to run. ','Press any key or click to run. '):'')+TIP[kind]+'</p>';};
+ const go=()=>{hideCtl();unmodal();L=null;K=null;JOY=null;SW=null;AIM=null;UI.after=null;UI.wait=0;UI.prev=null;$('ban').innerHTML='';const g=kind==='goal';Object.assign(M,{pos:0,pat:0,q:4,ot:0,clk:80,sc:g?[24,21]:[0,0],run:0,down:1,los:g?80:30,phase:'call',ban:null,banShow:0,note:null,to:g?[3,0]:[3,3],ch:0,mom:0,hot:{}});firstTen();resetPC();
+  G.teams.forEach(t=>t.ros.forEach(p=>{p.en=100;}));G.rt=9;
+  const runs=PLAYS.filter(p=>p.run&&!p.sneak&&!p.keep&&p.f!=='Heavy'),op=kind==='play'?pick(runs):PLAYS.find(p=>p.n==='Stretch');lineUp(op,DPLAYS.find(p=>p.n==='Cover 3'));if(kind==='play')return;
+  snap();$('pre').className='hide';M.phase='live';L.st='run';L.car=L.me=L.rb;L.hand=2;hold=first?1e9:.8;ac=0;
+  // a few men in space, everyone else is left out
+  const c=L.rb,s=R()<.5?-1:1,D_=L.ag.filter(a=>a.side==='D'&&a.p.pos!=='DL').sort((a,b)=>b.p.spd-a.p.spd);c.x=g?84:37;c.vx=5;c.y=CY+gs()*2;
+  const at=g?[[-6.5,s*3],[-8,-s*4],[-2,s*13]]:[[11,-s*3],[15,s*5],[20,-s*8],[-5,s*4]],men=at.map(([x,y],i)=>{const d=D_[i];d.x=c.x+x+R();d.y=cl(c.y+y+gs(),2,FW-2);d.rd=0;d.eng=null;return d;});L.ag=[c,...men];L.rec=[];cam={x:c.x+4,y:CY,s:H/30};padMode();};
+ const step0=step;step=(dt,i)=>{if(hold>0){hold-=dt;return;}step0(dt,i);};
+ route=()=>go();
+ const begin=()=>{if(!first)return;first=false;hold=.25;draw();};addEventListener('pointerdown',begin,true);addEventListener('keydown',begin,true);
+ bar.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;audio();paused=false;kind=x.dataset.k;draw();go();});
+ setup0=Object.assign({},DEF.quick,{snd:1,push:0,auto:1,diff:1,rules:'pro'});newLeague(12,'quick');kick0(13,1,()=>{});A.recv('1');hideCtl();unmodal();$('app').appendChild(bar);draw();go();}

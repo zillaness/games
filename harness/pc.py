@@ -25,6 +25,10 @@ with sync_playwright() as p:
         for y,dy in ((120,-1),(640,1)):g.evaluate(RUN);w(80);g.mouse.click(500,y);ok('left click jukes toward the click',g.evaluate("[L.rb.juke>0,L.rb.dy]")==[True,dy])
         g.evaluate(PLAY,'Stretch');w(60);g.keyboard.down('Space');w(200);ok('keep holding after the snap and he sprints',g.evaluate("live()&&inp.dash"));g.keyboard.up('Space');w(40);ok('and stops when you let go',not g.evaluate("inp.dash"))
         g.evaluate(RUN);w(60);g.mouse.click(700,300,button='right');ok('right click dives',g.evaluate("L.rb.dive>0"))
+        fw,bk=('d','a') if d=='R' else ('a','d');M_="[L.st,L.rb.dive>0,L.rb.spin>0?L.rb.sd:0,!!(L.res&&L.res.slide)]"
+        for ks,ex in (((fw,),['run',True,0,False]),((fw,'w'),['run',True,0,False]),((fw,'s'),['run',True,0,False]),(('w',),['run',False,-1,False]),(('s',),['run',False,1,False]),((bk,'w'),['run',False,-1,False]),((bk,),['dead',False,0,True])):
+            g.evaluate(RUN);w(60);[g.keyboard.down(k) for k in ks];w(50);g.mouse.click(700,300,button='right');r=g.evaluate(M_);h=keys();[g.keyboard.up(k) for k in ks];ok('right click holding '+'+'.join(ks).upper(),r==ex,r)
+        g.evaluate(RUN);w(60);g.keyboard.down('w');w(60);h=g.evaluate("document.querySelector('#keys .hit')?.innerText");g.screenshot(path=f'/tmp/pc_run_{d}.png');g.keyboard.up('w');ok('the key guide lights the move a right click would do','Spin' in (h or ''),h)
         g.evaluate(RUN);g.keyboard.down('Space');w(60);g.evaluate("dispatchEvent(new Event('blur'))");w(40);ok('nothing sticks when the window loses focus',not g.evaluate("inp.dash"));g.keyboard.up('Space')
         g.evaluate("()=>{unmodal();hideCtl();UI.after=null;UI.wait=0;L=null;M.phase='call';M.pos=1;M.los=30;firstTen();lineUp(PLAYS.find(x=>x.n==='Dagger'),DPLAYS.find(x=>x.n==='Cover 3'));M.feat}");w(80);k0=keys();g.keyboard.press('Space');w(150);k1=keys();g.evaluate("()=>{L.me=L.ag.find(a=>a.role==='LB'||a.p.pos==='LB')}");w(50);
         me=g.evaluate("L.me.p.id");g.mouse.click(600,300);ok('defense: snap, left click switches',('Play as him' in k0) and 'Switch' in k1 and g.evaluate("L.me.p.id")!=me,[k0,k1])

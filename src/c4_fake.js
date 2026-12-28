@@ -6,7 +6,7 @@ const FAKE={arm:{pow:52,skl:50,iq:48,spd:62},cold:[.3,.5],slip:.4,spot:7.4};
 const FAKES={fg:P('Heavy','Fake field goal','corner','seam','drag','flat','block',{fake:1}),xp:P('Heavy','Fake extra point','corner','post','drag','flat','block',{fake:1}),punt:P('Heavy','Fake punt','corner','seam','drag','flat','block',{fake:1})};
 const FAKE_D=D('4-3','Kick block',[B_,B_,B_],[M_,M_],[Z(15,0),M_],'Everyone rushes');
 const canFake=()=>!!K&&!!FAKES[K.kind]&&(K.st==='aim'||K.st==='snap')&&!K.end&&!K.go&&!call2();
-function fakeBtn(on){const e=$('pre');if(on===!!e.dataset.fake)return;if(on){e.dataset.fake=1;e.className='';e.innerHTML=btn('Keep it','fake');}else{delete e.dataset.fake;e.className='hide';e.innerHTML='';}}
+function fakeBtn(on){if(duo()){duoFake(on);return;}const e=$('pre');if(on===!!e.dataset.fake)return;if(on){e.dataset.fake=1;e.className='';e.innerHTML=btn('Keep it','fake');}else{delete e.dataset.fake;e.className='hide';e.innerHTML='';}}
 function fakeKick(){if(!canFake())return;if(K.st==='snap'){K.fk=1;return;}
   const k=K,q=k.kind==='punt'?k.p:kicker(me(),'P'),s=-dir();K=null;fakeBtn(false);if(k.kind==='xp'){M.pat=1;twoPt();}
   UI.coach=false;UI.lob=false;setup(FAKES[k.kind],FAKE_D,false);const los=M.los,x0=los-FAKE.spot,h=L.qb,at=(a,x,y)=>{a.x=cl(x,-9,109);a.y=cl(CY+y,1,FW-1);};

@@ -1,0 +1,37 @@
+# The slide: real touches (both hands, both directions) apart from the spin, juke and dive, then what it does: down at the spot, no hit, fumble or injury, clock running, short of the goal line.
+from playwright.sync_api import sync_playwright
+import re
+src=open(__file__.replace('slide.py','spin.py')).read();RUN=re.search(r'^RUN="(.*)"$',src,re.M).group(1);SETUP=re.search(r'^SETUP="(.*)"$',src,re.M).group(1)
+S="[L.st,L.res&&L.res.slide||0,L.rb.spin>0?L.rb.sd:0,L.rb.juke>0?L.rb.dy:0,L.rb.dive>0]"
+NONE=['run',0,0,0,False];SL=['dead',1,0,0,False]
+with sync_playwright() as p:
+    b=p.chromium.launch();bad=0;E=[]
+    def ok(n,v,x=''):
+        global bad
+        print('ok' if v else 'FAIL',n,x);bad+=0 if v else 1
+    def page(**k):
+        c=b.new_context(viewport={'width':844,'height':390},**k);g=c.new_page();g.on('pageerror',lambda e:E.append(str(e)));g.on('console',lambda x:E.append(x.text) if x.type=='error' else None);g.goto('file:///tmp/superb_owl_test.html');return c,g
+    for hand,d in [('R','L'),('R','R'),('L','R'),('L','L')]:
+        c,g=page(has_touch=True,is_mobile=True);cd=c.new_cdp_session(g);T=lambda t,pts:cd.send('Input.dispatchTouchEvent',{'type':t,'touchPoints':[{'x':x,'y':y,'id':1} for x,y in pts]});g.evaluate(SETUP,[hand,d]);X=600 if hand=='R' else 240;f=1 if d=='R' else -1;n=hand+' thumb, going '+d+': '
+        def draw(path,ms=12,lift=True):
+            try:T('touchEnd',[])
+            except Exception:pass
+            g.evaluate(RUN);T('touchStart',[(X,200)])
+            for x,y in path:g.wait_for_timeout(ms);T('touchMove',[(X+f*x,200+y)])
+            if lift:T('touchEnd',[])
+            g.wait_for_timeout(30);return g.evaluate(S)
+        a=[draw([(-20,0),(-40,3),(-60,5)],lift=False),draw([(-18,2),(-34,4)]),draw([(-20,-3),(-44,-8),(-62,-12)])];ok(n+'swipe straight back slides, long or quick',a==[SL]*3,a)
+        a=[draw([(-14,0),(-28,-3),(-32,-14)]),draw([(-20,0),(-40,3),(-46,15)]),draw([(-12,-10),(-24,-20)])];ok(n+'back and curled still spins',[q[2] for q in a]==[-1,1,-1] and all(q[0]=='run' for q in a),a)
+        a=[draw([(-20,0)]),draw([(-10,-30)]),draw([(45,4)]),draw([(-4,0)])];ok(n+'a small pull, a juke, a dive and a lift do not slide',a[0]==NONE and a[1][3]==-1 and a[2][4] and a[3]==NONE,a)
+        a=draw([(-8*i,0) for i in range(1,8)],140);ok(n+'a thumb drifting back slowly does not slide',a==NONE,a)
+        g.evaluate(RUN);g.wait_for_timeout(80);r=g.evaluate("""()=>{const q=['gu','gj','gd','gc','gs','gb'].map(i=>$(i).getBoundingClientRect()),o=[];for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){const a=q[i],b=q[j];if(a.right>b.left+1&&b.right>a.left+1&&a.bottom>b.top+1&&b.bottom>a.top+1)o.push([i,j]);}return[o,(q[5].left-q[2].left)*dir()<0,q.every(a=>a.left>=0&&a.right<=innerWidth&&a.bottom<=innerHeight)]}""");ok(n+'guide shows Slide behind him, nothing overlaps',r==[[],True,True],r)
+        if hand=='R':g.screenshot(path=f'/tmp/slide_guide_{d}.png')
+        c.close()
+    c,g=page();g.evaluate(SETUP,['R','R']);g.evaluate("window.RUNF="+RUN+";window.requestAnimationFrame=()=>0;G.opt.inj=1;0")
+    r=g.evaluate("""()=>{let hurt=0,fum=0,x=0,stop=0,flag=0;G.opt.flags=1;for(let i=0;i<4000;i++){RUNF();const c=L.rb,d=L.ag.find(a=>a.side==='D');d.stun=0;d.x=c.x+.9;d.y=c.y;c.vx=7;const at=ballX(c);slide(c);if(L.res.t!=='tackle')fum++;if(c.p.inj){hurt++;c.p.inj=0;}if(L.res.x<at||L.res.x>at+.9||L.res.by)x++;if(M.stop)stop++;if(L.flag&&L.flag.n==='Facemask')flag++;}G.opt.flags=0;return[hurt,fum,x,stop,flag]}""");ok('4,000 slides under a tackler: no injury, fumble, clock stop or facemask, down within a yard of where it started',r==[0]*5,r)
+    g.evaluate("G.opt.inj=0")
+    r=g.evaluate("""()=>{RUNF();const c=L.rb;M.los=94;M.down=1;firstTen();c.x=97.2;c.vx=8;slide(c);const t=M.ban[1],s=M.sc[0];advance();return[t.includes('stops short'),M.sc[0]===s,M.phase,Math.round(M.los*10)/10,M.down,M.run]}""");ok('at the goal line: no score, next down from there, clock running',r==[True,True,'call',99.1,2,1],r)
+    r=g.evaluate("""()=>{const o=[];RUNF();const c=L.rb;for(const x of [95,97.5,98.9]){RUNF();const c=L.rb;c.x=x;c.vx=8.5;slide(c);let m=0;for(let i=0;i<90;i++){L.dt=i/60;const q=poseOf(c);onSpot(c,q);const e=c.x+q.ox+ballIn('slide')[1]*PXY;m=Math.max(m,e);if(q.n!=='slide'||L.res.t!=='tackle')m=999;if(i===89&&Math.abs(e-L.res.x)>.05)m=998;}o.push(m);}return o}""");ok('the ball comes to rest on the spot and never looks over the line',max(r)<=99.45 and 96.5<r[0]<97.1,r)
+    r=g.evaluate("""()=>{const o=[];RUNF();M.pat=1;o.push(slide(L.rb));M.pat=0;L.rb.dive=.2;o.push(slide(L.rb));L.rb.dive=0;L.rb.spin=.2;o.push(slide(L.rb));L.rb.spin=0;const d=L.ag.find(a=>a.side==='D');d.x=L.rb.x+.5;d.y=L.rb.y;grab(L.rb,d);o.push(slide(L.rb),L.st,L.grab);RUNF();G.opt.runc='btn';setPC(false);inp.jx=-.9;inp.jy=0;actV();o.push(!!L.res&&L.res.slide);inp.jx=0;G.opt.runc='swipe';return o}""");ok('not on a two point try or mid move, yes when wrapped up, and with buttons: back + Dive',r==[False,False,False,True,'dead',None,1],r)
+    g.evaluate("""()=>{RUNF();const s=document.createElement('canvas');s.width=1400;s.height=230;s.id='strip';const q=s.getContext('2d');const c=L.rb,d=L.ag.find(a=>a.side==='D'&&a.p.pos==='LB');c.vx=7;c.an=1;d.stun=0;d.x=c.x+3;d.y=c.y+.6;d.vx=-5;for(let i=0;i<7;i++){if(i===1)slide(c);if(i)L.dt=[0,.03,.1,.2,.35,.6,1][i];cam={x:c.x+1.5,y:c.y,s:cv.height/12};drawMatch(0);q.drawImage(cv,cv.width/2-cv.height*.35,cv.height*.15,cv.height*.7,cv.height*.7,i*200,0,200,200);}s.style.cssText='position:fixed;left:0;top:0;width:844px;height:139px;z-index:99';document.body.append(s);}""");g.screenshot(path='/tmp/slide_strip.png',clip=dict(x=0,y=0,width=844,height=122))
+    ok('no errors',not E,E[:3]);print('RESULT','FAIL' if bad else 'PASS')
