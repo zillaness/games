@@ -1503,7 +1503,10 @@ function fakeKick(){if(!canFake())return;if(K.st==='snap'){K.fk=1;return;}
 const $=i=>document.getElementById(i),cv=$('cv'),X=cv.getContext('2d');
 let W=844,H=390,ROT=false,DPR=1;
 function size(){const w=innerWidth,h=innerHeight;ROT=h>w*1.05;W=ROT?h:w;H=ROT?w:h;const a=$('app').style;a.width=W+'px';a.height=H+'px';a.transform=ROT?'translateX('+w+'px) rotate(90deg)':'none';$('app').classList.toggle('rot',ROT);DPR=Math.min(2,devicePixelRatio||1);cv.width=W*DPR;cv.height=H*DPR;if(typeof SCREEN!=='undefined'&&SCREEN==='title')drawTitle();}
-const pt=e=>ROT?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY};
+const ptS=e=>ROT?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY};
+// VF: in live two players the field can be seen from the other long side of the tablet, which turns the whole picture half way round. pt() gives a touch in the picture, ptS() on the glass.
+let VF=false;
+const vf=()=>VF&&duo(),turnP=p=>vf()?{x:W-p.x,y:H-p.y}:p,pt=e=>K?ptS(e):turnP(ptS(e));
 let AC=null;
 function audio(){if(!AC)try{AC=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});}
 function tone(f,t,ty,v,f2,del){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime+(del||0);o.type=ty;o.frequency.setValueAtTime(f,n);if(f2)o.frequency.exponentialRampToValueAtTime(f2,n+t);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+t);o.connect(g).connect(AC.destination);o.start(n);o.stop(n+t);}
@@ -1526,9 +1529,9 @@ let cam={x:40,y:CY,s:12},CROWD=null,shake=0;
 // Defaults follow the hand: a right thumb pulls back to the right, so the ball flies left.
 const optDir=(o,k)=>o[k]||((o.hand==='L')===(k==='dirO')?'R':'L');
 const lefty=()=>!!G&&G.opt.hand==='L';
-const dirOf=pos=>duo()&&M?(M.who===1?1:-1):G?(optDir(G.opt,pos===1&&!call2()?'dirD':'dirO')==='R'?1:-1):1;
+const dirOf=pos=>duo()&&M?(M.who===1?1:-1)*(VF?-1:1):G?(optDir(G.opt,pos===1&&!call2()?'dirD':'dirO')==='R'?1:-1):1;
 const dir=()=>dirOf(M?M.pos:0);
-const midY=()=>duo()?.53:.565;
+const midY=()=>.565;
 const sx=x=>W/2+(x-cam.x)*dir()*cam.s, sy=y=>H*midY()+(y-cam.y)*cam.s;
 const wx=px=>cam.x+(px-W/2)/cam.s*dir(), wy=py=>cam.y+(py-H*midY())/cam.s;
 function drawField(){const s=cam.s,snow=M.wx.t==='snow',g1=snow?'#cfdcdc':M.wx.t==='rain'?'#2b6b3e':'#3a8a48',g2=snow?'#c2d1d2':M.wx.t==='rain'?'#27623a':'#348042';
@@ -1547,7 +1550,7 @@ function line(x,c,w){X.fillStyle=c;X.fillRect(sx(x)-w/2,sy(0),w,FW*cam.s);}
 const RC={X:'#ffd84a',Z:'#ff9a6b',S:'#9fe3ff',T:'#c8f08a',R:'#f7b6e0'};
 function drawRoute(a,al){if(!a.wp)return;X.globalAlpha=al;X.strokeStyle=RC[a.role];X.lineWidth=3;X.setLineDash([]);X.beginPath();X.moveTo(sx(a.sx),sy(a.sy));let lx=a.sx,ly=a.sy;a.wp.slice(0,a.wn).forEach(w=>{const d=Math.hypot(w.x-lx,w.y-ly),m=Math.min(1,18/d);const ex=lx+(w.x-lx)*m,ey=ly+(w.y-ly)*m;X.lineTo(sx(ex),sy(ey));lx=ex;ly=ey;});X.stroke();if(a.st0)X.fillStyle=RC[a.role],X.fillRect(sx(lx)-5,sy(ly)-5,10,10);else{X.fillStyle=RC[a.role];X.beginPath();X.arc(sx(lx),sy(ly),5.5,0,7);X.fill();}X.globalAlpha=1;}
 // up: how far above the man, for text that belongs to one seat in live two players and is turned to face it
-function tag(t,x,y,up,c,sz,side){if(!duo()){label(t,x,y-up,c,sz);return;}const d=faces(side);X.save();X.translate(x,y);X.rotate(d*Math.PI/2);label(t,0,-up,c,sz);X.restore();}
+function tag(t,x,y,up,c,sz,side){if(!duo()){label(t,x,y-up,c,sz);return;}const d=faces(side)*(VF?-1:1);X.save();X.translate(x,y);X.rotate(d*Math.PI/2);label(t,0,-up,c,sz);X.restore();}
 function label(t,x,y,c,sz){X.font='800 '+(sz||13)+'px "Avenir Next Condensed","Roboto Condensed","Arial Narrow",Arial,sans-serif';X.textAlign='center';X.textBaseline='middle';X.lineWidth=4;X.strokeStyle='#0a1f15';X.lineJoin='round';X.strokeText(t,x,y);X.fillStyle=c||'#fff';X.fillText(t,x,y);}
 let AIM=null,JOY=null;
 // The linebacker to read on an option, and a warning when the linemen are about to be too far out for a throw
@@ -1555,8 +1558,8 @@ function drawKey(){const k=L.key;if(M.pos!==0||M.auto||UI.coach||duo())return;if
   if(L.rp===2&&L.st==='qb'&&L.t>RPO.hold-.1&&flagsOn())label('Throw it now',sx(L.qb.x),sy(L.qb.y)-cam.s*4.8,'#ff9a4a',17);}
 function weather(){const t=performance.now()/1000;if(M.wx.t==='snow'){X.fillStyle='#fff';for(let i=0;i<90;i++){const x=(i*97+t*(20+i%30)+Math.sin(t+i)*12)%W,y=(i*53+t*(40+i%40))%H;X.fillRect(x,y,3,3);}}else if(M.wx.t==='rain'){X.strokeStyle='#cfe6ff66';X.lineWidth=1.5;X.beginPath();for(let i=0;i<80;i++){const x=(i*83+t*160)%W,y=(i*61+t*(620+i%90))%H;X.moveTo(x,y);X.lineTo(x-3,y+12);}X.stroke();}}
 function drawMatch(dt){
-  X.setTransform(DPR,0,0,DPR,0,0);X.imageSmoothingEnabled=false;
-  let tx=M.los+9,ty=CY,ts=H/39;if(L){const f=L.car||L.ball;if(L.ret&&L.st!=='run'&&L.st!=='dead'){const f=L.fl,b=L.ball;tx=L.st==='punt'?cl(Math.max(f.lx+16,(f.lx+b.x)/2),22,84):Math.max(b.x+9,12);ts=L.st==='punt'?H/37:H/31;}else if(L.st==='pre'||L.st==='qb'){tx=M.los+(L.st==='pre'?9:10);}else if(L.st==='air'){tx=Math.max(L.ball.x+3,M.los+6);}else{tx=(L.car?L.car.x:L.ball.x)+5;ty=CY+((L.car?L.car.y:CY)-CY)*.55;ts=duo()?H/36:H/27;}}
+  if(vf())X.setTransform(-DPR,0,0,-DPR,W*DPR,H*DPR);else X.setTransform(DPR,0,0,DPR,0,0);X.imageSmoothingEnabled=false;
+  let tx=M.los+9,ty=CY,ts=H/39;if(L){const f=L.car||L.ball;if(L.ret&&L.st!=='run'&&L.st!=='dead'){const f=L.fl,b=L.ball;tx=L.st==='punt'?cl(Math.max(f.lx+16,(f.lx+b.x)/2),22,84):Math.max(b.x+9,12);ts=L.st==='punt'?H/37:H/31;}else if(L.st==='pre'||L.st==='qb'){tx=M.los+(L.st==='pre'?9:10);}else if(L.st==='air'){tx=Math.max(L.ball.x+3,M.los+6);}else{tx=(L.car?L.car.x:L.ball.x)+5;ty=CY+((L.car?L.car.y:CY)-CY)*.55;ts=H/27;}}
   const k=1-Math.exp(-dt*(L&&L.st==='run'?5:4));cam.x+=(tx-cam.x)*k;cam.y+=(ty-cam.y)*k;cam.s+=(ts-cam.s)*k*.6;
   if(shake>0){shake-=dt;X.translate(gs()*3,gs()*3);}
   drawField();line(M.los,'#5fb4ff',3);if(M.ltg<100)line(M.ltg,'#ffd84a',3);
@@ -1570,9 +1573,9 @@ function drawMatch(dt){
   if(L.rp)drawKey();
   if(L.st==='pre'&&!duo()){L.ag.forEach(a=>{const mine=a.user&&(a.side==='D'||'XZSTR'.includes(a.role)&&a.role!=='OL'||a.role==='QB');if(!mine)return;const y=sy(a.y)-cam.s*3.4;if(a.side==='O'||a===L.me)label((a.side==='O'&&a.role!=='QB'?a.p.pos+' ':'')+lastN(a.p)+' '+a.p.ovr,sx(a.x),y,isStar(a.p)?'#ffd84a':'#fff',12);});}
   else if(L.st==='qb'&&showR&&!L.play.run)L.rec.forEach(a=>{X.fillStyle=RC[a.role];X.beginPath();const x=sx(a.x),y=sy(a.y)-cam.s*3.3;X.moveTo(x-5,y-7);X.lineTo(x+5,y-7);X.lineTo(x,y);X.fill();if(a.rt!=='block'&&a.p.pos!=='WR')label(a.p.pos,x,y-14,RC[a.role],12);});
-  if(UI.lobT&&!(AIM&&AIM.on)&&L.st==='qb'&&performance.now()-UI.lobT<800)label(UI.lob?'Lob':'Bullet',sx(L.qb.x),sy(L.qb.y)-cam.s*3.9,'#ffd84a',16);// swapped before pulling back: say so over the quarterback
-  if(AIM&&AIM.on&&duo())duoAim();else if(AIM&&AIM.on){const q=L.qb;for(let i=1;i<=16;i++){const k=i/16;const px=q.x+(AIM.tx-q.x)*k,py=q.y+(AIM.ty-q.y)*k,z=1.5+4*AIM.pk*k*(1-k);X.fillStyle='#14251b';X.beginPath();X.arc(sx(px),sy(py)-z*cam.s*.85,4.5,0,7);X.fill();X.fillStyle=AIM.c;X.beginPath();X.arc(sx(px),sy(py)-z*cam.s*.85,3,0,7);X.fill();}
-    if(AIM.v&&G.opt.rd!==0){const o=AIM.o,k=AIM.v.k;if(o.by&&(k==='risk'||k==='tight'||k==='jump')){const a=o.by;X.strokeStyle=AIM.c;X.lineWidth=4;X.beginPath();X.ellipse(sx(a.x),sy(a.y)+cam.s*.15,cam.s*1.3,cam.s*.65,0,0,7);X.stroke();if(k==='risk'){X.setLineDash([5,5]);X.lineWidth=2.5;X.beginPath();X.moveTo(sx(a.x),sy(a.y));X.lineTo(sx(AIM.tx),sy(AIM.ty));X.stroke();X.setLineDash([]);}}}X.strokeStyle=AIM.c;X.lineWidth=4;X.beginPath();X.ellipse(sx(AIM.tx),sy(AIM.ty),cam.s*1.5,cam.s*.9,0,0,7);X.stroke();if(AIM.r){const a=AIM.r;X.strokeStyle=AIM.c;X.lineWidth=3;X.beginPath();X.ellipse(sx(a.x),sy(a.y)+cam.s*.15,cam.s*1.2,cam.s*.6,0,0,7);X.stroke();label(lastN(a.p),sx(a.x),sy(a.y)-cam.s*3.9,AIM.c,14);}label((UI.lob?'Lob ':'Bullet ')+Math.round(AIM.tx-M.los)+' yd',sx(AIM.tx),sy(AIM.ty)+cam.s*1.8,'#fff',14);if(AIM.v&&G.opt.rd!==0)label(AIM.v.t,cl(sx(AIM.tx),90,W-90),sy(AIM.ty)-cam.s*1.7,AIM.c,17);}
+  if(UI.lobT&&!(AIM&&AIM.on)&&L.st==='qb'&&performance.now()-UI.lobT<800)tag(UI.lob?'Lob':'Bullet',sx(L.qb.x),sy(L.qb.y),cam.s*3.9,'#ffd84a',16,'O');// swapped before pulling back: say so over the quarterback
+  if(AIM&&AIM.on){const q=L.qb;for(let i=1;i<=16;i++){const k=i/16;const px=q.x+(AIM.tx-q.x)*k,py=q.y+(AIM.ty-q.y)*k,z=1.5+4*AIM.pk*k*(1-k);X.fillStyle='#14251b';X.beginPath();X.arc(sx(px),sy(py)-z*cam.s*.85,4.5,0,7);X.fill();X.fillStyle=AIM.c;X.beginPath();X.arc(sx(px),sy(py)-z*cam.s*.85,3,0,7);X.fill();}
+    if(AIM.v&&G.opt.rd!==0){const o=AIM.o,k=AIM.v.k;if(o.by&&(k==='risk'||k==='tight'||k==='jump')){const a=o.by;X.strokeStyle=AIM.c;X.lineWidth=4;X.beginPath();X.ellipse(sx(a.x),sy(a.y)+cam.s*.15,cam.s*1.3,cam.s*.65,0,0,7);X.stroke();if(k==='risk'){X.setLineDash([5,5]);X.lineWidth=2.5;X.beginPath();X.moveTo(sx(a.x),sy(a.y));X.lineTo(sx(AIM.tx),sy(AIM.ty));X.stroke();X.setLineDash([]);}}}X.strokeStyle=AIM.c;X.lineWidth=4;X.beginPath();X.ellipse(sx(AIM.tx),sy(AIM.ty),cam.s*1.5,cam.s*.9,0,0,7);X.stroke();if(AIM.r){const a=AIM.r;X.strokeStyle=AIM.c;X.lineWidth=3;X.beginPath();X.ellipse(sx(a.x),sy(a.y)+cam.s*.15,cam.s*1.2,cam.s*.6,0,0,7);X.stroke();tag(lastN(a.p),sx(a.x),sy(a.y),cam.s*3.9,AIM.c,14,'O');}tag((UI.lob?'Lob ':'Bullet ')+Math.round(AIM.tx-M.los)+' yd',sx(AIM.tx),sy(AIM.ty),-cam.s*1.8,'#fff',14,'O');if(AIM.v&&G.opt.rd!==0)tag(AIM.v.t,cl(sx(AIM.tx),90,W-90),sy(AIM.ty),cam.s*1.7,AIM.c,17,'O');}
   if(L.st==='air'&&(M.pos===1||L.m2)&&!M.auto&&L.me){const g=L.air,lf=Math.max(0,g.T-g.t),x=sx(g.tx),y=sy(g.ty),hot=lf<.5;X.strokeStyle=hot?'#ffd84a':'#ffffff99';X.lineWidth=hot?5:3;X.beginPath();X.ellipse(x,y,cam.s*(1.1+lf*3.2),cam.s*(.6+lf*1.75),0,0,7);X.stroke();}
   if(L.st==='air'){X.strokeStyle='#ffffffaa';X.lineWidth=3;X.beginPath();X.ellipse(sx(L.air.tx),sy(L.air.ty),cam.s*1.1,cam.s*.6,0,0,7);X.stroke();}
   L.parts=L.parts.filter(p=>(p.t-=dt)>0);L.parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;X.fillStyle=p.c;X.fillRect(sx(p.x)-2,sy(p.y)-2,4,4);});
@@ -2005,7 +2008,7 @@ function kickTick(dt){if(K.bonk)K.bonk.t+=dt;fakeBtn(canFake());if(K.kind==='on'
   if(K.kind!=='punt'&&!K.far&&!K.res&&K.b0.x>=11)K.far=1;if(K.far){K.fz=Math.min(1,(K.fz||0)+dt*1.1);K.cam=(K.cam||0)+(cl(K.b0.x-2,0,K.d-9)-(K.cam||0))*(1-Math.exp(-dt*5));const q=kpos(K.t,K.ang,K.v,K.az,K.hook),y=kpr(q.x,q.y,Math.max(0,q.z)).y-(K.pan||0);K.pan=(K.pan||0)+(Math.min(H*.8,Math.max(0,100-y))-(K.pan||0))*(1-Math.exp(-dt*12));}const slow=K.far&&!K.res&&K.b0.x>K.d-9?.42:1;K.t+=dt*((K.quick?2.4:1.15*slow)-1);const b=kpos(K.t,K.ang,K.v,K.az,K.hook),a=K.b0;
   if(!K.res&&b.x<11)for(const d of K.df)if(d.x>=a.x&&d.x<b.x){const k=(d.x-a.x)/(b.x-a.x||1),y=a.y+(b.y-a.y)*k,z=a.z+(b.z-a.z)*k;if(Math.abs(y-d.y)<KICK.wide&&z<d.arm+KICK.jump){blocked(d,{x:d.x,y,z});break;}}
   if(K.far&&K.res!=='good')refHit(a,b);K.b0=b;
-  if(K.kind==='punt'&&!K.res&&b.x>=11&&K.t>=.75){const k=K;K=null;const f=flight(k.ang,k.v,k.az,k.hook,1);if(call2()){M.phase='call';puntDice(f);M.banShow=1;route();return;}if(duo())swapSides();puntLive({s:duo()?1:0,p:k.p,f,at:k.t/f.t*f.T*hangPlus(k.p),head:cl((k.s-.6)*5.2,3,14)});return;} // from here it is a live play
+  if(K.kind==='punt'&&!K.res&&b.x>=11&&K.t>=.75){const k=K;K=null;const f=flight(k.ang,k.v,k.az,k.hook,1);if(call2()){M.phase='call';puntDice(f);M.banShow=1;route();return;}if(duo()){swapSides();duoView();}puntLive({s:duo()?1:0,p:k.p,f,at:k.t/f.t*f.T*hangPlus(k.p),head:cl((k.s-.6)*5.2,3,14)});return;} // from here it is a live play
   if(!K.end){if(K.kind==='punt'){if(b.z<=0&&K.t>.3){K.b0.x=11;K.t=Math.max(K.t,.75);}}else if(b.x>=K.d&&!K.res){if(doink(a,b))return;K.res=b.z>=3.33&&Math.abs(b.y)<=3.1?'good':b.z<3.33?'short':'wide';K.end=1.3;kickCall();}else if(b.z<=0&&K.t>.3&&!K.res){K.res='short';K.end=.8;sfx('bad');}}
   if(K.end&&(K.end-=dt)<=0)kickOver();}
 function kickCall(){if(K.res==='good'){sfx('whistle');if(K.d>=55)ach('fg55');}else sfx('bad');}
@@ -2120,12 +2123,17 @@ function asKick(fn){if(!duo()){fn();return;}const w=W,h=H;W=h;H=w;try{fn();}fina
 const kp=p=>!duo()?p:M.who===1?{x:p.y,y:W-p.x}:{x:H-p.y,y:p.x};
 // Runs fn as if the defense were the only player.
 function asDef(fn){if(!L)return;const k=[JOY,SW,inp,padDash,M.pos,L.me];JOY=D2.JOY;SW=D2.SW;inp=IN2;padDash=D2.pad;M.pos=1;L.me=L.m2;try{return fn();}finally{D2.JOY=JOY;D2.SW=SW;D2.pad=padDash;if(L){L.m2=L.me;L.me=k[5];}[JOY,SW,inp,padDash]=k;M.pos=k[4];}}
+// Which long side the picture is seen from (Sam). By default it follows the ball: the player on offense has their throwing hand toward the top, so the field looks to them just as it does in the regular game. It turns between plays, or as a kick view cuts to the return, never during a play.
+// Player 1 looks right along the glass, so their right hand is at its bottom edge. Player 2 looks left, so theirs is at the top.
+function duoView(){if(!duo()||!M)return;const v=G.opt.view||'ball',s=seatOff(),t=v==='r'?false:v==='l'?true:(seatHand(s)==='R')===(s===1);if(t!==VF){VF=t;JOY=SW=AIM=null;duoReset();}}
 function duoReset(){D2.JOY=D2.SW=null;D2.pad=false;IN2.jx=IN2.jy=0;IN2.dash=false;}
 // ---- touches ----
 const ownsDef=e=>duo()&&!!(D2.JOY&&D2.JOY.id===e.pointerId||D2.SW&&D2.SW.id===e.pointerId);
-function duoDown(e){if(!M||paused||UI.coach||!$('modal').classList.contains('hide'))return;const p=pt(e),s=p.x<W/2?1:2,off=s===seatOff();
+// Most of the defense lines up on the offense's half of the glass, so a finger put right on a defender (or on the man marked Tap) belongs to the defense, unless it is down by the offense's own edge where those thumbs rest.
+function onDef(p){if((seatOff()===1?p.x:W-p.x)<W*.24)return false;const q=turnP(p),l=M.phase==='pre'?L.ag.filter(a=>a.side==='D'):live()&&L.sug?[L.sug]:[];return l.some(a=>Math.hypot(sx(a.x)-q.x,sy(a.y)-cam.s*1.4-q.y)<34);}
+function duoDown(e){if(!M||paused||UI.coach||!$('modal').classList.contains('hide'))return;let p=ptS(e),s=p.x<W/2?1:2;if(s===seatOff()&&!K&&L&&onDef(p))s=3-s;const off=s===seatOff();
   if(K){const q=kp(p);asKick(()=>{if(off)kickDown(e,q);else if(K.st==='hop')hopTapD(q);});return;}
-  if(!L||M.phase!=='pre'&&!live())return;const right=(seatHand(s)==='R')===(s===1),act=right?p.y>H*.47:p.y<H*.53,n=performance.now(),pre=M.phase==='pre';
+  if(!L||M.phase!=='pre'&&!live())return;const right=(seatHand(s)==='R')===(s===1),act=right?p.y>H*.47:p.y<H*.53,n=performance.now(),pre=M.phase==='pre';p=turnP(p);
   const joy=()=>({id:e.pointerId,x0:p.x,y0:p.y,sx:p.x,sy:p.y,jx:0,jy:0,t1:n});
   if(!off){if(act){if(!D2.SW)D2.SW=newSW(e,p,pre?1:0);}else if(!D2.JOY){D2.JOY=joy();if(pre)D2.JOY.pre=p;}return;}
   if(!act){if(!JOY)JOY=joy();return;}if(pre)return;
@@ -2153,7 +2161,7 @@ function duoDefP(){const u=UI.du,s=seatDef();if(duoAuto()){seatPanel(s,'<div cla
   seatPanel(s,cardsH(u.dl,'dp',DPLAYS)+'<div class="row"><b class="sp">Stop them: '+dn()+'</b>'+tmo(1)+db('Other plays','deal','d')+'</div>');paint(s,u.dl,1);}
 // which player the next menu over the field is turned to
 function faceBox(s){UI.mt=s;$('modal').classList.toggle('t2',s===2);}
-function duoRoute(){UI.mt=0;if(M.pos===1)swapSides();M.hand=M.who;hudS='';duoClear();const s=seatOff();
+function duoRoute(){UI.mt=0;if(M.pos===1)swapSides();duoView();M.hand=M.who;hudS='';duoClear();const s=seatOff();
   if(M.phase==='kchoice'){seatPanel(s,'<div class="row"><b class="sp">Kickoff. An onside kick is a race to the ball.</b>'+db('Kick deep','go','deep','hot')+db('Onside kick','go','onside')+'</div>');return;}
   if(M.phase==='pat'){seatPanel(s,'<div class="row"><b class="sp">Touchdown! Take the point or go for two?</b>'+db('Kick','go','xp','hot')+db('Go for two','go','two')+'</div>');return;}
   UI.flip=false;UI.tempo='normal';const late=(M.q===2||M.q>=4)&&M.clk<=12&&117-M.los<=57,kick=!M.pat&&(M.down>=4||late);if(duoAuto()&&!kick){duoCall();return;}UI.du={ol:dealOff(),dl:dealDef(),kick};duoOff();duoDefP();}
@@ -2194,17 +2202,15 @@ function duoHud(){setPC(false);const st=$('app').style;if(st.getPropertyValue('-
     const w=ban?'<div class="big">'+ban+'</div>':'<div>'+esc(UI.sh&&M.phase==='pre'&&performance.now()-UI.sh.t<1300?(UI.sh.s===s?'You changed the play':'They changed the play'):s===M.who?hint:M.phase==='pre'?UI.dh||'':mv)+'</div>',m=e.querySelector('.dm');if(m._h!==w){m._h=w;m.innerHTML=w;}});}
 // ---- on the field ----
 function duoMarks(){const s=cam.s;if(!L)return;
-  // The view is the regular one from the sideline, so the men stand up for the tablet's long side and both players see them side on.
+  // The regular view from the sideline: the men stand up for a long side of the tablet and both players see them side on.
   const mark=(a,seat)=>{if(!a)return;const x=sx(a.x),y=sy(a.y),c=SEATC[seat];if(L.st!=='dead'){const ty=y-s*3.4;X.fillStyle='#0a1f15';X.beginPath();X.moveTo(x-12,ty-14);X.lineTo(x+12,ty-14);X.lineTo(x,ty+4);X.fill();X.fillStyle=c;X.beginPath();X.moveTo(x-8,ty-11.5);X.lineTo(x+8,ty-11.5);X.lineTo(x,ty);X.fill();}
     if(live()&&(a===L.car&&L.st==='run'||a.side==='D')){const by=y+s*.8;X.fillStyle='#0a1f15';X.fillRect(x-20,by,40,6);X.fillStyle='#8fe388';X.fillRect(x-19,by+1,38*a.sta/100,4);}};
   mark(L.me,seatOff());mark(L.m2,seatDef());
   if(L.m2&&L.swt!=null&&L.t-L.swt<.9&&L.st!=='dead'){const a=L.m2,k=(L.t-L.swt)/.9;X.strokeStyle=SEATC[seatDef()];if(L.swf){X.globalAlpha=1-k;X.lineWidth=5;X.beginPath();X.moveTo(sx(L.swf.x),sy(L.swf.y));X.lineTo(sx(a.x),sy(a.y));X.stroke();X.globalAlpha=1;}X.lineWidth=4;X.beginPath();X.ellipse(sx(a.x),sy(a.y),s*(3.2-2*k),s*(1.7-k),0,0,7);X.stroke();}
-  if(M.phase==='live')[1,2].forEach(q=>{const j=q===seatOff()?JOY:D2.JOY,far=(seatHand(q)==='R')===(q===1),gx=j?j.x0:q===1?W*.13:W*.87,gy=j?j.y0:far?H*.17:H*.83;X.strokeStyle=SEATC[q]+(j?'99':'55');X.lineWidth=3;X.beginPath();X.arc(gx,gy,46,0,7);X.stroke();X.fillStyle=SEATC[q]+(j?'aa':'33');X.beginPath();X.arc(gx+(j?j.jx*46:0),gy+(j?j.jy*46:0),20,0,7);X.fill();});}
-// The pass while it is being aimed: which way and roughly how hard, not where it lands, because the defender is looking at the same screen.
-function duoAim(){const q=L.qb,dx=AIM.tx-q.x,dy=AIM.ty-q.y,d=Math.hypot(dx,dy)||1,n=2.5+Math.min(1,d/50)*4;for(let i=1;i<=6;i++){const k=n*i/6/d,x=sx(q.x+dx*k),y=sy(q.y+dy*k);X.fillStyle='#14251b';X.beginPath();X.arc(x,y,5.5,0,7);X.fill();X.fillStyle='#fff';X.beginPath();X.arc(x,y,4,0,7);X.fill();}}
+  if(M.phase==='live')[1,2].forEach(q=>{const j=q===seatOff()?JOY:D2.JOY,far=(seatHand(q)==='R')===(q===1),g=turnP({x:q===1?W*.13:W*.87,y:far?H*.17:H*.83}),gx=j?j.x0:g.x,gy=j?j.y0:g.y;X.strokeStyle=SEATC[q]+(j?'99':'55');X.lineWidth=3;X.beginPath();X.arc(gx,gy,46,0,7);X.stroke();X.fillStyle=SEATC[q]+(j?'aa':'33');X.beginPath();X.arc(gx+(j?j.jx*46:0),gy+(j?j.jy*46:0),20,0,7);X.fill();});}
 // ---- setup and pause options ----
 function duoOpts(o){const line=(l,h)=>'<div class="row" style="margin-top:7px"><span style="width:92px;flex:none" class="dim">'+l+'</span>'+h+'</div>',hand=k=>seg(k,[['R','Right thumb'],['L','Left thumb']],{[k]:o[k]||'R'});
-  return '<p class="dim" style="margin:8px 0 0">Sit at the two short ends of the tablet. You each drive away from yourself.</p>'+line('Player 1',hand('hand')+'<span class="dim">throws</span>')+line('Player 2',hand('hand2')+'<span class="dim">throws</span>')+line('Plays',seg('plays',[['auto','Called for you'],['pick','Pick your own']],{plays:o.plays||'auto'}))+line('Aim snaps',seg('help',[[0,'Off'],[1,'A little'],[2,'More'],[3,'Fully']],{help:Math.round(helpLv(o))}))+line('Quarter',seg('ql',[[60,'1 min'],[90,'1:30'],[120,'2 min'],[180,'3 min']],o))+line('Sound',seg('snd',[[1,'On'],[0,'Off']],o));}
+  return '<p class="dim" style="margin:8px 0 0">Sit at the two short ends of the tablet. You each drive away from yourself.</p>'+line('Player 1',hand('hand')+'<span class="dim">throws</span>')+line('Player 2',hand('hand2')+'<span class="dim">throws</span>')+line('View from',seg('view',[['ball','Follows the ball'],['r','Player 1\'s right'],['l','Player 1\'s left']],{view:o.view||'ball'}))+line('Plays',seg('plays',[['auto','Called for you'],['pick','Pick your own']],{plays:o.plays||'auto'}))+line('Aim snaps',seg('help',[[0,'Off'],[1,'A little'],[2,'More'],[3,'Fully']],{help:Math.round(helpLv(o))}))+line('Quarter',seg('ql',[[60,'1 min'],[90,'1:30'],[120,'2 min'],[180,'3 min']],o))+line('Sound',seg('snd',[[1,'On'],[0,'Off']],o));}
 // ===================== GAME DAY FLOW =====================
 let UI={flip:false,form:null,off:null,wait:0,after:null,lob:false,pick:null,coach:false},K=null,inp={jx:0,jy:0,dash:false},paused=false;
 const ctl=()=>M.pos===0?G.opt.off:G.opt.dfn;
@@ -2382,7 +2388,7 @@ function simRest(){const ph=M.phase;M.auto=true;UI.after=null;UI.wait=0;K=null;$
 function evenCoaches(l){l.forEach(t=>Object.values(G.teams[t].co).forEach(c=>{if(!c)return;const all=CTAL[c.role].map((_,i)=>i);c.tal=c.tal.slice(0,2);while(c.tal.length<2)c.tal.push(pick(all.filter(i=>!c.tal.includes(i))));}));}
 // ---- actions ----
 const A={
- mode(m){SUB.w2=null;SET={m,o:Object.assign({diff:1,snd:1,push:0,auto:1},DEF[m])};if(SAVED.includes(m)){SET.sl=freeSlot(m)||1;if(anySave(m)){slotSheet();return;}}if(m==='h2h'&&tablet()){A.opt('call:2');return;}setupSheet();},slots(){slotSheet();},newslot(n){SET.sl=+n;setupSheet();},opt(v){const i=v.indexOf(':'),k=v.slice(0,i);let x=v.slice(i+1);if(!isNaN(x))x=+x;const o=SET.m?SET.o:G.opt;o[k]=x;if(k==='pk')UI.rk=UI.form=UI.sk=null;if(k==='off'){UI.tempo='normal';UI.flip=false;}if(k==='hand'){delete o.dirO;delete o.dirD;}if(k==='vib'&&x)setTimeout(()=>haptic('hit'),0);if(k==='call'){o.off=o.dfn=x===1?'coach':'play';if(!x)o.dfn='skip';o.kick=x===1?0:1;if(x===2){o.rules='arcade';o.flags=o.inj=0;}}if(k==='rules'){o.flags=o.inj=x==='pro'?1:0;}if(SET.m)setupSheet();else if(SCREEN==='gm'&&$('modal').classList.contains('hide'))gm();else pauseUI();},
+ mode(m){SUB.w2=null;SET={m,o:Object.assign({diff:1,snd:1,push:0,auto:1},DEF[m])};if(SAVED.includes(m)){SET.sl=freeSlot(m)||1;if(anySave(m)){slotSheet();return;}}if(m==='h2h'&&tablet()){A.opt('call:2');return;}setupSheet();},slots(){slotSheet();},newslot(n){SET.sl=+n;setupSheet();},opt(v){const i=v.indexOf(':'),k=v.slice(0,i);let x=v.slice(i+1);if(!isNaN(x))x=+x;const o=SET.m?SET.o:G.opt;o[k]=x;if(k==='pk')UI.rk=UI.form=UI.sk=null;if(k==='off'){UI.tempo='normal';UI.flip=false;}if(k==='hand'){delete o.dirO;delete o.dirD;}if(!SET.m&&M&&M.phase!=='live'&&!K)duoView();if(k==='vib'&&x)setTimeout(()=>haptic('hit'),0);if(k==='call'){o.off=o.dfn=x===1?'coach':'play';if(!x)o.dfn='skip';o.kick=x===1?0:1;if(x===2){o.rules='arcade';o.flags=o.inj=0;}}if(k==='rules'){o.flags=o.inj=x==='pro'?1:0;}if(SET.m)setupSheet();else if(SCREEN==='gm'&&$('modal').classList.contains('hide'))gm();else pauseUI();},
  back(){paused=false;unmodal();route();},leave(){unmodal();paused=false;title();},quitgame(){dropLive();LM=null;A.menu();},resumelive(){resumeLive(false);},ready(){unmodal();route();},rematch(){const[a,b]=SUB.h2,o=G.opt;if(M.who===2){const d=o.diff;o.diff=o.diff2;o.diff2=d;}G.me=a;kick0(b,2,()=>title());},adreset(){AD={o:.6,d:.6,n:0};saveAD();if(SET.m)setupSheet();else if(SCREEN==='gm'&&$('modal').classList.contains('hide'))gm();else pauseUI();},
  meta(i){const x=META[i];if(meta.f<x[3]){toast('You need '+x[3]+' feathers. Each gauntlet win earns one.');return;}meta.f-=x[3];meta.own.push(x[0]);saveMeta();setupSheet();},
  delslot(n){const id=sid(SET.m,+n),v=slotInfo(id);if(!v)return;modal('<h2>Delete '+(v.bad?'slot '+n:tn(v.me))+'?</h2><p>'+slotName(id)+': '+slotText(v)+'. This cannot be undone. A save code lets you bring it back later.</p><div class="row" style="flex-wrap:wrap">'+btn('Get a save code first','backup',id)+btn('Delete','dodel',n,'hot')+btn('Keep it','slots','','ghost')+'</div>');},
@@ -2596,7 +2602,7 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.34 (2026-12-28): Run-pass options: RPO Slant, RPO Stick, RPO Bubble and RPO Glance. The quarterback holds the ball out to the back for about a second. Do nothing and it is a handoff, pull back to aim and he keeps it and throws the quick route. Read the ringed linebacker: throw if he runs up, hand off if he stays. The line blocks for the run either way, so hold it too long and you get sacked, or flagged for linemen downfield when penalties are on. He leans toward stopping whatever you do most. The computer runs them too, and playing that linebacker you can fool its quarterback.
   v1.35 (2026-12-28): Handoffs. The quarterback turns and steps to meet the back instead of standing still, and the draws, Counter and Statue of Liberty hand it off much sooner, with a fake throw first on the draws. You can now time it: tap (left click) to hand off at once, pull back and hold (hold left click) to make him wait, or swipe up or down (right click) to keep it and run with the quarterback. Do nothing and it is a normal handoff.
   v1.36 (2026-12-28): Live two players turned the other way: sit at the two short ends of the tablet, with the field running between you, and drive away from yourself. Menus, score, hints, kicks and pop-ups all face the player they are for. Players are always seen from above in this mode.
-  v1.37 (2026-12-29): Live two players uses the regular view from the sideline again, with the men standing up. The players still sit at the short ends, so both see the play side on, and the markers over their men are bigger. Plays are now called for both players unless you choose Pick your own, because each could read the other's menu upside down. Hold Peek to see your call, and Audible changes it without showing the other player what to.
+  v1.37 (2026-12-29): Live two players uses the regular view from the sideline again, with the men standing up. The players still sit at the short ends, so both see the play side on, and the markers over their men are bigger. The view turns around between plays so the player with the ball has their throwing hand toward the top; View from, in the pause menu, keeps it on one side instead. Aiming shows the regular line and landing spot, which the defense can see too, so look one way and throw the other. Plays are now called for both players unless you choose Pick your own, because each could read the other's menu upside down. Hold Peek to see your call, and Audible changes it without showing the other player what to.
 -->
 </body>
 </html>
