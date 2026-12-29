@@ -50,3 +50,4 @@ Phase 0 usage experiment: skipped, no usage readings.
 ## Handoff
 - Done: everything on the queue. Live: Superb Owl v1.26 (site and artifact), Drift Gymkhana v1.23 (beta only).
 - Next: Sam's feel notes on v1.7; he wants to rename things. Known soft spot: no CPU challenges.
+- 2026-12-29 DONE v1.41 (Sam): sell a player for picks only, so his whole salary leaves (pickOffers and SELL in b_league.js, sellUI and sellView in e_shop.js, SUB.tv==="picks"); every trade offer shows the cap after it; a player whose deal is up can be traded and his new team signs him. Prices did not change. Passing on a draft pick for cash is on hold (Sam); sell.py, sell_preview.py

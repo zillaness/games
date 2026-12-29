@@ -237,12 +237,13 @@ function tradeEval(ti,give,get){const t=G.teams[ti];
   const inn=bundle(give.map(a=>a.pos?pval(a)*Math.min(1,needMul(t,a.pos,a.ovr)):kval(a))), out=get.reduce((s,a)=>s+(a.pos?pval(a)*(isStar(a)?1.15:1.03):kval(a)*1.03),0);
   let why='';const dS=(x,y)=>x.reduce((s,a)=>s+(a.pos?a.sal:0),0)-y.reduce((s,a)=>s+(a.pos?a.sal:0),0);
   if(G.cash<0&&capUsed(me())+dS(get,give)>capOf(me())&&dS(get,give)>0)why='Over the cap with no cash';
-  const n=me().ros.length+get.filter(a=>a.pos).length-give.filter(a=>a.pos).length;if(n>MAXR)why='Your roster would pass '+MAXR+' players';
+  const n=me().ros.length+get.filter(a=>a.pos).length-give.filter(a=>a.pos).length;if(n>MAXR&&n>me().ros.length)why='Your roster would pass '+MAXR+' players';
   if(G.phase==='season'&&G.week>=DEADLINE&&!why)why='The trade deadline has passed';if(G.phase==='playoffs')why='No trades during the playoffs';
   return{inn,out,why,ok:!why&&(give.length+get.length>0)&&inn>=out};}
 function doTrade(ti,give,get){[...give,...get].forEach(a=>{if(a.pos){a.fr=0;a.hg=0;if(a.ovr>=85)a.sb=1;}});const t=G.teams[ti],m=me();
   give.forEach(a=>{if(a.pos){m.ros.splice(m.ros.indexOf(a),1);t.ros.push(a);}else a.own=ti;});
   get.forEach(a=>{if(a.pos){t.ros.splice(t.ros.indexOf(a),1);m.ros.push(a);}else a.own=G.me;});
+  give.forEach(a=>{if(a.pos&&!(a.yrs>0)){a.yrs=ri(2,4);a.sal=ask(a);}});if(G.exp)G.exp=G.exp.filter(id=>byId(m,id)); // his deal was up: the new team signs him
   syncDepth(m);fillAI(t);autoDepth(t);
   const nm=a=>a.pos?a.n:kname(a);news('Trade with '+TEAMS[ti].c+': sent '+(give.map(nm).join(', ')||'nothing')+', got '+(get.map(nm).join(', ')||'nothing')+'.');}
 function findOffers(a){const v=a.pos?pval(a):kval(a),out=[];
@@ -252,6 +253,15 @@ function findOffers(a){const v=a.pos?pval(a):kval(a),out=[];
     const get=[A[0]];const rest=pool.filter(x=>x[0]!==A[0]).sort((x,y)=>y[1]-x[1]);for(const r of rest){if(get.length>2)break;if(tradeEval(t.i,[a],[...get,r[0]]).inn>=tradeEval(t.i,[a],[...get,r[0]]).out)get.push(r[0]);}
     const e=tradeEval(t.i,[a],get);if(e.ok)out.push({ti:t.i,give:[a],get,s:e.out});}
   return out.sort((x,y)=>y.s-x.s).slice(0,4);}
+
+// ---- value for a player you can't afford (Sam): draft picks and nothing else, so his whole salary leaves ----
+// Each team's best offer of up to 4 picks at the usual trade prices. tradeEval() has the final word.
+const SELL={max:4,pool:10,show:4,tidy:.03}; // most picks in an offer, picks looked at per team, offers shown, how much a team would rather send fewer picks
+function pickOffers(p){const out=[],v=pval(p);if(!me().ros.includes(p))return out;
+  for(const t of G.teams){if(t.i===G.me)continue;const most=v*Math.min(1,needMul(t,p.pos,p.ovr))/1.03,K=G.picks.filter(k=>k.own===t.i&&pickLive(k)).map(k=>[k,kval(k)]).filter(x=>x[1]<=most&&x[1]>v*.04).sort((a,b)=>b[1]-a[1]).slice(0,SELL.pool);let best=null;
+    const go=(i,l,s)=>{if(l.length){const c=s*(1-SELL.tidy*(l.length-1));if(!best||c>best.c)best={c,s,l};}if(l.length<SELL.max)for(let j=i;j<K.length;j++)if(s+K[j][1]<=most)go(j+1,[...l,K[j][0]],s+K[j][1]);};go(0,[],0);
+    if(best&&tradeEval(t.i,[p],best.l).ok)out.push({ti:t.i,give:[p],get:best.l,s:best.s,c:best.c});}
+  return out.sort((a,b)=>b.c-a.c).slice(0,SELL.show);}
 
 // ---- roster upkeep ----
 function fillAI(t){POS.forEach(pos=>{let n=t.ros.filter(p=>p.pos===pos).length;while(n<NEED[pos]){const c=G.fa.filter(p=>p.pos===pos).sort((a,b)=>b.ovr-a.ovr)[0];let p;if(c){G.fa.splice(G.fa.indexOf(c),1);p=c;p.sal=Math.max(.8,p.sal*.6);p.yrs=1;}else{p=mkP(pos,ri(54,62),ri(22,26));p.sal=.8;p.yrs=1;}t.ros.push(p);n++;}});
