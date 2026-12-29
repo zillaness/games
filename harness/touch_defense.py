@@ -11,7 +11,7 @@ with sync_playwright() as p:
         r=g.evaluate("i=>{const r=$(i).getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]}",i);return r
     start('Curls','CB');g.wait_for_timeout(300);g.screenshot(path='/tmp/d_pre.png');ok('job shown before the snap','You are' in g.inner_text('#hint'))
     g.evaluate("doSnap()");J=(1,120,280);T('touchStart',[J]);T('touchMove',[(1,120,281)])
-    g.evaluate("(()=>{const r=L.rec[0];L.me=L.ag.find(a=>a.man===r)||L.ag.find(a=>a.p.pos==='CB');throwBall(r.x+4,r.y,true);L.air.T=1.3;L.air.tx=L.me.x+1;L.air.ty=L.me.y;})()")
+    g.evaluate("(()=>{const r=L.rec[0];L.me=L.ag.find(a=>a.man===r)||L.ag.find(a=>spotOn(a)==='CB');throwBall(r.x+4,r.y,true);L.air.T=1.3;L.air.tx=L.me.x+1;L.air.ty=L.me.y;})()")
     g.wait_for_function("L.st==='air'&&L.air.T-L.air.t<.42||L.st==='dead'",timeout=5000);ok('buttons say PICK and SWAT',g.inner_text('#bJ')=='PICK' and g.inner_text('#bV')=='SWAT')
     x,y=btn('bV');T('touchStart',[(1,120,281),(2,x,y)]);g.wait_for_timeout(60);g.screenshot(path='/tmp/d_air.png');r=g.evaluate("[L.me.ply&&L.me.ply.kind,!!JOY,L.res&&L.res.t]");ok('swat registers with the joystick held '+str(r),r[0]=='swat' and r[1]);T('touchEnd',[(1,120,281)]);T('touchEnd',[]);g.wait_for_timeout(4000)
     start('Curls','DL');g.evaluate("window.SWM=0;window.RM0=window.RM0||rushMove;rushMove=(d,k)=>{if(k==='swim')SWM++;return RM0(d,k)};0");g.evaluate("doSnap()");T('touchStart',[J]);g.wait_for_function("L.me.eng||L.st!=='qb'",timeout=5000);g.wait_for_timeout(50);lab=g.inner_text('#bJ');x,y=btn('bJ');T('touchStart',[J,(2,x,y)]);g.wait_for_timeout(40);g.screenshot(path='/tmp/d_rush.png');ok('swim registers ('+lab+')',lab=='SWIM' and g.evaluate("SWM>0"));T('touchEnd',[]);g.wait_for_timeout(5000)
