@@ -393,6 +393,7 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.38 (2026-12-29): First-round bye. Seven teams per conference make the playoffs and the 1 seed skips the Wild card round, with a pick of three for the week off: heal up, practice or make money. A save waiting in the Wild card round as the 1 seed gets its bye. (v1.37 is the two player preview.)
   v1.38.1 (2026-12-29): Onside kicks are harder on touch: a finger has to land closer to the ball, and the ring shows how close. The mouse is unchanged.
   v1.38.2 (2026-12-29): Defenders deal better with a sprinting runner. A man just behind or beside him now dives, leaps from his running speed and aims where the runner is going, and more of those dives land. Sprinting also costs balance: stiff arms work less flat out, and hardly at all against a man behind you. Jukes and spins work as before.
+  v1.38.3 (2026-12-29): Quick tosses to the running back behind the line are more forgiving. If your aim is a little off he still gets to it, and he catches it on his feet and keeps running instead of diving and having to get up. A back who was blocking lets go of his man first. Longer throws and other receivers are unchanged.
 -->
 </body>
 </html>

@@ -197,10 +197,15 @@ function snap(){L.keep={s:M.stats.slice(),p:L.ag.map(a=>[a.p,JSON.stringify(a.p.
 function armMax(q){return 30+eff(q,'pow')*.28+(has(q.p,'Cannon')?7:0)+(L&&L.play.hail&&q.side==='O'?7:0);}
 function ballSpeed(q,lob,d){const v=(lob?13:19)+eff(q,'pow')*(lob?.05:.09)+(has(q.p,'Cannon')?3:0);return lob?v+Math.max(0,d-15)*.12:v;}
 const missBy=(q,d)=>{const near=Math.min(...L.ag.filter(a=>a.side==='D').map(a=>dist(a,q))),mv=Math.hypot(q.vx,q.vy);return(.25+d*.034)*.71*Math.exp(-(eff(q,'skl')-74)*.03)*(near<2.2?1.6:1)*(mv>3?1.25:1);}; // how far a throw strays
+// A quick toss to the back while he is still behind the line (Sam: he should just catch it and run, not dive and have to get up). He never dives for it, and does not slow down to catch it.
+// The ball drifts a little toward him on the way. pull: how many yards it may drift, rate: how fast (yards a second), past: how far beyond the line still counts, far: the longest such throw, free: if he was blocking he lets go, and that rusher needs this many seconds to get going again
+const TOSS={pull:2,rate:9,past:1.5,far:16,free:.4};
+const isToss=(r,tx,d)=>!!r&&r===L.rb&&!r.stun&&r.x<M.los+.5&&tx<M.los+TOSS.past&&d<TOSS.far;
+function tossPull(g,dt){const r=L.tgt,left=g.T-g.t;if(!r||r.stun||g.pl<=0)return;const dx=r.x+r.vx*left-g.tx,dy=r.y+r.vy*left-g.ty,d=Math.hypot(dx,dy);if(d<.3)return;const m=Math.min(d-.3,TOSS.rate*dt,g.pl);g.tx+=dx/d*m;g.ty+=dy/d*m;g.pl-=m;}
 function throwBall(tx,ty,lob){if(L.rp)rpoThrow(tx);const q=L.qb,dx=tx-q.x,dy=ty-q.y;let d=Math.hypot(dx,dy);const mx=armMax(q);if(d>mx){tx=q.x+dx/d*mx;ty=q.y+dy/d*mx;d=mx;}
   const sig=missBy(q,d);tx+=gs()*sig;ty+=gs()*sig;const T=Math.max(.25,d/ballSpeed(q,lob,d));
   L.st='air';L.car=null;L.air={at:L.t,x0:q.x,y0:q.y,tx,ty,T,t:0,d,pk:lob?2+d*.2:.8+d*.055,lob,tip:{}};q.anT=.35;
-  let best=null,bd=1e9;L.rec.forEach(a=>{const w=predict(a,T);const e=Math.min(Math.hypot(w.x-tx,w.y-ty),Math.max(0,Math.hypot(a.x-tx,a.y-ty)-T*topV(a)));if(e<bd){bd=e;best=a;}});L.tgt=bd<9?best:null;
+  let best=null,bd=1e9;L.rec.forEach(a=>{const w=predict(a,T);const e=Math.min(Math.hypot(w.x-tx,w.y-ty),Math.max(0,Math.hypot(a.x-tx,a.y-ty)-T*topV(a)));if(e<bd){bd=e;best=a;}});L.tgt=bd<9?best:null;if(isToss(L.tgt,tx,d)){const b=L.rb,e=b.eng;L.air.toss=1;L.air.pl=TOSS.pull;if(e){e.eng=null;b.eng=null;b.cd=1;b.pb=0;e.slow=Math.max(e.slow||0,TOSS.free);}}
   stat(q,'att',1);sfx('throw');}
 function stat(a,k,n){if(!a||a.p.fill)return;a.p.st[k]=(a.p.st[k]||0)+n;a.p.gm=a.p.gm||{};a.p.gm[k]=(a.p.gm[k]||0)+n;}
 function addTxt(a,s,c){L.txt.push({x:a.x,y:a.y-1.6,o:a.side,s,c:c||'#fff',t:.9});}
@@ -228,7 +233,7 @@ function step(dt,inp){
     if(a.role==='OL'||a.rt==='block'||(ball==='run'&&a!==car)){blockAI(a,DF,car,rblk,ball);if(opt&&t<RPO.hold&&(a.role==='OL'||a.p.pos==='TE'))a.gx=Math.min(a.gx,M.los+RPO.cap);return;}
     if(ball==='air'){if(a===L.tgt){const g=L.air;a.gx=g.tx;a.gy=g.ty;const dx=g.tx-a.x,dy=g.ty-a.y,d=Math.hypot(dx,dy),r=g.T-g.t,v=Math.hypot(a.vx,a.vy),tv=topV(a),need=d/Math.max(.05,r)/tv,cap=trk(a);a.sp=d<.4?.1:cl(need,.3,cap);if(d>=.4&&need>1){a.spr=1;a.sta=Math.max(0,a.sta-TRACK.drain*dt);}
       if(d<1.1&&v>tv*.55&&(dx*a.vx+dy*a.vy>-.35*v)){a.gx=a.x+a.vx;a.gy=a.y+a.vy;a.sp=Math.min(1,v/tv);} // run through the ball instead of braking on it
-      else if(!g.dv&&!a.stun&&r<.26&&r>.03&&d>tv*r*cap+.75&&d<10.5*r+1.1&&g.tx<109.5&&g.ty>.3&&g.ty<FW-.3){g.dv=a;a.dx=dx/d;a.dy=dy/d;a.dive=r+.02;a.lay=1;}}else{const g=L.air;if(L.play.hail&&g.lob&&Math.hypot(a.x-g.tx,a.y-g.ty)<9){a.gx=g.tx+({X:-1.6,Z:1.4,S:-.4,T:1.6}[a.role]||0);a.gy=g.ty+({X:1,Z:-1.1,S:-1.7,T:1.3}[a.role]||0);a.sp=1;}else{routeAI(a);a.sp=.6;}}return;}
+      else if(!g.dv&&!g.toss&&!a.stun&&r<.26&&r>.03&&d>tv*r*cap+.75&&d<10.5*r+1.1&&g.tx<109.5&&g.ty>.3&&g.ty<FW-.3){g.dv=a;a.dx=dx/d;a.dy=dy/d;a.dive=r+.02;a.lay=1;}}else{const g=L.air;if(L.play.hail&&g.lob&&Math.hypot(a.x-g.tx,a.y-g.ty)<9){a.gx=g.tx+({X:-1.6,Z:1.4,S:-.4,T:1.6}[a.role]||0);a.gy=g.ty+({X:1,Z:-1.1,S:-1.7,T:1.3}[a.role]||0);a.sp=1;}else{routeAI(a);a.sp=.6;}}return;}
     if(a.role==='R'&&hands(L.play)&&rideBack(a,q))return;
     if(a.role==='R'&&run){a.gx=a.x+(t>(L.play.delay||0)?2:0);a.gy=a.y+Math.sign(L.play.hole*L.flip)*.6;a.sp=.5;return;}
     if(a.role==='R')backAI(a,DF);else routeAI(a);if(a.role==='R'&&L.play.pa&&t<.6){a.gx=M.los;a.gy=CY;}
@@ -477,9 +482,9 @@ function readThrow(tx,ty,lob){const q=L.qb,d=Math.hypot(tx-q.x,ty-q.y)||1,T=Math
   const o={r:rm<4?r:null,rm,d,T,out:tx>110||ty<0||ty>FW,p:0,i:0,cont:0,by:null};if(!o.r||o.out)return o;
   const dt=1/15,N=Math.ceil(T/dt),run=(a,gx,gy,sp,t0)=>{let x=a.x,y=a.y,vx=a.vx,vy=a.vy,X=gx;const P=[[x,y]],ac=(17+eff(a,'spd')*.13)*dt;for(let i=0;i<N;i++){const h=Math.min(dt,T-i*dt);if(gx.length){const w=gx[Math.max(0,i-3)];X=w[0];gy=w[1];}if(i*dt>=t0){const dx=X-x,dy=gy-y,e=Math.hypot(dx,dy)||1,v=sp*Math.min(1,e/.7),ex=dx/e*v-vx,ey=dy/e*v-vy,m=Math.hypot(ex,ey),k=m>ac?ac/m:1;vx+=ex*k;vy+=ey*k;}x+=vx*h;y+=vy*h;P.push([x,y]);}return P;};
   const RP=run(r,tx,ty,topV(r)*trk(r),0),rp=RP[N],D_=L.ag.filter(a=>a.side==='D'&&!a.stun&&!a.eng).map(a=>{const e=Math.hypot(a.x-tx,a.y-ty),v=topV(a),go=a.man===r||e<(T+.6)*v;return{a,P:blind(a)&&a.man===r?run(a,RP,0,v*1.1,0):go&&!blind(a)?run(a,tx,ty,v*1.07,a.rd*.35):run(a,a.gx==null?a.x:a.gx,a.gy==null?a.y:a.gy,v*.9,0),see:watching(a)};}),sg=missBy(q,d)*.9;
-  let safe=1,ln=0;const g={d,lob};D_.forEach(z=>{let b=0;for(let i=1;i<=N;i++){const k=Math.min(1,i*dt/T);if(k<.25||k>.96)continue;const h=1.5+4*pk*k*(1-k);if(h>(z.see?LANE.hi:LANE.lo))continue;const e=Math.hypot(z.P[i][0]-q.x-(tx-q.x)*k,z.P[i][1]-q.y-(ty-q.y)*k);if(e<LANE.r+.25)b=Math.max(b,inLane(z.a,z.see,Math.min(e,LANE.r))*(e<LANE.r?1:.5));}if(b){o.i+=safe*b*(z.see?(LANE.int+(has(z.a.p,'Ballhawk')?.25:0))*ez().int:0);safe*=1-b;if(b>ln){ln=b;o.by=z.a;}}});
-  const S=[[0,0],[1,0],[-1,0],[0,1],[0,-1]];let p=0,pi=0,c=0;S.forEach(([sx_,sy_])=>{const X=tx+sx_*sg,Y=ty+sy_*sg,dr=Math.max(0,Math.hypot(rp[0]-X,rp[1]-Y)-.45);let b=null,dd=9,cr=0;D_.forEach(z=>{const e=Math.max(.15,Math.hypot(z.P[N][0]-X,z.P[N][1]-Y)-.2);if(e<2)cr++;if(e<dd){dd=e;b=z;}});if(b&&dd<2)cr--;
-    if(dr>1.35){if(dr<3.2)p+=.35;if(dd<1.5)pi+=.5*ez().int;return;}const fr=b?((b.P[N][0]-rp[0])*(q.x-tx)+(b.P[N][1]-rp[1])*(q.y-ty))/d:0,u=catchOdds(r,b&&b.a,dd,dr,fr,Math.max(0,cr),g,dr>1);const w=cl(u.p,0,.985);p+=w;pi+=(1-w)*u.pk;if(u.cont){c++;if(!ln)o.by=b.a;}});
+  let safe=1,ln=0;const g={d,lob},pull=isToss(o.r,tx,d)?Math.min(TOSS.pull,TOSS.rate*T):0;D_.forEach(z=>{let b=0;for(let i=1;i<=N;i++){const k=Math.min(1,i*dt/T);if(k<.25||k>.96)continue;const h=1.5+4*pk*k*(1-k);if(h>(z.see?LANE.hi:LANE.lo))continue;const e=Math.hypot(z.P[i][0]-q.x-(tx-q.x)*k,z.P[i][1]-q.y-(ty-q.y)*k);if(e<LANE.r+.25)b=Math.max(b,inLane(z.a,z.see,Math.min(e,LANE.r))*(e<LANE.r?1:.5));}if(b){o.i+=safe*b*(z.see?(LANE.int+(has(z.a.p,'Ballhawk')?.25:0))*ez().int:0);safe*=1-b;if(b>ln){ln=b;o.by=z.a;}}});
+  const S=[[0,0],[1,0],[-1,0],[0,1],[0,-1]];let p=0,pi=0,c=0;S.forEach(([sx_,sy_])=>{const X=tx+sx_*sg,Y=ty+sy_*sg,dr=Math.max(0,Math.hypot(rp[0]-X,rp[1]-Y)-.45-pull);let b=null,dd=9,cr=0;D_.forEach(z=>{const e=Math.max(.15,Math.hypot(z.P[N][0]-X,z.P[N][1]-Y)-.2);if(e<2)cr++;if(e<dd){dd=e;b=z;}});if(b&&dd<2)cr--;
+    if(dr>1.35){if(dr<3.2)p+=.35;if(dd<1.5)pi+=.5*ez().int;return;}const fr=b?((b.P[N][0]-rp[0])*(q.x-tx)+(b.P[N][1]-rp[1])*(q.y-ty))/d:0,u=catchOdds(r,b&&b.a,dd,dr,fr,Math.max(0,cr),g,!pull&&dr>1);const w=cl(u.p,0,.985);p+=w;pi+=(1-w)*u.pk;if(u.cont){c++;if(!ln)o.by=b.a;}});
   o.p=safe*p/5;o.i+=safe*pi/5;o.cont=c/5;o.lane=ln;o.c=catchPct(o.p,T);return o;}
 // How often a throw like this is really caught. The forecast above is too sure of itself, because players keep reacting while the ball is up, so good throws come down a bit and bad ones go up.
 // PCT: start, how much the forecast counts, what each extra second in the air costs, for Rookie, Veteran, All-star. Fitted to 45,000 test throws; 'node harness/plays.js 300 - read' checks it
@@ -492,7 +497,7 @@ function verdict(o,lob){if(o.out)return{k:'none',t:'Out of bounds',c:'#ffffff'};
 // Getting open. win: chance an even matchup is beaten at a break in the route. hold, more: how long he is frozen. trail, sp: how long, and how much, he runs behind after that. zone: how late a zone defender reacts
 const SEP={win:.36,hold:.26,more:.3,trail:1,sp:.98,zone:.17};
 const READ={risk:.13,open:65,tight:50};
-function stepAir(dt,DF){const g=L.air;g.t+=dt;const k=Math.min(1,g.t/g.T);L.ball.x=g.x0+(g.tx-g.x0)*k;L.ball.y=g.y0+(g.ty-g.y0)*k;L.ball.z=1.5+(1-1.5)*k+4*g.pk*k*(1-k);
+function stepAir(dt,DF){const g=L.air;g.t+=dt;if(g.toss)tossPull(g,dt);const k=Math.min(1,g.t/g.T);L.ball.x=g.x0+(g.tx-g.x0)*k;L.ball.y=g.y0+(g.ty-g.y0)*k;L.ball.z=1.5+(1-1.5)*k+4*g.pk*k*(1-k);
   if(k>.03&&k<.97)for(const d of DF){if(g.tip[d.p.id]||d.stun)continue;const e=Math.hypot(d.x-L.ball.x,d.y-L.ball.y),see=watching(d);
     if(e>(d.eng?.6:LANE.r)||L.ball.z>(k<.25?2.3:see?LANE.hi:LANE.lo))continue;g.tip[d.p.id]=1;if(d.eng&&R()>.35)continue;
     const c=k<.25?(.1+(has(d.p,'Swatter')?.2:0))*(ez().cont*.4+.6):inLane(d,see,e);if(R()>=c)continue;
@@ -504,7 +509,7 @@ function stepAir(dt,DF){const g=L.air;g.t+=dt;const k=Math.min(1,g.t/g.T);L.ball
   if(r){const dr=Math.hypot(r.x-g.tx,r.y-g.ty),lay=r.lay,v=Math.hypot(r.vx,r.vy)/topV(r),up=r.vx>-1.5;
     const crowd=ds.filter(o=>o!==d&&Math.hypot(o.x-g.tx,o.y-g.ty)<2).length,fr=d?((d.x-r.x)*(g.x0-g.tx)+(d.y-r.y)*(g.y0-g.ty))/(g.d||1):0,{p,pk,cont,lev}=catchOdds(r,d,dd,dr,fr,crowd,g,lay);
     if(R()<Math.min(.985,p)){const how=lay?'dive':v>.72&&up?'stride':'stop';L.st='run';L.car=r;L.hand=2;L.cont=cont;L.caught=r;L.how=how;L.cx=r.x;
-      if(lay){r.lay=0;r.dive=0;r.stun=.75;r.vx*=.3;r.vy*=.3;}else r.slow=how==='stride'?0:.5; // led perfectly he never breaks stride, a dive puts him on the ground until he gets up
+      if(lay){r.lay=0;r.dive=0;r.stun=.75;r.vx*=.3;r.vy*=.3;}else r.slow=how==='stride'||g.toss&&r===L.rb?0:.5; // led perfectly he never breaks stride, a dive puts him on the ground until he gets up
       stat(L.qb,'cmp',1);stat(r,'rec',1);r.wp=null;r.imm=0;if(d&&cont){if(lay)d.cd=.12;else{grab(r,d);if(r.user&&!M.auto)G.gb=(G.gb||0)+1;}}if(L.me===L.qb)L.me=r;sfx('catch');addTxt(r,lay?'Diving catch!':g.tp?'Off the tip!':cont?(g.lob&&g.d>18?'High-pointed it!':lev<-.12?'Threaded it!':'Contested catch!'):how==='stride'&&g.d>22?'Over the shoulder!':how==='stride'?'In stride!':'Caught',lay||cont?'#ffd84a':how==='stride'?'#8fe388':'#fff');return;}
     if(cont&&R()<pk){finish({t:'int',x:d.x,by:d});return;}
     if(cont)stat(d,'pd',1);if(cont&&tipUp(g.tx,g.ty,L.play.hail?.4:.13))return;finish({t:'inc',x:g.tx,drop:!cont,broke:cont});return;}
