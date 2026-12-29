@@ -1,4 +1,4 @@
-# v1.37 checks: what the screen says about yards is what the rules use. Adds up the gains shown on the banner, play by play, and compares them with the down and distance shown and the ruling.
+# v1.36.1 checks: what the screen says about yards is what the rules use. Adds up the gains shown on the banner, play by play, and compares them with the down and distance shown and the ruling.
 import sys,re
 from concurrent.futures import ThreadPoolExecutor
 from playwright.sync_api import sync_playwright
