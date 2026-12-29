@@ -389,7 +389,8 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.34 (2026-12-28): Run-pass options: RPO Slant, RPO Stick, RPO Bubble and RPO Glance. The quarterback holds the ball out to the back for about a second. Do nothing and it is a handoff, pull back to aim and he keeps it and throws the quick route. Read the ringed linebacker: throw if he runs up, hand off if he stays. The line blocks for the run either way, so hold it too long and you get sacked, or flagged for linemen downfield when penalties are on. He leans toward stopping whatever you do most. The computer runs them too, and playing that linebacker you can fool its quarterback.
   v1.35 (2026-12-28): Handoffs. The quarterback turns and steps to meet the back instead of standing still, and the draws, Counter and Statue of Liberty hand it off much sooner, with a fake throw first on the draws. You can now time it: tap (left click) to hand off at once, pull back and hold (hold left click) to make him wait, or swipe up or down (right click) to keep it and run with the quarterback. Do nothing and it is a normal handoff.
   v1.36 (2026-12-28): Live two players turned the other way: sit at the two short ends of the tablet, with the field running between you, and drive away from yourself. Menus, score, hints, kicks and pop-ups all face the player they are for. Players are always seen from above in this mode.
-  v1.36.1 (2026-12-29): Onside kicks are harder on touch: a finger has to land closer to the ball, and the ring shows how close. The mouse is unchanged.
+  v1.36.1 (2026-12-29): The ball is always spotted on a whole yard, so the yards you gain, the yards you need and the first down call always agree. The banner says when it is a first down.
+  v1.36.2 (2026-12-29): Onside kicks are harder on touch: a finger has to land closer to the ball, and the ring shows how close. The mouse is unchanged.
 -->
 </body>
 </html>
