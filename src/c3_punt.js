@@ -64,7 +64,7 @@ function retAI(u,DF,b,left,air,scr){const cpu=u!==L.me||M.auto;u.sp=1;
   if(scr){u.gx=b.x+L.ro.vx*.2;u.gy=b.y+L.ro.vy*.2;return;}
   if(cpu){const n=Math.min(...DF.filter(a=>!a.stun).map(a=>dist(a,b)),99);if(n>7&&b.x>4){u.gx=b.x+L.ro.vx*.3;u.gy=b.y+L.ro.vy*.3;return;}}
   u.gx=u.x;u.gy=u.y;u.sp=.1;}
-function fairCatch(){if(!L||!L.ret||L.st!=='punt'||L.fc||L.away)return false;L.fc=L.t;addTxt(L.rt,'Fair catch','#fff');sfx('switch');return true;}
+function fairCatch(){if(!L||!L.ret||L.st!=='punt'||L.fc||L.away)return false;L.fc=L.t||.01;addTxt(L.rt,'Fair catch','#fff');sfx('switch');return true;}
 // ---- the ball ----
 function puntBall(dt,DF,O){const b=L.ball,u=L.rt;
   if(L.st==='punt'){const f=L.fl;f.t+=dt;if(f.t<0){b.x=f.x0;b.y=CY;b.z=L.ko?.3:1.1;return;}if(!f.go){f.go=1;if(f.t<.2)sfx('kick');}
@@ -90,7 +90,7 @@ function puntBall(dt,DF,O){const b=L.ball,u=L.rt;
   if(g.muff){if(g.t<.35)return;const l=L.ag.filter(a=>can(a)&&!(a.miss>L.t)).sort((p,q)=>Math.hypot(p.x-g.x,p.y-g.y)-Math.hypot(q.x-g.x,q.y-g.y));for(const a of l){if(R()<.35){a.miss=L.t+.4;g.vx+=gs()*2.5;g.vy+=gs()*2.5;continue;}a.x=g.x;a.y=g.y;L.car=a;finish({t:a.side==='D'?'lost':'kept',x:g.x,by:a});return;}return;}
   if(L.ko?can(u)&&g.t>.15:u===L.me&&!M.auto?can(u)&&g.t>.15&&inp&&Math.hypot(inp.jx,inp.jy)>.18:can(u)&&Math.min(...DF.map(a=>dist(a,u)))>5){L.st='run';L.car=u;L.ct=L.t;L.hand=2;M.los=u.x;sfx('catch');L.start=ballX(u);L.seam=1;return;}
   const d=DF.filter(a=>can(a)&&a!==L.pn).find(a=>mine(a)||sp<3||g.x<10||g.vx>.5||dist(a,u)<6&&g.t>.6);if(d){L.car=null;finish({t:L.ko?'lost':'down',x:Math.max(g.x,.6),by:d});return;}
-  if(sp<.45&&g.vz===0||g.t>7)finish({t:'down',x:Math.max(g.x,.6)});}
+  if(sp<.45&&g.vz===0&&!L.ko||g.t>7)finish({t:'down',x:Math.max(g.x,.6)});}
 // Dropped, or knocked out of his hands. First man on it keeps it, and the kicking team can't run with it.
 function popOut(u,by,muff){L.st='loose';L.car=null;L.muffed=muff?'m':'f';L.ro={x:u.x,y:u.y,z:1,vx:gs()*2.2+(by?Math.sign(u.x-by.x)*2:0),vy:gs()*2.6,vz:2.5+R()*2,t:0,n:0,muff:1};u.miss=L.t+.55;if(by){u.stun=.7;by.stun=Math.max(by.stun,.35);stat(by,'ff',1);}L.ag.filter(a=>Math.hypot(a.x-u.x,a.y-u.y)<9).forEach(a=>{if(a.eng){a.eng.eng=null;a.eng=null;}});addTxt(u,muff?'Muffed!':'Fumble!','#ff6a2b');sfx('bad');shake=.18;}
 // ---- how it ends ----
