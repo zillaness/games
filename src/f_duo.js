@@ -18,14 +18,14 @@ function duoReset(){D2.JOY=D2.SW=null;D2.pad=false;IN2.jx=IN2.jy=0;IN2.dash=fals
 // ---- touches ----
 const ownsDef=e=>duo()&&!!(D2.JOY&&D2.JOY.id===e.pointerId||D2.SW&&D2.SW.id===e.pointerId);
 function duoDown(e){if(!M||paused||UI.coach||!$('modal').classList.contains('hide'))return;const p=pt(e),s=p.x<W/2?1:2,off=s===seatOff();
-  if(K){const q=kp(p);asKick(()=>{if(off)kickDown(e,q);else if(K.st==='hop')hopTapD(q);});return;}
+  if(K){const q=kp(p);asKick(()=>{if(off)kickDown(e,q);else if(K.st==='hop')hopTapD(q,e.pointerType==='touch');});return;}
   if(!L||M.phase!=='pre'&&!live())return;const right=(seatHand(s)==='R')===(s===1),act=right?p.y>H*.47:p.y<H*.53,n=performance.now(),pre=M.phase==='pre';
   const joy=()=>({id:e.pointerId,x0:p.x,y0:p.y,sx:p.x,sy:p.y,jx:0,jy:0,t1:n});
   if(!off){if(act){if(!D2.SW)D2.SW=newSW(e,p,pre?1:0);}else if(!D2.JOY){D2.JOY=joy();if(pre)D2.JOY.pre=p;}return;}
   if(!act){if(!JOY)JOY=joy();return;}if(pre)return;
   if(L.st==='qb'&&!L.play.run){if(!AIM)AIM={id:e.pointerId,x0:p.x,y0:p.y,on:false};}else if(!SW)SW=newSW(e,p);}
 // the receiving team falls on the onside kick with the same tap
-function hopTapD(p){if(!K.live||K.end||K.cd2>K.t)return;const q=hopXY();if(Math.hypot(p.x-q.x,p.y-q.y)<=K.r){K.res='lost';K.end=.9;K.b.z=.2;sfx('catch');}else{K.cd2=K.t+HOP.miss;sfx('juke');}}
+function hopTapD(p,touch){if(!K.live||K.end||K.cd2>K.t)return;const q=hopXY();if(Math.hypot(p.x-q.x,p.y-q.y)<=K.r*(touch?HOP.touch:1)){K.res='lost';K.end=.9;K.b.z=.2;sfx('catch');}else{K.cd2=K.t+HOP.miss;sfx('juke');}}
 function duoInput(){const j=D2.JOY;IN2.jx=j?j.jx*dir():0;IN2.jy=j?j.jy:0;IN2.dash=!!D2.SW&&!(L.m2&&L.m2.eng);}
 // ---- what each seat sees ----
 const seatEl=s=>$('duo').children[s-1];
