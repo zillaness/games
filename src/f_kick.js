@@ -3,7 +3,7 @@
 // The rush is real: each man in K.df has a spot and a reach, and a kick is blocked only when it meets one of them. Onside kicks: the ball hops around and you tap it before they fall on it.
 // K.st: set (waiting for the touch), snap (ball on its way back), aim (ball down), swing (leg on its way), fly, and hop for the onside kick.
 const KICK={xp:.9,hold:4,diff:[.7,0,-.35,0],snap:.45,swing:.14,wide:.62,arm:2.55,jump:1.1,cam:3.9,one:[.15,.28,.42,.28],two:[.02,.05,.12,.05]}; // hold = seconds from the snap until the first man gets there on Veteran
-const HOP={win:1.35,r:[44,34,29,34],miss:.6,lead:.95,g:15}; // win = seconds the ball stays loose, r = how close a tap must be in pixels, miss = how long a missed tap costs
+const HOP={win:1.35,r:[44,34,29,34],miss:.6,lead:.95,g:15,touch:.65}; // touch = share of r a finger gets, win = seconds the ball stays loose, r = how close a tap must be in pixels, miss = how long a missed tap costs
 const kicker=(t,pos)=>{const d=depth(t,pos);return d.find(avail)||d[0]||filler(pos);};
 const hurtLeg=p=>p.inj&&p.it!=='Suspended'?(p.sev||1)<2?.95:.89:1;
 // Field goals (Sam): with nobody rushing every healthy kicker can make 60. A weak leg only gets there on a narrow band of low angles, a strong one can kick it higher, over the rush.
@@ -96,7 +96,7 @@ function hopTick(dt){if(K.st!=='hop')return;K.t+=dt;const b=K.b,v=K.v;K.cd=Math.
   K.cam+=(Math.max(0,b.x-1.5)-K.cam)*(1-Math.exp(-dt*3));
   if(K.end&&(K.end-=dt)<=0){const ok=K.res==='got';K=null;$('hint').textContent='';M.phase='call';kickoff(0,ok?1.1:1e-9);if(ok)ach('onside');else M.ban=['Onside kick fails','They fell on it first'];M.banShow=1;route();}}
 const hopXY=()=>kpr(K.b.x,K.b.y,K.b.z+.1);
-function hopTap(p,mouse){if(!K.live){K.soon=K.t;K.mx=p;sfx('juke');return;}if(K.end||K.cd>0)return;const q=hopXY(),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<=K.r*(mouse?.7:1)){K.res='got';K.end=.9;K.b.z=.2;sfx('catch');}else{K.cd=HOP.miss;K.mx=p;sfx('juke');}}
+function hopTap(p,mouse){if(!K.live){K.soon=K.t;K.mx=p;sfx('juke');return;}if(K.end||K.cd>0)return;const q=hopXY(),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<=K.r*(mouse?.7:HOP.touch)){K.res='got';K.end=.9;K.b.z=.2;sfx('catch');}else{K.cd=HOP.miss;K.mx=p;sfx('juke');}}
 // ---- touches ----
 function kickDown(e,p){if(K.st==='fly'&&K.far){K.quick=1;return;}if(K.st==='set'){if(K.kind==='on'){hopKick();return;}snapKick();}if(K.st==='hop'){hopTap(p,e.pointerType==='mouse');return;}if((K.st==='snap'&&!K.go||K.st==='aim')&&K.id==null){K.id=e.pointerId;K.x0=p.x;K.y0=p.y;K.a0=K.ang;K.z0=K.az;K.mv=0;}}
 function kickMove(p){if(K.st!=='snap'&&K.st!=='aim')return;const f=G.opt.push?-1:1,dx=p.x-K.x0,dy=p.y-K.y0;if(Math.hypot(dx,dy)>7)K.mv=1;if(!K.mv)return;{const[lo,hi,mz]=aimLim();K.ang=cl(K.a0+dy*f*.22,lo,hi);K.az=cl(K.z0-dx*.0011*f,-mz,mz);};}
@@ -146,7 +146,7 @@ function koMen(men,us,them,sw,after){const run=after?K.t:0,j=i=>'jog'+(Math.floo
 function drawHop(){kfield();const us=[G.me,M.home!==0],them=[M.opp,M.home===0],b=K.b,men=[],set=K.st==='set',won=K.res==='got';
   const l=kpr(10,0,0);if(l.y<H*1.2){const w=Math.max(4,l.s*.2),c=K.live?'#8fe388':'#ffd84a';X.fillStyle='#0a1f15';X.fillRect(0,l.y-w/2-1.5,W,w+3);X.fillStyle=c;X.fillRect(0,l.y-w/2,W,w);[.09,.91].forEach(k=>label('10 yards',W*k,l.y-w/2-12,c,16));}
   K.men.forEach((m,i)=>{const mv=Math.hypot(m.vx||0,m.vy||0)>.35,on=K.res&&won===!!m.me&&i===(m.me?0:1),n=set?'ready':on?'dive2':mv?'jog'+(Math.floor(K.t*8)+i*3)%4:'ready';men.push([m.x+(on?.1:0),()=>kman(...(m.me?us:them),m.x,m.y,n,{f:m.y>b.y?-1:1,id:i})]);});
-  if(set)men.push([-1.8,()=>kman(...us,-1.8,-1,'idle',{id:20})]);const ball=()=>{const q=hopXY();if(K.live&&!K.end){const u=1-K.lt/K.win;X.strokeStyle='#0a1f15';X.lineWidth=8;X.beginPath();X.arc(q.x,q.y,K.r*.8,0,7);X.stroke();X.strokeStyle=u<.35?'#ff6a2b':'#ffd84a';X.lineWidth=5;X.beginPath();X.arc(q.x,q.y,K.r*.8,-1.57,-1.57+6.283*u);X.stroke();}kball(b,(K.t||0)*9+(K.n||0)*1.7,15);};
+  if(set)men.push([-1.8,()=>kman(...us,-1.8,-1,'idle',{id:20})]);const ball=()=>{const q=hopXY();if(K.live&&!K.end){const u=1-K.lt/K.win,rr=K.r*(PC?.8:HOP.touch);X.strokeStyle='#0a1f15';X.lineWidth=8;X.beginPath();X.arc(q.x,q.y,rr,0,7);X.stroke();X.strokeStyle=u<.35?'#ff6a2b':'#ffd84a';X.lineWidth=5;X.beginPath();X.arc(q.x,q.y,rr,-1.57,-1.57+6.283*u);X.stroke();}kball(b,(K.t||0)*9+(K.n||0)*1.7,15);};
   men.sort((p,q)=>q[0]-p[0]).forEach(m=>m[1]());ball();
   if(!K.live&&K.soon!=null&&K.t-K.soon<.6)label('Too early',K.mx.x,K.mx.y-34,'#ff6a2b',20);else if(K.cd>0&&K.mx)label('Missed',K.mx.x,K.mx.y-34,'#ffb13a',16);
   label(K.res?won?'Got it!':'They got it':K.live?'Tap the ball!':set?'Onside kick':'Let it cross the gold line',W/2,54,K.res&&!won?'#ffb13a':K.live?'#ffd84a':'#fff',K.live||K.res?28:20);weather();}
