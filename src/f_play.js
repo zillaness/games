@@ -35,7 +35,7 @@ function banner(a,b,t,fn){$('ban').innerHTML=a+(b?'<small>'+esc(b)+'</small>':''
 // decide what the player sees next
 // ---- pick up where you left off: the match is stored between plays, so a reload costs at most the play in progress ----
 const LIVE=KEY+'live';
-function keepLive(){if(!M||M.auto||L||K||!['call','pat','kchoice','ko','final'].includes(M.phase))return;try{localStorage.setItem(LIVE,JSON.stringify({v:1,G,M,h2:SUB.h2,w2:SUB.w2,at:Date.now()}));}catch(e){}}
+function keepLive(){if(!M||M.auto||L||K||!['call','pat','kchoice','ko','pret','final'].includes(M.phase))return;try{localStorage.setItem(LIVE,JSON.stringify({v:1,G,M,h2:SUB.h2,w2:SUB.w2,at:Date.now()}));}catch(e){}}
 function dropLive(mode){try{if(!mode||liveMode()===mode)localStorage.removeItem(LIVE);}catch(e){}}
 function readLive(){try{const x=JSON.parse(localStorage.getItem(LIVE));if(x&&x.v===1&&x.G&&x.M&&MODES[x.G.mode]&&x.G.teams[x.G.me]&&x.G.teams[x.M.opp])return x;}catch(e){}return null;}
 let LM=null;function liveMode(){if(LM)return LM.m;const x=readLive();LM={m:x?gid(x.G):''};return LM.m;}
@@ -52,14 +52,14 @@ const pname=()=>call2()?'Player '+M.who+': ':'';
 function route(){UI.prev=null;LM=null;if(M.used==null)resetPC();keepLive();M.low=Math.min(M.low||0,M.sc[0]-M.sc[1]);hideCtl();L=null;UI.coach=false;if(M.note){const n=M.note;M.note=null;banner(n,TEAMS[G.me].n+' '+M.sc[0]+', '+TEAMS[M.opp].n+' '+M.sc[1],1.5,route);return;}
   if(M.ban&&M.banShow){const b=M.ban;M.ban=null;M.banShow=0;banner(b[0],b[1],1.3,route);return;}
   if(M.phase==='final'){endMatch();return;}
-  if(M.phase==='ko'){koGo();return;}
+  if(M.phase==='ko'){koGo();return;}if(M.phase==='pret'){cpuPuntLive();return;}
   if(duo()){duoRoute();return;}
   if(M.phase!=='call')UI.c2=null;if(call2()&&M.phase==='call'){routeCall();return;}
   if(h2h()&&!call2()&&(M.pos===1||M.hand!==M.who)&&M.phase==='call'){if(M.pos===1)swapSides();handoff();return;}
   if(M.phase==='kchoice'){if(G.opt.off==='skip'){M.phase='call';kickoff(0,0);route();return;}callPanel('<div class="row"><b class="sp">'+pname()+'Kickoff. An onside kick keeps the ball if it works, and gives them a short field if not.</b>'+btn('Kick deep','deep','','hot')+btn('Onside kick','onside')+'</div>');return;}
   if(M.phase==='pat'){if(M.pos===1){cpuPat();M.banShow=1;route();return;}if(ctl()==='skip'){cpuKick(true);M.banShow=1;route();return;}callPanel('<div class="row"><b class="sp">'+pname()+'Touchdown. Take the point or go for two?</b>'+btn('Kick extra point','xp','','hot')+btn('Go for two','two')+'</div>');return;}
   const c=ctl();if(c==='skip'){simDrive();M.banShow=1;route();return;}
-  if(M.pos===1){if(M.down===4&&!M.pat){const f=fourth(1);if(f!=='go'){if(!runoff(cpuTempo())){route();return;}if(f==='punt'&&!M.auto&&!h2h()&&G.opt.kick&&G.opt.off!=='skip'){M.clk=Math.max(.5,M.clk-2);cpuPuntLive();return;}f==='punt'?punt():cpuKick(false);M.banShow=1;route();return;}}if(liveClk()){UI.back=0;if(!M.lim){M.ct=cpuTempo();M.lim=M.ct==='hurry'&&M.run?RUSH:PCLOCK;}const c0=M.clk;if(M.run)M.clk=Math.max(.5,c0-huddle(M.ct));UI.cpu=cpuOff();M.clk=c0;}else{UI.cpu=cpuOff();const c0=M.clk;if(!runoff(cpuTempo())){route();return;}UI.back=c0-M.clk;}if(c==='auto')autoCall();else defPanel();}
+  if(M.pos===1){if(M.down===4&&!M.pat){const f=fourth(1);if(f!=='go'){if(!runoff(cpuTempo())){route();return;}if(f==='punt'&&!M.auto&&!h2h()&&retOn()){M.clk=Math.max(.5,M.clk-2);cpuPuntLive();return;}f==='punt'?punt():cpuKick(false);M.banShow=1;route();return;}}if(liveClk()){UI.back=0;if(!M.lim){M.ct=cpuTempo();M.lim=M.ct==='hurry'&&M.run?RUSH:PCLOCK;}const c0=M.clk;if(M.run)M.clk=Math.max(.5,c0-huddle(M.ct));UI.cpu=cpuOff();M.clk=c0;}else{UI.cpu=cpuOff();const c0=M.clk;if(!runoff(cpuTempo())){route();return;}UI.back=c0-M.clk;}if(c==='auto')autoCall();else defPanel();}
   else if(c==='auto'&&autoDown())autoCall();
   else{if(c==='auto'){UI.tempo='normal';UI.flip=false;}offPanel();}}
 // Just play: the coach calls it and you play it. On offense the last downs and two point tries stay yours (return true here to hand those over too).
@@ -171,7 +171,7 @@ function endMatch(){if(h2h()){endH2H();return;}hideCtl();L=null;const s=M.sc.sli
 function simGame(){const g=myGame();G.teams.forEach(t=>t.ros.forEach(p=>delete p.gm));if(!g){finishWeek(null);return null;}const hm=G.phase==='playoffs'&&G.rd===3?2:g[0]===G.me?1:0;newMatch(g[0]===G.me?g[1]:g[0],hm);M.plan=SUB.planv||[0,0];SUB.planv=null;setCoin(R()<.5);M.auto=true;M.phase='call';const log=[];let n=0;while(M.phase!=='final'&&n++<200){const q=M.ot?'OT':'Q'+M.q,s=M.pos;simDrive();log.push([q,s,M.ban?M.ban[0]:'',M.sc.slice()]);M.note=null;}const s=M.sc.slice();if(s[0]===s[1])s[ri(0,1)]+=3;M=null;L=null;finishWeek(s,true);return{s,log,opp:g[0]===G.me?g[1]:g[0]};}
 function simReport(r){if(!r){gm('home');return;}modal('<h2>'+tn(G.me)+' '+r.s[0]+', '+tn(r.opp)+' '+r.s[1]+'</h2><div style="margin:8px 0">'+r.log.map(l=>'<div class="row" style="padding:3px 0;border-bottom:1px solid var(--line)"><span class="dim" style="width:30px">'+l[0]+'</span><span class="sp">'+(l[1]?TEAMS[r.opp].n:TEAMS[G.me].n)+': '+l[2]+'</span><b>'+l[3].join('-')+'</b></div>').join('')+'</div>'+xpList(me().ros.map(p=>[p,p.xl||0]))+btn('Continue','close','','hot'));}
 function simRest(){const ph=M.phase,ko0=ph!=='dead'&&koNow();M.auto=true;UI.after=null;UI.wait=0;K=null;$('ban').innerHTML='';if(ph==='dead'&&L&&L.st==='dead'){if(L.flag&&L.flag.dec==null)L.flag.dec=cpuFlag(L.flag);advance();}
-  if(M.phase==='pat'){M.phase='call';cpuKick(true);}else if(M.phase==='kchoice'){M.phase='call';kickoff(0,0);}else if(ph==='ko'||ko0)koDice();if(M.phase!=='final')M.phase='call';let n=0;L=null;while(M.phase!=='final'&&n++<200){simDrive();M.note=null;}M.auto=false;M.ban=null;unmodal();route();}
+  if(M.phase==='pat'){M.phase='call';cpuKick(true);}else if(M.phase==='kchoice'){M.phase='call';kickoff(0,0);}else if(ph==='ko'||ko0)koDice();else if(ph==='pret'){M.phase='call';punt();}if(M.phase!=='final')M.phase='call';let n=0;L=null;while(M.phase!=='final'&&n++<200){simDrive();M.note=null;}M.auto=false;M.ban=null;unmodal();route();}
 // two players: every coach on both teams gets the same number of talents
 function evenCoaches(l){l.forEach(t=>Object.values(G.teams[t].co).forEach(c=>{if(!c)return;const all=CTAL[c.role].map((_,i)=>i);c.tal=c.tal.slice(0,2);while(c.tal.length<2)c.tal.push(pick(all.filter(i=>!c.tal.includes(i))));}));}
 // ---- actions ----
@@ -390,6 +390,8 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.34 (2026-12-28): Run-pass options: RPO Slant, RPO Stick, RPO Bubble and RPO Glance. The quarterback holds the ball out to the back for about a second. Do nothing and it is a handoff, pull back to aim and he keeps it and throws the quick route. Read the ringed linebacker: throw if he runs up, hand off if he stays. The line blocks for the run either way, so hold it too long and you get sacked, or flagged for linemen downfield when penalties are on. He leans toward stopping whatever you do most. The computer runs them too, and playing that linebacker you can fool its quarterback.
   v1.35 (2026-12-28): Handoffs. The quarterback turns and steps to meet the back instead of standing still, and the draws, Counter and Statue of Liberty hand it off much sooner, with a fake throw first on the draws. You can now time it: tap (left click) to hand off at once, pull back and hold (hold left click) to make him wait, or swipe up or down (right click) to keep it and run with the quarterback. Do nothing and it is a normal handoff.
   v1.36 (2026-12-28): Live two players turned the other way: sit at the two short ends of the tablet, with the field running between you, and drive away from yourself. Menus, score, hints, kicks and pop-ups all face the player they are for. Players are always seen from above in this mode.
+  v1.36.1 (2026-12-29): The ball is always spotted on a whole yard, so the yards you gain, the yards you need and the first down call always agree. The banner says when it is a first down.
+  v1.40 (2026-12-29): Live kickoffs. Every half, and every score, starts with a real one. Yours: touch to start the aim, pull back, let go. There is no rush. A lower kick goes farther, a higher one gives your men time to get there, and then you cover it. Theirs: you are the returner. Catch it and run, or do nothing in the end zone for a touchback at the 25. Out of bounds puts the ball at the 40, and a loose kickoff belongs to whoever gets it. New Returns setting in Options: with Defense on Skip, their punts and kickoffs still come to you unless you skip those too. A Kickoffs setting skips your own.
 -->
 </body>
 </html>

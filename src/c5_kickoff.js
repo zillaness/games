@@ -8,13 +8,18 @@ const KO={from:35,tb:25,oob:40,hang:1.22,run:1.02,free:1.1,shed:.36,tk:.74,seam:
 // When you return it yourself, as on punts, you get a little more room.
 const KOR={shed:.32,tk:.64,seam:.24,free:1};
 const koLeg=p=>(24.9+(p.pow-70)*.05+(has(p,'Big Leg')?1:0))*Math.sqrt(1+(M.std==='alt'?.09:0))*hurtLeg(p);
-// off for old rolls: automatic kicking, the Kickoffs option, games where you skip the offense, simulations and the call-only duel
-const koLive=()=>!M.auto&&!call2()&&!!G.opt.kick&&G.opt.ko!==0&&G.opt.off!=='skip';
+// Rolled instead of played: automatic kicking or Kickoffs on Skip (yours), Returns on Skip (theirs), simulations and the call-only duel.
+// Returns, punts and kickoffs both, are a setting of their own (Sam), so they still come up with Defense on Skip. Until it is picked it follows Kicking.
+const kicksOn=()=>!!G.opt.kick&&G.opt.off!=='skip',retOn=()=>G.opt.ret==null?kicksOn():!!G.opt.ret;
+const koLive=s=>!M.auto&&!call2()&&(s===0||h2h()?kicksOn()&&G.opt.ko!==0:retOn());
+// Their drive was skipped and ended in a punt: M.phase 'pret' = it is about to be kicked to you.
+const puntLiveTo=()=>!M.auto&&M.pos===1&&M.clk>0&&!h2h()&&retOn();
+function pretDue(gain){M.los=cl(M.los+gain,3,62);M.down=4;M.ltg=Math.min(100,M.los+6);M.run=0;resetPC();M.phase='pret';M.ban=['They have to punt','From '+(M.los>50?'your ':'their ')+Math.round(M.los>50?100-M.los:M.los)];}
 const koNow=()=>!!M&&(M.phase==='ko'||!!K&&K.kind==='ko'||!!L&&!!L.ko);
 // s kicks off next. open: the start of a half or of overtime, not after a score.
 function koDue(s,open){M.run=0;resetPC();M.ks=s;M.ko1=open?1:0;M.pos=s;M.los=KO.from;firstTen();M.phase='ko';}
 // The kickoff that opens a half. In pass-the-phone games it stays a roll, because the other player has the phone.
-function koOpen(){if(koLive()&&(!h2h()||duo()))koDue(1-M.pos,1);}
+function koOpen(){if(koLive(1-M.pos)&&(!h2h()||duo()))koDue(1-M.pos,1);}
 // After a score. If the quarter ran out on the score, it ends first.
 function koAfter(s){if(M.clk>0){koDue(s);return true;}if(M.ot)return false;const q=M.q;endQ();if(M.phase!=='final'&&(q===1||q===3))koDue(s);return true;}
 // called by route()
