@@ -215,7 +215,10 @@ function mkSched(){const RR=[[[0,1],[2,3]],[[2,0],[3,1]],[[0,3],[1,2]]],Y=G.year
   const ic=r=>{const o=[];for(let d=0;d<4;d++)for(let i=0;i<4;i++){const x=d*4+i,y=16+((d+Y)%4)*4+(i+r+Y)%4;o.push(r%2?[x,y]:[y,x]);}return o;};
   G.sched=[dv(0),cf(0),cf(1),dv(1),ic(0),dv(2),cf(2),cf(3),ic(1),dv(0,1),dv(1,1),dv(2,1)];}
 const PORD=['Wild card','Divisional round','Conference title','The Superb Owl'];
-function seeds(c){const st=standings(c),w=[];[0,1,2,3].forEach(d=>w.push(st.find(t=>(t.i>>2)%4===d)));w.sort((a,b)=>st.indexOf(a)-st.indexOf(b));return[...w,...st.filter(t=>!w.includes(t)).slice(0,4)].map(t=>t.i);}
+// Seven per conference, and the 1 seed skips the first round (Sam). A bye is a bracket entry of a team against itself, already won.
+const onBye=m=>m[0]===m[1],mkBye=i=>[i,i,[1,0]];
+const weekTrain=()=>(G.mode==='office'?5:3)+(G.fac.train>>1);
+function seeds(c){const st=standings(c),w=[];[0,1,2,3].forEach(d=>w.push(st.find(t=>(t.i>>2)%4===d)));w.sort((a,b)=>st.indexOf(a)-st.indexOf(b));return[...w,...st.filter(t=>!w.includes(t)).slice(0,3)].map(t=>t.i);}
 function news(s){G.news.unshift({w:G.week,s});G.news.length=Math.min(G.news.length,30);}
 
 // ---- values and trades ----
@@ -286,17 +289,18 @@ function simScore(a,b){const A=strength(a),B=strength(b);const f=(o,d)=>{let e=1
 function apply(a,b,s){const x=G.teams[a],y=G.teams[b];x.pf+=s[0];x.pa+=s[1];y.pf+=s[1];y.pa+=s[0];if(s[0]>s[1]){x.w++;y.l++;}else if(s[0]<s[1]){y.w++;x.l++;}else{x.d++;y.d++;}}
 function myGame(){const l=G.phase==='playoffs'?G.br:G.phase==='season'?G.sched[G.week]:null;return l&&l.find(g=>(g[0]===G.me||g[1]===G.me)&&!g[2]);}
 function finishWeek(s,simmed){const bd=G.teams.map(t=>1+(bonus(t).dev||0)); // s=[user,opp] or null when not playing
-  const g=myGame();const po=G.phase==='playoffs';const L=po?G.br:G.sched[G.week],PX={};if(s)hofGame(s,po);
+  const g=myGame();const po=G.phase==='playoffs';const L=po?G.br:G.sched[G.week],PX={},off=po?L.filter(onBye).map(m=>m[0]):[];if(s)hofGame(s,po);
   L.forEach(m=>{if(m[2])return;let r;if(m===g)r=m[0]===G.me?s:[s[1],s[0]];else{const a=G.teams[m[0]],b=G.teams[m[1]];[a,b].forEach(t=>t.ros.forEach(p=>delete p.gm));r=simScore(a,b);gameStats(a,b,r[0]);gameStats(b,a,r[1]);}m[2]=r;coachXP(G.teams[r[0]>r[1]?m[0]:m[1]],po?3:1.5);if(!po)apply(m[0],m[1],r);const x=G.teams[m[0]],y=G.teams[m[1]];PX[m[0]]=perfXP(x,y,r[0],r[1]);PX[m[1]]=perfXP(y,x,r[1],r[0]);});
   if(g){const o=g[0]===G.me?g[1]:g[0];news((s[0]>s[1]?'Beat ':'Lost to ')+tn(o)+' '+s[0]+'-'+s[1]+'.');}
   if(s)me().ros.forEach(p=>p.tired=0);
   if(s)payWeek(g[0]===G.me,s[0]>s[1],po,s[0]-s[1]);
-  G.teams.forEach(t=>t.ros.forEach(p=>{if(t.i===G.me&&s&&p.ph&&p.inj&&G.opt.inj&&R()<.1*(1-.15*G.fac.med)){const o=p.it;hurtP(p);news(p.pos+' '+p.n+' made it worse: '+o.toLowerCase()+' became '+p.it.toLowerCase()+', out '+p.inj+' weeks.');}else healWeek(p);p.en=100;const bx=(PX[t.i]||{})[p.id]||0;if(t.i===G.me)p.xl=perfNet(t,p,bx);else delete p.xl;const st=t.dep[p.pos].indexOf(p.id)<START[p.pos];const mt=st?null:mentor(t,p),o0=p.ovr;const up=gainXP(p,((st?PERF.base:PERF.bench)*ageXP(p)+bx+(mt?learnXP(t,p,mt):0))*bd[t.i],mt&&R()<.7?pick(['iq','skl']):undefined);if(up&&mt&&t.i===G.me)news(p.pos+' '+p.n+' is learning behind '+mt.n+(p.ovr>o0?' and is up to '+p.ovr:'')+'.');
-    if(G.opt.inj&&(t.i!==G.me||simmed)&&!p.inj&&R()<.012*(1+.7*(p.wk||0))*(t.i===G.me?1-.15*G.fac.med:1)){hurtP(p);if(t.i===G.me)news(p.pos+' '+p.n+' is hurt: '+p.it.toLowerCase()+', out '+p.inj+' wk.');}}));
+  G.teams.forEach(t=>t.ros.forEach(p=>{if(t.i===G.me&&s&&p.ph&&p.inj&&G.opt.inj&&R()<.1*(1-.15*G.fac.med)){const o=p.it;hurtP(p);news(p.pos+' '+p.n+' made it worse: '+o.toLowerCase()+' became '+p.it.toLowerCase()+', out '+p.inj+' weeks.');}else if(off.includes(t.i))restWeeks(p,1);else healWeek(p);p.en=100;const bx=(PX[t.i]||{})[p.id]||0;if(t.i===G.me)p.xl=perfNet(t,p,bx);else delete p.xl;const st=t.dep[p.pos].indexOf(p.id)<START[p.pos];const mt=st?null:mentor(t,p),o0=p.ovr;const up=gainXP(p,((st?PERF.base:PERF.bench)*ageXP(p)+bx+(mt?learnXP(t,p,mt):0))*bd[t.i],mt&&R()<.7?pick(['iq','skl']):undefined);if(up&&mt&&t.i===G.me)news(p.pos+' '+p.n+' is learning behind '+mt.n+(p.ovr>o0?' and is up to '+p.ovr:'')+'.');
+    if(G.opt.inj&&(t.i!==G.me||simmed)&&!off.includes(t.i)&&!p.inj&&R()<.012*(1+.7*(p.wk||0))*(t.i===G.me?1-.15*G.fac.med:1)){hurtP(p);if(t.i===G.me)news(p.pos+' '+p.n+' is hurt: '+p.it.toLowerCase()+', out '+p.inj+' wk.');}}));
   G.teams.forEach(t=>t.ros.forEach(p=>delete p.sn));G.fa.forEach(healWeek);bornCheck();if(s&&!po)rollDrama();else G.drama=null;
-  G.train=(G.mode==='office'?5:3)+(G.fac.train>>1);G.scout=Math.min(12,G.scout+4+G.fac.scout+(bonus(me()).scout||0));
-  G.tell=0;if(!po){G.week++;if(over()>=30)ach('tax');if(G.week>=WEEKS){if(me().w===WEEKS)ach('perf');G.phase='playoffs';G.rd=0;G.br=[];[0,1].forEach(c=>{const q=seeds(c);[[0,7],[3,4],[1,6],[2,5]].forEach(([a,b])=>G.br.push([q[a],q[b]]));});news('The playoffs are set.');}}
-  else{const W=L.map(m=>m[2][0]>m[2][1]?m[0]:m[1]);G.out=G.out||{};L.forEach(m=>G.out[m[2][0]>m[2][1]?m[1]:m[0]]=G.rd);G.rd++;if(W.length===1){G.champ=W[0];if(W[0]===G.me){ach('owl');if(G.hist.filter(h=>h.c===G.me).length>=2)ach('owl3');}G.hist.unshift({y:G.year,c:W[0],w:me().w,l:me().l});news(tn(W[0])+' win the Superb Owl!');if(L[0].slice(0,2).includes(G.me))titlePay(W[0]===G.me);startOff();}else{G.br=[];for(let i=0;i<W.length;i+=2)G.br.push([W[i],W[i+1]]);}}
+  off.forEach(i=>{if(i!==G.me)byeGive(G.teams[i],byePick(G.teams[i]));});
+  G.train=weekTrain();G.scout=Math.min(12,G.scout+4+G.fac.scout+(bonus(me()).scout||0));
+  G.tell=0;if(!po){G.week++;if(over()>=30)ach('tax');if(G.week>=WEEKS){if(me().w===WEEKS)ach('perf');G.phase='playoffs';G.rd=0;G.br=[];[0,1].forEach(c=>{const q=seeds(c);G.br.push(mkBye(q[0]));[[3,4],[1,6],[2,5]].forEach(([a,b])=>G.br.push([q[a],q[b]]));});news('The playoffs are set.'+(poBye()?' You are the 1 seed and skip the Wild card round.':''));}}
+  else{const W=L.map(m=>m[2][0]>m[2][1]?m[0]:m[1]);G.out=G.out||{};L.forEach(m=>{if(!onBye(m))G.out[m[2][0]>m[2][1]?m[1]:m[0]]=G.rd;});G.rd++;if(W.length===1){G.champ=W[0];if(W[0]===G.me){ach('owl');if(G.hist.filter(h=>h.c===G.me).length>=2)ach('owl3');}G.hist.unshift({y:G.year,c:W[0],w:me().w,l:me().l});news(tn(W[0])+' win the Superb Owl!');if(L[0].slice(0,2).includes(G.me))titlePay(W[0]===G.me);startOff();}else{G.br=[];for(let i=0;i<W.length;i+=2)G.br.push([W[i],W[i+1]]);}}
 }
 function startOff(){hofSeason();G.phase='resign';coachYear();const out=i=>G.out&&G.out[i]!=null?G.out[i]+1:0,st=standings().map(t=>t.i).reverse().sort((a,b)=>out(a)-out(b));G.out=null;const ch=G.champ;st.splice(st.indexOf(ch),1);st.push(ch);G.order=st;G.exp=[];G.dp=0;G.fa.forEach(p=>{p.age++;p.inj=Math.max(0,p.inj-16);p.ph=0;});
   G.teams.forEach(t=>{t.ros.slice().forEach(p=>{(p.y=p.y||{})[G.year]=t.i;p.age++;p.rk=0;p.ph=0;{const w=p.inj;p.inj=Math.max(0,w-16);if(w&&!p.inj){if(p.sev>=2&&!p.sx)p.wk=Math.min(3,(p.wk||0)+1);p.sx=0;}if(p.wk&&!p.inj&&R()<.4)p.wk--;}p.yrs--;
