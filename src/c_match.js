@@ -203,7 +203,7 @@ function addTxt(a,s,c){L.txt.push({x:a.x,y:a.y-1.6,o:a.side,s,c:c||'#fff',t:.9})
 function step(dt,inp){
   if(!L||L.st==='pre'||L.st==='dead')return;L.t+=dt;if(L.rp===1&&L.st==='qb'&&L.t>=RPO.give)rpoGive();const A=L.ag,q=L.qb,t=L.t,run=L.play.run;
   const O=A.filter(a=>a.side==='O'),DF=A.filter(a=>a.side==='D');
-  if(M.clk>0&&!M.pat)M.clk=Math.max(0,M.clk-dt);
+  if(M.clk>0&&!M.pat&&!(L.ko&&L.st==='punt'))M.clk=Math.max(0,M.clk-dt);
   // handoffs
   if(L.wantK&&t>=HAND.keep)rideKeep(L.wantK);
   if(L.st==='qb'&&run&&(hands(L.play)?giveNow(t):t>giveAt(L.play))){L.st='run';L.car=L.play.sneak||L.play.keep?q:L.rb;L.hand=1;L.gave=t;if(hands(L.play)&&deep(L.play))L.rb.vx=Math.max(L.rb.vx,HAND.burst);if(L.me===q)L.me=L.car;L.car.anT=0;}
@@ -563,10 +563,10 @@ const duo=()=>h2h()&&G.opt.call===2;
 function swapSides(){const f=(a,i,j)=>{const t=a[i];a[i]=a[j];a[j]=t;};const m=G.me;G.me=M.opp;M.opp=m;f(M.sc,0,1);f(M.to,0,1);f(M.bn,0,1);f(M.clim,0,1);f(M.edge,0,1);f(M.stats,0,2);f(M.stats,1,3);M.first=1-M.first;M.pos=1-M.pos;if(M.home<2)M.home=1-M.home;if(M.hs>=0)M.hs=1-M.hs;M.mom=-M.mom;const c=M.ch;M.ch=M.ch2==null?2:M.ch2;M.ch2=c;M.who=3-M.who;const d=G.opt.diff;G.opt.diff=G.opt.diff2;G.opt.diff2=d;}
 // Overtime is next score wins, except head to head, where each player gets a turn first.
 const otWon=o=>M.ot&&M.sc[0]!==M.sc[1]&&(!h2h()||(M.otp||0)>=2||(M.otp||0)===1&&o!=null&&M.sc[o]>M.sc[1-o]);
-function kickoff(o,onside){M.run=0;if(o===0&&onside===undefined&&!M.auto&&M.clk>0&&(M.q>=4||M.sc[1]-M.sc[0]>=8)&&!otWon(o)){M.phase='kchoice';return;}if(o===1&&M.q===4&&M.sc[1]<M.sc[0]&&M.clk<G.opt.ql*.35&&!onside)onside=.14;M.phase='call';if(otWon(o)){M.phase='final';return;}if(onside&&R()<onside){M.ban=['Onside recovered!',''];turnTo(o,ri(46,54));return;}turnTo(1-o,onside?ri(54,62):R()<.02?ri(55,80):ri(18,34)+(M.bn[1-o].ret||0));}
+function kickoff(o,onside){M.run=0;if(o===0&&onside===undefined&&!M.auto&&M.clk>0&&(M.q>=4||M.sc[1]-M.sc[0]>=8)&&!otWon(o)){M.phase='kchoice';return;}if(o===1&&M.q===4&&M.sc[1]<M.sc[0]&&M.clk<G.opt.ql*.35&&!onside)onside=.14;M.phase='call';if(otWon(o)){M.phase='final';return;}if(!onside&&koLive()&&koAfter(o))return;if(onside&&R()<onside){M.ban=['Onside recovered!',''];turnTo(o,ri(46,54));return;}turnTo(1-o,onside?ri(54,62):R()<.02?ri(55,80):ri(18,34)+(M.bn[1-o].ret||0));}
 function checkQ(){if(M.phase==='final')return;M.phase='call';if(M.pat)return;if(otWon()){M.phase='final';return;}if(M.clk>0)return;endQ();}
-function endQ(){M.run=0;resetPC();if(h2h()&&M.ot&&M.sc[0]!==M.sc[1]&&!otWon()){M.clk=G.opt.ql;M.phase='call';return;}M.q++;M.clk=G.opt.ql;if(M.q===3){M.pos=1-M.first;M.los=ri(20,32);firstTen();M.to=[3,3];M.half=1;[0,1].forEach(s=>teamOf(s).ros.forEach(p=>p.en=Math.min(100,p.en+35)));M.note='Halftime';}
-  else if(M.q>4){if(M.sc[0]===M.sc[1]){M.ot=1;M.pos=ri(0,1);M.los=ri(22,32);firstTen();M.note='Overtime, next score wins';}else{M.phase='final';return;}}else M.note='End of quarter '+(M.q-1);M.phase='call';}
+function endQ(){M.run=0;resetPC();if(h2h()&&M.ot&&M.sc[0]!==M.sc[1]&&!otWon()){M.clk=G.opt.ql;M.phase='call';return;}M.q++;M.clk=G.opt.ql;if(M.q===3){M.pos=1-M.first;M.los=ri(20,32);firstTen();M.to=[3,3];M.half=1;[0,1].forEach(s=>teamOf(s).ros.forEach(p=>p.en=Math.min(100,p.en+35)));M.note='Halftime';M.phase='call';koOpen();if(M.phase==='ko')return;}
+  else if(M.q>4){if(M.sc[0]===M.sc[1]){M.ot=1;M.pos=ri(0,1);M.los=ri(22,32);firstTen();M.note='Overtime, next score wins';M.phase='call';koOpen();if(M.phase==='ko')return;}else{M.phase='final';return;}}else M.note='End of quarter '+(M.q-1);M.phase='call';}
 const RUNOFF={hurry:6,normal:16,milk:30};
 // what is left to run off before the next snap, in game clock seconds
 const huddle=tempo=>liveClk()?Math.max(0,PACE[tempo]-(M.used||0))*clkRate():RUNOFF[tempo]*G.opt.ql/150*(arc()?.35:1);

@@ -1,0 +1,60 @@
+# Live kickoffs with real touches: when they happen, both sides of the play, every ending, and all the ways to leave one halfway.
+from playwright.sync_api import sync_playwright
+bad=0
+def ok(n,v,x=''):
+    global bad
+    print(('ok ' if v else 'FAIL ')+n,x if not v else '');bad+=0 if v else 1
+with sync_playwright() as p:
+    b=p.chromium.launch();c=b.new_context(viewport={'width':844,'height':390},has_touch=True,is_mobile=True);g=c.new_page();E=[];g.on('pageerror',lambda e:E.append(str(e)));g.on('console',lambda x:E.append(x.text) if x.type=='error' else None)
+    g.add_init_script("window.requestAnimationFrame=()=>0");g.goto('file:///tmp/superb_owl_test.html');cd=c.new_cdp_session(g);T=lambda t,*pt:(cd.send('Input.dispatchTouchEvent',{'type':t,'touchPoints':[{'x':x,'y':y,'id':i+1} for i,(x,y) in enumerate(pt)]}),g.wait_for_timeout(40));ev=g.evaluate
+    ev("""()=>{window.start=(recv,mode,o)=>{unmodal();setup0=Object.assign({diff:1,snd:0,push:0,auto:1},DEF[mode||'dynasty'],{flags:0,inj:0},o||{});L=null;K=null;newLeague(12,mode||'dynasty');kick0(13,1,()=>{});A.recv(String(recv));};
+      window.adv=t=>{for(let i=0;i<t*60;i++)tick(1/60)};window.where=()=>[M.phase,K&&K.kind,!!L&&!!L.ko,M.pos];
+      window.clean=s=>{start(1);L=null;K=null;UI.after=null;UI.wait=0;hideCtl();unmodal();M.wx={t:'clear',x:0,y:0,w:0};M.std='open';M.bn=[{},{}];M.q=1;M.ot=0;M.sc=[0,0];M.clk=80;M.ban=null;M.banShow=0;M.phase='call';koDue(s);};
+      // a live kickoff from side s that comes down at lx, ly yards off the middle
+      window.live_=(s,lx,prep,ly)=>{clean(s);const q=Object.assign({},kicker(teamOf(s),'K'),{pow:75,skl:80,tr:-1,inj:0,fill:1});koRun({s,p:q,f:flight(40,koLeg(q),0,0,0),at:.9,head:5.5});L.fl.k=(L.fl.x0-lx)/(L.fl.x0-L.fl.lx);L.fl.lx=lx;if(ly)L.fl.ly=CY+ly;if(prep)prep(L);};
+      window.alone=()=>L.ag.forEach(a=>{if(a!==L.rt&&a!==L.me){a.x=a.side==='D'?105:100;a.eng=null;a.stun=99;}});
+      window.rest=()=>{let n=0;const l=L;while(L===l&&l.st!=='dead'&&n++<2400)tick(1/60);const b=M.ban&&M.ban.slice(),t=l.res&&l.res.t;let m=0;while(L===l&&m++<600)tick(1/60);return{t,ban:b,pos:M.pos,los:M.los,down:M.down,sc:M.sc.slice(),phase:M.phase,clk:M.clk}};}""")
+    # when they happen
+    r=ev("start(1),where()");ok('you receive: they kick off to you, live',r==['live',None,True,0],r);r=ev("start(0),where()");ok('you defer: you kick off',r==['kick','ko',False,0],r)
+    for m in['quick','run']:
+        r=ev(f"start(1,'{m}'),where()");ok('also in '+m,r==['live',None,True,0],r)
+    r=ev("[[{kick:0}],[{ko:0}],[{off:'skip'}]].map(([o])=>{start(1,'dynasty',o);const w=where();return !w[1]&&!w[2]&&w[0]!=='ko'&&M.los>=18&&M.los<=34})");ok('automatic kicking, Kickoffs off or skipping the offense: no live kickoff',all(r),r)
+    r=ev("[0,1].map(f=>{clean(0);M.first=f;M.phase='call';M.pos=1;M.los=50;M.q=2;M.clk=0;checkQ();return[M.phase,M.ks,M.q,M.note]})");ok('the second half starts with one, the other way round',r==[['ko',0,3,'Halftime'],['ko',1,3,'Halftime']] ,r)
+    r=ev("(()=>{clean(0);M.phase='call';M.pos=0;M.los=80;M.pat=1;kickDone(true,true,33);const a=[M.phase,M.ks,M.sc[0]];clean(1);M.phase='call';M.pos=1;M.los=80;kickDone(true,false,30);return[a,[M.phase,M.ks,M.sc[1]]]})()");ok('after an extra point and after their field goal',r==[['ko',0,1],['ko',1,3]],r)
+    r=ev("(()=>{clean(0);M.phase='call';M.q=4;kickoff(0);const a=M.phase;hideCtl();M.phase='kchoice';A.deep();return[a,...where()]})()");ok('late in the game you choose, and Kick deep is live',r==['kchoice','kick','ko',False,0],r)
+    r=ev("(()=>{const o=[];for(const[q,sc]of[[1,[7,0]],[2,[7,0]],[3,[7,0]],[4,[7,0]],[4,[7,7]]]){clean(0);M.phase='call';M.q=q;M.clk=0;M.first=0;M.sc=sc.slice();kickoff(1);o.push([M.phase,M.q,M.ks])}return o})()");ok('a score as the quarter runs out ends the quarter first',[x[:2] for x in r]==[['ko',2],['ko',3],['ko',4],['final',5],['ko',5]] and [x[2] for x in r[:3]]==[1,0,1],r)
+    r=ev("(()=>{clean(1);M.phase='call';M.auto=true;kickoff(1);const p=M.phase;M.auto=false;return p})()");ok('simulated games still roll it',r=='call',r)
+    # your kick
+    ev("clean(0);route()");ok('no snap and no rush',ev("K.df.length")==0)
+    r=ev("[28,33,38,44,50,57].map(a=>{K.ang=a;const q=koRead();return[q.yd,q.T]})");ok('lower goes farther, higher hangs longer',all(b_[0]<a_[0] and b_[1]>a_[1] for a_,b_ in zip(r[1:],r[2:])) and r[0][0]>=r[2][0],r);print('   ',r)
+    r=ev("K.az=.3;K.ang=40;koRead().oob");ok('aimed at the sideline it says out of bounds',r);ev("K.az=0;K.ang=KO.start")
+    T('touchStart',(500,150));ok('touching starts the aim',ev("K.st")=='aim');T('touchMove',(500,190));a=ev("K.ang");T('touchMove',(500,110));d=ev("K.ang");ok('dragging aims, inside its limits',a!=d and all(28<=x<=58 for x in(a,d)),[a,d]);ev("K.ang=40;K.az=0")
+    T('touchEnd');r=ev("(()=>{let n=0;while(K&&n++<300)tick(1/60);return[...where(),L.me.side,L.ag.filter(a=>a.side==='D').length,L.ag.filter(a=>a.side==='O').length,new Set(L.ag.map(a=>a.p)).size]})()");ok('letting go kicks it, and you cover: 11 on 11, nobody twice',r==['live',None,True,1,'D',11,11,22],r)
+    c0=ev("M.clk");ev("adv(1)");ok('the clock waits until somebody has the ball',ev("M.clk")==c0 and ev("L.st")=='punt')
+    T('touchStart',(120,280));T('touchMove',(80,280));x0=ev("L.me.x");ev("adv(.8)");ok('the stick moves your man',ev("L.me.x")<x0-1.5);T('touchEnd');m=ev("L.ag.indexOf(L.me)");T('touchStart',(700,250));T('touchEnd');ok('a tap switches men',ev("L.ag.indexOf(L.me)")!=m)
+    r=ev("rest()");ok('then they have the ball, first down',r['phase']in('call','pat') and (r['pos']==1 or r['t']=='lost') and r['down']==1,r)
+    ev("clean(0);route()");g.keyboard.press('Space');g.keyboard.press('Space');r=ev("(()=>{let n=0;while(K&&n++<300)tick(1/60);return L&&Math.abs(L.fl.ly-CY)})()");ok('on a computer, Space twice kicks it straight',r is not None and r<6,r);ev("setPC(false)")
+    # endings
+    r=ev("live_(0,-12),rest()");ok('through the end zone is a touchback at the 25',r['t']=='tb' and r['los']==25 and r['pos']==1,r)
+    r=ev("live_(0,12,L=>{L.fl.oob=1}),rest()");ok('out of bounds: they start at the 40',r['t']=='kob' and r['los']==40 and 'out of bounds' in r['ban'][0],r)
+    r=ev("(()=>{live_(0,20);alone();L.st='loose';L.rt.x=0;L.rt.stun=99;L.ro={x:20,y:16,z:0,vx:0,vy:0,vz:0,t:1,n:3};L.me.x=21;L.me.y=16;return rest()})()");ok('a loose kickoff you fall on is your ball',r['t']=='lost' and r['pos']==0 and 78<r['los']<82 and r['down']==1,r)
+    r=ev("(()=>{live_(0,20);alone();L.me.x=100;L.st='loose';L.rt.x=0;L.ro={x:20,y:16,z:0,vx:0,vy:0,vz:0,t:1,n:3};while(L.st==='loose')tick(1/60);return[L.st,L.car===L.rt]})()");ok('otherwise they pick it up and run',r==['run',True],r)
+    r=ev("(()=>{live_(0,5);alone();L.me.x=0;L.st='run';L.car=L.rt;L.start=30;L.ct=L.t;L.rt.x=99;L.rt.vx=6;return rest()})()");ok('a return touchdown brings up their extra point or your kickoff',r['t']=='td' and r['sc'][1]>=6,r)
+    # their kick
+    r=ev("(()=>{const n={};for(let i=0;i<25;i++){live_(1,-3);const r=rest();n[r.t+r.los+r.pos]=(n[r.t+r.los+r.pos]||0)+1}return n})()");ok('do nothing in the end zone and he takes a knee',r.get('tb250',0)>=22,r)
+    ev("live_(1,-3);L.fl.t=L.fl.T-.6;L.rt.x=-3;L.rt.y=CY;PUNT.muff=-1;KO.pop=0");T('touchStart',(120,250));T('touchMove',(170,250));r=ev("(()=>{let n=0;while(L.st==='punt'&&n++<900)tick(1/60);return L.st})()");T('touchEnd');ok('steer and he brings it out',r in('run','loose'),r)
+    r=ev("(()=>{let n=0;for(let i=0;i<20;i++){live_(1,4);while(L.st==='punt')tick(1/60);if(L.st==='run'&&L.me===L.rt)n++}return n})()");ok('short of the goal line he catches it and you run',r>=18,r);ev("PUNT.muff=.02;KO.pop=.03")
+    ev("live_(1,6)");T('touchStart',(700,200));T('touchEnd');r=ev("rest()");ok('a tap is still a fair catch',r['t'] in('fair','kept','lost'),r)
+    r=ev("(()=>{live_(1,5);alone();while(L.st==='punt'||L.st==='loose')tick(1/60);return rest()})()");ok('open field is a touchdown for you',r['sc'][0]>=6 and r['phase']=='pat',r)
+    r=ev("(()=>{let n=0,far=0;for(let i=0;i<150;i++){clean(1);const w=R()*14,a=R()*6.28;M.wx={t:'clear',x:Math.cos(a)*w,y:Math.sin(a)*w,w};cpuKoLive();if(L.fl.oob&&L.fl.lx>0)n++;if(L.fl.lx<-10||L.fl.lx>22)far++}return[n,far]})()");ok('their kicker allows for the wind',r[0]<=8 and r[1]<=15,r);print('    of 150 in the wind: out of bounds, very short or long',r)
+    # leaving halfway
+    r=ev("(()=>{const o=[];for(const f of[()=>{clean(0);},()=>{clean(0);route()},()=>{clean(0);route();snapKick();strike();adv(.7)},()=>{clean(1);route();adv(2)},()=>{clean(1);route();while(L&&L.st!=='dead')tick(1/60)}]){f();simRest();o.push(M.phase==='final'&&!K&&!L);unmodal()}return o})()");ok('Sim to the end works at any point of a kickoff',all(r),r)
+    r=ev("(()=>{localStorage.removeItem(LIVE);clean(1);M.sc=[3,10];route();const w=where();L=null;K=null;M=null;const r=resumeLive(false);return[w,r,where(),M&&M.sc]})()");ok('a reload during a kickoff kicks it again',r[0]==r[2]==['live',None,True,0] and r[1] and r[3]==[3,10],r)
+    r=ev("(()=>{clean(0);route();A.pause();const a=/Kickoffs/.test($('box').textContent);A.opt('ko:0');const o=G.opt.ko;A.opt('ko:1');A.resume();return[a,o,G.opt.ko,K&&K.kind]})()");ok('there is an option to skip them',r==[True,0,1,'ko'],r)
+    r=ev("(()=>{clean(0);M.ot=1;M.otp=0;M.ko1=1;koRun({s:0,p:kicker(me(),'K'),f:flight(40,24,0,0,0),at:.9});const a=M.otp;M.ko1=0;koRun({s:0,p:kicker(me(),'K'),f:flight(40,24,0,0,0),at:.9});return[a,M.otp]})()");ok('overtime counts possessions the same way',r==[0,1],r)
+    # nothing gets stuck
+    r=ev("""(()=>{const dm_=drawMatch;drawMatch=()=>{};let o={},w=[];for(let i=0;i<160;i++){const s=i%2;clean(s);const a=R()*6.28,q=kicker(teamOf(s),'K');M.wx={t:'rain',x:Math.cos(a)*10,y:Math.sin(a)*10,w:10};if(s)cpuKoLive();else koRun({s,p:q,f:flight(28+R()*30,koLeg(q),gs()*.17,0,1),at:.9,head:5.5});const r=rest();o[r.t]=(o[r.t]||0)+1;if(!r.t||!(r.los>=1&&r.los<=99))w.push(r)}drawMatch=dm_;return[w,o]})()""");ok('160 kickoffs all end properly',not r[0] and len(r[1])>=4,r);print('   ',r[1])
+    # live two players: the kicker's player covers, the other one returns
+    r=ev("""(()=>{setup0=Object.assign({snd:0},DEF.h2h,{call:2,off:'play',dfn:'play'});newLeague(12,'h2h');SUB.h2=[12,13];kick0(13,2,()=>{});const o=[];for(const v of['1','0']){L=K=null;A.recv(v);const k=K&&K.kind,w=M.who;snapKick();strike();let n=0;while(K&&n++<300)tick(1/60);o.push([k,w,M.who,L&&L.me===L.rt,L&&L.m2&&L.m2.side])}return o})()""");ok('live two players: one kicks and covers, the other returns',r==[['ko',2,1,True,'D'],['ko',1,2,True,'D']] or r==[['ko',2,1,True,'D'],['ko',2,1,True,'D']],r)
+    r=ev("(()=>{G.opt.call=0;G.opt.off='play';L=K=null;M.phase='call';A.recv('1');return where()})()");ok('passing one phone: the half starts without one, so nobody has to hand it over twice',r[0]!='ko' and not r[1] and not r[2],r)
+    ok('no errors',not E,E[:3]);print('RESULT','PASS' if not bad else 'FAILED')

@@ -6,7 +6,7 @@
 const PUNT={hang:1.36,halo:1.9,muff:.02,early:.55,pop:.13,jam:.3,shed:.36,free:2.6,tk:.82,close:5.2,near:9,back:8,leg:4,head:5,run:1.2,seam:.09};
 // When you return it yourself, the coverage gives you room: Sam found there was almost no chance for a return. ptk picks the number for this punt.
 const RETN={run:.93,free:1.3,tk:.6,seam:.25,shed:.3,jam:.5,pop:.09};
-const ptk=k=>L&&L.rt&&L.rt.user&&!M.auto&&k in RETN?RETN[k]:PUNT[k];
+const ptk=k=>L&&L.ko?(L.rt.user&&!M.auto&&k in KOR?KOR[k]:KO[k]):L&&L.rt&&L.rt.user&&!M.auto&&k in RETN?RETN[k]:PUNT[k];
 const RETPOS=['WR','RB','CB','S'];
 const retScore=p=>p.spd*.6+p.skl*.4;
 // Who returns punts: the man picked on the Lineup screen, otherwise the best one who does not start.
@@ -46,7 +46,7 @@ function puntLive(k){const s=k.s,r=1-s,los=100-M.los;M.pos=r;M.los=los;M.down=1;
 function cpuPuntLive(){const s=M.pos,p=kicker(teamOf(s),'P'),v=pooch(puntLeg(p,s),M.los),near=100-M.los<58,wild=(1.4-p.skl/100),side=R()<.5?-1:1;
   const ang=cl((near?56+R()*6:46+p.skl*.06)+gs()*3*wild,38,68),az=near&&(has(p,'Coffin Corner')||R()<.35)?side*(.2+R()*.12):side*R()*.16;puntLive({s,p,f:flight(ang,v,az,gs()*.03*wild,-1),at:-.7,head:3});}
 // ---- everyone but the ball ----
-function puntAI(DF,O){const f=L.fl,g=L.ro,u=L.rt,air=L.st==='punt',left=f.T-f.t,b=air?{x:f.lx,y:f.ly}:g,scr=!air&&g.muff,due=air&&!f.oob&&!L.away;
+function puntAI(DF,O){if(L.ko){koAI(DF,O);return;}const f=L.fl,g=L.ro,u=L.rt,air=L.st==='punt',left=f.T-f.t,b=air?{x:f.lx,y:f.ly}:g,scr=!air&&g.muff,due=air&&!f.oob&&!L.away;
   DF.forEach(a=>{a.sp=ptk('run');if(a===L.pn){a.gx=Math.max(b.x+15,a.x-20);a.gy=CY+(b.y-CY)*.4;a.sp=.7;if(f.t<.2)a.sp=0;return;}
     if(scr){a.gx=b.x+g.vx*.2;a.gy=b.y+g.vy*.2;return;}
     if(!air){const i=DF.filter(d=>!d.stun&&!d.eng).sort((p,q)=>dist(p,b)-dist(q,b)).indexOf(a);if(i>=0&&i<2){a.gx=b.x+g.vx*.35-(b.x<14?.8:0);a.gy=b.y+g.vy*.35;if(b.x<14)a.gx=Math.max(a.gx,.5);}else{a.gx=b.x+3;a.gy=b.y+a.ln*7;}return;}
@@ -67,8 +67,8 @@ function retAI(u,DF,b,left,air,scr){const cpu=u!==L.me||M.auto;u.sp=1;
 function fairCatch(){if(!L||!L.ret||L.st!=='punt'||L.fc||L.away)return false;L.fc=L.t;addTxt(L.rt,'Fair catch','#fff');sfx('switch');return true;}
 // ---- the ball ----
 function puntBall(dt,DF,O){const b=L.ball,u=L.rt;
-  if(L.st==='punt'){const f=L.fl;f.t+=dt;if(f.t<0){b.x=f.x0;b.y=CY;b.z=1.1;return;}if(!f.go){f.go=1;if(f.t<.2)sfx('kick');}
-    const at=q=>{const p=f.f.pos(q/f.T*f.f.t);return{x:f.x0-p.x*f.k,y:CY+p.y*f.sgn,z:Math.max(0,p.z)};},k=Math.min(f.t,f.T),p=at(k);b.x=p.x;b.y=p.y;b.z=p.z+1.1*(1-k/f.T);f.at=at;const left=f.T-f.t,d=Math.hypot(u.x-f.lx,u.y-f.ly);
+  if(L.st==='punt'){const f=L.fl;f.t+=dt;if(f.t<0){b.x=f.x0;b.y=CY;b.z=L.ko?.3:1.1;return;}if(!f.go){f.go=1;if(f.t<.2)sfx('kick');}
+    const at=q=>{const p=f.f.pos(q/f.T*f.f.t);return{x:f.x0-p.x*f.k,y:CY+p.y*f.sgn,z:Math.max(0,p.z)};},k=Math.min(f.t,f.T),p=at(k);b.x=p.x;b.y=p.y;b.z=p.z+(L.ko?.3:1.1)*(1-k/f.T);f.at=at;const left=f.T-f.t,d=Math.hypot(u.x-f.lx,u.y-f.ly);
     // the catch is protected
     if(left>0&&left<1.1&&d<1.3&&!L.away){const h=DF.find(a=>(mine(a)?dist(a,u)<.88||a.dive>0&&dist(a,u)<1.3:false));if(h&&!L.kci){L.kci=1;if(flagsOn()){addTxt(h,'Too early!','#ff6a2b');sfx('hit');finish({t:'kci',x:u.x,by:h});return;}h.stun=.8;}}
     if(left>0)return;
@@ -76,11 +76,11 @@ function puntBall(dt,DF,O){const b=L.ball,u=L.rt;
     const cz=u===L.me&&!M.auto?1.5:1.2;
     if(d<cz&&!L.away&&f.lx>-9.5){const near=DF.some(a=>!a.eng&&!a.stun&&dist(a,u)<2.6),bad=PUNT.muff+(M.wx.t==='rain'?.02:M.wx.t==='snow'?.012:0)+(has(L.kp,'Knuckler')?.045:0)+(near&&!L.fc?.02:0)+Math.max(0,75-eff(u,'skl'))*.0008+(d>.9?.03:0);
       if(R()<bad*(L.fc?.6:1)){popOut(u,null,1);return;}
-      sfx('catch');b.x=u.x;b.y=u.y;b.z=1;if(L.fc){L.car=u;finish({t:'fair',x:ballX(u)});return;}
-      L.st='run';L.car=u;L.ct=L.t;L.hand=2;L.ez=f.lx<=0;M.los=u.x;u.vx*=.5;u.vy*=.5;u.sta=100;L.start=ballX(u);L.seam=R()<ptk('seam')?.4:1;DF.forEach(a=>{a.rd=.1;});return;}
+      sfx('catch');b.x=u.x;b.y=u.y;b.z=1;if(L.ko&&!L.fc&&koKnee()){L.car=u;finish({t:'tb',x:0,knee:1});return;}if(L.fc){L.car=u;finish({t:'fair',x:ballX(u)});return;}
+      L.st='run';L.car=u;L.ct=L.t;L.hand=2;L.ez=f.lx<=0;M.los=u.x;u.vx*=.5;u.vy*=.5;u.sta=100;L.start=ballX(u);L.seam=R()<ptk('seam')?.4:1;if(L.ko)$('hint').textContent='';DF.forEach(a=>{a.rd=.1;});return;}
     // it hits the grass. The steeper it comes down the sooner it stops, and a football goes where it likes.
     if(f.lx<=0){finish({t:'tb',x:0});return;}
-    const th=f.f.ang*Math.PI/180,v=f.f.v*drive(f.f.ang)*Math.cos(th)*f.k/PUNT.hang,bs=has(L.kp,'Backspin'),q=bs?-.12+R()*.2:cl(.15+R()*.6+(50-f.f.ang)*.012,-.05,.95);L.st='loose';L.ro={x:f.lx,y:f.ly,z:.1,vx:-v*q,vy:gs()*1.6,vz:3.2+R()*2.6,t:0,n:0};L.qb.x=f.lx;L.qb.y=f.ly;sfx('hit');return;}
+    const th=f.f.ang*Math.PI/180,v=f.f.v*drive(f.f.ang)*Math.cos(th)*f.k/(L.ko?KO.hang:PUNT.hang),bs=has(L.kp,'Backspin'),q=bs?-.12+R()*.2:cl(.15+R()*.6+(50-f.f.ang)*.012,-.05,.95);L.st='loose';L.ro={x:f.lx,y:f.ly,z:.1,vx:-v*q,vy:gs()*1.6,vz:3.2+R()*2.6,t:0,n:0};L.qb.x=f.lx;L.qb.y=f.ly;sfx('hit');return;}
   // ---- on the ground ----
   const g=L.ro;g.t+=dt;g.vz-=14*dt;g.x+=g.vx*dt;g.y+=g.vy*dt;g.z+=g.vz*dt;if(g.z<=0){g.z=0;if(g.vz<-1.4){g.n++;g.vz=-g.vz*(.42+R()*.2);g.vx=g.vx*(.55+R()*.4)+gs()*.5;g.vy=g.vy*.6+gs()*.9;}else{g.vz=0;const k=Math.exp(-dt*1.5);g.vx*=k;g.vy*=k;}}
   b.x=g.x;b.y=g.y;b.z=g.z+.15;L.qb.x=g.x;L.qb.y=g.y;const sp=Math.hypot(g.vx,g.vy);
@@ -88,33 +88,35 @@ function puntBall(dt,DF,O){const b=L.ball,u=L.rt;
   if(g.x<=0&&!g.muff){finish({t:'tb',x:0});return;}if(g.x<-9.8){finish({t:'tb',x:0});return;}
   const can=a=>!a.stun&&!a.eng&&g.z<1.6&&Math.hypot(a.x-g.x,a.y-g.y)<(a===L.me||a===L.m2?1.15:.95)+(a.dive>0?.5:0);
   if(g.muff){if(g.t<.35)return;const l=L.ag.filter(a=>can(a)&&!(a.miss>L.t)).sort((p,q)=>Math.hypot(p.x-g.x,p.y-g.y)-Math.hypot(q.x-g.x,q.y-g.y));for(const a of l){if(R()<.35){a.miss=L.t+.4;g.vx+=gs()*2.5;g.vy+=gs()*2.5;continue;}a.x=g.x;a.y=g.y;L.car=a;finish({t:a.side==='D'?'lost':'kept',x:g.x,by:a});return;}return;}
-  if(u===L.me&&!M.auto?can(u)&&g.t>.15&&inp&&Math.hypot(inp.jx,inp.jy)>.18:can(u)&&Math.min(...DF.map(a=>dist(a,u)))>5){L.st='run';L.car=u;L.ct=L.t;L.hand=2;M.los=u.x;sfx('catch');L.start=ballX(u);L.seam=1;return;}
-  const d=DF.filter(a=>can(a)&&a!==L.pn).find(a=>mine(a)||sp<3||g.x<10||g.vx>.5||dist(a,u)<6&&g.t>.6);if(d){L.car=null;finish({t:'down',x:Math.max(g.x,.6),by:d});return;}
+  if(L.ko?can(u)&&g.t>.15:u===L.me&&!M.auto?can(u)&&g.t>.15&&inp&&Math.hypot(inp.jx,inp.jy)>.18:can(u)&&Math.min(...DF.map(a=>dist(a,u)))>5){L.st='run';L.car=u;L.ct=L.t;L.hand=2;M.los=u.x;sfx('catch');L.start=ballX(u);L.seam=1;return;}
+  const d=DF.filter(a=>can(a)&&a!==L.pn).find(a=>mine(a)||sp<3||g.x<10||g.vx>.5||dist(a,u)<6&&g.t>.6);if(d){L.car=null;finish({t:L.ko?'lost':'down',x:Math.max(g.x,.6),by:d});return;}
   if(sp<.45&&g.vz===0||g.t>7)finish({t:'down',x:Math.max(g.x,.6)});}
 // Dropped, or knocked out of his hands. First man on it keeps it, and the kicking team can't run with it.
 function popOut(u,by,muff){L.st='loose';L.car=null;L.muffed=muff?'m':'f';L.ro={x:u.x,y:u.y,z:1,vx:gs()*2.2+(by?Math.sign(u.x-by.x)*2:0),vy:gs()*2.6,vz:2.5+R()*2,t:0,n:0,muff:1};u.miss=L.t+.55;if(by){u.stun=.7;by.stun=Math.max(by.stun,.35);stat(by,'ff',1);}L.ag.filter(a=>Math.hypot(a.x-u.x,a.y-u.y)<9).forEach(a=>{if(a.eng){a.eng.eng=null;a.eng=null;}});addTxt(u,muff?'Muffed!':'Fumble!','#ff6a2b');sfx('bad');shake=.18;}
 // ---- how it ends ----
-function puntOver(r){const f=L.fl,u=L.rt,nm=lastN(u.p),at=x=>x<=50?'the '+Math.max(1,Math.round(x)):'the '+Math.round(100-x),ky=x=>Math.max(0,Math.round(f.x0-PUNT.back-x)),ran=Math.round(r.x-L.start);let b='',s='';
+function puntOver(r){const f=L.fl,u=L.rt,nm=lastN(u.p),at=x=>x<=50?'the '+Math.max(1,Math.round(x)):'the '+Math.round(100-x),ky=x=>Math.max(0,Math.round(f.x0-PUNT.back-x)),ran=Math.round(r.x-L.start),TB=L.ko?KO.tb:20,pn=x=>L.ko?'':', '+ky(x)+'-yard punt';let b='',s='';
   if(r.t==='td'){b='Return touchdown!';s=nm+', '+Math.round(100-L.start)+' yards';sfx('td');}
-  else if(r.t==='fair'&&r.x<=0){b='Touchback';s='Fair catch in the end zone, ball at the 20';r.t='tb';sfx('whistle');}
-  else if(r.t==='fair'){b='Fair catch';s=nm+' at '+at(r.x)+', '+ky(r.x)+'-yard punt';sfx('whistle');}
-  else if(r.t==='tb'){b='Touchback';s='Ball at the 20';sfx('whistle');}
+  else if(r.t==='fair'&&r.x<=0){b='Touchback';s='Fair catch in the end zone, ball at the '+TB;r.t='tb';sfx('whistle');}
+  else if(r.t==='fair'){b='Fair catch';s=nm+' at '+at(r.x)+pn(r.x);sfx('whistle');}
+  else if(r.t==='tb'){b='Touchback';s=(r.knee?nm+' takes a knee, ball':'Ball')+' at the '+TB;sfx('whistle');}
+  else if(L.ko&&r.t==='down'){b='Dead ball at '+at(r.x);sfx('whistle');}
+  else if(L.ko&&r.t==='kob'&&r.x>0){b='Kicked out of bounds';s='Ball at the '+KO.oob;sfx('whistle');}
   else if(r.t==='down'){b=r.x<=5.4?'Pinned at '+at(r.x)+'!':'Downed at '+at(r.x);s=ky(r.x)+'-yard punt'+(r.by&&r.by.user&&r.by===L.me?', and you got to it':'');sfx('whistle');}
   else if(r.t==='kob'){b=r.x<=12&&r.x>0?'Coffin corner!':'Out of bounds';if(r.x<=0){b='Touchback';s='Out the back';r.t='tb';}else s='At '+at(r.x)+', '+ky(r.x)+'-yard punt';sfx('whistle');}
   else if(r.t==='kci'){b='Hit him too early';s='Kick catch interference, 15 yards';}
-  else if(r.t==='lost'){b=(L.muffed==='m'?'Muffed':'Fumble')+', kicking team ball!';s=(r.by?lastN(r.by.p):'')+' recovers';sfx(r.by&&r.by.user?'td':'bad');}
+  else if(r.t==='lost'){b=(L.muffed==='m'?'Muffed':L.muffed?'Fumble':'Loose ball')+', kicking team ball!';s=(r.by?lastN(r.by.p):'')+' recovers';sfx(r.by&&r.by.user?'td':'bad');}
   else if(r.t==='kept'&&r.x<=0){b='Touchback';s='A muff, but recovered in the end zone';r.t='tb';sfx('whistle');}
   else if(r.t==='kept'){b=L.muffed==='m'?'Muffed, but they keep it':'Loose ball, but they keep it';if(M.pos===0)b=b.replace('they keep','you keep');s='At '+at(r.x);sfx('whistle');}
-  else{b=(ran>0?'+':'')+ran+'-yard return';s=nm+(r.slide?' slides down':r.t==='oob'?', out of bounds':'')+' at '+at(cl(r.x,1,99))+', '+ky(L.start)+'-yard punt';if(r.x<=0){if(L.ez){b='Touchback';s='Ball at the 20';r.t='tb';}else{b='Safety';s=nm+' is caught in the end zone';}}sfx('whistle');}
+  else{b=(ran>0?'+':'')+ran+'-yard return';s=nm+(r.slide?' slides down':r.t==='oob'?', out of bounds':'')+' at '+at(cl(r.x,1,99))+pn(L.start);if(r.x<=0){if(L.ez){b='Touchback';s='Ball at the '+TB;r.t='tb';}else{b='Safety';s=nm+' is caught in the end zone';}}sfx('whistle');}
   if(L.car&&L.car===u&&['tackle','lost'].includes(r.t)&&!r.slide&&!u.p.fill&&G.opt.inj&&R()<.009*hurtRisk(u.p)*(u.user?1-.15*G.fac.med:1)){hurtP(u.p);s+='. '+nm+' is hurt: '+u.p.it.toLowerCase()+', out '+u.p.inj+' wk';}
   const big=r.t==='td'||r.t==='lost'||ran>=20&&r.t!=='tb';if(big){const os=r.t==='lost'?1-M.pos:M.pos;M.mom=cl(M.mom+(os?-1:1),-4,4);}
-  M.stop=true;M.ban=[b,s];M.log.unshift(TEAMS[M.pos?G.me:M.opp].a+': Punt, '+b+(s?' ('+s+')':''));}
-function puntNext(){const r=L.res,o=M.pos,spot=x=>{resetPC();M.pos=o;M.los=cl(x,1,99);firstTen();checkQ();};L=null;M.run=0;
+  M.stop=true;M.ban=[b,s];M.log.unshift(TEAMS[M.pos?G.me:M.opp].a+(L.ko?': Kickoff, ':': Punt, ')+b+(s?' ('+s+')':''));}
+function puntNext(){const r=L.res,o=M.pos,ko=L.ko,TB=ko?KO.tb:20,spot=x=>{resetPC();M.pos=o;M.los=cl(x,1,99);firstTen();checkQ();};L=null;M.run=0;
   const six=s=>{M.pos=s;score(s,s===0&&rel('coupon')?8:6);if(otWon(s)){M.phase='final';return;}M.pat=1;M.phase='pat';};
   if(r.t==='td'){six(o);return;}
   if(r.t==='lost'){if(r.x<=0){six(1-o);return;}turnTo(1-o,100-r.x);return;}
-  if(r.t==='tb'){spot(20);return;}if(r.t==='kci'){spot(r.x+Math.min(15,(100-r.x)/2));return;}
-  if(r.x<=0){if(['tackle','oob'].includes(r.t)){score(1-o,2);turnTo(1-o,ri(30,42));return;}spot(20);return;}
+  if(r.t==='tb'){spot(TB);return;}if(ko&&r.t==='kob'&&r.x>0){spot(Math.max(KO.oob,r.x));return;}if(r.t==='kci'){spot(r.x+Math.min(15,(100-r.x)/2));return;}
+  if(r.x<=0){if(['tackle','oob'].includes(r.t)){score(1-o,2);turnTo(1-o,ri(30,42));return;}spot(TB);return;}
   spot(r.x);}
 // ---- without playing it out ----
 // The same outcomes by dice, set to match the live play: for simulated kicks, computer games and the call-only duel. harness/punts_balance.py compares the two.
