@@ -390,7 +390,7 @@ function backAI(a,DF){const q=L.qb;if(a.rt==='block'||!a.wp){return;}
 function pursue(a,c,k){if(!c)return;const go=L.st==='run'&&c.x>M.los+(L.caught?4:9)&&(a.chs||0)<CHASE.sec,v=topV(a)*(go?CHASE.top[a.p.pos]:1),d=dist(a,c);if(go){a.chs=(a.chs||0)+1/60;a.run_=L.t;}const T=Math.min(2.2,d/(v+1));a.gx=c.x+c.vx*T*.85;a.gy=cl(c.y+c.vy*T*.75,.3,FW-.3);a.sp=k*(c.x>M.los+11?1.07:1)*(call2()&&c.x>M.los+(L.dp.n==='Zero Blitz'?1:6)?(L.dp.n==='Zero Blitz'?.86:CALL.chase):1);if(d>9&&a.p.pos==='S'&&a.x>c.x)a.gx=Math.max(a.gx,c.x+4);
   if(a.eng||a.dive>0||a.stun||a.cd>0||a===L.me||a===L.m2||d>4||d<=.95)return;
   if(L.st!=='run'||L.play.run&&c.x<M.los+3){if(d<2.4&&a.x<c.x-.8&&R()<.02&&d>1.2)lunge(a,c);return;} // near the line of scrimmage the run game stays as it was
-  if(c.dive>0||passBy(a,c,a.vx,a.vy,LUNGE.look).d<.9)return; // he gets there on his feet, or the runner is going down anyway
+  if(c.dive>0||c.spin>0||c.juke>0||a.x>c.x+LUNGE.ahead||passBy(a,c,a.vx,a.vy,LUNGE.look).d<.9)return; // he gets there on his feet, or a dive now would only be guessing
   const w=reachBy(a,c).d;if(R()<(w<LUNGE.sure?LUNGE.go:w<LUNGE.hope&&a.x<c.x-.4?LUNGE.last:0))lunge(a,c);}
 // ---- where the ball is ----
 // The spot is the front of the ball, never the runner's feet (Sam). These are measured from the pictures in d_anim.js, in yards ahead of his feet, and harness/spot.py checks that they still match.
@@ -403,8 +403,8 @@ function ballX(a,flat){return a.x+(flat||a.dive>0?(a.dx<-.2?BALL.dback:BALL.dive
 // Where a tackled runner is spotted: as far as he falls forward, and never behind where the ball already was
 const spotOf=(a,fwd)=>Math.min(100,Math.max(a.x+(fwd||0),ballX(a)));
 // A defender's diving tackle (Sam: men just behind a sprinter never tried, or dived and came up short). He leaps from his running speed, because a fixed speed could not gain on a sprinter, and he aims at where the runner will be.
-// v: slowest leap, plus: how much faster than he was running, t: seconds in the air. sure: dives he should land (yards from the runner at the closest), hope: a last try that may fall short. go, last: chance per frame of trying each. look: how far ahead he checks that running will not do. off: how far off his aim can be (radians), grip: how much harder it is to bring him down at full stretch
-const LUNGE={v:10.5,plus:3.2,t:.26,sure:1.1,hope:1.75,go:.1,last:.03,look:.3,off:.15,grip:-.04};
+// v: slowest leap, plus: how much faster than he was running, t: seconds in the air. sure: dives he should land (yards from the runner at the closest), hope: a last try that may fall short. go, last: chance per frame of trying each. look: how far ahead he checks that running will not do. ahead: men farther in front of the runner than this stay on their feet. off: how far off his aim can be (radians), grip: how much harder it is to bring him down at full stretch
+const LUNGE={v:10.5,plus:3.2,t:.26,sure:1.1,hope:1.75,go:.1,last:.03,look:.3,ahead:.8,off:.15,grip:-.04};
 const leapV=a=>!a.lay&&a.lv||LUNGE.v;
 // The closest two men come within T seconds if a moves at vx, vy and the runner keeps going
 function passBy(a,c,vx,vy,T){const x=c.x-a.x,y=c.y-a.y,ux=c.vx-vx,uy=c.vy-vy,t=cl(-(x*ux+y*uy)/(ux*ux+uy*uy||1),0,T);return{t,d:Math.hypot(x+ux*t,y+uy*t)};}
