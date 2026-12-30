@@ -7,7 +7,7 @@ const PUNT={hang:1.36,halo:1.9,muff:.02,early:.55,pop:.13,jam:.3,shed:.36,free:2
 // When you return it yourself, the coverage gives you room: Sam found there was almost no chance for a return. ptk picks the number for this punt.
 const RETN={run:.93,free:1.3,tk:.6,seam:.25,shed:.3,jam:.5,pop:.09};
 const ptk=k=>L&&L.ko?(L.rt.user&&!M.auto&&k in KOR?KOR[k]:KO[k]):L&&L.rt&&L.rt.user&&!M.auto&&k in RETN?RETN[k]:PUNT[k];
-const RETPOS=['WR','RB','CB','S'];
+const RETPOS=['WR','RB','CB','S','DB'];
 const retScore=p=>p.spd*.6+p.skl*.4;
 // Who returns punts: the man picked on the Lineup screen, otherwise the best one who does not start.
 function returner(t){const ok=t.ros.filter(p=>RETPOS.includes(p.pos)&&avail(p)),c=ok.find(p=>p.id===t.pr);if(c)return c;const l=ok.filter(p=>depth(t,p.pos).indexOf(p)>=START[p.pos]);return (l.length?l:ok).sort((a,b)=>retScore(b)-retScore(a))[0]||filler('WR');}
