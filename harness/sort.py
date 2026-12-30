@@ -22,10 +22,10 @@ with sync_playwright() as p:
     screen('trade',"SUB.tv='team';gm('trade')",'trade',"G.teams[TR_.ti].ros.length");g.screenshot(path='/tmp/so3.png')
     ok('sorting does not reorder the real roster or depth chart',g.evaluate("()=>{const a=me().ros.map(p=>p.id).join(),d=JSON.stringify(me().dep);A.sort('ros:age');A.sort('trade:pos');return a===me().ros.map(p=>p.id).join()&&d===JSON.stringify(me().dep)}"))
     # draft: compare with what each row prints
-    g.evaluate("()=>{G.cls.slice(0,9).forEach(p=>p.sc=1);gm('scout')}")
+    g.evaluate("()=>{G.cls.slice(0,9).forEach(p=>{p.sc=1;delete p.gam;delete p.fate});gm('scout')}")
     for k,rx in (('ovr',r'^(\d+)'),('pot',r'otential (?:near )?(\d+)')):
         g.locator(f'.sort [data-v="cls:{k}"]').tap();v=g.evaluate("rx=>[...document.querySelectorAll('#view .pl')].map(e=>+(e.textContent.match(new RegExp(rx))||[])[1])",rx if k=='pot' else r'^(\d\d)');ok(f'draft by {k} follows the ratings on screen',len(v)>50 and all(a>=b_ for a,b_ in zip(v,v[1:])),v[:6])
-    ok('draft offers no hidden ratings',g.evaluate("[...document.querySelectorAll('.sort button')].map(e=>e.dataset.v).join()")=='cls:board,cls:ovr,cls:pot,cls:pos')
+    ok('draft offers no hidden ratings',g.evaluate("[...document.querySelectorAll('.sort button')].map(e=>e.dataset.v).join()")=='cls:board,cls:ovr,cls:pot,cls:fit,cls:pos')
     g.locator('.sort [data-v="cls:pos"]').tap();g.wait_for_timeout(80);g.screenshot(path='/tmp/so4.png')
     g.evaluate("()=>{while(G.phase!=='resign'){G.drama=null;finishWeek(myGame()?[20,10]:null,true);}}");screen('expiring contracts',"gm('home')",'exp',"G.exp.length")
     ok('no errors',not E,E[:2]);print('RESULT','FAIL' if bad else 'PASS')

@@ -139,9 +139,9 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
   if(a.side==='D'&&(a.imm>.98||a.brst>L.t+.85)&&!dead){q.n='swim';return q;}
   if(a.side==='O'&&a!==L.car&&a.cd>1.08&&a.slow>0&&!dead){q.n='hit';return q;}
   // --- passer ---
-  if(a===L.qb&&a.anT){q.f=L.air&&L.air.tx<a.x-1?-1:1;q.n=a.anT>.25?'whip':'thru';return q;}
+  if(a===L.qb&&a.anT){q.f=L.air&&L.air.tx<a.x-1?-1:1;q.n=L.air&&L.air.toss?'mesh':a.anT>.25?'whip':'thru';return q;}
   if(a===L.qb&&riding()){const r=L.rb,sell=L.play.sell&&L.t<giveAt(L.play)-.3;q.f=sell||r.x>a.x-.2?1:-1;q.n=sell?'cock':v>.9?runName(a.vx*q.f<0?-an:an,v):L.t>.2?'mesh':'hold';return q;} // turned to the back, the ball held out. On a draw he shows pass first
-  if(a===L.qb&&mesh()&&L.t>.25){q.f=1;q.n='mesh';return q;}
+  if(a===L.qb&&mesh()&&(L.t>.25||L.play.sell)){q.f=1;q.n=L.play.sell&&!L.early&&L.t<RPO.give-.15?'cock':'mesh';return q;}
   if(a===L.qb&&L.st==='qb'){if(a.vx<4)q.f=1;if(AIM&&AIM.on){q.f=AIM.tx<a.x-1?-1:1;q.n=v>.7?'aim'+runName(a.vx*q.f<0?-an:an,0).slice(3):'cock';return q;}q.n=v>.7?runName(a.vx<0&&q.f===1?-an:an,v):'hold';return q;}
   // --- ball in the air ---
   if(L.st==='air'){const g=L.air,left=g.T-g.t,d=Math.hypot(a.x-g.tx,a.y-g.ty);if(left<.3&&d<2.5&&(a===L.tgt||a.side==='D')){q.n=g.lob||a.ply?'leap':'reach';if(q.n==='leap')q.up=(1-left/.3)*.45;if(Math.abs(g.x0-a.x)>1&&v<3)q.f=Math.sign(g.x0-a.x);return q;}}
@@ -188,7 +188,7 @@ function drawBall(){const b=L.ball,s=cam.s,LF=.85,r=s*.62;
   if(L.st==='pre'){pigskin(sx(b.x-.7),sy(b.y)-b.z*s*.5,r,0,-.6);return;}
   if(L.st==='air'){const g=L.air,dx=g.tx-g.x0,dy=g.ty-g.y0,k=cl(((b.x-g.x0)*dx+(b.y-g.y0)*dy)/(dx*dx+dy*dy||1),0,1),t=k*g.T;
     // leaves from the hand above the helmet and arrives at the hands, same path in between
-    const lift=q=>.95*Math.max(0,1-q*4)+.6*Math.max(0,q*5-4),zAt=q=>1.5-.5*q+4*g.pk*q*(1-q)+lift(q),at=q=>[sx(g.x0+dx*q),sy(g.y0+dy*q)-zAt(q)*s*LF];
+    const lift=q=>g.toss?0:.95*Math.max(0,1-q*4)+.6*Math.max(0,q*5-4),zAt=q=>(g.toss?.9+.1*q:1.5-.5*q)+4*g.pk*q*(1-q)+lift(q),at=q=>[sx(g.x0+dx*q),sy(g.y0+dy*q)-zAt(q)*s*LF];
     const z=b.z+lift(k),x=sx(b.x),gy=sy(b.y),y=gy-z*s*LF,f=1/(1+z*.09);X.fillStyle='rgba(0,0,0,'+(.42*f+.06)+')';X.beginPath();X.ellipse(x,gy,s*.5*(.6+f*.4),s*.2*(.6+f*.4),0,0,7);X.fill();
     X.lineCap='round';for(let i=1;i<=7;i++){const q0=k-i*.055/g.T,q1=q0+.055/g.T;if(q0<0)break;const A=at(q0),B=at(q1);X.strokeStyle='rgba(255,255,255,'+(.34*(1-i/8))+')';X.lineWidth=s*.3*(1-i/9);X.beginPath();X.moveTo(A[0],A[1]);X.lineTo(B[0],B[1]);X.stroke();}X.lineCap='butt';
     // the nose follows the path it flies on the screen: up, over the top, down

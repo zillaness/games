@@ -21,7 +21,7 @@ with sync_playwright() as p:
     r=ev("async()=>{G.opt.snd=0;save();const c=await pack(JSON.stringify(G)),g=await unpack(c);return g.opt.kp===1&&g.teams[12].ros.some(p=>p.pos==='DB')}");ok('save codes work',r)
     r=ev("()=>{const a=G;G=null;mk(0,0);const n=POS.length;return[n,load('dynasty'),POS.length,TRAIT.K.length]}");ok('each league keeps its own setting',r==[11,True,9,6],r)
     # new players
-    r=ev("""()=>{mk(1,1);let k=0,q=0,u=0,d=0;for(let i=0;i<40;i++){mkClass();G.cls.forEach(p=>{if(p.pos==='K'){k++;if(p.tr<0)u++;else if(p.tr>=2)q++;}if(p.pos==='DB')d++;if(!POS.includes(p.pos))u+=1e6;});}return{perDraft:k/40,punt:q/k,none:u,db:d/40}}""");ok('every draft kicker has one ability, about half of them for punting',r['none']==0 and .42<r['punt']<.58 and r['perDraft']>8,r)
+    r=ev("""()=>{mk(1,1);let k=0,q=0,u=0,d=0;for(let i=0;i<200;i++){mkClass();G.cls.forEach(p=>{if(p.pos==='K'){k++;if(p.tr<0)u++;else if(p.tr>=2)q++;}if(p.pos==='DB')d++;if(!POS.includes(p.pos))u+=1e6;});}return{perDraft:k/200,punt:q/k,none:u,db:d/200}}""");ok('every draft kicker has one ability, about half of them for punting',r['none']==0 and .42<r['punt']<.58 and r['perDraft']>=3,r)
     # whole seasons in every mix, switching halfway in some
     for k,d in[(0,0),(1,0),(0,1),(1,1)]:
         r=ev("""([k,d])=>{const s=[];mk(k,d);for(let y=0;y<3;y++){let n=0;while((G.phase==='season'||G.phase==='playoffs')&&n++<40){if(G.drama)G.drama=null;if(byeOn())takeBye('cash');simGame();}if(y===1){posSwitch('kp',!G.opt.kp);posSwitch('db',!G.opt.db);}G.cexp=[];toFA();toDraft();while(curPick())aiDraft();newSeason();s.push(...sane());}return[...new Set(s)]}""",[k,d]);ok('three seasons with kp %d, db %d'%(k,d),not r,r)
