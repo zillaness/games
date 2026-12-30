@@ -2,7 +2,7 @@
 from playwright.sync_api import sync_playwright
 import re
 src=open(__file__.replace('stutter.py','spin.py')).read();RUN=re.search(r'^RUN="(.*)"$',src,re.M).group(1);SETUP=re.search(r'^SETUP="(.*)"$',src,re.M).group(1)
-NEAR="(()=>{const c=L.rb,d=L.ag.find(a=>a.side==='D');d.stun=0;d.cd=99;d.x=c.x+1.3;d.y=c.y+.3;})()"
+NEAR="(()=>{const c=L.rb,d=L.ag.find(a=>a.side==='D');L.ag=[c,d];L.rec=[];d.eng=null;d.stun=0;d.cd=99;d.x=c.x+1.3;d.y=c.y+.3;})()"
 S="[L.st,!!(L.res&&L.res.slide),L.rb.stcd>0,L.rb.spin>0||L.rb.juke>0||L.rb.dive>0]";STU=['run',False,True,False];SLI=['dead',True];NO=['run',False,False,False]
 with sync_playwright() as p:
     b=p.chromium.launch();bad=0;E=[]
@@ -28,6 +28,8 @@ with sync_playwright() as p:
         a=draw(far,near=True);ok(n+'a tackler on him: it is a slide and the guide says Slide',a[0][:2]==SLI and 'Slide' in a[2] and 'Stutter' not in a[2],a)
         a=draw(far,hold=560);ok(n+'pulled back and held is a slide with nobody near',a[0][:2]==SLI,a)
         a=draw(far,hold=60,then=[(-44,4),(-36,3)]);ok(n+'easing the thumb forward again keeps him up',a[0][:2]==['run',False],a)
+        a=draw([(-20,0),(-38,2)],hold=150);ok(n+'a short pull that stops is a stutter step without lifting the thumb',a[0]==STU,a);a=draw([(-20,0),(-38,2)],hold=620);ok(n+'and held longer it is a slide',a[0][:2]==SLI,a)
+        a=draw([(-6*i,0) for i in range(1,3)]);ok(n+'a resting thumb that creeps back does nothing',a[1]==NO,a)
         a=draw([(-20,0)]);ok(n+'a small pull does nothing',a[1]==NO,a)
         g.evaluate(RUN);g.wait_for_timeout(80);r=g.evaluate("""()=>{const q=['gu','gj','gd','gc','gs','gb'].map(i=>$(i).getBoundingClientRect()),o=[];for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){const a=q[i],b=q[j];if(a.right>b.left+1&&b.right>a.left+1&&a.bottom>b.top+1&&b.bottom>a.top+1)o.push([i,j]);}return[o,$('gb').scrollWidth<=$('gb').clientWidth+1,q.every(a=>a.left>=0&&a.right<=innerWidth)]}""");ok(n+'the longer word fits in the guide',r==[[],True,True],r)
         if hand=='R':g.screenshot(path=f'/tmp/stut_guide_{d}.png')

@@ -308,11 +308,12 @@ function swipe(p){if(BH&&BH.id===SW.id){const f=(p.x-BH.x)*dir();if(f>14||Math.a
   else if(Math.abs(dy)>26*f&&Math.abs(dy)>=Math.abs(dx)){if(can){juke(u,Math.sign(dy));learn(dy<0?'u':'j');}re();SW.cd=n+220;}
   else if(dx>38*f&&dx>Math.abs(dy)*1.4){if(can&&u.x>M.los-3){doDive(u,1,0);learn('d');}re();SW.cd=n+220;}
   else if(n-SW.t0>(bk>16?420:200))re();}
+// A short pull that stops counts too, without lifting the thumb.
 // Back (Sam): a stutter step, or a slide when he is about to be hit (backMove). Pulling back and holding it there is always a slide, to run the clock with nobody near. HOLD: how long, in ms, for the thumb after the stutter, and for the mouse.
 const HOLD={thumb:400,mouse:320};let BH=null;
 const goBack=u=>backMove(u)==='slide'?slide(u):stutter(u);
 const bkWord=()=>L&&L.me&&L.car===L.me&&L.st==='run'&&(BH||backMove(L.me)==='slide')?'Slide':'Stutter'; // what pulling back does for this man, here
-function holdBack(){const n=performance.now();if(!carrying()){BH=null;return;}if(BH&&n-BH.t>HOLD.thumb){BH=null;if(slide(L.me))learn('b');return;}if(RCL&&!RCL.done&&RCL.u===L.me&&!bent(RCL.r)&&rightMove()==='slide'&&n-RCL.t>HOLD.mouse){RCL.done=1;slide(L.me);}}
+function holdBack(){const n=performance.now();if(!carrying()){BH=null;return;}const s=SW;if(s&&s.p&&!BH&&n>=s.cd&&n-s.r.t>70&&n-s.t0<420&&!bent(s.r)&&!lateAim()&&!lateKeep()){const bk=(s.x0-s.p.x)*dir();if(bk>=SLD.lift&&flatBack(bk,s.p.y-s.y0)){if(goBack(L.me))learn('b');if(!carrying())return;BH={id:s.id,t:n,x:s.p.x,y:s.p.y};s.x0=s.p.x;s.y0=s.p.y;s.t0=n;s.cd=n+200;}}if(BH&&n-BH.t>HOLD.thumb){BH=null;if(slide(L.me))learn('b');return;}if(RCL&&!RCL.done&&RCL.u===L.me&&!bent(RCL.r)&&rightMove()==='slide'&&n-RCL.t>HOLD.mouse){RCL.done=1;slide(L.me);}}
 const carrying=()=>live()&&!UI.coach&&M.pos===0&&!!L.me&&L.me===L.car&&L.st==='run';
 // A flick that bent a little was held back in case it was a circle. Once the thumb stops or lifts, it was a flick after all.
 function lateFlick(s,n){const r=s.r,p=s.p;if(!p||n<s.cd||n-s.t0>420||bend(r)===1||r.lock||Math.abs(r.a)>50||!carrying()||lateKeep()||lateAim())return false;const u=L.me,dx=(p.x-s.x0)*dir(),dy=p.y-s.y0;let k=0;

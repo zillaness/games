@@ -86,7 +86,7 @@ table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:ta
 #gest>div{position:absolute;opacity:.85;color:#fff;transition:opacity .15s}#gest>.known{opacity:.32}#gest>.hit{opacity:1;color:var(--gold)}
 #gs{left:57px;top:46px;width:76px;height:76px;border-radius:50%;box-shadow:inset 0 0 0 3px currentColor;background:#0a1f1566;display:flex;align-items:center;justify-content:center;line-height:1.15}
 #gu{left:45px;width:100px;top:0}#gj{left:45px;width:100px;bottom:0}#gd{top:62px;right:0;width:50px}#gest.left #gd{right:auto;left:0}
-#gu svg,#gj svg,#gd svg{display:block;margin:0 auto;width:26px;height:20px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}#gest.left #gd svg,#gest.left #gc svg{transform:scaleX(-1)}#gc{top:52px;left:0;width:44px}#gest.left #gc{left:auto;right:0}#gb{bottom:0;left:0;width:54px}#gest.left #gb{left:auto;right:0}#gest.left #gb svg{transform:scaleX(-1)}#gb svg{display:block;margin:0 auto;width:26px;height:20px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}#gc svg{display:block;margin:0 auto;width:32px;height:32px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}
+#gu svg,#gj svg,#gd svg{display:block;margin:0 auto;width:26px;height:20px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}#gest.left #gd svg,#gest.left #gc svg{transform:scaleX(-1)}#gc{top:52px;left:0;width:44px}#gest.left #gc{left:auto;right:0}#gb{bottom:0;left:-9px;width:54px}#gest.left #gb{left:auto;right:-9px}#gest.left #gb svg{transform:scaleX(-1)}#gb svg{display:block;margin:0 auto;width:26px;height:20px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}#gc svg{display:block;margin:0 auto;width:32px;height:32px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}
 #gw,#gt{display:none;left:0;width:190px;font-size:16px}#gw{top:16px}#gt{bottom:18px}#gest.def>#gu,#gest.def>#gj,#gest.def>#gd,#gest.def>#gc,#gest.def>#gb{display:none}#gest.def>#gw,#gest.def>#gt{display:block}
 #pad button{position:absolute;pointer-events:auto;border-radius:50%;width:84px;height:84px;padding:0;background:#0a1f15c0;box-shadow:inset 0 0 0 3px #f6f3e6aa;touch-action:none}
 #pre{position:absolute;right:max(12px,var(--r));bottom:max(12px,var(--b));display:flex;gap:8px;align-items:flex-end}
@@ -2765,11 +2765,12 @@ function swipe(p){if(BH&&BH.id===SW.id){const f=(p.x-BH.x)*dir();if(f>14||Math.a
   else if(Math.abs(dy)>26*f&&Math.abs(dy)>=Math.abs(dx)){if(can){juke(u,Math.sign(dy));learn(dy<0?'u':'j');}re();SW.cd=n+220;}
   else if(dx>38*f&&dx>Math.abs(dy)*1.4){if(can&&u.x>M.los-3){doDive(u,1,0);learn('d');}re();SW.cd=n+220;}
   else if(n-SW.t0>(bk>16?420:200))re();}
+// A short pull that stops counts too, without lifting the thumb.
 // Back (Sam): a stutter step, or a slide when he is about to be hit (backMove). Pulling back and holding it there is always a slide, to run the clock with nobody near. HOLD: how long, in ms, for the thumb after the stutter, and for the mouse.
 const HOLD={thumb:400,mouse:320};let BH=null;
 const goBack=u=>backMove(u)==='slide'?slide(u):stutter(u);
 const bkWord=()=>L&&L.me&&L.car===L.me&&L.st==='run'&&(BH||backMove(L.me)==='slide')?'Slide':'Stutter'; // what pulling back does for this man, here
-function holdBack(){const n=performance.now();if(!carrying()){BH=null;return;}if(BH&&n-BH.t>HOLD.thumb){BH=null;if(slide(L.me))learn('b');return;}if(RCL&&!RCL.done&&RCL.u===L.me&&!bent(RCL.r)&&rightMove()==='slide'&&n-RCL.t>HOLD.mouse){RCL.done=1;slide(L.me);}}
+function holdBack(){const n=performance.now();if(!carrying()){BH=null;return;}const s=SW;if(s&&s.p&&!BH&&n>=s.cd&&n-s.r.t>70&&n-s.t0<420&&!bent(s.r)&&!lateAim()&&!lateKeep()){const bk=(s.x0-s.p.x)*dir();if(bk>=SLD.lift&&flatBack(bk,s.p.y-s.y0)){if(goBack(L.me))learn('b');if(!carrying())return;BH={id:s.id,t:n,x:s.p.x,y:s.p.y};s.x0=s.p.x;s.y0=s.p.y;s.t0=n;s.cd=n+200;}}if(BH&&n-BH.t>HOLD.thumb){BH=null;if(slide(L.me))learn('b');return;}if(RCL&&!RCL.done&&RCL.u===L.me&&!bent(RCL.r)&&rightMove()==='slide'&&n-RCL.t>HOLD.mouse){RCL.done=1;slide(L.me);}}
 const carrying=()=>live()&&!UI.coach&&M.pos===0&&!!L.me&&L.me===L.car&&L.st==='run';
 // A flick that bent a little was held back in case it was a circle. Once the thumb stops or lifts, it was a flick after all.
 function lateFlick(s,n){const r=s.r,p=s.p;if(!p||n<s.cd||n-s.t0>420||bend(r)===1||r.lock||Math.abs(r.a)>50||!carrying()||lateKeep()||lateAim())return false;const u=L.me,dx=(p.x-s.x0)*dir(),dy=p.y-s.y0;let k=0;
