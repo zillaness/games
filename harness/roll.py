@@ -2,7 +2,7 @@
 from playwright.sync_api import sync_playwright
 import re
 src=open(__file__.replace('roll.py','spin.py')).read();RUN=re.search(r'^RUN="(.*)"$',src,re.M).group(1);SETUP=re.search(r'^SETUP="(.*)"$',src,re.M).group(1)
-JS="""()=>{let now=1e6;performance.now=()=>now;let log=[];const s0=spin,j0=juke,d0=doDive,l0=slide;spin=(u,k)=>{log.push(['spin',k,now]);return true;};juke=(u,k)=>log.push(['juke',k,now]);doDive=()=>log.push(['dive',1,now]);slide=()=>{log.push(['slide',1,now]);return true;};
+JS="""()=>{let now=1e6;performance.now=()=>now;let log=[];const s0=spin,j0=juke,d0=doDive,l0=slide;spin=(u,k)=>{log.push(['spin',k,now]);return true;};juke=(u,k)=>log.push(['juke',k,now]);doDive=()=>log.push(['dive',1,now]);slide=stutter=()=>{log.push(['slide',1,now]);return true;};
  const rnd=()=>Math.random()-.5;
  // path: list of [ms,x,y]; hold: rest there before lifting
  window.play=(path,hz,hold)=>{RUNF();log=[];now+=5000;const t0=now,X0=420,Y0=200,at=t=>{let i=1;while(i<path.length-1&&path[i][0]<t)i++;const a=path[i-1],b=path[i],k=Math.min(1,Math.max(0,(t-a[0])/(b[0]-a[0]||1)));return{x:X0+a[1]+(b[1]-a[1])*k,y:Y0+a[2]+(b[2]-a[2])*k};},T=path[path.length-1][0];SW=newSW({pointerId:1},at(0));let p=at(0);
