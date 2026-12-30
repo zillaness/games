@@ -38,6 +38,7 @@ const LEGS={0:[['p',4,13,3,4],['p',8,13,3,4],['s',4,17,2,1],['s',9,17,2,1],['k',
   3:[['p',4,13,4,4],['s',3,16,2,2],['k',2,18,4,2],['p',7,13,4,2],['s',9,14,3,2],['k',11,14,2,3]],
   w:[['p',2,13,4,3],['p',9,13,4,3],['s',2,16,2,2],['s',11,16,2,2],['k',1,18,4,2],['k',11,18,4,2]],
   d:[['p',1,13,5,3],['p',7,13,4,4],['s',0,16,2,2],['s',8,17,2,1],['k',-2,18,4,2],['k',8,18,4,2]],
+  h:[['p',1,12,5,3],['s',-1,11,2,3],['k',-3,10,2,3],['p',8,11,5,3],['s',12,11,3,2],['k',15,9,2,4]], // over a man: front leg out, back leg tucked
   k:[['p',4,13,3,4],['s',4,17,2,1],['k',4,18,3,2],['p',8,12,5,3],['s',12,10,3,2],['k',14,7,2,4]],
    n:[['p',2,16,4,3],['s',-1,18,3,1],['k',-3,17,2,3],['p',8,14,4,3],['s',10,17,2,1],['k',10,18,3,2]]};
 const DOWNS=[['s',2,9,2,3],['s',11,9,2,3]];
@@ -49,6 +50,7 @@ const UP={
   reach:{l:1,a:[['j',10,6,2,3],['s',12,6,3,2]],b:[13,4]},leap:{l:3,u:[['j',2,3,2,4],['s',2,0,2,3]],a:[['j',11,3,2,4],['s',11,0,2,3]],b:[9,-3]},yay:{l:0,u:[['j',2,3,2,4],['s',2,0,2,3]],a:[['j',11,3,2,4],['s',11,0,2,3]],b:[10,-3]},
   mesh:{l:0,a:[['s',10,9,5,2],['s',10,11,3,1]],b:[13,7]}, // the ball held out to the back
   kswing:{l:'k',dx:-1,a:[['s',12,9,3,2],['s',0,6,2,3]]},kjump:{l:3,u:[['j',2,3,2,4],['s',2,-1,2,4]],a:[['j',11,3,2,4],['s',11,-1,2,4]]}, // kicks: the leg swing, and the leap to block it
+  hurdle:{l:'h',hx:1,a:[['s',10,9,3,2],['s',1,7,2,2]],b:[10,8]},
   hit:{l:1,dx:-2,hx:-1,a:[['s',12,8,2,2],['s',2,9,2,2]],b:[9,9]},knee:{l:'n',dy:3,a:DOWNS,b:[10,9]},juke:{l:'w',dy:1,a:[['s',0,9,3,2],['s',12,9,3,2]],b:[9,9]},
   // spinning off a hit: arms over the ball, on one foot halfway round
   spin0:{l:3,a:[['s',9,9,3,2]],b:[8,8]},spin1:{l:2,a:[['s',4,9,3,2],['s',8,9,3,2]],b:[5,8]}
@@ -123,6 +125,7 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
   const st=a.stun-e;
   if(st>.05){if(!z.s){z.s=st;z.sk=z.d?'prone':a.side==='O'?'back':'miss';}const el=z.s-st;if(z.sk==='back')q.n=el<.1?'hit':el<.2?'fall':st>.26?'back':'knee';else if(z.sk==='miss'&&el<.14)q.n='wrap';else q.n=getUp(st);q.flat=q.n==='dive2'||q.n==='back';if(!q.flat)q.rot=0;else q.rot*=.4;return q;}
   z.s=0;if(!dead){z.d=0;z.g=0;}q.rot=0;
+  if(a.hur>0&&!dead){const k=1-a.hur/HURD.t;q.n=k<.14||k>.86?'jog0':'hurdle';q.up=Math.sin(k*Math.PI)*1.15;return q;}
   // --- after the whistle everyone coasts to a stop ---
   let v=v0,an=a.an;if(dead){const k=1-Math.exp(-e*4.5);q.ox+=a.vx*.22*k;q.oy+=a.vy*.22*k;an+=v0*.22*k*2.1;v=v0*(1-k);
     const won=L.res.t==='td'?(L.car?L.car.side:'O'):L.res.t==='int'?'D':'',star=L.res.t==='td'?L.car:L.res.by;
@@ -132,6 +135,7 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
   // --- contact ---
   if(L.grab&&!dead){const{c,d}=L.grab,sh_=Math.sin(L.t*31)*.05;if(a===d){q.f=Math.sign(c.x-a.x)||q.f;q.n='wrap';q.ox=(c.x-a.x)*.2+sh_;return q;}if(a===c){q.n='jog'+Math.floor(L.t*8)%4;q.rot=.2;q.ox=sh_;return q;}} // wrapped up, legs still driving
   if(a.eng&&!dead){fightPose(a,q);return q;}
+  if(a.gth>L.t&&!dead){q.n='wrap';return q;} // about to dive
   if(a.side==='D'&&(a.imm>.98||a.brst>L.t+.85)&&!dead){q.n='swim';return q;}
   if(a.side==='O'&&a!==L.car&&a.cd>1.08&&a.slow>0&&!dead){q.n='hit';return q;}
   // --- passer ---
