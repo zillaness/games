@@ -30,11 +30,20 @@ with sync_playwright() as p:
             g.evaluate(RUN);w(60);[g.keyboard.down(k) for k in ks];w(50);g.mouse.click(700,300,button='right');r=g.evaluate(M_);h=keys();[g.keyboard.up(k) for k in ks];ok('right click holding '+'+'.join(ks).upper(),r==ex,r)
         for ks in ((),(fw,),(bk,),('w',),('s',),(fw,'s','Space')):
             for up in (-1,1):
-                g.evaluate(RUN);w(40);[g.keyboard.down(k) for k in ks];g.mouse.move(700,350);g.mouse.down(button='right');w(30);g.mouse.move(702,350+up*14);g.mouse.move(703,350+up*40);w(25);r=g.evaluate(M_);h=keys();g.mouse.up(button='right');w(25);z=g.evaluate(M_);[g.keyboard.up(k) for k in ks];ok('right held + flick '+('up' if up<0 else 'down')+' holding '+('+'.join(ks) or 'nothing')+' spins before letting go, and letting go adds nothing',r==['run',False,up,False]==z and 'Spin' in h,[r,z])
-        g.evaluate(RUN);g.mouse.move(700,350);g.mouse.down(button='right');w(500);r=g.evaluate(M_);g.mouse.move(700,300);w(25);z=g.evaluate(M_);g.mouse.up(button='right');ok('hold right ready, flick when it is time',r==['run',False,0,False] and z[2]==-1,[r,z])
+                g.evaluate(RUN);w(40);[g.keyboard.down(k) for k in ks];c0=(700,350);g.mouse.move(*c0);g.mouse.down(button='right');w(20)
+                import math
+                cw=up*(1 if d=='R' else -1);circ=[(c0[0]+30*math.cos(cw*q/12*2*math.pi)-30,c0[1]+30*math.sin(cw*q/12*2*math.pi)) for q in range(1,13)]
+                for q in circ[:8]:g.mouse.move(*q);w(8)
+                r=g.evaluate(M_);h=keys();[g.mouse.move(*q) for q in circ[8:]];g.mouse.up(button='right');z=g.evaluate(M_);[g.keyboard.up(k) for k in ks];ok('right held + a circle toward '+('up' if up<0 else 'down')+' holding '+('+'.join(ks) or 'nothing')+' spins before letting go, and letting go adds nothing',r==['run',False,up,False]==z and 'Spin' in h,[r,z])
+        g.evaluate(RUN);g.mouse.move(700,350);g.mouse.down(button='right');w(500);r=g.evaluate(M_)
+        for q in range(1,10):g.mouse.move(700+30*math.cos(q*.52)-30,350+30*math.sin(q*.52));w(8)
+        z=g.evaluate(M_);g.mouse.up(button='right');ok('hold right ready, roll when it is time',r==['run',False,0,False] and z[2]!=0,[r,z])
+        g.evaluate(RUN);g.mouse.move(700,350);g.mouse.down(button='right')
+        for q in range(1,5):g.mouse.move(700+30*math.cos(q*.52)-30,350+30*math.sin(q*.52));w(8)
+        g.mouse.up(button='right');z=g.evaluate(M_);ok('giving up partway round does nothing',z==['run',False,0,False],z)
         g.evaluate(RUN);g.mouse.move(700,350);g.mouse.down(button='right')
         for k in range(1,9):w(60);g.mouse.move(700,350+k*6)
-        r=g.evaluate(M_);g.mouse.up(button='right');z=g.evaluate(M_);ok('a slow drift is not a flick, he dives on letting go',r==['run',False,0,False] and z[1],[r,z])
+        r=g.evaluate(M_);g.mouse.up(button='right');z=g.evaluate(M_);ok('a slow drift is not a circle, he dives on letting go',r==['run',False,0,False] and z[1],[r,z])
         g.evaluate(RUN);g.mouse.move(700,350);g.mouse.down(button='right');g.mouse.move(640,342);w(25);r=g.evaluate(M_);g.mouse.up(button='right');ok('sideways is not a spin',r[2]==0,r)
         g.evaluate(RUN);g.mouse.down(button='right');g.evaluate(RUN);w(30);g.mouse.up(button='right');ok('a button held over from the last play does nothing',g.evaluate(M_)==['run',False,0,False])
         g.evaluate(RUN);w(60);g.screenshot(path=f'/tmp/pc_run_{d}.png')

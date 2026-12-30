@@ -21,7 +21,7 @@ with sync_playwright() as p:
             if lift:T('touchEnd',[])
             g.wait_for_timeout(30);return g.evaluate(S)
         a=[draw([(-20,0),(-40,3),(-60,5)],lift=False),draw([(-18,2),(-34,4)]),draw([(-20,-3),(-44,-8),(-62,-12)])];ok(n+'swipe straight back slides, long or quick',a==[SL]*3,a)
-        a=[draw([(-14,0),(-28,-3),(-32,-14)]),draw([(-20,0),(-40,3),(-46,15)]),draw([(-12,-10),(-24,-20)])];ok(n+'back and curled still spins',[q[2] for q in a]==[-1,1,-1] and all(q[0]=='run' for q in a),a)
+        a=draw([(-6,-14),(-20,-24),(-36,-22),(-46,-10),(-46,6)]);ok(n+'a circle that starts by going back spins and does not slide',a[0]=='run' and a[2]==-1 and a[4]==False,a)
         a=[draw([(-20,0)]),draw([(-10,-30)]),draw([(45,4)]),draw([(-4,0)])];ok(n+'a small pull, a juke, a dive and a lift do not slide',a[0]==NONE and a[1][3]==-1 and a[2][4] and a[3]==NONE,a)
         a=draw([(-8*i,0) for i in range(1,8)],140);ok(n+'a thumb drifting back slowly does not slide',a==NONE,a)
         g.evaluate(RUN);g.wait_for_timeout(80);r=g.evaluate("""()=>{const q=['gu','gj','gd','gc','gs','gb'].map(i=>$(i).getBoundingClientRect()),o=[];for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){const a=q[i],b=q[j];if(a.right>b.left+1&&b.right>a.left+1&&a.bottom>b.top+1&&b.bottom>a.top+1)o.push([i,j]);}return[o,(q[5].left-q[2].left)*dir()<0,q.every(a=>a.left>=0&&a.right<=innerWidth&&a.bottom<=innerHeight)]}""");ok(n+'guide shows Slide behind him, nothing overlaps',r==[[],True,True],r)

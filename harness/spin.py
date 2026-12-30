@@ -1,4 +1,4 @@
-# Spin move: real touches for the gesture (both hands, both directions, slants and curls), what it does to a tackle on each side and at each moment, wrapped-up catches, keys and buttons.
+# Spin move: real touches for the gesture (both hands, both directions, small circles; many more in roll.py), what it does to a tackle on each side and at each moment, wrapped-up catches, keys and buttons.
 from playwright.sync_api import sync_playwright
 RUN="()=>{unmodal();hideCtl();UI.after=null;UI.wait=0;L=null;K=null;AIM=null;M.phase='call';M.ban=null;M.pat=0;M.pos=0;M.los=30;M.clk=90;M.run=0;firstTen();lineUp(PLAYS.find(x=>x.n==='Stretch'),DPLAYS.find(x=>x.n==='Cover 4'));snap();$('pre').className='hide';M.phase='live';L.st='run';L.car=L.me=L.rb;L.hand=2;L.rb.x=45;L.rb.y=16;L.ag.forEach(a=>{if(a!==L.rb){a.x=a.side==='D'?20:15;a.stun=9;}});padMode();}"
 SETUP="([h,d])=>{setup0=Object.assign({diff:1,snd:0,push:0,auto:1,hand:h,dirO:d},DEF.dynasty,{flags:0,inj:0});newLeague(12,'dynasty');G.teams.forEach(t=>t.ros.forEach(p=>{p.spd=p.pow=p.skl=p.iq=75;p.tr=-1;}));kick0(13,1,()=>{});A.recv('1');UI.after=null}"
@@ -23,11 +23,14 @@ with sync_playwright() as p:
                 if ms:g.wait_for_timeout(ms)
                 T('touchMove',[(X+f*x,200+y)])
             g.wait_for_timeout(40);return g.evaluate(S)
-        ok(n+'back then up or down spins that way',draw([(-14,0),(-28,-3),(-32,-14)])==[-1,0,False] and draw([(-14,0),(-28,3),(-32,14)])==[1,0,False],[draw([(-14,0),(-28,-3),(-32,-14)]),draw([(-14,0),(-28,3),(-32,14)])])
-        ok(n+'a straight slant back works too',draw([(-12,-10),(-24,-20)])==[-1,0,False] and draw([(-12,10),(-24,20)])==[1,0,False])
-        ok(n+'a slow curl still counts',draw([(-15,0),(-28,0),(-32,-7),(-34,-14)],70)[0]==-1)
+        import math
+        def circ(cw,a0=0,r=26,n=14):
+            o=[(r*math.cos(a0+cw*i/n*2*math.pi)-r*math.cos(a0),r*math.sin(a0+cw*i/n*2*math.pi)-r*math.sin(a0)) for i in range(1,n+1)];return [(f*x,y) for x,y in o] # draw() mirrors x, this undoes it
+        a=[[draw(circ(cw,a0),16)[0] for a0 in (0,1.6,3.1,4.7)] for cw in (1,-1)];ok(n+'a small circle spins him the way it turns, wherever it starts',a==[[f]*4,[-f]*4],a)
+        a=draw(circ(1,0,26,14)[:9],16);ok(n+'it goes off partway round',a[0]==f,a)
+        a=[draw([(-14,0),(-28,-3),(-32,-14)]),draw([(-12,10),(-24,20)])];ok(n+'the old pull back and curl no longer spins',[q[0] for q in a]==[0,0],a)
         a=[draw([(0,-30)]),draw([(-10,-30)]),draw([(-12,31)]),draw([(45,4)]),draw([(-45,4)])];ok(n+'juke (even leaning back), dive and straight back are not spins',a==[[0,-1,False],[0,-1,False],[0,1,False],[0,0,True],[0,0,False]],a)
-        a=draw([(-14,0),(-28,-3),(-32,-14),(-28,-30),(-10,-36),(6,-30)]);g.wait_for_timeout(450);z=g.evaluate(S);ok(n+'finishing the circle adds no juke or dive',a[0]==-1 and z[1:]==[0,False],[a,z]);ok(n+'he keeps going forward and to that side',g.evaluate("L.rb.x>46&&L.rb.y<15.4"),g.evaluate("[L.rb.x,L.rb.y]"))
+        a=draw(circ(-f)+circ(-f),16);g.wait_for_timeout(300);z=g.evaluate(S);ok(n+'finishing the circle adds no juke or dive',a[1:]==[0,False]==z[1:],[a,z]);draw(circ(-f),16);ok(n+'he keeps going forward and to that side',g.evaluate("L.rb.x>46&&L.rb.y<15.4"),g.evaluate("[L.rb.x,L.rb.y]"))
         g.evaluate(RUN);g.wait_for_timeout(80);r=g.evaluate("""()=>{const R_=i=>$(i).getBoundingClientRect(),q=['gu','gj','gd','gc','gs'].map(R_),o=[];for(let i=0;i<5;i++)for(let j=i+1;j<5;j++){const a=q[i],b=q[j];if(a.right>b.left+1&&b.right>a.left+1&&a.bottom>b.top+1&&b.bottom>a.top+1)o.push([i,j]);}return[o,(q[3].left-q[2].left)*dir()<0,q.every(a=>a.left>=0&&a.right<=innerWidth&&a.bottom<=innerHeight)]}""");ok(n+'guide shows Spin behind him, nothing overlaps',r==[[],True,True],r)
         if hand=='R':g.screenshot(path=f'/tmp/spin_guide_{d}.png')
         c.close()
