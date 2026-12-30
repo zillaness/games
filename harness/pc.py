@@ -26,8 +26,13 @@ with sync_playwright() as p:
         g.evaluate(PLAY,'Stretch');w(60);g.keyboard.down('Space');w(200);ok('keep holding after the snap and he sprints',g.evaluate("live()&&inp.dash"));g.keyboard.up('Space');w(40);ok('and stops when you let go',not g.evaluate("inp.dash"))
         g.evaluate(RUN);w(60);g.mouse.click(700,300,button='right');ok('right click dives',g.evaluate("L.rb.dive>0"))
         fw,bk=('d','a') if d=='R' else ('a','d');M_="[L.st,L.rb.dive>0,L.rb.spin>0?L.rb.sd:0,!!(L.res&&L.res.slide)]"
-        for ks,ex in (((fw,),['run',True,0,False]),((fw,'w'),['run',True,0,False]),((fw,'s'),['run',True,0,False]),(('w',),['run',True,0,False]),((bk,'w'),['run',True,0,False]),((bk,),['dead',False,0,True])):
+        for ks,ex in (((fw,),['run',True,0,False]),((fw,'w'),['run',True,0,False]),((fw,'s'),['run',True,0,False]),(('w',),['run',True,0,False]),((bk,'w'),['run',True,0,False]),((bk,),['run',False,0,False])):
             g.evaluate(RUN);w(60);[g.keyboard.down(k) for k in ks];w(50);g.mouse.click(700,300,button='right');r=g.evaluate(M_);h=keys();[g.keyboard.up(k) for k in ks];ok('right click holding '+'+'.join(ks).upper(),r==ex,r)
+        def back(ms,near):
+            g.evaluate(RUN);w(60);near and g.evaluate("(()=>{const c=L.rb,d=L.ag.find(a=>a.side==='D');d.stun=0;d.cd=99;d.x=c.x+1.3;d.y=c.y+.3;})()");g.keyboard.down(bk);w(40);g.mouse.move(700,300);h=keys();g.mouse.down(button='right');w(ms);r0=g.evaluate(M_);g.mouse.up(button='right');w(20);r=g.evaluate(M_+"");s=g.evaluate("!!(L.rb.stut>0||L.rb.stcd>0)");g.keyboard.up(bk);return r0,r,s,h
+        r=back(40,False);ok('back + right click with nobody near is a stutter step, and the key list says so',r[1][0]=='run' and r[2] and 'Stutter' in r[3],r)
+        r=back(40,True);ok('with a tackler on him it is a slide, and the key list says so',r[1]==['dead',False,0,True] and 'Slide' in r[3],r)
+        r=back(480,False);ok('back + right held slides with nobody near, before letting go',r[0]==['dead',False,0,True],r)
         for ks in ((),(fw,),(bk,),('w',),('s',),(fw,'s','Space')):
             for up in (-1,1):
                 g.evaluate(RUN);w(40);[g.keyboard.down(k) for k in ks];c0=(700,350);g.mouse.move(*c0);g.mouse.down(button='right');w(20)

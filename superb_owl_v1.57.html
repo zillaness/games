@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: superb_owl_v1.55.html
-  version: 1.55
+  file: superb_owl_v1.57.html
+  version: 1.57
   author: Sam Cao
   created: 2026-12-25
   last_updated: 2026-12-30
@@ -86,7 +86,7 @@ table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:ta
 #gest>div{position:absolute;opacity:.85;color:#fff;transition:opacity .15s}#gest>.known{opacity:.32}#gest>.hit{opacity:1;color:var(--gold)}
 #gs{left:57px;top:46px;width:76px;height:76px;border-radius:50%;box-shadow:inset 0 0 0 3px currentColor;background:#0a1f1566;display:flex;align-items:center;justify-content:center;line-height:1.15}
 #gu{left:45px;width:100px;top:0}#gj{left:45px;width:100px;bottom:0}#gd{top:62px;right:0;width:50px}#gest.left #gd{right:auto;left:0}
-#gu svg,#gj svg,#gd svg{display:block;margin:0 auto;width:26px;height:20px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}#gest.left #gd svg,#gest.left #gc svg{transform:scaleX(-1)}#gc{top:52px;left:0;width:44px}#gest.left #gc{left:auto;right:0}#gb{bottom:0;left:0;width:44px}#gest.left #gb{left:auto;right:0}#gest.left #gb svg{transform:scaleX(-1)}#gb svg{display:block;margin:0 auto;width:26px;height:20px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}#gc svg{display:block;margin:0 auto;width:32px;height:32px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}
+#gu svg,#gj svg,#gd svg{display:block;margin:0 auto;width:26px;height:20px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}#gest.left #gd svg,#gest.left #gc svg{transform:scaleX(-1)}#gc{top:52px;left:0;width:44px}#gest.left #gc{left:auto;right:0}#gb{bottom:0;left:0;width:54px}#gest.left #gb{left:auto;right:0}#gest.left #gb svg{transform:scaleX(-1)}#gb svg{display:block;margin:0 auto;width:26px;height:20px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}#gc svg{display:block;margin:0 auto;width:32px;height:32px;fill:currentColor;filter:drop-shadow(0 1px 1px #0a1f15)}
 #gw,#gt{display:none;left:0;width:190px;font-size:16px}#gw{top:16px}#gt{bottom:18px}#gest.def>#gu,#gest.def>#gj,#gest.def>#gd,#gest.def>#gc,#gest.def>#gb{display:none}#gest.def>#gw,#gest.def>#gt{display:block}
 #pad button{position:absolute;pointer-events:auto;border-radius:50%;width:84px;height:84px;padding:0;background:#0a1f15c0;box-shadow:inset 0 0 0 3px #f6f3e6aa;touch-action:none}
 #pre{position:absolute;right:max(12px,var(--r));bottom:max(12px,var(--b));display:flex;gap:8px;align-items:flex-end}
@@ -146,9 +146,9 @@ const PM={QB:1.6,RB:.9,WR:1.1,TE:.85,OL:.9,DL:1.1,LB:.95,CB:1.05,S:.9,DB:1,K:.3,
 const CAP=185, MAXR=46, DEADLINE=8, WEEKS=12;
 const TRAIT={
  QB:[['Cannon','Throws farther and faster'],['Ice Veins','Time slows more while aiming'],['Houdini','Slips out of sacks']],
- RB:[['Bulldozer','Runs through tackles'],['Ankle Breaker','Jukes almost never miss'],['Jet','Dash drains half as fast'],['Hurdler','Dives over tacklers and lands running']],
- WR:[['Sticky Hands','Wins contested catches'],['Burner','Extra top speed'],['Route Artist','Separates out of breaks'],['Hurdler','Dives over tacklers and lands running']],
- TE:[['Mismatch','Wins contested catches'],['Sixth Lineman','Blocks like a tackle'],['Hurdler','Dives over tacklers and lands running']],
+ RB:[['Bulldozer','Runs through tackles'],['Ankle Breaker','Jukes almost never miss'],['Jet','Dash drains half as fast'],['Hurdler','Hurdles higher and faster, even over a man standing up']],
+ WR:[['Sticky Hands','Wins contested catches'],['Burner','Extra top speed'],['Route Artist','Separates out of breaks'],['Hurdler','Hurdles higher and faster, even over a man standing up']],
+ TE:[['Mismatch','Wins contested catches'],['Sixth Lineman','Blocks like a tackle'],['Hurdler','Hurdles higher and faster, even over a man standing up']],
  OL:[['Brick Wall','Rushers rarely shed him'],['Road Grader','Drives defenders back on runs']],
  DL:[['Wrecker','Sheds blocks fast'],['Swatter','Blocks low kicks and bats balls']],
  LB:[['Hunter','Rarely misses a tackle'],['Radar','Reads plays instantly']],
@@ -977,14 +977,14 @@ function step(dt,inp){
   // ---- movement ----
   A.forEach(a=>{let vx=0,vy=0;const m=topV(a)*(a.slow>0?.55:1);if(a.slow>0)a.slow-=dt;
     if(a.dive>0){a.dive-=dt;const k=(inPile(a)?.3:1)*(a===car?carV(a)*(a.gd?DIVE.wrap:1):leapV(a));vx=a.dx*k;vy=a.dy*k;a.vx=vx;a.vy=vy;if(a.dive<=0){if(a.lay){a.lay=0;a.stun=Math.max(a.stun,.75);}else if(a===car){const x=ballX(a,1)+BALL.slip+(a.gd||inPile(a)||a.dx<0?0:a.dx*carV(a)*DIVE.skid);finish(x>=100&&L.st==='run'?{t:'td',x:100}:{t:'tackle',x:Math.min(99.4,x)});return;}if(a.side==='D'||!a.stun){a.big=0;a.lv=0;a.stun=mine(a)?.5:.8;}}}
-    else if(a.hur>0){a.hur-=dt;if(a.hur<=0)a.slow=a.htd?HURD.tired:HURD.land;}
+    else if(a.hur>0){a.hur-=dt;if(a.hur<=0)a.slow=a.htd?hurOf(a).tired:hurOf(a).land;}
     else if(a.spin>0){a.spin-=dt;a.vx=a.sv*(a.side==='O'?1:-1);a.vy=a.sd*SPIN.side;}
     else if(a.juke>0){a.juke-=dt;a.vx=a.dx*9.5+(a.jv||1.5)*(a.side==='O'?1:-1);a.vy=a.dy*9.5;}
-    else{if(!a.stun&&L.t>=(a.go||0)){const dx=a.gx-a.x,dy=a.gy-a.y,d=Math.hypot(dx,dy);if(d>.12){let s=m*a.sp*Math.min(1,d/.7)*(mine(a)?dz().spd:a.run_===L.t?CHASE.top[a.p.pos]:1)*(a.brst>L.t?(mine(a)?1.25:1.16):1);if(L.grab&&a===L.grab.c)s*=.14;if(inPile(a))s*=SNK.mush*(L.sg||1)*(1+(eff(a,'pow')-70)*.012);if(a.dash){s*=1.2;a.sta-=dt*(has(a.p,'Jet')?22:42)*(a.user&&rel('boots')?.6:1);}vx=dx/d*s;vy=dy/d*s;}}
+    else{if(!a.stun&&L.t>=(a.go||0)){const dx=a.gx-a.x,dy=a.gy-a.y,d=Math.hypot(dx,dy);if(d>.12){let s=m*a.sp*Math.min(1,d/.7)*(mine(a)?dz().spd:a.run_===L.t?CHASE.top[a.p.pos]:1)*(a.brst>L.t?(mine(a)?1.25:1.16):1);if(L.grab&&a===L.grab.c)s*=.14;if(a.stut>0){a.stut-=dt;if(a.stut<=0)a.brst=L.t+STUT.burst;s*=STUT.sp;}if(a.frz>L.t)s*=.1;if(inPile(a))s*=SNK.mush*(L.sg||1)*(1+(eff(a,'pow')-70)*.012);if(a.dash){s*=1.2;a.sta-=dt*(has(a.p,'Jet')?22:42)*(a.user&&rel('boots')?.6:1);}vx=dx/d*s;vy=dy/d*s;}}
       if(!a.dash)a.sta=Math.min(100,a.sta+dt*7);
       if(a.eng){if(a.side==='D'){vx=a.ex;vy=a.ey;}else{const d=a.eng;if(!phys&&L.st==='qb'){const ux=q.x-d.x,uy=q.y-d.y,ul=Math.hypot(ux,uy)||1;vx=(d.x+ux/ul*.88-a.x)*6+d.vx;vy=(d.y+uy/ul*.88-a.y)*6+d.vy;const vv=Math.hypot(vx,vy);if(vv>6){vx*=6/vv;vy*=6/vv;}}else{vx=(d.x-a.x-(d.x>(car||q).x?.85:-.85))*6+d.vx;vy=(d.y-a.y)*5+d.vy;}}a.vx=vx;a.vy=vy;}
       else{const ac=(17+eff(a,'spd')*.13+(a.side==='O'&&a.wp?5:0))*dt,ex=vx-a.vx,ey=vy-a.vy,e=Math.hypot(ex,ey);const k=e>ac?ac/e:1;a.vx+=ex*k;a.vy+=ey*k;}}
-    a.x+=a.vx*dt;a.y+=a.vy*dt;const s=Math.hypot(a.vx,a.vy);a.an+=s*dt*2.1;if(Math.abs(a.vx)>.6)a.face=Math.sign(a.vx);if(a!==car){a.y=cl(a.y,.2,FW-.2);a.x=cl(a.x,-9.8,109.8);}});
+    a.x+=a.vx*dt;a.y+=a.vy*dt;const s=Math.hypot(a.vx,a.vy);a.an+=(s*2.1+(a.stut>0?16:0))*dt;if(Math.abs(a.vx)>.6)a.face=Math.sign(a.vx);if(a!==car){a.y=cl(a.y,.2,FW-.2);a.x=cl(a.x,-9.8,109.8);}});
   if(L.st==='dead')return;
   for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++){const a=A[i],b=A[j],dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;if(d2<.6&&d2>1e-4&&!a.stun&&!b.stun&&!(a.slip||b.slip)){const d=Math.sqrt(d2),k=(.775-d)/2/d;if((a===car||b===car)&&a.side!==b.side)continue;a.x-=dx*k;a.y-=dy*k;b.x+=dx*k;b.y+=dy*k;}}
   L.ht=(L.ht||0)+dt;if(L.ht>.033){L.ht=0;L.rec.forEach(r=>{r.hist.push({x:r.x,y:r.y});if(r.hist.length>30)r.hist.shift();});}
@@ -997,7 +997,7 @@ function step(dt,inp){
   if(L.grab){grabTick(dt,inp);if(L.st==='dead')return;}
   // ---- tackles ----
   for(const d of DF){const my=mine(d),r=d.dive>0?(my?1.75:1.35):my?1.1:.95;if(d.stun||d.cd>0||(L.grab&&L.grab.d===d)||c.ob&&c.juke>0&&R()<.9||c.gd&&R()<.93||(d.eng&&dist(d,c)>.8)||dist(d,c)>r)continue;
-    let p=(run&&c.x<M.los+4?.54:run?.74:.85)-(arc()?.07:0)+((eff(d,'pow')+eff(d,'skl'))-hold(c))/330;const fast=L.st==='run'&&c.dash&&c.sta>0&&!(run&&c.x<M.los+4),sf=d.eng||c.stun||c.dive>0||c.spin>0||c.hur>0?0:stiff(c)*(run&&c.x<M.los+4?1:d.x<c.x-.5?BALN.back:fast?BALN.arm:1);if(fast&&!d.eng)p+=BALN.tk;if(run&&c.x<M.los+4)p*=ez().run*(call2()&&runFront()?CALL.front:1);if(d.eng)p*=L.play.sneak&&run?SNK.eng:.45;if(L.ret)p*=ptk('tk')*(L.seam||1);if(L.play.sneak&&run&&c.x<M.los+3)p*=SNK.tk*(ez().run*.6+.4);if(atGoal()&&run&&c.x>GOAL.from-4&&!L.play.sneak)p*=GOAL.tk;if(c===q&&L.st==='qb')p+=.18-(has(q.p,'Houdini')?.3:0);if(has(c.p,'Bulldozer'))p-=.16;if(has(d.p,'Hunter'))p+=.13;if(d.dive>0)p+=my?.12:LUNGE.grip;const sw=spinOn(c,d);if(sw)p*=spinK(c,sw);if(my)p+=dz().hit-(d.big?.1:0);if(c.juke>0||c.jm>L.t)p*=has(c.p,'Ankle Breaker')||(!c.user&&foe('juke'))||(c.user&&rel('cleats'))?.1:.32;
+    let p=(run&&c.x<M.los+4?.54:run?.74:.85)-(arc()?.07:0)+((eff(d,'pow')+eff(d,'skl'))-hold(c))/330;const fast=L.st==='run'&&c.dash&&c.sta>0&&!(run&&c.x<M.los+4),sf=d.eng||c.stun||c.dive>0||c.spin>0||c.hur>0?0:stiff(c)*(run&&c.x<M.los+4?1:d.x<c.x-.5?BALN.back:fast?BALN.arm:1);if(fast&&!d.eng)p+=BALN.tk;if(run&&c.x<M.los+4)p*=ez().run*(call2()&&runFront()?CALL.front:1);if(d.eng)p*=L.play.sneak&&run?SNK.eng:.45;if(L.ret)p*=ptk('tk')*(L.seam||1);if(L.play.sneak&&run&&c.x<M.los+3)p*=SNK.tk*(ez().run*.6+.4);if(atGoal()&&run&&c.x>GOAL.from-4&&!L.play.sneak)p*=GOAL.tk;if(c===q&&L.st==='qb')p+=.18-(has(q.p,'Houdini')?.3:0);if(has(c.p,'Bulldozer'))p-=.16;if(has(d.p,'Hunter'))p+=.13;if(d.dive>0)p+=my?.12:LUNGE.grip;if(d.frz>L.t)p*=STUT.flat;const sw=spinOn(c,d);if(sw)p*=spinK(c,sw);if(my)p+=dz().hit-(d.big?.1:0);if(c.juke>0||c.jm>L.t)p*=has(c.p,'Ankle Breaker')||(!c.user&&foe('juke'))||(c.user&&rel('cleats'))?.1:.32;
     const gang=DF.some(o=>o!==d&&!o.stun&&dist(o,c)<1.5);if(gang)p+=.15;if(c.stun>0)p=1;p+=.055;if(c.hur>0)p*=hurK(c,d);const arm=R()<sf*(gang?.4:1);
     if(!arm&&R()<p){if(sw==='into'||sw==='late')spinSay(c,sw);burst(c.x,c.y,8,'#d9e6c8');const fum=R()<(.008+(M.wx.t==='rain'?.006:0)+(has(d.p,'Enforcer')?.03:0)+(d.big?.09:0)+(L.ret&&L.t-L.ct<PUNT.early?ptk('pop'):0)+(sw==='into'?SPIN.fum:0)+(c.hur>0?HURD.fum:0))*(foe('butter')?5:1)*(!c.user&&rel('butter')?6:1);stat(d,'tk',1);sfx('hit');if(fum){if(L.ret){popOut(c,d);return;}finish({t:'fum',x:c.x,by:d});return;}const sk=c===q&&c.x<M.los&&!run;if(sk)stat(d,'sk',1);if(d.big||my&&sk)addTxt(d,sk?'Sack!':'Big hit!','#ffd84a');const fwd=c.hur>0?BALL.dive:sk||c.vx<1?0:cl(BALL.fall+c.vx*.1+(eff(c,'pow')-eff(d,'pow'))*.035-(c.slow>0?.3:0),0,2.4)*(L.play.sneak&&c.x<M.los+3?SNK.fall:atGoal()&&!L.caught?GOAL.fall:1);const x=sk?c.x<=0&&ballX(c)>0?.3:c.x:spotOf(c,fwd);finish({t:x>=100&&!sk?'td':sk?'sack':'tackle',x,by:d});return;}
     const sg=sw==='away'||sw==='square';d.stun=sg?.85:.7;d.cd=sg?1.1:.9;const jk=c.juke>0||c.jm>L.t;if(!(c.juke>0)&&!sg&&!(c.hur>0))c.slow=arm&&!jk?.12:.28;addTxt(c,sg?'Spun free!':c.hur>0?'Hurdled!':jk?'Juked!':arm?'Stiff arm!':'Broken tackle!','#ffd84a');sfx('brk');stat(c,'bt',1);}
@@ -1088,8 +1088,8 @@ function pursue(a,c,k){if(!c)return;const go=L.st==='run'&&c.x>M.los+(L.caught?4
   if(a.eng||a.dive>0||a.stun||a.cd>0||a===L.me||a===L.m2||d>4||d<=.95)return;
   if(a.gth){if(L.t<a.gth)return;const late=L.t>a.gth+.1;a.gth=0;if(!late&&reachBy(a,c).d<LUNGE.hope){lunge(a,c);return;}} // committed: he dives even if the runner has just left the ground
   if(L.st!=='run'||L.play.run&&c.x<M.los+3){if(d<2.4&&a.x<c.x-.8&&R()<.02&&d>1.2)lunge(a,c);return;} // near the line of scrimmage the run game stays as it was
-  if(c.dive>0||c.spin>0||c.juke>0||c.hur>0||a.x>c.x+LUNGE.ahead||passBy(a,c,a.vx,a.vy,LUNGE.look).d<.9)return; // he gets there on his feet, or a dive now would only be guessing
-  const w=reachBy(a,c).d;if(R()<(w<LUNGE.sure?LUNGE.go:w<LUNGE.hope&&a.x<c.x-.4?LUNGE.last:0)){if(hurdles(c))a.gth=L.t+HURD.tell;else lunge(a,c);}} // against a man who can hurdle he gathers himself first, so the runner can see the dive coming
+  if(a.frz>L.t||c.dive>0||c.spin>0||c.juke>0||c.hur>0||a.x>c.x+LUNGE.ahead||passBy(a,c,a.vx,a.vy,LUNGE.look).d<.9)return; // he gets there on his feet, or a dive now would only be guessing
+  const w=reachBy(a,c).d;if(R()<(w<LUNGE.sure?LUNGE.go:w<LUNGE.hope&&a.x<c.x-.4?LUNGE.last:0)){if(hurdles(c))a.gth=L.t+hurOf(c).tell;else lunge(a,c);}} // against a man who can hurdle he gathers himself first, so the runner can see the dive coming
 // ---- where the ball is ----
 // The spot is the front of the ball, never the runner's feet (Sam). These are measured from the pictures in d_anim.js, in yards ahead of his feet, and harness/spot.py checks that they still match.
 // hold: tucked while running, back: running the other way, dive: at full stretch, dback: diving backwards. slip: how far a diver slides on the turf. fall: how far a tackled runner falls forward, before speed and strength
@@ -1123,7 +1123,7 @@ function carrierAI(a,DF,run){
       let q=9;for(const k of [1.3,2.8,4.5]){const T=k/7;q=Math.min(q,Math.hypot(d.x+d.vx*T*.6-a.x-ux*k,d.y+d.vy*T*.6-a.y-uy*k));}if(q<2.6)s-=(2.6-q)*1.5;continue;}const e=Math.hypot(d.x+d.vx*.25-px,d.y+d.vy*.25-py);if(e<4.5)s-=(4.5-e)*.8*(.6+vis);}
     if(run&&a.x<M.los+2)s-=Math.abs(i)*.25;if(my&&L.lane){if(L.lane===i)s+=.3;if(i*L.lane<0)s-=1.6;}if(s>best){best=s;bx=ux*4;by=uy*4;if(my)L.ln=i;}}if(my)L.lane=L.ln;
   if(!(run&&a.x<M.los+.6)||a===L.qb||R()<.3){a.gx=a.x+bx;a.gy=a.y+by;a.sp=1;}
-  if((a!==L.me||M.auto)&&hurdles(a)&&!(a.hcd>0)&&a.x>M.los){const k=eff(a,'skl')/75;if(DF.some(d=>d.dive>0&&!d.stun&&dist(d,a)<3)?R()<HURD.cpuLow*k:DF.some(d=>!d.stun&&!d.eng&&d.x>a.x+.8&&dist(d,a)<2.4)&&R()<HURD.cpu*k)hurdle(a);}
+  if((a!==L.me||M.auto)&&hurdles(a)&&a.x>M.los&&R()<hurOf(a).cpu*eff(a,'skl')/75&&wouldDo(a)==='hurdle')hurdle(a);
   if((a!==L.me||M.auto)&&!(a.hur>0)){const n=nearest(a,DF.filter(d=>!d.stun&&!d.eng));if(n&&dist(n,a)<1.9&&a.jcd<=0&&!a.scd&&R()<eff(a,'skl')*.0011)(dist(n,a)<1.5&&R()<.3?spin:juke)(a,a.y<n.y?-1:1);a.dash=a.sta>30&&n&&dist(n,a)<6&&a.x>M.los&&(a.dash||a.sta>60);}
 }
 // A catch with a defender on him: he is wrapped up at once. One try to shake loose: a juke timed to the flash on the defender is a real chance, a push of the stick needs no timing but rarely works.
@@ -1155,16 +1155,33 @@ function juke(a,dir){if(L.grab&&L.grab.c===a){a.dx=0;a.dy=dir;a.jcd=.95;wiggle('
 // The slide (Sam): he gives himself up. The play is over as he goes down: no hit, no fumble, no injury, and in bounds the clock keeps running. The ball is spotted where he stops, up to a few yards on (see SLIDE).
 // Just short of the goal line it leaves him down instead of scoring. Off on two point tries, where it could only throw the try away.
 function slide(a){if(!L||L.st!=='run'||L.car!==a||a.side!=='O'||M.pat||a.hur>0||a.dive>0||a.spin>0||a.juke>0||a.stun)return false;const g=L.grab,s=slideTo(a);L.grab=null;if(g)stat(g.d,'tk',1);sfx('juke');finish({t:'tackle',x:Math.min(99.4,ballX(a)+s.d),slide:1,sT:s.T,sy:s.y});return true;}
-// The hurdle (Sam: with the ability a dive lands on his feet and he keeps running, also over a dive from behind). He leaps the way he is running and can't steer until he lands. A juke or spin asked for in the air starts as he lands, and a leap asked for during one of them follows it.
-// If the leap could reach the goal line he makes the normal dive for it instead. Hit in the air he stretches the ball out, so near the first down marker he loses nothing against a dive.
-// tell: how long a chaser gathers himself before he dives at a man who can hurdle, t: seconds in the air, up: how long after the start he is high enough, v: slowest leap, wait: seconds from one leap to the next, cost: stamina, land: seconds he is slowed on landing, tired: the same without the stamina for it. low, front: what is left of the chance to tackle for a man who dives, or stands in front of him; a man on his feet behind him keeps all of it. fum: extra fumbles when hit in the air. cpuLow, cpu: chance per frame that a computer runner leaps over a dive, or a man in front
-const HURD={tell:.2,t:.42,up:.04,v:5.5,wait:1.6,cost:20,land:.16,tired:.5,low:.12,front:.55,fum:.02,cpuLow:.035,cpu:.012};
-const hurdles=a=>!!L&&L.car===a&&L.st==='run'&&has(a.p,'Hurdler');
-const reaches=(a,dx)=>dx>0&&a.x+dx*(Math.max(DIVE.v,Math.hypot(a.vx,a.vy)+DIVE.plus)*(DIVE.t+DIVE.skid)+BALL.dive)>=100;
-const hurK=(c,d)=>c.hur>HURD.t-HURD.up?1:d.dive>0?HURD.low:d.x>c.x+.2?HURD.front:1;
-function hurdle(a,dx,dy){if(a.hur>0||a.stun||a.dive>0||a.spin>0||a.juke>0||L.grab&&L.grab.c===a)return false;const v=Math.hypot(a.vx,a.vy),k=Math.max(v,HURD.v);if(v>2&&a.vx>.5){dx=a.vx/v;dy=a.vy/v;}else if(dx==null){dx=1;dy=0;}
-  a.vx=dx*k;a.vy=dy*k;a.hur=HURD.t;a.hcd=HURD.wait;a.htd=a.sta<HURD.cost;a.jm=0;a.s0=null;a.nx=null;a.sta=Math.max(0,a.sta-HURD.cost);a.slow=0;sfx('juke');return true;}
-function doDive(a,jx,jy){if(L.grab&&L.grab.c===a){const d=L.grab.d;L.grab=null;d.cd=.6;const m=Math.hypot(jx,jy)>.2&&jx>.3?Math.hypot(jx,jy):0;a.dx=m?jx/m:1;a.dy=m?jy/m:0;a.dive=.13+R()*.07;a.gd=1;sfx('juke');return;}if(a.dive>0||a.stun||a.hur>0)return;const m=Math.hypot(jx,jy);if(hurdles(a)&&!reaches(a,m>.2?jx/m:1)){if(a.spin>0||a.juke>0){if(!(a.hcd>0))queue(a,'hurdle',0);}else if(!(a.hcd>0))hurdle(a,m>.2?jx/m:1,m>.2?jy/m:0);return;}if(a.side==='O'){a.dx=m>.2?jx/m:1;a.dy=m>.2?jy/m:0;a.lv=Math.max(DIVE.v,Math.hypot(a.vx,a.vy)+DIVE.plus);a.dive=DIVE.t;}else{const c=L.car;a.big=a.dash&&c&&L.st==='run'?1:0;if(c&&dist(a,c)<4.5)lunge(a,c);else{a.dx=m>.2?jx/m:a.face;a.dy=m>.2?jy/m:0;a.lv=0;a.dive=.24;}}sfx('juke');}
+// The stutter step (Sam): one control, and the situation picks. With a tackler about to hit him, or hanging on him, he slides. Otherwise he chops his feet for a moment, and men coming at him may freeze.
+// t: seconds, sp: share of his speed meanwhile, burst: seconds of extra speed after it, cost: stamina, wait: seconds from one to the next. far, near: how far away a man has to be to buy it. fool, skl: his chance to, and how much a point of skill between them changes it, again: what is left of it each time a man has seen it. frz: seconds he stands still, flat: his chance to tackle meanwhile. soon, hit: about to be hit means this close within so many seconds. gl: yards from the goal line where a team that is ahead or level in the 4th quarter always slides
+const STUT={t:.24,sp:.5,burst:.9,cost:8,wait:.9,far:8.5,near:1.6,fool:.5,skl:.007,again:.45,frz:.6,flat:.5,soon:.28,hit:1.15,gl:6};
+const closeTo=a=>!!L.grab&&L.grab.c===a||L.ag.some(d=>d.side==='D'&&!d.stun&&!d.eng&&(dist(d,a)<1.5||(d.dive>0||d.gth>L.t)&&dist(d,a)<4||passBy(d,a,d.vx,d.vy,STUT.soon).d<STUT.hit));
+function backMove(a){if(M.pat)return'stutter';return closeTo(a)||a.x>100-STUT.gl&&M.q>=4&&!M.ot&&M.sc[M.pos]>=M.sc[1-M.pos]?'slide':'stutter';}
+function stutter(a){if(!L||L.st!=='run'||L.car!==a||a.stut>0||a.stcd>L.t||a.hur>0||a.dive>0||a.spin>0||a.juke>0||a.stun||L.grab&&L.grab.c===a||a.sta<STUT.cost)return false;
+  a.stut=STUT.t;a.stcd=L.t+STUT.wait;a.sta-=STUT.cost;sfx('juke');
+  L.ag.forEach(d=>{if(d.side===a.side||d.stun||d.eng||d.dive>0||mine(d)||d.x<a.x-.5)return;const r=dist(d,a);if(r<STUT.near||r>STUT.far)return;const p=cl(STUT.fool+(eff(a,'skl')-eff(d,'skl'))*STUT.skl,.15,.8)*STUT.again**(d.seen||0);d.seen=(d.seen||0)+1;if(R()<p){d.frz=L.t+STUT.frz;d.gth=0;addTxt(d,'Froze!','#ffd84a');}});return true;}
+// Dive or hurdle (Sam: situational). One control, and wouldDo() picks: a tackler diving at him, or gathering himself to, from any side, and he hurdles: he leaps, lands on his feet and keeps running.
+// Nobody going low, or the dive would reach the goal line or the first down marker, and he dives. The guide shows which one it would be. Backs, receivers and tight ends only.
+// A man with the Hurdler ability gets more time, clears more, keeps his speed, and also leaps over a man standing in front of him.
+// In the air he can't steer. A juke or spin asked for there starts as he lands, and a leap asked for during one of them follows it. Hit in the air he stretches the ball out, like a dive.
+// tell: how long a chaser gathers himself before he dives, so the runner can see it coming, t: seconds in the air, up: how long after the start he is high enough, v: slowest leap, see, ahead: how near a man going low, or for a Hurdler one standing in front, has to be, wait: seconds from one leap to the next, cost: stamina, land: seconds he is slowed on landing, tired: the same without the stamina for it. low, front: what is left of the chance to tackle for a man who dives, or stands in front; one on his feet behind him keeps all of it. fum: extra fumbles when hit in the air. cpu: chance per frame that a computer runner leaps when he could
+const HURD={v:5.5,see:4,ahead:3.2,fum:.02,
+  reg:{tell:.2,t:.4,up:.04,wait:1.6,cost:28,land:.24,tired:.6,low:.3,front:1,cpu:.012},
+  pro:{tell:.28,t:.44,up:.01,wait:1.2,cost:16,land:.08,tired:.4,low:.08,front:.5,cpu:.035}};
+const hurOf=a=>has(a.p,'Hurdler')?HURD.pro:HURD.reg,hurdles=a=>!!L&&L.car===a&&L.st==='run'&&a.side==='O'&&HTR.includes(a.p.pos);
+const goesLow=(d,a)=>!d.stun&&(d.dive>0||d.gth>L.t)&&dist(d,a)<HURD.see;
+// the man he would leap over right now, or nothing
+const lowMan=a=>hurdles(a)?L.ag.find(d=>d.side!==a.side&&!d.eng&&(goesLow(d,a)||has(a.p,'Hurdler')&&!d.stun&&d.x>a.x+.8&&dist(d,a)<HURD.ahead&&Math.abs(d.y-a.y)<1.8)):null;
+// would a dive now get the ball to the goal line, or to a first down he doesn't have yet?
+const reaches=(a,dx)=>{const x=a.x+dx*(Math.max(DIVE.v,Math.hypot(a.vx,a.vy)+DIVE.plus)*(DIVE.t+DIVE.skid)+BALL.dive);return dx>0&&(x>=100||!M.pat&&!L.ret&&ballX(a)<M.ltg&&x>=M.ltg);};
+const wouldDo=(a,dx)=>!(a.hcd>0)&&!(L.grab&&L.grab.c===a)&&lowMan(a)&&!reaches(a,dx==null?1:dx)?'hurdle':'dive';
+const hurK=(c,d)=>{const h=hurOf(c);return c.hur>h.t-h.up?1:d.dive>0?h.low:d.x>c.x+.2?h.front:1;};
+function hurdle(a,dx,dy){if(a.hur>0||a.stun||a.dive>0||a.spin>0||a.juke>0||L.grab&&L.grab.c===a)return false;const h=hurOf(a),v=Math.hypot(a.vx,a.vy),k=Math.max(v,HURD.v);if(v>2&&a.vx>.5){dx=a.vx/v;dy=a.vy/v;}else if(dx==null){dx=1;dy=0;}
+  a.vx=dx*k;a.vy=dy*k;a.hur=h.t;a.hcd=h.wait;a.htd=a.sta<h.cost;a.jm=0;a.s0=null;a.nx=null;a.sta=Math.max(0,a.sta-h.cost);a.slow=0;sfx('juke');return true;}
+function doDive(a,jx,jy){if(L.grab&&L.grab.c===a){const d=L.grab.d;L.grab=null;d.cd=.6;const m=Math.hypot(jx,jy)>.2&&jx>.3?Math.hypot(jx,jy):0;a.dx=m?jx/m:1;a.dy=m?jy/m:0;a.dive=.13+R()*.07;a.gd=1;sfx('juke');return;}if(a.dive>0||a.stun||a.hur>0)return;const m=Math.hypot(jx,jy);if(a.hcd>hurOf(a).wait-hurOf(a).t-.3)return;if(a.side==='O'&&wouldDo(a,m>.2?jx/m:1)==='hurdle'){if(a.spin>0||a.juke>0)queue(a,'hurdle',0);else hurdle(a,m>.2?jx/m:1,m>.2?jy/m:0);return;}if(a.side==='O'){a.dx=m>.2?jx/m:1;a.dy=m>.2?jy/m:0;a.lv=Math.max(DIVE.v,Math.hypot(a.vx,a.vy)+DIVE.plus);a.dive=DIVE.t;}else{const c=L.car;a.big=a.dash&&c&&L.st==='run'?1:0;if(c&&dist(a,c)<4.5)lunge(a,c);else{a.dx=m>.2?jx/m:a.face;a.dy=m>.2?jy/m:0;a.lv=0;a.dive=.24;}}sfx('juke');}
 function rushMove(d,kind){if(!d.eng||d.mc>L.t)return false;d.mc=L.t+.5;d.tr=(d.tr||0)+1;const b=d.eng;const k=kind==='swim'?eff(d,'skl')-eff(b,'skl'):eff(d,'pow')-eff(b,'pow');if(R()<cl(.36+dz().move+k*.011+Math.min(.24,(d.tr-1)*.12)+(has(d.p,'Wrecker')?.15:0)-(has(b.p,'Brick Wall')?.15:0),.08,.9)){shed(d);d.tr=0;d.brst=L.t+1.1;if(kind==='bull'){b.stun=.7;}addTxt(d,kind==='swim'?'Swim move!':'Bull rush!','#ffd84a');sfx('hit');return true;}addTxt(d,'Stuffed','#fff');return false;}
 
 // LANE: a defender near the flight of the ball. r: how close, hi/lo: how high he reaches when he is watching or not, see/back: chance he gets a hand on it
@@ -1752,6 +1769,7 @@ function drawMatch(dt){
   L.parts=L.parts.filter(p=>(p.t-=dt)>0);L.parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;X.fillStyle=p.c;X.fillRect(sx(p.x)-2,sy(p.y)-2,4,4);});
   L.txt=L.txt.filter(p=>(p.t-=dt)>0);L.txt.forEach(p=>{p.y-=dt*2;tag(p.s,sx(p.x),sy(p.y),0,p.c,17,p.o);});
   const u=duo()?null:L.me;if(u&&!M.auto&&(L.st==='run'&&u===L.car||u.side==='D')&&L.st!=='pre'&&L.st!=='dead'){const x=sx(u.x)-20,y=sy(u.y)+cam.s*.8;X.fillStyle='#0a1f15';X.fillRect(x,y,40,6);X.fillStyle='#8fe388';X.fillRect(x+1,y+1,38*u.sta/100,4);}
+  if(L.st==='run'&&L.car===L.me&&!M.auto&&!UI.coach&&!(L.car.hur>0)&&wouldDo(L.car)==='hurdle'){const d=lowMan(L.car);X.strokeStyle='#ffd84a';X.lineWidth=5;X.beginPath();X.ellipse(sx(d.x),sy(d.y)+cam.s*.15,cam.s*1.5,cam.s*.75,0,0,7);X.stroke();} // leap over this one
   if(L.grab&&L.st==='run'){const g=L.grab,d=g.d,hot=grabHot(),mn=g.c===L.me&&!M.auto&&!UI.coach;if(mn){X.strokeStyle=hot?'#ffd84a':'#ffffffaa';X.lineWidth=hot?6:3;X.beginPath();X.ellipse(sx(d.x),sy(d.y)+cam.s*.15,cam.s*(hot?1.7:1.2),cam.s*(hot?.85:.6),0,0,7);X.stroke();if(hot){X.globalAlpha=.32;X.fillStyle='#fff3a0';X.beginPath();X.ellipse(sx(d.x),sy(d.y)-cam.s*1.1,cam.s*.95,cam.s*1.6,0,0,7);X.fill();X.globalAlpha=1;}if(hot||(G.gb||0)<6)tag(hot?'Juke or spin!':'Wait for the flash, or dive',sx(g.c.x),sy(g.c.y),cam.s*3.7,hot?'#ffd84a':'#fff',hot?19:14,'O');}}
   if(L.sug&&L.sug!==L.me&&L.st!=='dead'&&!UI.coach){const a=L.sug;X.setLineDash([6,5]);X.strokeStyle='#ffd84a';X.lineWidth=3;X.beginPath();X.ellipse(sx(a.x),sy(a.y)+cam.s*.15,cam.s*1.25,cam.s*.62,0,0,7);X.stroke();X.setLineDash([]);if(!PC)tag('Tap',sx(a.x),sy(a.y),cam.s*3.6,'#ffd84a',13,'D');}
   if(L.me&&M.pos===1&&!M.auto&&!UI.coach&&L.st!=='pre'&&L.st!=='dead'){const a=L.me,x=sx(a.x),y=sy(a.y)-cam.s*3.3;X.fillStyle='#0a1f15';X.beginPath();X.moveTo(x-10,y-11);X.lineTo(x+10,y-11);X.lineTo(x,y+3);X.fill();X.fillStyle='#fff';X.beginPath();X.moveTo(x-7,y-9);X.lineTo(x+7,y-9);X.lineTo(x,y);X.fill();const k=!PC&&swipeOn()&&((G.gl||{}).ds||0)<8?defMove(a):'';if(k&&k!=='cut'&&!(L.swt!=null&&L.t-L.swt<.9))label('Swipe: '+MOVE[k],x,y-20,'#fff',14);}
@@ -1907,7 +1925,7 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
   const st=a.stun-e;
   if(st>.05){if(!z.s){z.s=st;z.sk=z.d?'prone':a.side==='O'?'back':'miss';}const el=z.s-st;if(z.sk==='back')q.n=el<.1?'hit':el<.2?'fall':st>.26?'back':'knee';else if(z.sk==='miss'&&el<.14)q.n='wrap';else q.n=getUp(st);q.flat=q.n==='dive2'||q.n==='back';if(!q.flat)q.rot=0;else q.rot*=.4;return q;}
   z.s=0;if(!dead){z.d=0;z.g=0;}q.rot=0;
-  if(a.hur>0&&!dead){const k=1-a.hur/HURD.t;q.n=k<.14||k>.86?'jog0':'hurdle';q.up=Math.sin(k*Math.PI)*1.15;return q;}
+  if(a.hur>0&&!dead){const k=1-a.hur/hurOf(a).t;q.n=k<.14||k>.86?'jog0':'hurdle';q.up=Math.sin(k*Math.PI)*1.15;return q;}
   // --- after the whistle everyone coasts to a stop ---
   let v=v0,an=a.an;if(dead){const k=1-Math.exp(-e*4.5);q.ox+=a.vx*.22*k;q.oy+=a.vy*.22*k;an+=v0*.22*k*2.1;v=v0*(1-k);
     const won=L.res.t==='td'?(L.car?L.car.side:'O'):L.res.t==='int'?'D':'',star=L.res.t==='td'?L.car:L.res.by;
@@ -1928,6 +1946,7 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
   // --- ball in the air ---
   if(L.st==='air'){const g=L.air,left=g.T-g.t,d=Math.hypot(a.x-g.tx,a.y-g.ty);if(left<.3&&d<2.5&&(a===L.tgt||a.side==='D')){q.n=g.lob||a.ply?'leap':'reach';if(q.n==='leap')q.up=(1-left/.3)*.45;if(Math.abs(g.x0-a.x)>1&&v<3)q.f=Math.sign(g.x0-a.x);return q;}}
   if(ball&&L.caught===a){if(z.c==null)z.c=T;if(T-z.c<.13){q.n='reach';return q;}}
+  if(a.stut>0&&!dead){q.n='jog'+Math.floor(an)%4;q.rot=-.1;if(Math.random()<.3)L.parts.push({x:a.x+q.f*.3,y:a.y+.1,vx:q.f*2.5+(Math.random()-.5)*2,vy:-Math.random()*2,t:.24,c:M.wx.t==='snow'?'#eef4f4':'#6b5a34'});return q;} // the stutter step: quick feet, leaning back
   if(a.ob&&a.juke>0){q.n='run'+Math.floor(L.t*14)%4;q.rot=a.dy*.35;return q;} // running out of bounds
   if(a.bit>L.t&&L.st==='qb'){q.n='juke';q.rot=-.12;return q;} // caught flat-footed by a double move
   if(a.spin>0&&!dead){const c=Math.cos((1-a.spin/SPIN.t)*Math.PI*2);q.n=Math.abs(c)>.6?'spin0':'spin1';q.sq=(c<0?-1:1)*Math.max(.62,Math.abs(c));q.rot=a.sd*.14;return q;} // once around
@@ -2683,7 +2702,7 @@ cv.addEventListener('mousedown',e=>{if(!PC||duo()||!live()||UI.coach||K)return;e
   if(M.pos===0&&L.st==='qb'&&!L.play.run){if(e.button!==0&&e.button!==2)return;A.lob(e.button===2?1:0);if(!AIM)AIM={id:'m',btn:e.button,x0:p.x,y0:p.y,on:false};else if(AIM.p)aimAt(AIM.p);return;}
   if(lateAim())return;
   if(myRide()){if(e.button===2)keepBall();else if(e.button===0){L.wait=1;HB='m';}return;}
-  if(e.button===2){if(lateKeep())return;const u=L.me;if(M.pos===0&&u&&u===L.car&&L.st==='run')RCL={u,r:newRoll(p,performance.now())};else actV();}else if(e.button===0){const u=L.me;if(M.pos===0&&u&&u===L.car&&L.st==='run')juke(u,Math.abs(inp.jy)>.2?Math.sign(inp.jy):p.y<sy(u.y)-cam.s*1.1?-1:1);else actJ();}}); // W or S picks the side, otherwise he jukes toward the click
+  if(e.button===2){if(lateKeep())return;const u=L.me;if(M.pos===0&&u&&u===L.car&&L.st==='run')RCL={u,t:performance.now(),r:newRoll(p,performance.now())};else actV();}else if(e.button===0){const u=L.me;if(M.pos===0&&u&&u===L.car&&L.st==='run')juke(u,Math.abs(inp.jy)>.2?Math.sign(inp.jy):p.y<sy(u.y)-cam.s*1.1?-1:1);else actJ();}}); // W or S picks the side, otherwise he jukes toward the click
 // A plain right click: steering straight back slides, anything else dives.
 const rightMove=()=>inp.jx<-.2&&Math.abs(inp.jy)<=.2?'slide':'dive';
 // Hold right and roll the mouse in a circle to spin, whatever keys are held. The dive waits for the button to come up, so you can hold it ready and pick your moment.
@@ -2700,7 +2719,7 @@ function keysUI(){const e=$('keys');let l=null;if(PC&&M&&!paused&&SCREEN==='matc
     else if(live()&&L.ret&&L.st!=='run')l=[['WASD',L.ko?'Move':L.st==='punt'?'Move away, let it bounce':'Get to the ball'],L.st==='punt'?['Left click','Fair catch',!!L.fc]:null];
     else if(live()&&L.st==='qb'&&!L.play.run)l=[['WASD','Move'],['Left drag','Bullet',AIM&&!UI.lob],['Right drag','Lob',AIM&&UI.lob]];
     else if(myRide())l=[['Left click','Hand off now'],['Hold left','Make him wait',!!L.wait],['Right click','Keep it and run'],['Space','Hold to sprint',inp.dash]];
-    else if(live()&&(L.st==='run'||L.play.run))l=[['WASD','Take over'],['Space','Hold to sprint',inp.dash],['Left click','Juke',L.me&&L.me.juke>0],...(m=>[['Right click',dvWord(),m==='dive'],['Hold right + roll a circle','Spin',L.me&&L.me.spin>0],[(dir()>0?'A':'D')+' + right click','Slide',m==='slide']])(rightMove())];}
+    else if(live()&&(L.st==='run'||L.play.run))l=[['WASD','Take over'],['Space','Hold to sprint',inp.dash],['Left click','Juke',L.me&&L.me.juke>0],...(m=>[['Right click',dvWord(),dvWord()==='Hurdle'],['Hold right + roll a circle','Spin',L.me&&L.me.spin>0],[(dir()>0?'A':'D')+' + right click',bkWord(),m==='slide']])(rightMove())];}
   const h=l?l.filter(Boolean).map(([k,t,on])=>'<span class="'+(on?'hit':'')+'"><kbd>'+k+'</kbd>'+t+'</span>').join(''):'';if(e._h!==h){e._h=h;e.innerHTML=h;}}
 cv.addEventListener('pointerdown',e=>{if(duo()){audio();try{cv.setPointerCapture(e.pointerId);}catch(_){}duoDown(e);return;}audio();setPC(e.pointerType==='mouse');const p=pt(e);try{cv.setPointerCapture(e.pointerId);}catch(_){}if(!M||paused)return;if(K){kickDown(e,p);return;}
   // On defense a thumb can already be resting when the ball is snapped. A quick tap before the snap still picks a defender.
@@ -2716,10 +2735,10 @@ function pickMan(x,y){if(M.phase!=='pre'||!L)return;let b=null,bd=34;L.ag.forEac
 // The gesture guide sits on the throwing side while you run. Each part lights up when you use it and fades back once you know it.
 function learn(k){const g=G.gl=G.gl||{};g[k]=(g[k]||0)+1;GL[k]=performance.now()+320;}
 const GL={},MOVE={shed:'Shed block',tackle:'Tackle',swat:'Swat',pick:'Pick',bump:'Bump',cut:'Cut'},swipeOn=()=>G.opt.runc!=='btn';
-const dvWord=()=>L&&L.me&&hurdles(L.me)&&!reaches(L.me,1)?'Hurdle':'Dive'; // what the dive control does for this man, here
+const dvWord=()=>L&&L.me&&L.me===L.car&&L.st==='run'&&(L.me.hur>0||wouldDo(L.me)==='hurdle')?'Hurdle':'Dive'; // what the dive control does right now
 function gest(){const e=$('gest'),df=M&&M.pos===1,on=!!L&&live()&&!UI.coach&&G.opt.runc!=='btn'&&G.opt.gd!==0&&(df||L.st==='run'&&L.me===L.car||L.play.run);e.classList.toggle('def',!!df);e.classList.toggle('hide',!on);if(!on)return;const f=dir()>0;if(e.dataset.f!==String(f)){e.dataset.f=String(f);e.classList.toggle('left',!f);}
   if(df){const g=G.gl||{},n=performance.now();if(SW&&!SW.gl&&n-SW.t1>250){SW.gl=1;learn('dh');}const mv=MOVE[defMove(L.me)]||'Cut';if($('gw').textContent!=='Swipe: '+mv)$('gw').textContent='Swipe: '+mv;[['gw','ds'],['gs','dh'],['gt','dt']].forEach(([i,k])=>{const c=(GL[k]>n||k==='dh'&&SW?'hit':'')+((g[k]||0)>=6?' known':'');if($(i).className!==c)$(i).className=c;});return;}
-  const g=G.gl||{},n=performance.now(),w=$('gd').lastChild,dw=dvWord();if(w.data!==dw)w.data=dw;if(SW&&!SW.gl&&n-SW.t1>250){SW.gl=1;learn('s');}[['gu','u'],['gj','j'],['gd','d'],['gc','c'],['gb','b'],['gs','s']].forEach(([i,k])=>{const c=(GL[k]>n||k==='s'&&SW?'hit':'')+((g[k]||0)>=6?' known':'');if($(i).className!==c)$(i).className=c;});}
+  const g=G.gl||{},n=performance.now(),w=$('gd').lastChild,dw=dvWord();if(w.data!==dw)w.data=dw;{const b=[...$('gb').childNodes].find(c=>c.nodeType===3),k=bkWord();if(b&&b.data!==k)b.data=k;if(k==='Slide')GL.b=n+60;}if(dw==='Hurdle')GL.d=n+60;if(SW&&!SW.gl&&n-SW.t1>250){SW.gl=1;learn('s');}[['gu','u'],['gj','j'],['gd','d'],['gc','c'],['gb','b'],['gs','s']].forEach(([i,k])=>{const c=(GL[k]>n||k==='s'&&SW?'hit':'')+((g[k]||0)>=6?' known':'');if($(i).className!==c)$(i).className=c;});}
 // far: a pull this long is a slide at once, lift: a shorter one counts when the thumb comes off, in pixels
 const SLD={far:52,lift:28},flatBack=(bk,dy)=>Math.abs(dy)<bk*.3;
 // The spin is a small circle, like rolling a joystick (Sam), with the thumb or with the mouse while right is held. ROLL.go: how far round, in degrees, sets it off. px: the shortest path, box: how wide and tall it must be, ms: how far back it looks, gap: a pause starts it over, off: from here on it can only be a circle.
@@ -2736,16 +2755,21 @@ function rollOut(r){if(!r.lock)return 0;let l=0,i=r.q.length;while(i>0&&l<37)l+=
 const rollSide=k=>k*dir();
 // A path that bends may be the start of a circle, so a juke, dive or slide must go farther before it counts. A straight flick is as quick as ever.
 const bend=r=>1+Math.max(0,Math.abs(r.a)-12)/18,bent=r=>r.lock||Math.abs(r.a)>ROLL.off;
-function swipe(p){const n=performance.now(),dx=(p.x-SW.x0)*dir(),dy=p.y-SW.y0;const re=()=>{SW.x0=p.x;SW.y0=p.y;SW.t0=n;};SW.far=Math.max(SW.far||0,Math.hypot(p.x-SW.sx,p.y-SW.sy));SW.p=p;const o=M&&M.pos===0?roll(SW.r,p,n):0;if(o&&!lateAim()&&!lateKeep()&&carrying()){if(spin(L.me,rollSide(o)))learn('c');re();return;}if(n<SW.cd||lateAim()){re();return;}
+function swipe(p){if(BH&&BH.id===SW.id){const f=(p.x-BH.x)*dir();if(f>14||Math.abs(p.y-BH.y)>22)BH=null;else if(f<0)BH.x=p.x;}const n=performance.now(),dx=(p.x-SW.x0)*dir(),dy=p.y-SW.y0;const re=()=>{SW.x0=p.x;SW.y0=p.y;SW.t0=n;};SW.far=Math.max(SW.far||0,Math.hypot(p.x-SW.sx,p.y-SW.sy));SW.p=p;const o=M&&M.pos===0?roll(SW.r,p,n):0;if(o&&!lateAim()&&!lateKeep()&&carrying()){if(spin(L.me,rollSide(o)))learn('c');re();return;}if(n<SW.cd||lateAim()){re();return;}
   if(M&&M.pos===1){const d=Math.hypot(dx,dy);if(d>28){if(live()&&L.me&&defSwipe(dx/d,dy/d,n-SW.t1>350))learn('ds');SW.done=1;re();SW.cd=n+220;}else if(n-SW.t0>200)re();return;}
   if(lateKeep()){re();return;}
   if(myRide()){const b=-dx;if(Math.abs(dy)>26&&Math.abs(dy)>=Math.abs(dx)){keepBall(Math.sign(dy));re();SW.cd=n+350;}else if(!L.wait&&b>26){L.wait=1;HB=SW.id;re();}else if(n-SW.t0>(b>10?420:200))re();return;} // before the handoff: pull back = wait, up or down = keep it
   const u=L&&L.me,can=live()&&M.pos===0&&u&&u===L.car&&L.st==='run';
   const bk=-dx,f=bend(SW.r);if(can&&bent(SW.r)){const k=rollOut(SW.r);if(k){juke(u,k);learn(k<0?'u':'j');SW.r=newRoll(p,n);SW.cd=n+220;}re();return;}
-  if(can&&bk>=SLD.far*f&&flatBack(bk,dy)){if(slide(u))learn('b');re();SW.cd=n+350;}
+  if(can&&bk>=SLD.far*f&&flatBack(bk,dy)){if(goBack(u))learn('b');if(live()&&L.car===u)BH={id:SW.id,t:n,x:p.x,y:p.y};re();SW.cd=n+200;}
   else if(Math.abs(dy)>26*f&&Math.abs(dy)>=Math.abs(dx)){if(can){juke(u,Math.sign(dy));learn(dy<0?'u':'j');}re();SW.cd=n+220;}
   else if(dx>38*f&&dx>Math.abs(dy)*1.4){if(can&&u.x>M.los-3){doDive(u,1,0);learn('d');}re();SW.cd=n+220;}
   else if(n-SW.t0>(bk>16?420:200))re();}
+// Back (Sam): a stutter step, or a slide when he is about to be hit (backMove). Pulling back and holding it there is always a slide, to run the clock with nobody near. HOLD: how long, in ms, for the thumb after the stutter, and for the mouse.
+const HOLD={thumb:400,mouse:320};let BH=null;
+const goBack=u=>backMove(u)==='slide'?slide(u):stutter(u);
+const bkWord=()=>L&&L.me&&L.car===L.me&&L.st==='run'&&(BH||backMove(L.me)==='slide')?'Slide':'Stutter'; // what pulling back does for this man, here
+function holdBack(){const n=performance.now();if(!carrying()){BH=null;return;}if(BH&&n-BH.t>HOLD.thumb){BH=null;if(slide(L.me))learn('b');return;}if(RCL&&!RCL.done&&RCL.u===L.me&&!bent(RCL.r)&&rightMove()==='slide'&&n-RCL.t>HOLD.mouse){RCL.done=1;slide(L.me);}}
 const carrying=()=>live()&&!UI.coach&&M.pos===0&&!!L.me&&L.me===L.car&&L.st==='run';
 // A flick that bent a little was held back in case it was a circle. Once the thumb stops or lifts, it was a flick after all.
 function lateFlick(s,n){const r=s.r,p=s.p;if(!p||n<s.cd||n-s.t0>420||bend(r)===1||r.lock||Math.abs(r.a)>50||!carrying()||lateKeep()||lateAim())return false;const u=L.me,dx=(p.x-s.x0)*dir(),dy=p.y-s.y0;let k=0;
@@ -2755,7 +2779,7 @@ function lateFlick(s,n){const r=s.r,p=s.p;if(!p||n<s.cd||n-s.t0>420||bend(r)===1
 let COAST=null;
 const passing=()=>live()&&!UI.coach&&M.pos===0&&L.st==='qb'&&!L.play.run,isTap=(j,n)=>j.t1!=null&&!j.pre&&(j.far||0)<14&&n-j.t1<230;
 function stick(){const n=performance.now();if(COAST&&(!passing()||(JOY?!isTap(JOY,n):n-COAST.t>220)))COAST=null;return COAST||JOY||{jx:0,jy:0};}
-function up(e){if(SW&&SW.id===e.pointerId){const s=SW,p=pt(e),bk=(s.x0-p.x)*dir(),u=L&&L.me,n=performance.now();SW=null;if(HB===e.pointerId){if(e.type==='pointerup')letGo();else{HB=null;if(L)L.wait=0;}return;}if(e.type==='pointerup'&&myRide()&&(s.far||0)<14&&n-s.t1<230){L.early=1;return;}if(e.type==='pointerup'&&live()&&M.pos===0&&u&&u===L.car&&L.st==='run'&&n>=s.cd&&n-s.t0<420&&!bent(s.r)&&bk>=SLD.lift&&flatBack(bk,p.y-s.y0)&&!lateAim()&&!lateKeep()&&slide(u)){learn('b');return;}if(e.type==='pointerup'&&lateFlick(s,n))return;if(e.type==='pointerup'&&L&&L.ret&&M.pos===0&&(s.far||0)<14&&performance.now()-s.t1<230)fairCatch();if(e.type==='pointerup'&&M&&M.pos===1&&!s.done&&(s.far||0)<14&&performance.now()-s.t1<230){if(s.pre)pickMan(s.sx,s.sy);else if(live()&&L.me){takeOver(tapMan());learn('dt');}}}
+function up(e){if(BH&&BH.id===e.pointerId)BH=null;if(SW&&SW.id===e.pointerId){const s=SW,p=pt(e),bk=(s.x0-p.x)*dir(),u=L&&L.me,n=performance.now();SW=null;if(HB===e.pointerId){if(e.type==='pointerup')letGo();else{HB=null;if(L)L.wait=0;}return;}if(e.type==='pointerup'&&myRide()&&(s.far||0)<14&&n-s.t1<230){L.early=1;return;}if(e.type==='pointerup'&&live()&&M.pos===0&&u&&u===L.car&&L.st==='run'&&n>=s.cd&&n-s.t0<420&&!bent(s.r)&&bk>=SLD.lift&&flatBack(bk,p.y-s.y0)&&!lateAim()&&!lateKeep()){if(goBack(u))learn('b');return;}if(e.type==='pointerup'&&lateFlick(s,n))return;if(e.type==='pointerup'&&L&&L.ret&&M.pos===0&&(s.far||0)<14&&performance.now()-s.t1<230)fairCatch();if(e.type==='pointerup'&&M&&M.pos===1&&!s.done&&(s.far||0)<14&&performance.now()-s.t1<230){if(s.pre)pickMan(s.sx,s.sy);else if(live()&&L.me){takeOver(tapMan());learn('dt');}}}
   if(JOY&&JOY.pre&&JOY.id===e.pointerId&&e.type==='pointerup'&&performance.now()-JOY.t1<230&&Math.hypot(JOY.jx,JOY.jy)<.3)pickMan(JOY.pre.x,JOY.pre.y);if(K&&K.id===e.pointerId)kickUp(e);if(AIM&&AIM.id===e.pointerId){const a=AIM;AIM=null;if(a.on&&e.type==='pointerup'&&live()&&L.st==='qb')throwBall(a.tx,a.ty,UI.lob);}if(JOY&&JOY.id===e.pointerId){const j=JOY,n=performance.now(),tap=isTap(j,n);JOY=null;if(passing()){if(!tap)COAST={jx:j.jx,jy:j.jy,t:n};else if(e.type==='pointerup'){if(COAST)COAST.t=n;A.lob();UI.lobT=n;sfx('switch');}}}}
 const upAny=e=>{if(ownsDef(e))asDef(()=>up(e));else up(e);};cv.addEventListener('pointerup',upAny);cv.addEventListener('pointercancel',upAny);
 // Your quarterback has the ball on a run and the handoff is still to come. HB: what is holding it back (the mouse, a finger or the button)
@@ -2768,9 +2792,10 @@ const lateKeep=()=>!!L&&M.pos===0&&L.st==='run'&&L.gave!=null&&hands(L.play)&&!L
 const jd=()=>({x:inp.jx,y:inp.jy});
 function actJ(){if(!live()||!L.me)return;if(myRide()){L.wait=1;HB='b';return;}const u=L.me;if(L.ret&&M.pos===0&&L.st==='punt'){fairCatch();return;}if(M.pos===1){if(u.eng){rushMove(u,'swim');return;}if(L.st==='air'){playBall(u,'pick');return;}takeOver(tapMan());return;}if(u===L.car&&L.st==='run')(inp.jx<-.35?spin:juke)(u,Math.abs(inp.jy)>.2?Math.sign(inp.jy):(nearest(u,L.ag.filter(a=>a.side==='D'))||{y:0}).y>u.y?-1:1);} // with buttons: stick held back + Juke = spin
 function actS(k){const u=L&&L.me;if(live()&&!UI.coach&&M.pos===0&&u&&u===L.car&&L.st==='run')spin(u,k);}
-function actV(){if(!live()||!L.me)return;if(myRide()){keepBall();return;}const u=L.me;if(M.pos===1){if(L.st==='air'&&!u.eng)playBall(u,'swat');else if(!u.eng)doDive(u,inp.jx,inp.jy);else rushMove(u,'swim');}else if(u===L.car&&L.st==='run'){const k=PC?rightMove():inp.jx<-.35?'slide':'dive';if(k==='slide')slide(u);else if(u.x>M.los-3)doDive(u,inp.jx,inp.jy);}} // with buttons: stick held back + Dive = slide
+function actV(){if(!live()||!L.me)return;if(myRide()){keepBall();return;}const u=L.me;if(M.pos===1){if(L.st==='air'&&!u.eng)playBall(u,'swat');else if(!u.eng)doDive(u,inp.jx,inp.jy);else rushMove(u,'swim');}else if(u===L.car&&L.st==='run'){const k=PC?rightMove():inp.jx<-.35?'slide':'dive';if(k==='slide'){goBack(u);if(!PC&&live())BH={id:'v',t:performance.now()};}else if(u.x>M.los-3)doDive(u,inp.jx,inp.jy);}} // with buttons: stick held back + Dive = slide
 function dash(on){if(on&&live()&&L.me&&M.pos===1&&L.me.eng){rushMove(L.me,'bull');return;}padDash=on;inp.dash=on;}
 ['pointerup','pointercancel','pointerleave'].forEach(t=>$('bJ').addEventListener(t,()=>{if(HB==='b')letGo();}));
+['pointerup','pointercancel','pointerleave'].forEach(t=>$('bV').addEventListener(t,()=>{if(BH&&BH.id==='v')BH=null;}));
 [['bJ',actJ],['bV',actV]].forEach(([i,f])=>$(i).addEventListener('pointerdown',e=>{e.preventDefault();audio();f();}));
 $('bD').addEventListener('pointerdown',e=>{e.preventDefault();dash(true);});['pointerup','pointercancel','pointerleave'].forEach(t=>$('bD').addEventListener(t,()=>dash(false)));
 const KEYS={};addEventListener('keydown',e=>{if(!M)return;if(e.code==='Space')e.preventDefault();if(e.repeat)return;if(/^(Key[WASDXQE]|Arrow|Space|Shift)/.test(e.code))setPC(true);KEYS[e.code]=1;if(e.code==='Space'){e.preventDefault();if(K){if(!paused)kickKey();}else if(M.phase==='pre')doSnap();else dash(true);}if(e.code==='ShiftLeft')dash(true);if(e.code==='KeyF')fakeKick();if(e.code==='KeyX')actV();if(e.code==='KeyQ')actS(-1);if(e.code==='KeyE')actS(1);if(e.code==='Escape'&&SCREEN==='match'){if(paused)A.resume();else if($('modal').classList.contains('hide'))pauseUI();}});addEventListener('keyup',e=>{KEYS[e.code]=0;if(e.code==='ShiftLeft'||e.code==='Space')dash(false);});
@@ -2786,7 +2811,7 @@ function tick(dt){if(SCREEN!=='match'||!M)return;hud();keysUI();if(paused){retur
   clockTick(dt);if(!M||K||SCREEN!=='match')return;
   if(M.phase==='pre'&&L&&$('modal').classList.contains('hide')){preTick(dt);if(!M)return;}
   if(M.phase==='pre'&&UI.auto>0&&$('modal').classList.contains('hide')){UI.auto-=dt;if(UI.auto<=0)doSnap();}
-  if(live()){if(SW&&performance.now()-SW.r.t>70)lateFlick(SW,performance.now());let {jx,jy}=stick();const kx=(KEYS.ArrowRight||KEYS.KeyD?1:0)-(KEYS.ArrowLeft||KEYS.KeyA?1:0),ky=(KEYS.ArrowDown||KEYS.KeyS?1:0)-(KEYS.ArrowUp||KEYS.KeyW?1:0);if(kx||ky){const m=Math.hypot(kx,ky);jx=kx/m;jy=ky/m;}inp.jx=jx*dir();inp.jy=jy;inp.dash=padDash||(!!SW||!!KEYS.Space)&&!(M.pos===1&&L.me&&L.me.eng);if(L.m2)duoInput();
+  if(live()){holdBack();if(!live())return;if(SW&&performance.now()-SW.r.t>70)lateFlick(SW,performance.now());let {jx,jy}=stick();const kx=(KEYS.ArrowRight||KEYS.KeyD?1:0)-(KEYS.ArrowLeft||KEYS.KeyA?1:0),ky=(KEYS.ArrowDown||KEYS.KeyS?1:0)-(KEYS.ArrowUp||KEYS.KeyW?1:0);if(kx||ky){const m=Math.hypot(kx,ky);jx=kx/m;jy=ky/m;}inp.jx=jx*dir();inp.jy=jy;inp.dash=padDash||(!!SW||!!KEYS.Space)&&!(M.pos===1&&L.me&&L.me.eng);if(L.m2)duoInput();
     const mine_=M.pos===0&&!UI.coach;if(mine_&&AIM&&AIM.on)rpoPull(); // on an option, starting to aim pulls the ball out
     const slow=mine_&&mesh()&&!duo()?Math.pow(ez().slow,SLO[sloLv(G.opt)]*RPO.slow):AIM&&AIM.on&&L.st==='qb'&&!duo()?Math.pow(rel('glass')?.1:ez().slow*(has(L.qb.p,'Ice Veins')?.6:1),SLO[sloLv(G.opt)]):1;ac+=dt*slow*(arc()?1:.92);const auto=UI.coach;let n=0;if(AIM&&AIM.p&&L.st==='qb')aimAt(AIM.p);while(ac>1/60&&n++<4){ac-=1/60;markPos();if(M.pos===1||auto)qbAI(1/60);if(L&&L.st!=='dead')step(1/60,auto?null:inp);if(L.st==='dead')break;}
     if(L.st==='dead')afterPlay();else{if(L.st!=='qb'){if(L.rp===3&&AIM&&AIM.id!=='m'&&!SW)SW=newSW({pointerId:AIM.id},AIM.p||{x:AIM.x0,y:AIM.y0});AIM=null;}padMode();}} // after an option handoff, a thumb already resting there sprints
@@ -2866,7 +2891,8 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.44 (2026-12-30): Live two players uses the regular view from the sideline again, with the men standing up. The players still sit at the short ends, so both see the play side on, and the markers over their men are bigger. The view turns around between plays so the player with the ball has their throwing hand toward the top; View from, in the pause menu, keeps it on one side instead. Aiming shows the regular line and landing spot, which the defense can see too, so look one way and throw the other. Plays are now called for both players unless you choose Pick your own, because each could read the other's menu upside down. Hold Peek to see your call, and Audible changes it without showing the other player what to.
   v1.52 (2026-12-30): Dives and slides go farther. A runner leaps from the speed he is running, so an open dive moves the ball about 5 yards instead of 3. A slide carries him 2 to 4 yards, farther the faster he was going, instead of 1. A defender right in front still stops either one.
   v1.53 (2026-12-30): Spin by rolling a small circle, like spinning a joystick: with the thumb on a phone, or with the mouse while holding right click. The way you roll is the way he spins. It replaces the swipe back and curl. On a computer the dive and slide now go off as you let the right button up, and W or S with right click no longer spins. A spin has a little longer to work, and when one fails the field says why: too early, or into him. Moves chain: a spin runs straight into a juke, and a juke into a spin. Ask for the second one while he is still in the first and it follows. Every move costs stamina and speed, and doing the same one twice still takes a moment.
-  v1.55 (2026-12-30): Hurdle, a new ability for running backs, receivers and tight ends. With it a dive becomes a leap: he lands on his feet and keeps running. Timed right it clears a man diving at him, also from behind, and sometimes a man standing in front. A solid hit in the air still brings him down. Close enough to dive over the goal line, he still dives for it. In leagues you already started, some good backs and receivers without an ability now have it.
+  v1.56 (2026-12-30): Hurdle. The dive control now does two things, and the moment decides. When a tackler dives at him, from any side, a back, receiver or tight end leaps over him, lands on his feet and keeps running. A chaser gathers himself just before he dives, and a gold ring marks him: that is the time to leap. If nobody is going low, or the dive would reach the goal line or the first down marker, he dives. The guide shows which one it would be. A man with the new Hurdler ability does it much better, and also over a man standing in front of him; in leagues you already started, some good backs and receivers without an ability now have it.
+  v1.57 (2026-12-30): Pulling back is a stutter step when nobody is about to hit you. He chops his feet, men coming at him may freeze for a moment, and he bursts away. With a tackler closing in it is a slide, as before. Pull back and hold to slide any time, and near the goal line with the lead or a tie in the 4th quarter he always slides. The guide shows which one you would get.
 -->
 </body>
 </html>
