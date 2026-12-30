@@ -288,7 +288,7 @@ function step(dt,inp){
   // ---- movement ----
   A.forEach(a=>{let vx=0,vy=0;const m=topV(a)*(a.slow>0?.55:1);if(a.slow>0)a.slow-=dt;
     if(a.dive>0){a.dive-=dt;const k=(inPile(a)?.3:1)*(a===car?carV(a)*(a.gd?DIVE.wrap:1):leapV(a));vx=a.dx*k;vy=a.dy*k;a.vx=vx;a.vy=vy;if(a.dive<=0){if(a.lay){a.lay=0;a.stun=Math.max(a.stun,.75);}else if(a===car){const x=ballX(a,1)+BALL.slip+(a.gd||inPile(a)||a.dx<0?0:a.dx*carV(a)*DIVE.skid);finish(x>=100&&L.st==='run'?{t:'td',x:100}:{t:'tackle',x:Math.min(99.4,x)});return;}if(a.side==='D'||!a.stun){a.big=0;a.lv=0;a.stun=mine(a)?.5:.8;}}}
-    else if(a.hur>0){a.hur-=dt;if(a.hur<=0)a.slow=a.htd?HURD.tired:HURD.land;}
+    else if(a.hur>0){a.hur-=dt;if(a.hur<=0)a.slow=a.htd?hurOf(a).tired:hurOf(a).land;}
     else if(a.spin>0){a.spin-=dt;a.vx=a.sv*(a.side==='O'?1:-1);a.vy=a.sd*SPIN.side;}
     else if(a.juke>0){a.juke-=dt;a.vx=a.dx*9.5+(a.jv||1.5)*(a.side==='O'?1:-1);a.vy=a.dy*9.5;}
     else{if(!a.stun&&L.t>=(a.go||0)){const dx=a.gx-a.x,dy=a.gy-a.y,d=Math.hypot(dx,dy);if(d>.12){let s=m*a.sp*Math.min(1,d/.7)*(mine(a)?dz().spd:a.run_===L.t?CHASE.top[a.p.pos]:1)*(a.brst>L.t?(mine(a)?1.25:1.16):1);if(L.grab&&a===L.grab.c)s*=.14;if(inPile(a))s*=SNK.mush*(L.sg||1)*(1+(eff(a,'pow')-70)*.012);if(a.dash){s*=1.2;a.sta-=dt*(has(a.p,'Jet')?22:42)*(a.user&&rel('boots')?.6:1);}vx=dx/d*s;vy=dy/d*s;}}
@@ -400,7 +400,7 @@ function pursue(a,c,k){if(!c)return;const go=L.st==='run'&&c.x>M.los+(L.caught?4
   if(a.gth){if(L.t<a.gth)return;const late=L.t>a.gth+.1;a.gth=0;if(!late&&reachBy(a,c).d<LUNGE.hope){lunge(a,c);return;}} // committed: he dives even if the runner has just left the ground
   if(L.st!=='run'||L.play.run&&c.x<M.los+3){if(d<2.4&&a.x<c.x-.8&&R()<.02&&d>1.2)lunge(a,c);return;} // near the line of scrimmage the run game stays as it was
   if(c.dive>0||c.spin>0||c.juke>0||c.hur>0||a.x>c.x+LUNGE.ahead||passBy(a,c,a.vx,a.vy,LUNGE.look).d<.9)return; // he gets there on his feet, or a dive now would only be guessing
-  const w=reachBy(a,c).d;if(R()<(w<LUNGE.sure?LUNGE.go:w<LUNGE.hope&&a.x<c.x-.4?LUNGE.last:0)){if(hurdles(c))a.gth=L.t+HURD.tell;else lunge(a,c);}} // against a man who can hurdle he gathers himself first, so the runner can see the dive coming
+  const w=reachBy(a,c).d;if(R()<(w<LUNGE.sure?LUNGE.go:w<LUNGE.hope&&a.x<c.x-.4?LUNGE.last:0)){if(hurdles(c))a.gth=L.t+hurOf(c).tell;else lunge(a,c);}} // against a man who can hurdle he gathers himself first, so the runner can see the dive coming
 // ---- where the ball is ----
 // The spot is the front of the ball, never the runner's feet (Sam). These are measured from the pictures in d_anim.js, in yards ahead of his feet, and harness/spot.py checks that they still match.
 // hold: tucked while running, back: running the other way, dive: at full stretch, dback: diving backwards. slip: how far a diver slides on the turf. fall: how far a tackled runner falls forward, before speed and strength
@@ -434,7 +434,7 @@ function carrierAI(a,DF,run){
       let q=9;for(const k of [1.3,2.8,4.5]){const T=k/7;q=Math.min(q,Math.hypot(d.x+d.vx*T*.6-a.x-ux*k,d.y+d.vy*T*.6-a.y-uy*k));}if(q<2.6)s-=(2.6-q)*1.5;continue;}const e=Math.hypot(d.x+d.vx*.25-px,d.y+d.vy*.25-py);if(e<4.5)s-=(4.5-e)*.8*(.6+vis);}
     if(run&&a.x<M.los+2)s-=Math.abs(i)*.25;if(my&&L.lane){if(L.lane===i)s+=.3;if(i*L.lane<0)s-=1.6;}if(s>best){best=s;bx=ux*4;by=uy*4;if(my)L.ln=i;}}if(my)L.lane=L.ln;
   if(!(run&&a.x<M.los+.6)||a===L.qb||R()<.3){a.gx=a.x+bx;a.gy=a.y+by;a.sp=1;}
-  if((a!==L.me||M.auto)&&hurdles(a)&&!(a.hcd>0)&&a.x>M.los){const k=eff(a,'skl')/75;if(DF.some(d=>d.dive>0&&!d.stun&&dist(d,a)<3)?R()<HURD.cpuLow*k:DF.some(d=>!d.stun&&!d.eng&&d.x>a.x+.8&&dist(d,a)<2.4)&&R()<HURD.cpu*k)hurdle(a);}
+  if((a!==L.me||M.auto)&&hurdles(a)&&a.x>M.los&&R()<hurOf(a).cpu*eff(a,'skl')/75&&wouldDo(a)==='hurdle')hurdle(a);
   if((a!==L.me||M.auto)&&!(a.hur>0)){const n=nearest(a,DF.filter(d=>!d.stun&&!d.eng));if(n&&dist(n,a)<1.9&&a.jcd<=0&&!a.scd&&R()<eff(a,'skl')*.0011)(dist(n,a)<1.5&&R()<.3?spin:juke)(a,a.y<n.y?-1:1);a.dash=a.sta>30&&n&&dist(n,a)<6&&a.x>M.los&&(a.dash||a.sta>60);}
 }
 // A catch with a defender on him: he is wrapped up at once. One try to shake loose: a juke timed to the flash on the defender is a real chance, a push of the stick needs no timing but rarely works.
@@ -466,16 +466,25 @@ function juke(a,dir){if(L.grab&&L.grab.c===a){a.dx=0;a.dy=dir;a.jcd=.95;wiggle('
 // The slide (Sam): he gives himself up. The play is over as he goes down: no hit, no fumble, no injury, and in bounds the clock keeps running. The ball is spotted where he stops, up to a few yards on (see SLIDE).
 // Just short of the goal line it leaves him down instead of scoring. Off on two point tries, where it could only throw the try away.
 function slide(a){if(!L||L.st!=='run'||L.car!==a||a.side!=='O'||M.pat||a.hur>0||a.dive>0||a.spin>0||a.juke>0||a.stun)return false;const g=L.grab,s=slideTo(a);L.grab=null;if(g)stat(g.d,'tk',1);sfx('juke');finish({t:'tackle',x:Math.min(99.4,ballX(a)+s.d),slide:1,sT:s.T,sy:s.y});return true;}
-// The hurdle (Sam: with the ability a dive lands on his feet and he keeps running, also over a dive from behind). He leaps the way he is running and can't steer until he lands. A juke or spin asked for in the air starts as he lands, and a leap asked for during one of them follows it.
-// If the leap could reach the goal line he makes the normal dive for it instead. Hit in the air he stretches the ball out, so near the first down marker he loses nothing against a dive.
-// tell: how long a chaser gathers himself before he dives at a man who can hurdle, t: seconds in the air, up: how long after the start he is high enough, v: slowest leap, wait: seconds from one leap to the next, cost: stamina, land: seconds he is slowed on landing, tired: the same without the stamina for it. low, front: what is left of the chance to tackle for a man who dives, or stands in front of him; a man on his feet behind him keeps all of it. fum: extra fumbles when hit in the air. cpuLow, cpu: chance per frame that a computer runner leaps over a dive, or a man in front
-const HURD={tell:.2,t:.42,up:.04,v:5.5,wait:1.6,cost:20,land:.16,tired:.5,low:.12,front:.55,fum:.02,cpuLow:.035,cpu:.012};
-const hurdles=a=>!!L&&L.car===a&&L.st==='run'&&has(a.p,'Hurdler');
-const reaches=(a,dx)=>dx>0&&a.x+dx*(Math.max(DIVE.v,Math.hypot(a.vx,a.vy)+DIVE.plus)*(DIVE.t+DIVE.skid)+BALL.dive)>=100;
-const hurK=(c,d)=>c.hur>HURD.t-HURD.up?1:d.dive>0?HURD.low:d.x>c.x+.2?HURD.front:1;
-function hurdle(a,dx,dy){if(a.hur>0||a.stun||a.dive>0||a.spin>0||a.juke>0||L.grab&&L.grab.c===a)return false;const v=Math.hypot(a.vx,a.vy),k=Math.max(v,HURD.v);if(v>2&&a.vx>.5){dx=a.vx/v;dy=a.vy/v;}else if(dx==null){dx=1;dy=0;}
-  a.vx=dx*k;a.vy=dy*k;a.hur=HURD.t;a.hcd=HURD.wait;a.htd=a.sta<HURD.cost;a.jm=0;a.s0=null;a.nx=null;a.sta=Math.max(0,a.sta-HURD.cost);a.slow=0;sfx('juke');return true;}
-function doDive(a,jx,jy){if(L.grab&&L.grab.c===a){const d=L.grab.d;L.grab=null;d.cd=.6;const m=Math.hypot(jx,jy)>.2&&jx>.3?Math.hypot(jx,jy):0;a.dx=m?jx/m:1;a.dy=m?jy/m:0;a.dive=.13+R()*.07;a.gd=1;sfx('juke');return;}if(a.dive>0||a.stun||a.hur>0)return;const m=Math.hypot(jx,jy);if(hurdles(a)&&!reaches(a,m>.2?jx/m:1)){if(a.spin>0||a.juke>0){if(!(a.hcd>0))queue(a,'hurdle',0);}else if(!(a.hcd>0))hurdle(a,m>.2?jx/m:1,m>.2?jy/m:0);return;}if(a.side==='O'){a.dx=m>.2?jx/m:1;a.dy=m>.2?jy/m:0;a.lv=Math.max(DIVE.v,Math.hypot(a.vx,a.vy)+DIVE.plus);a.dive=DIVE.t;}else{const c=L.car;a.big=a.dash&&c&&L.st==='run'?1:0;if(c&&dist(a,c)<4.5)lunge(a,c);else{a.dx=m>.2?jx/m:a.face;a.dy=m>.2?jy/m:0;a.lv=0;a.dive=.24;}}sfx('juke');}
+// Dive or hurdle (Sam: situational). One control, and wouldDo() picks: a tackler diving at him, or gathering himself to, from any side, and he hurdles: he leaps, lands on his feet and keeps running.
+// Nobody going low, or the dive would reach the goal line or the first down marker, and he dives. The guide shows which one it would be. Backs, receivers and tight ends only.
+// A man with the Hurdler ability gets more time, clears more, keeps his speed, and also leaps over a man standing in front of him.
+// In the air he can't steer. A juke or spin asked for there starts as he lands, and a leap asked for during one of them follows it. Hit in the air he stretches the ball out, like a dive.
+// tell: how long a chaser gathers himself before he dives, so the runner can see it coming, t: seconds in the air, up: how long after the start he is high enough, v: slowest leap, see, ahead: how near a man going low, or for a Hurdler one standing in front, has to be, wait: seconds from one leap to the next, cost: stamina, land: seconds he is slowed on landing, tired: the same without the stamina for it. low, front: what is left of the chance to tackle for a man who dives, or stands in front; one on his feet behind him keeps all of it. fum: extra fumbles when hit in the air. cpu: chance per frame that a computer runner leaps when he could
+const HURD={v:5.5,see:4,ahead:3.2,fum:.02,
+  reg:{tell:.2,t:.4,up:.04,wait:1.6,cost:28,land:.24,tired:.6,low:.3,front:1,cpu:.012},
+  pro:{tell:.28,t:.44,up:.01,wait:1.2,cost:16,land:.08,tired:.4,low:.08,front:.5,cpu:.035}};
+const hurOf=a=>has(a.p,'Hurdler')?HURD.pro:HURD.reg,hurdles=a=>!!L&&L.car===a&&L.st==='run'&&a.side==='O'&&HTR.includes(a.p.pos);
+const goesLow=(d,a)=>!d.stun&&(d.dive>0||d.gth>L.t)&&dist(d,a)<HURD.see;
+// the man he would leap over right now, or nothing
+const lowMan=a=>hurdles(a)?L.ag.find(d=>d.side!==a.side&&!d.eng&&(goesLow(d,a)||has(a.p,'Hurdler')&&!d.stun&&d.x>a.x+.8&&dist(d,a)<HURD.ahead&&Math.abs(d.y-a.y)<1.8)):null;
+// would a dive now get the ball to the goal line, or to a first down he doesn't have yet?
+const reaches=(a,dx)=>{const x=a.x+dx*(Math.max(DIVE.v,Math.hypot(a.vx,a.vy)+DIVE.plus)*(DIVE.t+DIVE.skid)+BALL.dive);return dx>0&&(x>=100||!M.pat&&!L.ret&&ballX(a)<M.ltg&&x>=M.ltg);};
+const wouldDo=(a,dx)=>!(a.hcd>0)&&!(L.grab&&L.grab.c===a)&&lowMan(a)&&!reaches(a,dx==null?1:dx)?'hurdle':'dive';
+const hurK=(c,d)=>{const h=hurOf(c);return c.hur>h.t-h.up?1:d.dive>0?h.low:d.x>c.x+.2?h.front:1;};
+function hurdle(a,dx,dy){if(a.hur>0||a.stun||a.dive>0||a.spin>0||a.juke>0||L.grab&&L.grab.c===a)return false;const h=hurOf(a),v=Math.hypot(a.vx,a.vy),k=Math.max(v,HURD.v);if(v>2&&a.vx>.5){dx=a.vx/v;dy=a.vy/v;}else if(dx==null){dx=1;dy=0;}
+  a.vx=dx*k;a.vy=dy*k;a.hur=h.t;a.hcd=h.wait;a.htd=a.sta<h.cost;a.jm=0;a.s0=null;a.nx=null;a.sta=Math.max(0,a.sta-h.cost);a.slow=0;sfx('juke');return true;}
+function doDive(a,jx,jy){if(L.grab&&L.grab.c===a){const d=L.grab.d;L.grab=null;d.cd=.6;const m=Math.hypot(jx,jy)>.2&&jx>.3?Math.hypot(jx,jy):0;a.dx=m?jx/m:1;a.dy=m?jy/m:0;a.dive=.13+R()*.07;a.gd=1;sfx('juke');return;}if(a.dive>0||a.stun||a.hur>0)return;const m=Math.hypot(jx,jy);if(a.hcd>hurOf(a).wait-hurOf(a).t-.3)return;if(a.side==='O'&&wouldDo(a,m>.2?jx/m:1)==='hurdle'){if(a.spin>0||a.juke>0)queue(a,'hurdle',0);else hurdle(a,m>.2?jx/m:1,m>.2?jy/m:0);return;}if(a.side==='O'){a.dx=m>.2?jx/m:1;a.dy=m>.2?jy/m:0;a.lv=Math.max(DIVE.v,Math.hypot(a.vx,a.vy)+DIVE.plus);a.dive=DIVE.t;}else{const c=L.car;a.big=a.dash&&c&&L.st==='run'?1:0;if(c&&dist(a,c)<4.5)lunge(a,c);else{a.dx=m>.2?jx/m:a.face;a.dy=m>.2?jy/m:0;a.lv=0;a.dive=.24;}}sfx('juke');}
 function rushMove(d,kind){if(!d.eng||d.mc>L.t)return false;d.mc=L.t+.5;d.tr=(d.tr||0)+1;const b=d.eng;const k=kind==='swim'?eff(d,'skl')-eff(b,'skl'):eff(d,'pow')-eff(b,'pow');if(R()<cl(.36+dz().move+k*.011+Math.min(.24,(d.tr-1)*.12)+(has(d.p,'Wrecker')?.15:0)-(has(b.p,'Brick Wall')?.15:0),.08,.9)){shed(d);d.tr=0;d.brst=L.t+1.1;if(kind==='bull'){b.stun=.7;}addTxt(d,kind==='swim'?'Swim move!':'Bull rush!','#ffd84a');sfx('hit');return true;}addTxt(d,'Stuffed','#fff');return false;}
 
 // LANE: a defender near the flight of the ball. r: how close, hi/lo: how high he reaches when he is watching or not, see/back: chance he gets a hand on it
