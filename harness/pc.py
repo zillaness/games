@@ -26,9 +26,27 @@ with sync_playwright() as p:
         g.evaluate(PLAY,'Stretch');w(60);g.keyboard.down('Space');w(200);ok('keep holding after the snap and he sprints',g.evaluate("live()&&inp.dash"));g.keyboard.up('Space');w(40);ok('and stops when you let go',not g.evaluate("inp.dash"))
         g.evaluate(RUN);w(60);g.mouse.click(700,300,button='right');ok('right click dives',g.evaluate("L.rb.dive>0"))
         fw,bk=('d','a') if d=='R' else ('a','d');M_="[L.st,L.rb.dive>0,L.rb.spin>0?L.rb.sd:0,!!(L.res&&L.res.slide)]"
-        for ks,ex in (((fw,),['run',True,0,False]),((fw,'w'),['run',True,0,False]),((fw,'s'),['run',True,0,False]),(('w',),['run',False,-1,False]),(('s',),['run',False,1,False]),((bk,'w'),['run',False,-1,False]),((bk,),['dead',False,0,True])):
+        for ks,ex in (((fw,),['run',True,0,False]),((fw,'w'),['run',True,0,False]),((fw,'s'),['run',True,0,False]),(('w',),['run',True,0,False]),((bk,'w'),['run',True,0,False]),((bk,),['dead',False,0,True])):
             g.evaluate(RUN);w(60);[g.keyboard.down(k) for k in ks];w(50);g.mouse.click(700,300,button='right');r=g.evaluate(M_);h=keys();[g.keyboard.up(k) for k in ks];ok('right click holding '+'+'.join(ks).upper(),r==ex,r)
-        g.evaluate(RUN);w(60);g.keyboard.down('w');w(60);h=g.evaluate("document.querySelector('#keys .hit')?.innerText");g.screenshot(path=f'/tmp/pc_run_{d}.png');g.keyboard.up('w');ok('the key guide lights the move a right click would do','Spin' in (h or ''),h)
+        for ks in ((),(fw,),(bk,),('w',),('s',),(fw,'s','Space')):
+            for up in (-1,1):
+                g.evaluate(RUN);w(40);[g.keyboard.down(k) for k in ks];c0=(700,350);g.mouse.move(*c0);g.mouse.down(button='right');w(20)
+                import math
+                cw=up*(1 if d=='R' else -1);circ=[(c0[0]+30*math.cos(cw*q/12*2*math.pi)-30,c0[1]+30*math.sin(cw*q/12*2*math.pi)) for q in range(1,13)]
+                for q in circ[:8]:g.mouse.move(*q);w(8)
+                r=g.evaluate(M_);h=keys();[g.mouse.move(*q) for q in circ[8:]];g.mouse.up(button='right');z=g.evaluate(M_);[g.keyboard.up(k) for k in ks];ok('right held + a circle toward '+('up' if up<0 else 'down')+' holding '+('+'.join(ks) or 'nothing')+' spins before letting go, and letting go adds nothing',r==['run',False,up,False]==z and 'Spin' in h,[r,z])
+        g.evaluate(RUN);g.mouse.move(700,350);g.mouse.down(button='right');w(500);r=g.evaluate(M_)
+        for q in range(1,10):g.mouse.move(700+30*math.cos(q*.52)-30,350+30*math.sin(q*.52));w(8)
+        z=g.evaluate(M_);g.mouse.up(button='right');ok('hold right ready, roll when it is time',r==['run',False,0,False] and z[2]!=0,[r,z])
+        g.evaluate(RUN);g.mouse.move(700,350);g.mouse.down(button='right')
+        for q in range(1,5):g.mouse.move(700+30*math.cos(q*.52)-30,350+30*math.sin(q*.52));w(8)
+        g.mouse.up(button='right');z=g.evaluate(M_);ok('giving up partway round does nothing',z==['run',False,0,False],z)
+        g.evaluate(RUN);g.mouse.move(700,350);g.mouse.down(button='right')
+        for k in range(1,9):w(60);g.mouse.move(700,350+k*6)
+        r=g.evaluate(M_);g.mouse.up(button='right');z=g.evaluate(M_);ok('a slow drift is not a circle, he dives on letting go',r==['run',False,0,False] and z[1],[r,z])
+        g.evaluate(RUN);g.mouse.move(700,350);g.mouse.down(button='right');g.mouse.move(640,342);w(25);r=g.evaluate(M_);g.mouse.up(button='right');ok('sideways is not a spin',r[2]==0,r)
+        g.evaluate(RUN);g.mouse.down(button='right');g.evaluate(RUN);w(30);g.mouse.up(button='right');ok('a button held over from the last play does nothing',g.evaluate(M_)==['run',False,0,False])
+        g.evaluate(RUN);w(60);g.screenshot(path=f'/tmp/pc_run_{d}.png')
         g.evaluate(RUN);g.keyboard.down('Space');w(60);g.evaluate("dispatchEvent(new Event('blur'))");w(40);ok('nothing sticks when the window loses focus',not g.evaluate("inp.dash"));g.keyboard.up('Space')
         g.evaluate("()=>{unmodal();hideCtl();UI.after=null;UI.wait=0;L=null;M.phase='call';M.pos=1;M.los=30;firstTen();lineUp(PLAYS.find(x=>x.n==='Dagger'),DPLAYS.find(x=>x.n==='Cover 3'));M.feat}");w(80);k0=keys();g.keyboard.press('Space');w(150);k1=keys();g.evaluate("()=>{L.me=L.ag.find(a=>a.role==='LB'||a.p.pos==='LB')}");w(50);
         me=g.evaluate("L.me.p.id");g.mouse.click(600,300);ok('defense: snap, left click switches',('Play as him' in k0) and 'Switch' in k1 and g.evaluate("L.me.p.id")!=me,[k0,k1])

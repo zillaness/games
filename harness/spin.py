@@ -1,4 +1,4 @@
-# Spin move: real touches for the gesture (both hands, both directions, slants and curls), what it does to a tackle on each side and at each moment, wrapped-up catches, keys and buttons.
+# Spin move: real touches for the gesture (both hands, both directions, small circles; many more in roll.py), what it does to a tackle on each side and at each moment, wrapped-up catches, keys and buttons.
 from playwright.sync_api import sync_playwright
 RUN="()=>{unmodal();hideCtl();UI.after=null;UI.wait=0;L=null;K=null;AIM=null;M.phase='call';M.ban=null;M.pat=0;M.pos=0;M.los=30;M.clk=90;M.run=0;firstTen();lineUp(PLAYS.find(x=>x.n==='Stretch'),DPLAYS.find(x=>x.n==='Cover 4'));snap();$('pre').className='hide';M.phase='live';L.st='run';L.car=L.me=L.rb;L.hand=2;L.rb.x=45;L.rb.y=16;L.ag.forEach(a=>{if(a!==L.rb){a.x=a.side==='D'?20:15;a.stun=9;}});padMode();}"
 SETUP="([h,d])=>{setup0=Object.assign({diff:1,snd:0,push:0,auto:1,hand:h,dirO:d},DEF.dynasty,{flags:0,inj:0});newLeague(12,'dynasty');G.teams.forEach(t=>t.ros.forEach(p=>{p.spd=p.pow=p.skl=p.iq=75;p.tr=-1;}));kick0(13,1,()=>{});A.recv('1');UI.after=null}"
@@ -23,23 +23,29 @@ with sync_playwright() as p:
                 if ms:g.wait_for_timeout(ms)
                 T('touchMove',[(X+f*x,200+y)])
             g.wait_for_timeout(40);return g.evaluate(S)
-        ok(n+'back then up or down spins that way',draw([(-14,0),(-28,-3),(-32,-14)])==[-1,0,False] and draw([(-14,0),(-28,3),(-32,14)])==[1,0,False],[draw([(-14,0),(-28,-3),(-32,-14)]),draw([(-14,0),(-28,3),(-32,14)])])
-        ok(n+'a straight slant back works too',draw([(-12,-10),(-24,-20)])==[-1,0,False] and draw([(-12,10),(-24,20)])==[1,0,False])
-        ok(n+'a slow curl still counts',draw([(-15,0),(-28,0),(-32,-7),(-34,-14)],70)[0]==-1)
+        import math
+        def circ(cw,a0=0,r=26,n=14):
+            o=[(r*math.cos(a0+cw*i/n*2*math.pi)-r*math.cos(a0),r*math.sin(a0+cw*i/n*2*math.pi)-r*math.sin(a0)) for i in range(1,n+1)];return [(f*x,y) for x,y in o] # draw() mirrors x, this undoes it
+        a=[[draw(circ(cw,a0),16)[0] for a0 in (0,1.6,3.1,4.7)] for cw in (1,-1)];ok(n+'a small circle spins him the way it turns, wherever it starts',a==[[f]*4,[-f]*4],a)
+        a=draw(circ(1,0,26,14)[:9],16);ok(n+'it goes off partway round',a[0]==f,a)
+        a=[draw([(-14,0),(-28,-3),(-32,-14)]),draw([(-12,10),(-24,20)])];ok(n+'the old pull back and curl no longer spins',[q[0] for q in a]==[0,0],a)
         a=[draw([(0,-30)]),draw([(-10,-30)]),draw([(-12,31)]),draw([(45,4)]),draw([(-45,4)])];ok(n+'juke (even leaning back), dive and straight back are not spins',a==[[0,-1,False],[0,-1,False],[0,1,False],[0,0,True],[0,0,False]],a)
-        a=draw([(-14,0),(-28,-3),(-32,-14),(-28,-30),(-10,-36),(6,-30)]);g.wait_for_timeout(450);z=g.evaluate(S);ok(n+'finishing the circle adds no juke or dive',a[0]==-1 and z[1:]==[0,False],[a,z]);ok(n+'he keeps going forward and to that side',g.evaluate("L.rb.x>46&&L.rb.y<15.4"),g.evaluate("[L.rb.x,L.rb.y]"))
+        a=draw(circ(-f)+circ(-f),16);g.wait_for_timeout(300);z=g.evaluate(S);ok(n+'finishing the circle adds no juke or dive',a[1:]==[0,False]==z[1:],[a,z]);draw(circ(-f),16);ok(n+'he keeps going forward and to that side',g.evaluate("L.rb.x>46&&L.rb.y<15.4"),g.evaluate("[L.rb.x,L.rb.y]"))
         g.evaluate(RUN);g.wait_for_timeout(80);r=g.evaluate("""()=>{const R_=i=>$(i).getBoundingClientRect(),q=['gu','gj','gd','gc','gs'].map(R_),o=[];for(let i=0;i<5;i++)for(let j=i+1;j<5;j++){const a=q[i],b=q[j];if(a.right>b.left+1&&b.right>a.left+1&&a.bottom>b.top+1&&b.bottom>a.top+1)o.push([i,j]);}return[o,(q[3].left-q[2].left)*dir()<0,q.every(a=>a.left>=0&&a.right<=innerWidth&&a.bottom<=innerHeight)]}""");ok(n+'guide shows Spin behind him, nothing overlaps',r==[[],True,True],r)
         if hand=='R':g.screenshot(path=f'/tmp/spin_guide_{d}.png')
         c.close()
     c,g=page();g.evaluate(SETUP,['R','R']);g.evaluate("window.RUNF="+RUN+";window.requestAnimationFrame=()=>0;drawMatch=()=>{};hud=()=>{};0");h=lambda *a:g.evaluate(HIT,list(a))
     no=h(1,'',1.7,0);aw=h(1,'spin',1.7,-1);into=h(1,'spin',1.7,1);jk=h(1,'juke',1.7,1);sq=h(0,'spin',1.7,1);sq2=h(0,'spin',1.7,-1);early=h(1,'spin',4,-1);T_=dict(none=no,juke=jk,away=aw,into=into,ahead=sq,ahead2=sq2,early=early);T_={k:[round(x,3) for x in v] for k,v in T_.items()}
-    ok('tackled less often: a juke across his face helps, a spin away from him helps most',no[0]>jk[0]+.2 and jk[0]>aw[0]+.03,T_);ok('into him is worse than no move, and the ball comes out more',into[0]>no[0]+.03 and into[1]>no[1]);ok('dead ahead: either way helps, less than a clean one',aw[0]<sq[0]<no[0]-.2 and abs(sq[0]-sq2[0])<.08);ok('too early does not help',early[0]>no[0]-.05)
+    ok('tackled less often: a juke across his face helps, a spin away from him helps most',no[0]>jk[0]+.2 and jk[0]>aw[0]+.03,T_);ok('into him is worse than no move, and the ball comes out more',into[0]>no[0]+.03 and into[1]>no[1]);ok('dead ahead: either way helps, less than a clean one',aw[0]<sq[0]<no[0]-.2 and abs(sq[0]-sq2[0])<.08);ok('too early helps far less than on time',early[0]>aw[0]+.25)
+    r=g.evaluate("""()=>{const go=(k,at)=>{const o={};for(let i=0;i<300;i++){RUNF();const c=L.rb,d=L.ag.find(a=>a.side==='D'&&a.p.pos==='LB');c.vx=6.5;d.stun=0;d.x=c.x+4;d.y=c.y+2.2;d.vx=-4;let n=0,s=0;while(L.st!=='dead'&&!d.stun&&n++<90){if(!s&&dist(c,d)<at){s=1;spin(c,k);}step(1/60,{jx:1,jy:0});}if(L.st==='dead')L.txt.forEach(t=>o[t.s]=1);}return Object.keys(o).filter(t=>/^Spun/.test(t))};RUNF();L.rb.sta=5;spin(L.rb,1);return[go(1,1.7),go(-1,1.7),L.txt.length,(RUNF(),L.rb.sta=5,spin(L.rb,1),L.txt.map(t=>t.s))]}""");ok('the field says why a spin failed',r[0]==['Spun into him!'] and 'Spun into him!' not in r[1] and r[3]==['Too tired to spin'],r)
     r=[g.evaluate(GRAB,a) for a in ([-1,.5],[1,.5],[-1,.1],[-1,.85])];ok('wrapped up: away on the flash usually works, into him or off the flash does not',.6<r[0]<.82 and max(r[1:])<.14,[round(x,2) for x in r])
     r=g.evaluate("""()=>{let s=0,t=0,ok_=0;for(let i=0;i<300;i++){RUNF();const c=L.rb,f=spin;M.auto=true;const d=L.ag.find(a=>a.side==='D'&&spotOn(a)==='S');d.stun=0;d.x=c.x+4;d.y=c.y+.5;let k=0,w=0;while(L.st!=='dead'&&k++<120){step(1/60,null);if(c.spin>0)w=1;}s+=w;}M.auto=false;return s/300}""");ok('other runners spin now and then',.01<r<.4,r);c.close()
     c,g=page();g.evaluate(SETUP,['R','R'])
     g.evaluate("setPC(true)")
     for k,v in (('q',-1),('e',1)):g.evaluate(RUN);g.keyboard.press(k);ok(k.upper()+' spins',g.evaluate(S)[0]==v)
     g.wait_for_timeout(60);ok('keys are shown','Spin' in g.evaluate("$('keys').innerText"));g.evaluate("setPC(false);G.opt.runc='btn'");g.evaluate(RUN);ok('buttons: stick held back + Juke spins, otherwise it jukes',g.evaluate("()=>{inp.jx=-.9;inp.jy=-.4;actJ();const a=[L.rb.spin>0,L.rb.sd];("+RUN+")();inp.jx=.9;actJ();return[...a,L.rb.juke>0,L.rb.spin>0]}")==[True,-1,True,False])
+    r=g.evaluate("""()=>{const go=(a,b,wait)=>{RUNF();const c=L.rb;c.sta=100;L.ag=[c,...L.ag.filter(x=>x.side==='D').slice(0,1)];L.ag[1].x=c.x-20;const mv={s:()=>spin(c,-1),j:()=>juke(c,1)};mv[a]();for(let i=0;i<wait;i++)step(1/60,{jx:1,jy:0,dash:false});mv[b]();const o=[];let p='';for(let i=0;i<50;i++){step(1/60,{jx:1,jy:0,dash:false});const q=c.spin>0?'s':c.juke>0?'j':'';if(q&&q!==p)o.push(q);p=q;}return o.join('')+'/'+Math.round(c.sta<90?1:0);};const RUNF=RUN_;return[go('s','j',5),go('j','s',3),go('s','j',35),go('j','s',20),go('s','s',35),go('j','j',20)]}""".replace('RUN_','('+RUN+')'));ok('a spin runs into a juke and a juke into a spin, asked for early or right after, but the same move twice waits',r[:2]==['sj/1','js/1'] and r[2]=='j/1' and r[3]=='s/1' and r[4][0]=='/' and r[5][0]=='/',r)
+    r=g.evaluate("()=>{const F="+RUN+";F();const c=L.rb;c.sta=20;const a=spin(c,1);for(let i=0;i<30;i++)step(1/60,{jx:1,jy:0,dash:true});juke(c,1);return[a,c.juke>0]}");ok('a tired runner cannot chain',r==[True,False],r)
     # pictures of one spin each way
     g.evaluate("G.opt.runc='swipe';window.requestAnimationFrame=()=>0;1")
     for w,nm in ((-1,'up'),(1,'down')):
