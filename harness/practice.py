@@ -1,10 +1,10 @@
 # Builds the punt and kicking practice page from the current build. usage: python3 harness/practice.py out.html
 import sys,re # add rpo as a second argument for the run-pass option page
 s=open('/tmp/superb_owl_test.html').read();k='size();title();resumeLive(true);requestAnimationFrame(loop);';assert k in s
-import os;rpo=sys.argv[2:]==['rpo']
-s=s.replace(k,'size();\n'+open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'rpo_practice.js' if rpo else 'practice.js')).read()+'requestAnimationFrame(loop);')
-s=s.replace('<title>Superb Owl</title>','<title>Superb Owl '+('option' if rpo else 'punt and kicking')+' practice</title>',1)
-s=re.sub(r'(<meta name="claude:search" content=")[^"]*',r'\1A kicking practice field from a retro pixel football game, for a phone held sideways. Punt and cover it, return a punt, or pick a field goal or an onside kick.',s,count=1)
+import os;rpo=sys.argv[2:]==['rpo'];ko=sys.argv[2:]==['ko'] # ko opens on kickoffs
+s=s.replace(k,'size();\n'+('const KOP=1;\n' if ko else '')+open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'rpo_practice.js' if rpo else 'practice.js')).read()+'requestAnimationFrame(loop);')
+s=s.replace('<title>Superb Owl</title>','<title>Superb Owl '+('option' if rpo else 'kickoff' if ko else 'punt and kicking')+' practice</title>',1)
+s=re.sub(r'(<meta name="claude:search" content=")[^"]*',r'\1A kicking practice field from a retro pixel football game, for a phone held sideways. '+('Kick off and cover it, return a kickoff, punt,' if ko else 'Punt and cover it, return a punt,')+r' or pick a field goal or an onside kick.',s,count=1)
 if rpo:s=re.sub(r'(<meta name="claude:search" content=")[^"]*',r'\1A practice field for run-pass options from a retro pixel football game, for a phone held sideways or a PC. Read the ringed linebacker: pull back to throw if he runs up, wait for the handoff if he stays.',s,count=1)
 s=re.sub(r'file: superb_owl_v[\d.]+\.html','file: '+os.path.basename(sys.argv[1]),s,count=1)
 open(sys.argv[1],'w').write(s)

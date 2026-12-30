@@ -6,7 +6,7 @@ with sync_playwright() as p:
     g.evaluate("setup0=Object.assign({diff:1,snd:0,push:0,auto:1},DEF.dynasty,{flags:0,runc:'btn',asw:1});newLeague(12,'dynasty');kick0(13,1,()=>{});A.recv('0');UI.after=null")
     ok=lambda n,v:print(('PASS ' if v else 'FAIL ')+n)
     def start(play,feat):
-        g.evaluate("([p,f])=>{unmodal();UI.after=null;UI.wait=0;L=null;M.phase='call';M.ban=null;M.pos=1;M.los=40;M.clk=90;firstTen();M.feat=f;route();lineUp(PLAYS.find(x=>x.n===p),DPLAYS.find(x=>x.n==='Cover 3'));UI.auto=0}",[play,feat])
+        g.evaluate("([p,f])=>{unmodal();UI.after=null;UI.wait=0;L=null;K=null;M.phase='call';M.ban=null;M.pos=1;M.los=40;M.clk=90;firstTen();M.feat=f;route();lineUp(PLAYS.find(x=>x.n===p),DPLAYS.find(x=>x.n==='Cover 3'));UI.auto=0}",[play,feat])
     def btn(i):
         r=g.evaluate("i=>{const r=$(i).getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]}",i);return r
     start('Curls','CB');g.wait_for_timeout(300);g.screenshot(path='/tmp/d_pre.png');ok('job shown before the snap','You are' in g.inner_text('#hint'))
