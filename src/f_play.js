@@ -182,7 +182,7 @@ const A={
  dodel(n){const id=sid(SET.m,+n);if(G&&gid(G)===id)G=null;wipe(id);dropLive(id);LM=null;title();slotSheet();toast('Slot '+n+' is empty.');},kickgo(){const f=SUB.go;SUB.go=null;unmodal();if(f)f();},
  async cont(id){if(liveMode()===id&&resumeLive(false)){packIdle();return;}if(!load(id)&&!(packed(rawOf(id))&&await loadPacked(id))){toast('That save could not be read.');return;}SET.m=null;TR_=null;SUB.off=null;unmodal();if(G.run){runHub();if(G.run.pend)rewardUI(G.run.n===0&&!G.run.won);}else gm('home');},
  teams(){teamGrid();},team(i){teamCard(+i);},start(i){i=+i;setup0=SET.o;const m=SET.m,sl=SET.sl||1;if(m==='quick'||m==='h2h'){SUB.qme=i;teamGrid(1);return;}if(m==='run'){newRun(i);G.sl=sl;SET.m=null;runHub();packIdle();rewardUI(true);return;}newLeague(i,m);G.sl=sl;SET.m=null;unmodal();TR_=null;gm('home');packIdle();},
- rnd(two){const i=ri(0,31);if(+two)A.opp(i);else if(SET.m==='quick'||SET.m==='h2h'){toast((SET.m==='h2h'?'Player 1: ':'')+'You are the '+tn(i));A.start(i);}else teamCard(i);},
+ rnd(two){const i=ri(0,31);if(+two)A.opp(i);else if(SET.m==='quick'||SET.m==='h2h'){toast((SET.m==='h2h'?'Player 1: ':'')+'You are the '+tn(i));A.start(i);}else teamCard(i,1);},
  opp(i,go){i=+i;if(!go){kickOK(SET.m,()=>A.opp(i,1));return;}if(i===SUB.qme)i=(i+1)%32;if(SET.m==='h2h'){newLeague(SUB.qme,'h2h');SET.m=null;SUB.h2=[SUB.qme,i];evenCoaches([SUB.qme,i]);kick0(i,2,()=>title());return;}newLeague(SUB.qme,'quick');SET.m=null;kick0(i,ri(0,1),()=>title());},
  close(){unmodal();if(SCREEN==='gm')G&&G.run?runHub():gm();},menu(){save();unmodal();SET={};title();},tab(k){gm(k);},
  bye(k){if(takeBye(k)){toast(k==='heal'?'The team healed up.':k==='train'?BYE.train+' extra training sessions. Pick who gets them.':'+$'+BYE.cash+'M cash.');gm(k==='train'?'train':'home');}else gm('home');},
@@ -395,6 +395,8 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.36.1 (2026-12-29): The ball is always spotted on a whole yard, so the yards you gain, the yards you need and the first down call always agree. The banner says when it is a first down.
   v1.38 (2026-12-29): First-round bye. Seven teams per conference make the playoffs and the 1 seed skips the Wild card round, with a pick of three for the week off: heal up, practice or make money. A save waiting in the Wild card round as the 1 seed gets its bye. (v1.37 is the two player preview.)
   v1.38.1 (2026-12-29): Onside kicks are harder on touch: a finger has to land closer to the ball, and the ring shows how close. The mouse is unchanged.
+  v1.38.2 (2026-12-29): Defenders deal better with a sprinting runner. A man just behind or beside him now dives, leaps from his running speed and aims where the runner is going, and more of those dives land. Sprinting also costs balance: stiff arms work less flat out, and hardly at all against a man behind you. Jukes and spins work as before.
+  v1.38.3 (2026-12-29): Picking a team yourself no longer offers a random one. Random again only shows after a random pick, and the button above the teams says what it picks.
   v1.41 (2026-12-29): The draft shows one position at a time, and sorting works inside it. Positions where you are short of players or have weak starters are marked, and the marks follow every pick. Auto draft makes one pick or the rest of your draft, but it goes by public grades and ignores your scouting. Scouting a prospect now shows his real speed, power, skill, football IQ and stamina. (v1.39 and v1.40 are previews.)
 -->
 </body>
