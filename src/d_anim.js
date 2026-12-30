@@ -110,10 +110,10 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
   const dv=a.dive>0?a.dive-e:0;
   if(a.dive>0&&!z.d){z.d=1;z.d0=a.dive;z.s=0;}
   if(z.d){if(Math.abs(a.dx)>.2)q.f=Math.sign(a.dx);q.rot=diveRot(a);}
-  if(a.dive>0&&dv>0){const k=1-dv/z.d0;q.n=k<.28?'dive0':'dive1';q.up=Math.sin(Math.min(1,k*1.05)*Math.PI)*.5;q.flat=k>.28;if(e){const v=a===L.car?DIVE.v:10.5;q.ox=a.dx*v*e;q.oy=a.dy*v*e;}return q;}
+  if(a.dive>0&&dv>0){const k=1-dv/z.d0;q.n=k<.28?'dive0':'dive1';q.up=Math.sin(Math.min(1,k*1.05)*Math.PI)*.5;q.flat=k>.28;if(e){const v=a===L.car?DIVE.v:leapV(a);q.ox=a.dx*v*e;q.oy=a.dy*v*e;}return q;}
   if(z.d&&!z.g){z.g=T;for(let i=0;i<7;i++)L.parts.push({x:a.x+(a.dx||0)*.8,y:a.y+.1,vx:(a.dx||0)*3+(Math.random()-.5)*4,vy:-Math.random()*3,t:.28,c:M.wx.t==='snow'?'#eef4f4':i%3?'#6fae5c':'#6b5a34'});}
   const scored=dead&&L.res.t==='td'&&a===L.car,down=dead&&a===L.car&&!scored&&L.res.t!=='oob';
-  if(z.d&&dead){const g=T-z.g,c=a.dive>0?a.dive*(a===L.car?DIVE.v:10.5):0,sl=c+.75*(1-Math.exp(-g*7));q.ox=(a.dx||0)*sl;q.oy=(a.dy||0)*sl;if(a!==L.car||scored)q.rot*=Math.exp(-g*5);
+  if(z.d&&dead){const g=T-z.g,c=a.dive>0?a.dive*(a===L.car?DIVE.v:leapV(a)):0,sl=c+.75*(1-Math.exp(-g*7));q.ox=(a.dx||0)*sl;q.oy=(a.dy||0)*sl;if(a!==L.car||scored)q.rot*=Math.exp(-g*5);
     if(a===L.car&&!scored||g<.55){q.n='dive2';q.flat=1;return q;}if(g<.85){q.n=g<.7?'crawl':'knee';q.rot=0;return q;}q.rot=0;}
   else if(down&&L.res.slide){q.n='slide';q.flat=1;q.oy=a.vy*.12*(1-Math.exp(-e*9)); // onSpot() slides him along until the ball is on the spot
     if(e<.35&&v0>3&&Math.random()<.5)L.parts.push({x:a.x+q.ox+q.f*.9,y:a.y+q.oy+.1,vx:q.f*2+(Math.random()-.5)*3,vy:-Math.random()*2.4,t:.28,c:M.wx.t==='snow'?'#eef4f4':Math.random()<.6?'#6fae5c':'#6b5a34'});return q;}

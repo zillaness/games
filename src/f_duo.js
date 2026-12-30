@@ -22,14 +22,14 @@ const ownsDef=e=>duo()&&!!(D2.JOY&&D2.JOY.id===e.pointerId||D2.SW&&D2.SW.id===e.
 // Most of the defense lines up on the offense's half of the glass, so a finger put right on a defender (or on the man marked Tap) belongs to the defense, unless it is down by the offense's own edge where those thumbs rest.
 function onDef(p){if((seatOff()===1?p.x:W-p.x)<W*.24)return false;const q=turnP(p),l=M.phase==='pre'?L.ag.filter(a=>a.side==='D'):live()&&L.sug?[L.sug]:[];return l.some(a=>Math.hypot(sx(a.x)-q.x,sy(a.y)-cam.s*1.4-q.y)<34);}
 function duoDown(e){if(!M||paused||UI.coach||!$('modal').classList.contains('hide'))return;let p=ptS(e),s=p.x<W/2?1:2;if(s===seatOff()&&!K&&L&&onDef(p))s=3-s;const off=s===seatOff();
-  if(K){const q=kp(p);asKick(()=>{if(off)kickDown(e,q);else if(K.st==='hop')hopTapD(q);});return;}
+  if(K){const q=kp(p);asKick(()=>{if(off)kickDown(e,q);else if(K.st==='hop')hopTapD(q,e.pointerType==='touch');});return;}
   if(!L||M.phase!=='pre'&&!live())return;const right=(seatHand(s)==='R')===(s===1),act=right?p.y>H*.47:p.y<H*.53,n=performance.now(),pre=M.phase==='pre';p=turnP(p);
   const joy=()=>({id:e.pointerId,x0:p.x,y0:p.y,sx:p.x,sy:p.y,jx:0,jy:0,t1:n});
   if(!off){if(act){if(!D2.SW)D2.SW=newSW(e,p,pre?1:0);}else if(!D2.JOY){D2.JOY=joy();if(pre)D2.JOY.pre=p;}return;}
   if(!act){if(!JOY)JOY=joy();return;}if(pre)return;
   if(L.st==='qb'&&!L.play.run){if(!AIM)AIM={id:e.pointerId,x0:p.x,y0:p.y,on:false};}else if(!SW)SW=newSW(e,p);}
 // the receiving team falls on the onside kick with the same tap
-function hopTapD(p){if(!K.live||K.end||K.cd2>K.t)return;const q=hopXY();if(Math.hypot(p.x-q.x,p.y-q.y)<=K.r){K.res='lost';K.end=.9;K.b.z=.2;sfx('catch');}else{K.cd2=K.t+HOP.miss;sfx('juke');}}
+function hopTapD(p,touch){if(!K.live||K.end||K.cd2>K.t)return;const q=hopXY();if(Math.hypot(p.x-q.x,p.y-q.y)<=K.r*(touch?HOP.touch:1)){K.res='lost';K.end=.9;K.b.z=.2;sfx('catch');}else{K.cd2=K.t+HOP.miss;sfx('juke');}}
 function duoInput(){const j=D2.JOY;IN2.jx=j?j.jx*dir():0;IN2.jy=j?j.jy:0;IN2.dash=!!D2.SW&&!(L.m2&&L.m2.eng);}
 // ---- what each seat sees ----
 const seatEl=s=>$('duo').children[s-1];
