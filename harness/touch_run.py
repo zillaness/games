@@ -5,7 +5,7 @@ with sync_playwright() as p:
     for hand,d in [('R','L'),('R','R'),('L','R'),('L','L')]:
         c=b.new_context(viewport={'width':844,'height':390},has_touch=True,is_mobile=True);g=c.new_page();E=[];g.on('pageerror',lambda e:E.append(str(e)));g.on('console',lambda x:E.append(x.text) if x.type=='error' else None)
         g.goto('file:///tmp/superb_owl_test.html');cd=c.new_cdp_session(g);T=lambda t,pts:cd.send('Input.dispatchTouchEvent',{'type':t,'touchPoints':[{'x':x,'y':y,'id':i} for i,x,y in pts]})
-        g.evaluate("([h,d])=>{setup0=Object.assign({diff:1,snd:0,push:0,auto:1,hand:h,dirO:d},DEF.dynasty,{flags:0});newLeague(12,'dynasty');kick0(13,1,()=>{});A.recv('1');UI.after=null}",[hand,d])
+        g.evaluate("([h,d])=>{setup0=Object.assign({diff:1,snd:0,push:0,auto:1,hand:h,dirO:d},DEF.dynasty,{flags:0});newLeague(12,'dynasty');G.teams.forEach(t=>t.ros.forEach(p=>{p.tr=-1;}));kick0(13,1,()=>{});A.recv('1');UI.after=null}",[hand,d])
         def run():
             try:T('touchEnd',[])
             except Exception:pass

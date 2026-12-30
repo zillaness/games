@@ -2,7 +2,7 @@
 from playwright.sync_api import sync_playwright
 PLAY="n=>{unmodal();hideCtl();UI.after=null;UI.wait=0;L=null;K=null;AIM=null;M.phase='call';M.pat=0;M.ban=null;M.pos=0;M.los=30;M.clk=90;M.run=0;firstTen();lineUp(PLAYS.find(x=>x.n===n),DPLAYS.find(x=>x.n==='Cover 4'));}"
 RUN="()=>{PLAY('Stretch');snap();$('pre').className='hide';M.phase='live';L.st='run';L.car=L.me=L.rb;L.hand=2;L.rb.x=40;L.rb.y=16;L.ag.forEach(a=>{if(a!==L.rb){a.x=a.side==='D'?20:15;a.stun=9;}});}"
-SET="d=>{setup0=Object.assign({diff:0,snd:0,push:0,auto:1,dirO:d},DEF.dynasty,{flags:0,inj:0});newLeague(12,'dynasty');kick0(3,1,()=>{});A.recv('1')}"
+SET="d=>{setup0=Object.assign({diff:0,snd:0,push:0,auto:1,dirO:d},DEF.dynasty,{flags:0,inj:0});newLeague(12,'dynasty');G.teams.forEach(t=>t.ros.forEach(p=>{p.tr=-1;}));kick0(3,1,()=>{});A.recv('1')}"
 with sync_playwright() as p:
     b=p.chromium.launch();bad=0;E=[]
     def ok(n,v,x=''):
