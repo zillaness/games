@@ -21,4 +21,16 @@ with sync_playwright() as p:
     r=t(0,0,eng=1);ok('a back who is blocking lets go and catches it',r['caught']>.7 and r['dive']==0,f(r))
     d=[t(0,y,at=8,who=0) for y in (4,4.5,5)];ok('receivers downfield still dive for a ball out of reach',max(x['dive'] for x in d)>.2,[f(x) for x in d])
     d=g.evaluate("""()=>{GO('Curls','Cover 3',40);const b=L.rb,q=L.qb;b.x=M.los-4;b.y=CY+6;q.x=M.los-7;q.y=CY;L.ag.forEach(a=>{if(a.side==='D'){a.x=M.los+30;}});b.vy=6;b.wp=[{x:b.x,y:CY+16}];b.wi=0;b.sc=0;L.rec.forEach(a=>{if(a!==b){a.x=M.los+20;a.wp=null;}});const w=predict(b,.35);return[0,-2,-7].map(e=>{const o=readThrow(w.x,w.y+e,false);return o.r?o.c||0:0;});}""");ok('the aiming label knows: a toss 2 yards off still reads as an easy catch',d[1]>d[0]-.08 and d[2]<d[0]-.2,[round(x,2) for x in d])
+    # click him and he gets the ball (v1.51, Sam), with real clicks and taps
+    XY="""([who,x,y])=>{GO('Curls','Cover 3',40);const a=L.rec[who];for(let i=0;i<6;i++)step(1/60,IN(0,0));if(x!=null){a.x=M.los+x;a.y=CY+y;a.vx=a.vy=0;}if(who!==4&&x!=null){a.wp=[{x:a.x,y:a.y+6}];a.wi=0;a.rt='swing';}cam={x:M.los,y:CY,s:H/39};const b=$('cv').getBoundingClientRect();return[b.left+sx(a.x)*b.width/W,b.top+(sy(a.y)-cam.s*1.4)*b.height/H];}"""
+    RUN="""()=>{const r=[L.st,!!L.tk];let k=0;while(L.st==='qb'&&k++<90)step(1/60,IN(0,0));r.push(L.st,L.air?L.air.lob:null);k=0;while(L.st==='air'&&k++<120)step(1/60,IN(0,0));r.push(L.st,L.rec.indexOf(L.car),L.hand);return r;}"""
+    for kind in ('mouse','touch'):
+        c=b.new_context(viewport={'width':844,'height':390},has_touch=kind=='touch',is_mobile=kind=='touch');g=c.new_page();g.on('pageerror',lambda e:E.append(str(e)));g.goto('file://'+os.environ.get('GAME','/tmp/superb_owl_test.html'));g.evaluate(open(H+'/human.js').read());g.evaluate(SET)
+        def hit(*a):
+            q=g.evaluate(XY,list(a));(g.touchscreen.tap if kind=='touch' else g.mouse.click)(*q);return g.evaluate(RUN)
+        r=hit(4,-5,1.8);ok(kind+': close back takes a handoff',r[2]=='run' and r[5]==4,r)
+        n=[hit(4,-5,8) for _ in range(12)];ok(kind+': back farther away gets a lob',all(x[2]=='air' and x[3] for x in n) and sum(x[5]==4 for x in n)>7,n[0])
+        n=[hit(2,-6,7) for _ in range(12)];ok(kind+': so does a receiver running behind the line',all(x[2]=='air' for x in n) and sum(x[5]==2 for x in n)>7,n[0])
+        r=hit(0,None,None);ok(kind+': an outside receiver on a deep route does nothing',r[2]=='qb' or not r[3],r)
+        c.close()
     print('errors',E);print('RESULT','PASS' if not bad and not E else 'FAIL')

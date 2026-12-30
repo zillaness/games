@@ -1,5 +1,5 @@
 // file: harness/plays.js | author: Sam Cao | Measures how single plays look: QB sneaks, pass protection, checkdowns, and how much the same call differs from snap to snap.
-// usage: node harness/plays.js [snaps] [path to a built html, or - for the current src] [part: sneak, short, rush, spread, back, chase, read, sep, contest, lead, boot, open, tackle, toss; default all]
+// usage: node harness/plays.js [snaps] [path to a built html, or - for the current src] [part: sneak, short, rush, spread, back, chase, read, sep, contest, lead, boot, open, tackle, toss, pick; default all]
 // PATCH='from=>to' in the environment replaces text in the code first, to try a number without editing it.
 const fs=require('fs');global.sfx=()=>{};global.UI={};global.inp={jx:0,jy:0};
 let code;if(process.argv[3]&&process.argv[3]!=='-'){const h=fs.readFileSync(process.argv[3],'utf8');code=h.slice(h.indexOf('<script>')+8,h.indexOf('// ===================== DRAWING + SOUND'));}
@@ -74,5 +74,9 @@ if(on('toss')){console.log('--- short throws to the back while he is behind the 
    const x=w.x+gs()*e,y=w.y+gs()*e,z=readThrow(x,y,lob);throwBall(x,y,lob);k=0;while(L.st==='air'&&k++<600)step(dt,{jx:0,jy:0});o.n++;o.s+=z.c||0;if(L.res&&L.res.t==='int')o.i++;if(!L.caught)continue;o.c++;o[L.how]++;k=0;while(L.st!=='dead'&&k++<900)step(dt,{jx:0,jy:0});o.y+=L.res.x-M.los;}
   return pct(o.c,o.n)+' (shown '+pct(o.s,o.n)+', picked '+pct(o.i,o.n)+'): '+pct(o.dive,o.c)+'/'+pct(o.stop,o.c)+'/'+pct(o.stride,o.c)+', '+(o.y/Math.max(1,o.c)).toFixed(1)+' yd';};
  for(const [l,far] of [['behind the line',0],['2+ yards past it (should not change)',1]])for(const lob of [false,true])for(const e of [0,1,2,3])console.log((l+', '+(lob?'lob':'bullet')+', off by '+e).padEnd(56)+['Rookie','Veteran','All-star'].map((dn,d)=>process.env.DIFF&&+process.env.DIFF!==d?'':dn+' '+go(d,e,lob,far)).filter(Boolean).join(' | '));}
+if(on('pick')){console.log('--- click the man (tossTo) at a random moment: handoff or lob, caught, average gain, and nothing happened');
+ const go=(diff,P_,who)=>{const o={n:0,no:0,h:0,l:0,c:0,i:0,dv:0,yh:0,yl:0};for(let i=0;i<N;i++){start(pick(P_),null,ri(25,55),0,diff);const T=.05+R()*1.2;let k=0;while(L.st==='qb'&&L.t<T&&k++<400)step(dt,{jx:0,jy:0});if(L.st!=='qb')continue;const a=who(),x0=M.los;if(a.x>M.los+.5)continue;o.n++;if(!tossTo(a)){o.no++;continue;}k=0;while(L.st==='qb'&&k++<200)step(dt,{jx:0,jy:0});const h=L.st==='run';if(h)o.h++;else if(L.st==='air')o.l++;while(L.st!=='dead'&&k++<1500)step(dt,{jx:0,jy:0});if(L.res.t==='int')o.i++;if(!h&&L.caught){o.c++;o.yl+=L.res.x-x0;if(L.how==='dive')o.dv++;}if(h)o.yh+=L.res.x-x0;}
+  return o.n+' clicks: '+pct(o.h,o.n)+' handoffs ('+(o.yh/Math.max(1,o.h)).toFixed(1)+' yd), '+pct(o.l,o.n)+' lobs (caught '+pct(o.c,o.l)+', '+(o.yl/Math.max(1,o.c)).toFixed(1)+' yd, picked '+o.i+', dives '+o.dv+'), nothing '+pct(o.no,o.n);};
+ const A_=PLAYS.filter(p=>!p.run&&!p.rpo&&p.pa!==2&&!p.hail);['Rookie','Veteran','All-star'].forEach((dn,d)=>{console.log(dn+', back: '+go(d,A_,()=>L.rb));console.log(dn+', back on a blocking play: '+go(d,A_.filter(p=>p.r.R==='block'),()=>L.rb));console.log(dn+', Bubble Screen receiver: '+go(d,[play('Bubble Screen')],()=>L.rec[2]));console.log(dn+', outside receiver: '+go(d,A_,()=>L.rec[0]));});}
 `;
 new Function('require','process','__dirname',src)(require,process,__dirname);
