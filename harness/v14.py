@@ -7,7 +7,7 @@ with sync_playwright() as p:
     g.goto('file:///tmp/superb_owl_test.html');ok('title is Superb Owl',g.title()=='Superb Owl');g.wait_for_timeout(200);g.screenshot(path='/tmp/v_title.png')
     g.click('[data-v=dynasty]');g.screenshot(path='/tmp/v_setup.png');g.click('[data-a=cont]');ok('save made under the old name loads',g.evaluate("G.cash===42.5&&G.me===7&&!!got.win1"))
     g.evaluate("A.tab('opt');A.opt('diff:3')");g.screenshot(path='/tmp/v_adapt.png');ok('adaptive can be switched on in an old save',g.evaluate("G.opt.diff===3&&lvl('o')===AD.o"))
-    OT="""([first,second])=>{const H=()=>{while(M.phase==='pat')cpuKick(true);if(M.phase==='kchoice'){M.phase='call';kickoff(0,0);}};title();A.mode('h2h');A.start(1);A.opp(2);A.recv('1');unmodal();UI.after=null;M.q=5;M.ot=1;M.otp=0;M.clk=60;M.sc=[14,14];M.pos=0;const o=[];
+    OT="""([first,second])=>{const H=()=>{while(M.phase==='pat')cpuKick(true);if(M.phase==='kchoice'){M.phase='call';kickoff(0,0);}};title();A.mode('h2h');A.start(1);A.opp(2);A.recv('1');unmodal();G.opt.ko=0;K=null;UI.after=null;M.q=5;M.ot=1;M.otp=0;M.clk=60;M.sc=[14,14];M.pos=0;const o=[];
       for(const x of [first,second]){if(M.phase==='final')break;if(M.pos===1)swapSides();const w=M.who;if(x==='fg'){kickDone(true,false,30);H();}else if(x==='td'){M.los=95;firstTen();setup(PLAYS[0],DPLAYS[0]);snap();L.car=L.rb;L.st='run';finish({t:'td',x:100});advance();H();}else turn(50);o.push('P'+w+' '+x);}
       return M.phase+' '+o.join(', ')+' '+(M.who===1?M.sc:[M.sc[1],M.sc[0]]).join('-');}"""
     R=lambda a,b_:g.evaluate(OT,[a,b_])
