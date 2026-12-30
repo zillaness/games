@@ -459,8 +459,8 @@ function spinK(c,k){return SPIN[k]*(k==='away'||k==='square'?cl(1+(75-eff(c,'skl
 // Tells the player why his spin failed
 function spinSay(c,k){if(c===L.me&&!M.auto)addTxt(c,k==='into'?'Spun into him!':k==='slow'?'Spun too late!':'Spun too early!','#ffb09a');}
 // Which move a cut to that side is (Sam: juke or spin by situation). Away from a man who holds him or is about to hit him: a spin. Across his face, or with room to fake: a juke. If that one still has to wait and the other doesn't, the other, so cuts chain by themselves.
-// soon: how many seconds before the hit he starts to spin, near: or how close, side: how far to one side the man has to be
-const CUT={soon:.42,near:1.9,side:.2};
+// soon: how many seconds before the hit he starts to spin, near: or how close, side: a man almost straight ahead counts too, whichever side you pick
+const CUT={soon:.42,near:1.9,side:-.35};
 function cutMove(a,dir){if(!L)return'juke';const g=L.grab;if(g&&g.c===a)return dir===-g.s?'spin':'juke';let d=null,t=9;L.ag.forEach(o=>{if(o.side===a.side||o.stun>0||o.eng)return;const x=o.x-a.x,y=o.y-a.y,r=Math.hypot(x,y);if(r>7)return;const v=-(x*(o.vx-a.vx)+y*(o.vy-a.vy))/Math.max(.1,r),k=r<CUT.near?Math.max(0,(r-1)*.15):v>.5?(r-1)/v:9;if(k<t){t=k;d=o;}});
   const w=d&&t<CUT.soon&&(a.y-d.y)*dir>CUT.side?'spin':'juke',ready=k=>k==='spin'?!(a.scd>0)&&a.sta>=12:!(a.jcd>0)&&a.sta>=8,z=w==='spin'?'juke':'spin';return!ready(w)&&ready(z)?z:w;}
 function cutBy(a,dir){(cutMove(a,dir)==='spin'?spin:juke)(a,dir);}
