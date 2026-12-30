@@ -130,7 +130,7 @@ function mkP(pos,ovr,age,pot){pos=posNow(pos);
   for(let i=0;i<40;i++){calc(p);const d=ovr-p.ovr;if(!d)break;const k=pick(ATT.slice(0,4));p[k]=cl(p[k]+Math.sign(d)*2,30,99);}
   calc(p);p.pot=cl(Math.round(pot??p.ovr+Math.max(0,(27-age)*1.6+gs()*4)),p.ovr,99);
   if(p.ovr>=85||(p.pot>=90&&R()<.6)||(p.ovr>=78&&R()<.25))p.tr=ri(0,TRAIT[pos].length-1);
-  if(p.tr<0&&p.pot>=74&&HTR.includes(pos)&&R()<(pos==='TE'?.25:.4))p.tr=trOf(pos,pos==='TE'||R()<.6?'Hurdler':'Spin Cycle'); // these two are less rare than the other abilities
+  if(p.tr<0&&p.pot>=74&&HTR.includes(pos)&&R()<(pos==='TE'?.25:.5))p.tr=trOf(pos,pos==='TE'||R()<.5?'Hurdler':'Spin Cycle'); // these two are less rare than the other abilities
   if(pos==='K'&&oneK())p.tr=kickPick(R(),R());
   p.cha=cl(Math.round(48+gs()*21),10,99);p.sal=ask(p);return p;
 }
