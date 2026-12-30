@@ -6,7 +6,7 @@ with sync_playwright() as p:
     b=p.chromium.launch();r={};E=[]
     for name,o in (('phone',dict(viewport={'width':844,'height':390},has_touch=True,is_mobile=True)),('small',dict(viewport={'width':667,'height':375},has_touch=True,is_mobile=True)),('pc',dict(viewport={'width':1440,'height':900}))):
         g=b.new_context(**o).new_page();g.on('pageerror',lambda e:E.append(str(e)));g.goto('file:///tmp/superb_owl_test.html');ev=g.evaluate;click=lambda s:g.locator(s).first.click();R=lambda k,v:r.__setitem__(name+' '+k,v)
-        ev(SETUP);g.screenshot(path=f'/tmp/dr_{name}_all.png')
+        ev(SETUP.replace("SUB={};","SUB={};posSwitch('kp',1);posSwitch('db',1);",1) if name=='phone' else SETUP);R('positions',ev('POS.length')==(9 if name=='phone' else 11));g.screenshot(path=f'/tmp/dr_{name}_all.png')
         R('buttons',ev("()=>[...document.querySelectorAll('[data-a=dpos]')].map(e=>e.dataset.v).join()===['All',...POS].join()"))
         R('fits',ev("()=>{const v=$('view');return v.scrollWidth<=v.clientWidth+1}"))
         MARK="()=>POS.every(k=>{const n=me().ros.filter(p=>p.pos===k).length,t=document.querySelector(`[data-a=dpos][data-v=${k}]`).textContent;return n<NEED[k]?t===k+'need '+(NEED[k]-n):!t.includes('need')})"

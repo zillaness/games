@@ -5,10 +5,10 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const POS=['QB','RB','WR','TE','OL','DL','LB','CB','S','K','P'];
 const ATT=['spd','pow','skl','iq','sta'];
 const ATTN={spd:'Speed',pow:'Power',skl:'Skill',iq:'Football IQ',sta:'Stamina'};
-const WT={QB:[.1,.25,.45,.2],RB:[.35,.25,.3,.1],WR:[.38,.12,.4,.1],TE:[.25,.3,.35,.1],OL:[.05,.5,.3,.15],DL:[.2,.45,.3,.05],LB:[.25,.3,.25,.2],CB:[.4,0,.4,.2],S:[.3,.1,.35,.25],K:[0,.5,.5,0],P:[0,.5,.5,0]};
-const NEED={QB:2,RB:3,WR:5,TE:2,OL:7,DL:6,LB:4,CB:4,S:3,K:1,P:1};
-const START={QB:1,RB:1,WR:3,TE:1,OL:5,DL:4,LB:3,CB:3,S:2,K:1,P:1};
-const PM={QB:1.6,RB:.9,WR:1.1,TE:.85,OL:.9,DL:1.1,LB:.95,CB:1.05,S:.9,K:.3,P:.2};
+const WT={QB:[.1,.25,.45,.2],RB:[.35,.25,.3,.1],WR:[.38,.12,.4,.1],TE:[.25,.3,.35,.1],OL:[.05,.5,.3,.15],DL:[.2,.45,.3,.05],LB:[.25,.3,.25,.2],CB:[.4,0,.4,.2],S:[.3,.1,.35,.25],DB:[.35,.05,.38,.22],K:[0,.5,.5,0],P:[0,.5,.5,0]};
+const NEED={QB:2,RB:3,WR:5,TE:2,OL:7,DL:6,LB:4,CB:4,S:3,DB:7,K:1,P:1};
+const START={QB:1,RB:1,WR:3,TE:1,OL:5,DL:4,LB:3,CB:3,S:2,DB:5,K:1,P:1};
+const PM={QB:1.6,RB:.9,WR:1.1,TE:.85,OL:.9,DL:1.1,LB:.95,CB:1.05,S:.9,DB:1,K:.3,P:.2};
 const CAP=185, MAXR=46, DEADLINE=8, WEEKS=12;
 const TRAIT={
  QB:[['Cannon','Throws farther and faster'],['Ice Veins','Time slows more while aiming'],['Houdini','Slips out of sacks']],
@@ -20,7 +20,32 @@ const TRAIT={
  LB:[['Hunter','Rarely misses a tackle'],['Radar','Reads plays instantly']],
  CB:[['Island','Sticks tight in man coverage'],['Ballhawk','Turns breakups into picks']],
  S:[['Ballhawk','Turns breakups into picks'],['Enforcer','Big hits cause fumbles']],
+ DB:[['Island','Sticks tight in man coverage'],['Ballhawk','Turns breakups into picks'],['Enforcer','Big hits cause fumbles']],
  K:[['Big Leg','Extra kick distance'],['Metronome','Kicks go where he aims']],P:[['Coffin Corner','Pins punts deep'],['Hang Time','Punts stay up longer'],['Backspin','Punts stop where they land'],['Knuckler','Punts are hard to catch']]};
+// ---- fewer positions (Sam: two game options, merged unless you choose otherwise) ----
+// G.opt.kp = 1: no P. Kickers also punt, and each has one ability, a kicking one or a punting one. In TRAIT.K the punting abilities come after the kicking ones.
+// G.opt.db = 1: no CB or S, only DB. On the field they still play corner and safety: depth(t,'CB') and depth(t,'S') deal the DB list out, first 2 at corner, next 2 at safety, the fifth is the extra corner, then in turn. So the best four are always on the field.
+// A save without these settings keeps its separate positions. POS and TRAIT.K follow the league that is open: call posMode() whenever G becomes another league.
+const KT=TRAIT.K.length,oneK=()=>!!(G&&G.opt&&G.opt.kp),oneDB=()=>!!(G&&G.opt&&G.opt.db);
+const posNow=k=>k==='P'&&oneK()?'K':(k==='CB'||k==='S')&&oneDB()?'DB':k;
+function posMode(){TRAIT.K.length=KT;if(oneK())TRAIT.K.push(...TRAIT.P);POS.length=POS.indexOf('LB')+1;POS.push(...(oneDB()?['DB']:['CB','S']),...(oneK()?['K']:['K','P']));if(typeof SUB!=='undefined')['pos','sp','fa'].forEach(k=>{if(PM[SUB[k]]&&!POS.includes(SUB[k]))delete SUB[k];});}
+const kickPick=(a,b)=>a<.5?Math.floor(b*KT):KT+Math.floor(b*TRAIT.P.length); // half kick, half punt. a and b run from 0 to 1
+const everyone=()=>[...G.teams.flatMap(t=>t.ros),...G.fa,...G.cls,...((G.run&&G.run.pend)||[]).filter(w=>w.p).map(w=>w.p)];
+// Change a league that is under way. Nobody is cut, and switching back undoes it: w0 remembers where a man came from.
+// Draft kickers with no ability get one (kg), always the same one for the same man, so switching back and forth is no lottery.
+function posSwitch(o,on){on=!!on;if(on===!!G.opt[o])return;const m=me(),was=(o==='kp'?['K','P']:on?['CB','S']:['DB']).flatMap(k=>m.dep[k]||[]),rnd=n=>Math.abs(Math.sin(n)*43758.5453)%1,all=everyone();
+  if(o==='kp'){G.opt.kp=on?1:0;posMode();
+    if(on){all.forEach(p=>{if(p.pos==='P'){p.pos='K';p.w0=1;if(p.tr>=0)p.tr+=KT;}});G.cls.forEach(p=>{if(p.pos==='K'&&!(p.tr>=0)){p.tr=kickPick(rnd(p.id*12.9898),rnd(p.id*78.233));p.kg=1;}});}
+    else all.forEach(p=>{if(p.pos!=='K')return;if(p.kg)p.tr=-1;if(p.tr>=KT){p.pos='P';p.tr-=KT;}else if(p.w0&&!(p.tr>=0))p.pos='P';delete p.w0;delete p.kg;});
+  }else{G.opt.db=on?1:0;posMode();
+    // the same man is rated a point or so differently at another position, so his potential moves along with his rating
+    const to=(p,k)=>{const x=p.tr>=0?TRAIT[p.pos][p.tr][0]:'',o0=p.ovr;p.pos=k;p.tr=TRAIT[k].findIndex(t=>t[0]===x);calc(p);p.pot=cl(p.pot+p.ovr-o0,p.ovr,99);if(p.ovr>=85)p.sb=1;};
+    if(on)all.forEach(p=>{if(p.pos!=='CB'&&p.pos!=='S')return;const k=p.pos,q=p.pot,r=p.ovr;to(p,'DB');p.w0=[k,q-p.pot-(r-p.ovr)];});
+    else{const back=(l,t)=>{l=l.filter(p=>p.pos==='DB');const left=[],n=k=>t.filter(p=>p.pos===k).length;l.forEach(p=>{const x=p.tr>=0?TRAIT.DB[p.tr][0]:'';if(p.w0){const d=p.w0[1];to(p,p.w0[0]);p.pot=cl(p.pot+d,p.ovr,99);}else if(x==='Island')to(p,'CB');else if(x==='Enforcer')to(p,'S');else left.push(p);delete p.w0;});
+      left.sort((a,b)=>b.ovr-a.ovr).forEach(p=>to(p,n('CB')/NEED.CB<=n('S')/NEED.S?'CB':'S'));};
+      G.teams.forEach(t=>back(t.ros,t.ros));[G.fa,G.cls,all].forEach(l=>back(l,l));}
+  }
+  G.teams.forEach(t=>{if(t!==m){if(!on)fillAI(t);autoDepth(t);}else{POS.forEach(k=>{if((o==='kp'?['K','P']:['DB','CB','S']).includes(k))t.dep[k]=was.filter(i=>(byId(t,i)||{}).pos===k);});if(on&&o==='db'){const cb=was.filter(i=>byId(t,i).w0[0]==='CB'),s=was.filter(i=>byId(t,i).w0[0]==='S');t.dep.DB=[...cb.slice(0,2),...s.slice(0,2),...cb.slice(2),...s.slice(2)];}Object.keys(t.dep).forEach(k=>{if(!POS.includes(k))delete t.dep[k];});syncDepth(t);}});}
 const FN='Marcus,Deion,Tyrell,Jalen,Cody,Brock,Malik,Andre,Xavier,Trey,Caleb,Dante,Isaiah,Jaxon,Kofi,Leo,Mateo,Nolan,Omar,Preston,Quincy,Rashad,Silas,Terrell,Uriah,Victor,Wes,Zane,Keanu,Darius,Emmett,Felix,Grady,Hector,Ivan,Jonah,Kendrick,Luca,Micah,Beau,Tomasi,Elijah,Ronan,Desmond'.split(',');
 const LN='Abara,Banks,Calloway,Drummond,Ellery,Foster,Grimes,Hollis,Ibarra,Jennings,Kealoha,Lockett,Mercer,Nakamura,Okafor,Pruitt,Quarles,Rollins,Stokes,Tuiasosopo,Underhill,Vance,Whitlock,Yates,Zeller,Barlow,Crowder,Dawes,Easton,Fontaine,Gentry,Hargrove,Ives,Joyner,Kowalski,Langford,Maddox,Norwood,Osei,Pettway,Redd,Salazar,Thibodeaux,Vega,Winslow,Bright,Castellan,Dupree'.split(',');
 const SKIN=['#5b3a24','#7a4d2c','#a8713f','#d9a06b','#f0c79a','#8d5a34'];
@@ -94,17 +119,18 @@ function coachTalk(k,how){const t=me(),c=t.co[k];if(!c||!(G.cexp||[]).includes(k
   const to=G.teams.filter(x=>x!==t&&x.co[k]).sort((a,b)=>a.co[k].lv-b.co[k].lv)[0];c.pts=0;if(to){G.mkt.push(to.co[k]);to.co[k]=c;signC(to,c,cask(c));}const n=t.co[k]=mkC(k,1);signC(t,n,n.sal);
   news('Coach '+c.n+' left'+(to?' for '+tn(to.i):'')+'. Assistant '+n.n+' takes over ('+CROLE[k]+').');return(how==='low'?c.n+' turned it down and left':c.n+' is gone')+(to?' for '+TEAMS[to.i].c:'')+'.';}
 function bonus(t){const o={};const add=b=>{for(const k in b)o[k]=(o[k]||0)+b[k];};add(TEAMS[t.i].b);if(G.run&&t.i===G.me)G.run.rel.forEach(k=>REL[k][2]&&add(REL[k][2]));Object.values(t.co).forEach(c=>c&&c.tal.forEach(k=>add(CTAL[c.role][k][2])));return o;}
-const BG={QB:'QB',RB:'RB',WR:'REC',TE:'REC',OL:'OL',DL:'DL',LB:'LB',CB:'DB',S:'DB'};
+const BG={QB:'QB',RB:'RB',WR:'REC',TE:'REC',OL:'OL',DL:'DL',LB:'LB',CB:'DB',S:'DB',DB:'DB'};
 function hire(c){const t=me(),old=t.co[c.role];if(staffUsed(t)-(old?cpay(old):0)+cpay(c)>STAFF&&!(old&&cpay(c)<=cpay(old)))return'Over the $'+STAFF+'M staff budget.';G.mkt.splice(G.mkt.indexOf(c),1);if(old){old.sal=cask(old);old.yrs=0;G.mkt.push(old);}G.cexp=(G.cexp||[]).filter(k=>k!==c.role);t.co[c.role]=c;signC(t,c,cpay(c));news('Hired '+c.n+' ('+CROLE[c.role]+').');return'';}
 function coachXP(t,n){Object.values(t.co).forEach(c=>{if(!c||c.tal.length+c.pts>=CTAL[c.role].length||c.lv>=5)return;c.xp+=n;if(c.xp>=6+c.lv*4){c.xp=0;c.lv++;if(t.i===G.me){c.pts++;news('Coach '+c.n+' earned a talent point.');}else{const o=CTAL[c.role].map((_,i)=>i).filter(i=>!c.tal.includes(i));c.tal.push(pick(o));}}});}
 
 
-function mkP(pos,ovr,age,pot){
+function mkP(pos,ovr,age,pot){pos=posNow(pos);
   const p={id:G.nid++,n:pick(FN)+' '+pick(LN),pos,age,no:ri(1,99),sk:ri(0,5),xp:0,yrs:ri(1,4),inj:0,en:100,tr:-1,st:{},rk:0};
   ATT.forEach(a=>p[a]=cl(Math.round(ovr+gs()*6),30,99));
   for(let i=0;i<40;i++){calc(p);const d=ovr-p.ovr;if(!d)break;const k=pick(ATT.slice(0,4));p[k]=cl(p[k]+Math.sign(d)*2,30,99);}
   calc(p);p.pot=cl(Math.round(pot??p.ovr+Math.max(0,(27-age)*1.6+gs()*4)),p.ovr,99);
   if(p.ovr>=85||(p.pot>=90&&R()<.6)||(p.ovr>=78&&R()<.25))p.tr=ri(0,TRAIT[pos].length-1);
+  if(pos==='K'&&oneK())p.tr=kickPick(R(),R());
   p.cha=cl(Math.round(48+gs()*21),10,99);p.sal=ask(p);return p;
 }
 function calc(p){const w=WT[p.pos];p.ovr=Math.round(p.spd*w[0]+p.pow*w[1]+p.skl*w[2]+p.iq*w[3]);}
@@ -151,7 +177,7 @@ const DRAMA=[
  {t:'$ dyed his hair in team colors and a sponsor noticed.',a:['Sign the sponsor','+$2.5M',()=>{G.cash+=2.5;}],b:['Share it with the fans','Fan hype +9',()=>{G.hype+=9;}]},
  {pos:['QB'],t:'$ wants to call his own plays. He has a napkin with some ideas.',a:['Hear him out','He gains 25 XP, fan hype -3',p=>{p.xp+=25;G.hype-=3;}],b:['Frame the napkin','Fan hype +5, he loses 20 XP',p=>{G.hype+=5;p.xp=Math.max(0,p.xp-20);}]},
  {pos:['DL','LB'],t:'$ promised a sack on live TV and has been rehearsing the dance.',a:['Sell the dance','+$1.5M, he plays tired this week',p=>{G.cash+=1.5;p.tired=1;}],b:['Practice tackling instead','He gains 25 XP, fan hype -3',p=>{p.xp+=25;G.hype-=3;}]},
- {pos:['CB','S'],t:'$ says nobody can catch a ball on him and mailed the league a map of his territory.',a:['Print it on shirts','+$2M, he loses 20 XP',p=>{G.cash+=2;p.xp=Math.max(0,p.xp-20);}],b:['Show him the film','He gains 25 XP, star power -3',p=>{p.xp+=25;p.cha=cl(p.cha-3,10,99);}]},
+ {pos:['CB','S','DB'],t:'$ says nobody can catch a ball on him and mailed the league a map of his territory.',a:['Print it on shirts','+$2M, he loses 20 XP',p=>{G.cash+=2;p.xp=Math.max(0,p.xp-20);}],b:['Show him the film','He gains 25 XP, star power -3',p=>{p.xp+=25;p.cha=cl(p.cha-3,10,99);}]},
  {pos:['OL'],t:'$ would like to catch one touchdown before he retires. He brought a petition.',a:['Tell the fans about it','Fan hype +8, he loses 20 XP',p=>{G.hype+=8;p.xp=Math.max(0,p.xp-20);}],b:['Block somebody','He gains 25 XP',p=>{p.xp+=25;}]},
  {pos:['K','P'],t:'$ wants to be introduced last, with fireworks, like the quarterback.',a:['Light the fireworks','-$1M, fan hype +7',()=>{G.cash-=1;G.hype+=7;}],b:['A sparkler, maybe','Star power +3',p=>{p.cha=cl(p.cha+3,10,99);}]}];
 const dramaOK=(k,p)=>!!DRAMA[k]&&(!DRAMA[k].pos||DRAMA[k].pos.includes(p.pos));
@@ -173,7 +199,7 @@ function autoDepth(t){t.dep={};POS.forEach(k=>t.dep[k]=t.ros.filter(p=>p.pos===k
 function syncDepth(t){POS.forEach(k=>{const ids=t.ros.filter(p=>p.pos===k);t.dep[k]=(t.dep[k]||[]).filter(i=>ids.some(p=>p.id===i));
   ids.sort((a,b)=>b.ovr-a.ovr).forEach(p=>{if(!t.dep[k].includes(p.id)){let at=t.dep[k].findIndex(i=>byId(t,i).ovr<p.ovr);if(t===me()||at<0)at=t.dep[k].length;t.dep[k].splice(at,0,p.id);}});});}
 const byId=(t,id)=>t.ros.find(p=>p.id===id);
-const depth=(t,pos)=>t.dep[pos].map(i=>byId(t,i)).filter(Boolean);
+const depth=(t,pos)=>{const k=posNow(pos),l=(t.dep[k]||[]).map(i=>byId(t,i)).filter(Boolean);return k===pos||k==='K'?l:l.filter((p,i)=>(pos==='CB')===(i<2||i===4||i>4&&i%2===1));};
 // ---- injuries: sit, play hurt, or surgery ----
 const HURT=[[],['Ankle sprain','Bruised ribs','Jammed finger','Tight hamstring'],['High ankle sprain','Shoulder separation','Hamstring tear','Knee sprain'],['Torn ligament','Broken foot','Torn labrum','Cracked collarbone'],['Career-threatening knee injury']];
 const avail=p=>!p.inj||!!p.ph;
@@ -191,11 +217,11 @@ function strength(t){const g=(pos,n)=>{const l=depth(t,pos).filter(avail).slice(
 const ovrT=t=>{const s=strength(t);return Math.round((s.o+s.d)/2);};
 
 function newLeague(mi,mode){
-  G={v:1,mode:mode||'dynasty',cash:12,hype:50,led:[],fac:{train:0,med:0,stad:0,scout:0},nid:1,me:mi,year:2027,week:0,phase:'season',teams:[],fa:[],picks:[],cls:[],news:[],train:3,scout:4,opt:Object.assign({ql:120,diff:1,snd:1,push:0,auto:1,rules:'pro',flags:1,inj:1,off:'play',dfn:'play',kick:1},setup0||{}),hist:[],tips:0};
+  G={v:1,mode:mode||'dynasty',cash:12,hype:50,led:[],fac:{train:0,med:0,stad:0,scout:0},nid:1,me:mi,year:2027,week:0,phase:'season',teams:[],fa:[],picks:[],cls:[],news:[],train:3,scout:4,opt:Object.assign({ql:120,diff:1,snd:1,push:0,auto:1,rules:'pro',flags:1,inj:1,off:'play',dfn:'play',kick:1},setup0||{}),hist:[],tips:0};posMode();
   for(let i=0;i<32;i++){const t={i,ros:[],co:{},os:OS[(i*5+2)%6],ds:DS[(i*7+1)%6],dep:{},w:0,l:0,d:0,pf:0,pa:0};G.teams.push(t);const q=gs()*2;
     POS.forEach(pos=>{for(let k=0;k<NEED[pos];k++){const st=k<START[pos];const base=st?72+q+gs()*7.5:61+gs()*5;const age=ri(22,33);t.ros.push(mkP(pos,cl(Math.round(base),48,97),age));}});
     // one guaranteed star somewhere on the roster
-    const sp=pick(POS.slice(0,9));if(!t.ros.some(isStar)){const o=t.ros.find(p=>p.pos===sp);t.ros[t.ros.indexOf(o)]=mkP(sp,ri(86,94),ri(23,29));}
+    const sp=pick(POS.filter(k=>k!=='K'&&k!=='P'));if(!t.ros.some(isStar)){const o=t.ros.find(p=>p.pos===sp);t.ros[t.ros.indexOf(o)]=mkP(sp,ri(86,94),ri(23,29));}
     ['HC','OC','DC','ST'].forEach(k=>t.co[k]=mkC(k,i===mi?1:0));t.ros.forEach(p=>past(p,i));fitCap(t);autoDepth(t);}
   coachDeals();G.teams.forEach(t=>t.ros.forEach(p=>{if(p.ovr>=85)p.sb=1;}));mkMkt();for(let i=0;i<45;i++)G.fa.push(mkP(pick(POS),cl(Math.round(64+gs()*6),50,82),ri(23,34)));G.fa.forEach(p=>past(p,ri(0,31)));
   for(let y=0;y<2;y++)addPicks(G.year+y);
@@ -237,12 +263,13 @@ function tradeEval(ti,give,get){const t=G.teams[ti];
   const inn=bundle(give.map(a=>a.pos?pval(a)*Math.min(1,needMul(t,a.pos,a.ovr)):kval(a))), out=get.reduce((s,a)=>s+(a.pos?pval(a)*(isStar(a)?1.15:1.03):kval(a)*1.03),0);
   let why='';const dS=(x,y)=>x.reduce((s,a)=>s+(a.pos?a.sal:0),0)-y.reduce((s,a)=>s+(a.pos?a.sal:0),0);
   if(G.cash<0&&capUsed(me())+dS(get,give)>capOf(me())&&dS(get,give)>0)why='Over the cap with no cash';
-  const n=me().ros.length+get.filter(a=>a.pos).length-give.filter(a=>a.pos).length;if(n>MAXR)why='Your roster would pass '+MAXR+' players';
+  const n=me().ros.length+get.filter(a=>a.pos).length-give.filter(a=>a.pos).length;if(n>MAXR&&n>me().ros.length)why='Your roster would pass '+MAXR+' players';
   if(G.phase==='season'&&G.week>=DEADLINE&&!why)why='The trade deadline has passed';if(G.phase==='playoffs')why='No trades during the playoffs';
   return{inn,out,why,ok:!why&&(give.length+get.length>0)&&inn>=out};}
 function doTrade(ti,give,get){[...give,...get].forEach(a=>{if(a.pos){a.fr=0;a.hg=0;if(a.ovr>=85)a.sb=1;}});const t=G.teams[ti],m=me();
   give.forEach(a=>{if(a.pos){m.ros.splice(m.ros.indexOf(a),1);t.ros.push(a);}else a.own=ti;});
   get.forEach(a=>{if(a.pos){t.ros.splice(t.ros.indexOf(a),1);m.ros.push(a);}else a.own=G.me;});
+  give.forEach(a=>{if(a.pos&&!(a.yrs>0)){a.yrs=ri(2,4);a.sal=ask(a);}});if(G.exp)G.exp=G.exp.filter(id=>byId(m,id)); // his deal was up: the new team signs him
   syncDepth(m);fillAI(t);autoDepth(t);
   const nm=a=>a.pos?a.n:kname(a);news('Trade with '+TEAMS[ti].c+': sent '+(give.map(nm).join(', ')||'nothing')+', got '+(get.map(nm).join(', ')||'nothing')+'.');}
 function findOffers(a){const v=a.pos?pval(a):kval(a),out=[];
@@ -252,6 +279,15 @@ function findOffers(a){const v=a.pos?pval(a):kval(a),out=[];
     const get=[A[0]];const rest=pool.filter(x=>x[0]!==A[0]).sort((x,y)=>y[1]-x[1]);for(const r of rest){if(get.length>2)break;if(tradeEval(t.i,[a],[...get,r[0]]).inn>=tradeEval(t.i,[a],[...get,r[0]]).out)get.push(r[0]);}
     const e=tradeEval(t.i,[a],get);if(e.ok)out.push({ti:t.i,give:[a],get,s:e.out});}
   return out.sort((x,y)=>y.s-x.s).slice(0,4);}
+
+// ---- value for a player you can't afford (Sam): draft picks and nothing else, so his whole salary leaves ----
+// Each team's best offer of up to 4 picks at the usual trade prices. tradeEval() has the final word.
+const SELL={max:4,pool:10,show:4,tidy:.03}; // most picks in an offer, picks looked at per team, offers shown, how much a team would rather send fewer picks
+function pickOffers(p){const out=[],v=pval(p);if(!me().ros.includes(p))return out;
+  for(const t of G.teams){if(t.i===G.me)continue;const most=v*Math.min(1,needMul(t,p.pos,p.ovr))/1.03,K=G.picks.filter(k=>k.own===t.i&&pickLive(k)).map(k=>[k,kval(k)]).filter(x=>x[1]<=most&&x[1]>v*.04).sort((a,b)=>b[1]-a[1]).slice(0,SELL.pool);let best=null;
+    const go=(i,l,s)=>{if(l.length){const c=s*(1-SELL.tidy*(l.length-1));if(!best||c>best.c)best={c,s,l};}if(l.length<SELL.max)for(let j=i;j<K.length;j++)if(s+K[j][1]<=most)go(j+1,[...l,K[j][0]],s+K[j][1]);};go(0,[],0);
+    if(best&&tradeEval(t.i,[p],best.l).ok)out.push({ti:t.i,give:[p],get:best.l,s:best.s,c:best.c});}
+  return out.sort((a,b)=>b.c-a.c).slice(0,SELL.show);}
 
 // ---- roster upkeep ----
 function fillAI(t){POS.forEach(pos=>{let n=t.ros.filter(p=>p.pos===pos).length;while(n<NEED[pos]){const c=G.fa.filter(p=>p.pos===pos).sort((a,b)=>b.ovr-a.ovr)[0];let p;if(c){G.fa.splice(G.fa.indexOf(c),1);p=c;p.sal=Math.max(.8,p.sal*.6);p.yrs=1;}else{p=mkP(pos,ri(54,62),ri(22,26));p.sal=.8;p.yrs=1;}t.ros.push(p);n++;}});
@@ -313,7 +349,7 @@ function toDraft(){ // AI signs the best leftovers first
   G.teams.forEach(t=>{if(t.i===G.me)return;for(let k=0;k<3;k++){const c=G.fa.slice().sort((a,b)=>b.ovr-a.ovr).slice(0,25).find(p=>needMul(t,p.pos,p.ovr)>1.1&&capUsed(t)+ask(p)<CAP);if(c){G.fa.splice(G.fa.indexOf(c),1);c.sal=ask(c);c.yrs=ri(1,3);t.ros.push(c);}}});
   G.phase='draft';G.dp=0;G.log=[];}
 const curPick=()=>{const n=G.dp;if(n>=128)return null;const r=Math.floor(n/32)+1,o=G.order[n%32];return G.picks.find(k=>k.y===G.year&&k.r===r&&k.o===o);};
-function draftP(p){const k=curPick(),t=G.teams[k.own];G.cls.splice(G.cls.indexOf(p),1);p.yrs=4;p.rk=1;p.sal=Math.max(.8,Math.round(60*Math.exp(-.03*G.dp))/10);delete p.err;delete p.perr;t.ros.push(p);if(k.own===G.me){p.hg=1;syncDepth(t);}G.log.unshift({n:G.dp+1,t:k.own,p:p.n,pos:p.pos});if(k.own===G.me)news('Drafted '+p.pos+' '+p.n+' at #'+(G.dp+1)+'.');G.dp++;}
+function draftP(p){const k=curPick(),t=G.teams[k.own];G.cls.splice(G.cls.indexOf(p),1);p.yrs=4;p.rk=1;delete p.kg;p.sal=Math.max(.8,Math.round(60*Math.exp(-.03*G.dp))/10);delete p.err;delete p.perr;t.ros.push(p);if(k.own===G.me){p.hg=1;syncDepth(t);}G.log.unshift({n:G.dp+1,t:k.own,p:p.n,pos:p.pos});if(k.own===G.me)news('Drafted '+p.pos+' '+p.n+' at #'+(G.dp+1)+'.');G.dp++;}
 function aiDraft(){const k=curPick(),t=G.teams[k.own];const c=G.cls.slice(0,22).map(p=>[p,(pval(p,1)+20)*needMul(t,p.pos,p.ovr+6)*(.85+R()*.3)]).sort((a,b)=>b[1]-a[1])[0][0];draftP(c);}
 function newSeason(){G.cls.forEach(p=>{delete p.err;delete p.perr;if(R()<.4)G.fa.push(p);});G.picks=G.picks.filter(k=>k.y>G.year);G.year++;addPicks(G.year+1);G.order=null;G.week=0;G.phase='season';G.train=8+(G.fac.train>>1);G.scout=4+G.fac.scout+(bonus(me()).scout||0);
   G.teams.forEach(t=>{t.w=t.l=t.d=t.pf=t.pa=0;t.ros.forEach(p=>{const s=p.st;for(const k in s)if(s[k]&&(t.i===G.me||RECN[k])){p.car=p.car||{};p.car[k]=Math.round((p.car[k]||0)+s[k]);}p.st={};delete p.gm;p.en=100;});if(t.i!==G.me){fillAI(t);autoDepth(t);}else{POS.forEach(pos=>{while(t.ros.filter(p=>p.pos===pos).length<START[pos]){const p=mkP(pos,ri(54,60),23);p.sal=.8;p.yrs=1;t.ros.push(p);news('Signed camp body '+p.pos+' '+p.n+' to fill a hole.');}});while(t.ros.length>MAXR){const x=t.ros.filter(p=>!p.fr&&t.ros.filter(q=>q.pos===p.pos).length>START[p.pos]).sort((a,b)=>pval(a)-pval(b))[0];t.ros.splice(t.ros.indexOf(x),1);x.left=G.year;G.fa.push(x);news('Cut '+x.pos+' '+x.n+' to reach the '+MAXR+'-man limit.');}syncDepth(t);}});
@@ -323,7 +359,7 @@ const clean=v=>typeof v==='string'?v.replace(/[<>"`&]/g,''):Array.isArray(v)?v.m
 async function pack(txt){const st=new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip')),b=new Uint8Array(await new Response(st).arrayBuffer());let o='';for(let i=0;i<b.length;i+=8192)o+=String.fromCharCode(...b.subarray(i,i+8192));return'SD1.'+btoa(o);}
 async function gunz(code){const b=Uint8Array.from(atob(code.slice(4)),c=>c.charCodeAt(0));return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text();}
 async function unpack(code){code=code.replace(/\s+/g,'');if(!code.startsWith('SD1.'))throw Error('not a save code');const g=clean(JSON.parse(await gunz(code)));
-  if(g.v!==1||!['dynasty','office','run'].includes(g.mode)||!Array.isArray(g.teams)||g.teams.length<32||!g.teams[g.me]||!g.teams.every(t=>Array.isArray(t.ros)&&t.ros.every(p=>POS.includes(p.pos)&&isFinite(p.id)&&isFinite(p.ovr)))||!OSCH[g.teams[g.me].os]||!DSCH[g.teams[g.me].ds])throw Error('save is damaged');return g;}
+  if(g.v!==1||!['dynasty','office','run'].includes(g.mode)||!Array.isArray(g.teams)||g.teams.length<32||!g.teams[g.me]||!g.teams.every(t=>Array.isArray(t.ros)&&t.ros.every(p=>PM[p.pos]&&isFinite(p.id)&&isFinite(p.ovr)))||!OSCH[g.teams[g.me].os]||!DSCH[g.teams[g.me].ds])throw Error('save is damaged');return g;}
 // ===================== GAUNTLET (roguelike run) =====================
 const FOES=[['Office Park','Interns','INT','#7d8a94','#ffffff','Unpaid','Just happy to be here','',{},-7],['Night Shift','Bakers','BKR','#c98a3c','#fff3d8','Buttered Field','The ball is slick: fumbles are 5 times as likely, both ways','butter',{RB:2},-4],['HOA','Enforcers','HOA','#4d6b57','#efe6c9','Bylaws','You get flagged 3 times as often','refs',{DB:3},-3],
  ['Retired','Magicians','MAG','#4b2a7b','#ffd84a','Misdirection','Their jukes nearly always work','juke',{REC:3,RB:3},-1],['Goblin','Accountants','GOB','#3f7a35','#f2e06a','Creative Bookkeeping','They start the game up 7-0','lead',{QB:2},0],['Windmill','Cult','WND','#b9b2a0','#b03a2a','Eternal Gale','28 mph wind on every kick','wind',{DL:3,OL:3},1],
@@ -338,7 +374,7 @@ const saveMeta=()=>{try{localStorage.setItem(KEY+'meta',JSON.stringify(meta));}c
 function mkTeam(i,lv){const t={i,ros:[],co:{},dep:{},os:pick(OS),ds:pick(DS),w:0,l:0,d:0,pf:0,pa:0};POS.forEach(p=>{for(let k=0;k<NEED[p];k++)t.ros.push(mkP(p,cl(Math.round((k<START[p]?72:62)+lv+gs()*5),45,97),ri(22,32)));});autoDepth(t);return t;}
 function newRun(mi){newLeague(mi,'run');G.run={n:0,hp:3+(meta.own.includes('heart')?1:0),rel:[],won:0};G.opt.ql=Math.min(G.opt.ql,90);G.teams=G.teams.slice(0,32);G.teams[mi]=mkTeam(mi,meta.own.includes('scout')?0:-3);G.fa=[];G.cls=[];G.picks=[];for(let i=0;i<8;i++)G.teams[32+i]=mkTeam(32+i,TEAMS[32+i].lv);G.teams.forEach((t,i)=>{if(i<32&&i!==mi)t.ros=[];});}
 function rewards(first){const out=[],n=meta.own.includes('pack')?4:3,used={};
-  if(first){const ps=['QB','RB','WR','TE','DL','LB','CB','S'].sort(()=>R()-.5).slice(0,n);return ps.map(pos=>{const p=mkP(pos,ri(90,95),25);if(p.tr<0)p.tr=0;return{k:'p',p};});}
+  if(first){const ps=POS.filter(k=>!['OL','K','P'].includes(k)).sort(()=>R()-.5).slice(0,n);return ps.map(pos=>{const p=mkP(pos,ri(90,95),25);if(p.tr<0)p.tr=0;return{k:'p',p};});}
   const rs=Object.keys(REL).filter(k=>!G.run.rel.includes(k)).sort(()=>R()-.5);out.push({k:'r',r:rs[0]});if(rs[1])out.push({k:'r',r:rs[1]});
-  const pos=pick(POS.slice(0,9)),p=mkP(pos,cl(80+G.run.n*2+ri(0,5),80,97),25);out.push({k:'p',p});if(n>3)out.push({k:'r',r:rs[2]});if(R()<.35)out[1]={k:'t'};if(G.run.hp<3&&R()<.4)out[0]={k:'h'};return out;}
+  const pos=pick(POS.filter(k=>k!=='K'&&k!=='P')),p=mkP(pos,cl(80+G.run.n*2+ri(0,5),80,97),25);out.push({k:'p',p});if(n>3)out.push({k:'r',r:rs[2]});if(R()<.35)out[1]={k:'t'};if(G.run.hp<3&&R()<.4)out[0]={k:'h'};return out;}
 function takeReward(w){const m=me();if(w.k==='r')G.run.rel.push(w.r);else if(w.k==='h')G.run.hp++;else if(w.k==='t')m.ros.forEach(p=>{ATT.forEach(a=>p[a]=cl(p[a]+2,30,99));calc(p);});else{const l=depth(m,w.p.pos),low=l[l.length-1];if(low)m.ros.splice(m.ros.indexOf(low),1);m.ros.push(w.p);autoDepth(m);}}
