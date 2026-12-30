@@ -210,4 +210,4 @@ function puntBallArt(b,s,r){if(L.st==='dead'&&['fair','td','tackle','oob'].inclu
   const o=L.ro;pigskin(x,y,r,o?o.t*9*(L.st==='dead'?0:1)+o.n*1.7:0,o?o.t*7:0);}
 function drawPunt(){const g=L.fl,s=cam.s;if(L.st==='punt'){const lf=Math.max(0,g.T-Math.max(0,g.t)),x=sx(g.lx),y=sy(cl(g.ly,0,FW)),hot=lf<.6;X.strokeStyle=hot?'#ffd84a':'#ffffffcc';X.lineWidth=hot?5:3;X.beginPath();X.ellipse(x,y,s*(1.1+lf*1.5),s*(.6+lf*.8),0,0,7);X.stroke();X.fillStyle='#ffffff44';X.beginPath();X.ellipse(x,y,s*1.1,s*.6,0,0,7);X.fill();if(g.t>0)tag(g.oob?'Going out':lf.toFixed(1)+' s',x,y,s*-2,hot?'#ffd84a':'#fff',15,'O');
     const u=L.rt;if(u===L.me&&!M.auto&&!duo()){X.strokeStyle='#ffd84a';X.lineWidth=3;X.beginPath();X.ellipse(sx(u.x),sy(u.y)+s*.15,s*1.3,s*.65,0,0,7);X.stroke();label(lastN(u.p),sx(u.x),sy(u.y)-s*3.7,'#ffd84a',14);}}
-  else if(L.st==='loose')tag(L.ro.muff?'Loose ball!':L.ks===0?'Down it!':'',sx(L.ro.x),sy(L.ro.y),s*3.2,'#ffd84a',17,'O');}
+  else if(L.st==='loose')tag(L.ro.muff||L.ko?'Loose ball!':L.ks===0?'Down it!':'',sx(L.ro.x),sy(L.ro.y),s*3.2,'#ffd84a',17,'O');}

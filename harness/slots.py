@@ -17,7 +17,7 @@ with sync_playwright() as p:
     # 1. saves made by the older game, one paused mid-game
     put(f'{ROOT}/{OLD}');g.goto(U);g.evaluate("localStorage.clear()");g.goto(U)
     g.evaluate("""()=>{for(const [m,t] of [['office',3],['run',9],['dynasty',12]]){A.mode(m);A.start(t);if(m==='run')A.reward(0);else for(let i=0;i<4;i++)finishWeek([24,10],true);G.cash=33.3;save();}
-      record('season',me().ros[0],{py:999},2027);save();gm('home');A.play();A.recv('1');M.sc=[7,3];M.phase='call';keepLive();}""")
+      record('season',me().ros[0],{py:999},2027);save();gm('home');A.play();A.recv('1');L=null;K=null;M.sc=[7,3];M.phase='call';keepLive();}""")
     before={k:g.evaluate(RAW,k) for k in('dynasty','office','run','live')}
     put('/tmp/superb_owl_test.html');g.goto(U);g.wait_for_timeout(300)
     ok('paused game from the older version comes back',g.evaluate("SCREEN==='match'&&G.me===12&&M.sc.join()==='7,3'"))
@@ -33,12 +33,12 @@ with sync_playwright() as p:
     g.evaluate("dropLive();LM=null;A.mode('dynasty')");g.click('[data-a=cont]');idle()
     ok('compressed old dynasty opens exactly as it was',g.evaluate("SCREEN==='gm'&&[G.me,G.nid,G.cash,G.week,G.teams.length,me().ros.map(p=>p.id+p.n+p.ovr).join()].join('|')")==o)
     # 2. slots stay apart, and a paused game is protected
-    g.evaluate("A.play();A.recv('1');M.phase='call';keepLive();A.leave()")
+    g.evaluate("A.play();A.recv('1');L=null;K=null;M.phase='call';keepLive();A.leave()")
     g.click('[data-a=mode][data-v=dynasty]');g.click('[data-a=newslot][data-v="2"]');ok('new game screen names the slot','slot 2' in g.inner_text('#box'));g.click('[data-a=teams]');g.click('[data-a=team][data-v="20"]');g.click('[data-a=start]')
     ok('slot 2 starts',g.evaluate("G.me===20&&G.sl===2&&!!rawOf('dynasty_2')"))
     g.click('#view [data-a=play]');ok('kickoff warns about the paused game','game in progress' in g.inner_text('#box') and 'Dynasty slot 1' in g.inner_text('#box'));g.screenshot(path='/tmp/sl2.png')
     g.click('[data-a=close]');ok('Not now keeps it',g.evaluate("liveMode()==='dynasty'&&SCREEN==='gm'"))
-    g.click('#view [data-a=play]');g.click('[data-a=kickgo]');ok('Start this one kicks off',g.evaluate("SCREEN==='match'&&M&&G.me===20"));g.evaluate("A.recv('1');M.phase='call';keepLive()");g.reload();g.wait_for_timeout(200);ok('paused slot 2 game resumes in slot 2',g.evaluate("G.sl===2&&G.me===20"));g.evaluate("A.quitgame()");g.wait_for_timeout(300)
+    g.click('#view [data-a=play]');g.click('[data-a=kickgo]');ok('Start this one kicks off',g.evaluate("SCREEN==='match'&&M&&G.me===20"));g.evaluate("A.recv('1');L=null;K=null;M.phase='call';keepLive()");g.reload();g.wait_for_timeout(200);ok('paused slot 2 game resumes in slot 2',g.evaluate("G.sl===2&&G.me===20"));g.evaluate("A.quitgame()");g.wait_for_timeout(300)
     # 3. renaming
     g.evaluate("A.mode('dynasty');A.cont('dynasty')");idle();g.evaluate("gm('roster')")
     pid=g.evaluate("me().ros[0].id");g.evaluate("A.player(me().ros[0].id)");g.click('[data-a=ren]');g.screenshot(path='/tmp/sl3.png');g.fill('#nm','  O\'Sam <b>"Rocket"</b> Cao');g.keyboard.press('Enter')
@@ -60,7 +60,7 @@ with sync_playwright() as p:
     peak=g.evaluate("""async()=>{let peak=0;const size=()=>{let n=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+localStorage.getItem(k).length;}return n;};
       for(const m of ['dynasty','office'])for(let n=1;n<=3;n++){SET={m,sl:n,o:Object.assign({},DEF[m])};A.start(n);for(let y=0;y<7;y++){while(G.phase==='season'||G.phase==='playoffs')finishWeek(myGame()?[21,20]:null,true);toFA();toDraft();while(curPick())aiDraft();newSeason();}gm('home');peak=Math.max(peak,size());while(packing)await new Promise(r=>setTimeout(r,20));await packIdle();}
       for(let n=1;n<=3;n++){SET={m:'run',sl:n,o:Object.assign({},DEF.run)};A.start(n);A.reward(0);peak=Math.max(peak,size());while(packing)await new Promise(r=>setTimeout(r,20));await packIdle();}
-      A.menu();await A.cont('dynasty_2');A.play();A.recv('1');M.phase='call';keepLive();while(packing)await new Promise(r=>setTimeout(r,20));await packIdle();peak=Math.max(peak,size());return[Math.round(peak/1024),Math.round(size()/1024),allSids().filter(hasSave).length,FULL];}""")
+      A.menu();await A.cont('dynasty_2');A.play();A.recv('1');L=null;K=null;M.phase='call';keepLive();while(packing)await new Promise(r=>setTimeout(r,20));await packIdle();peak=Math.max(peak,size());return[Math.round(peak/1024),Math.round(size()/1024),allSids().filter(hasSave).length,FULL];}""")
     print('KB of text at worst, at rest, slots filled, save failures:',peak);ok('nine long saves and a paused game stay under half the usual limit',peak[0]<2500 and peak[2]==9 and peak[3]==0)
     ok('every slot opens',g.evaluate("""async()=>{dropLive();LM=null;for(const id of allSids()){await A.cont(id);if(gid(G)!==id)return false;while(packing)await new Promise(r=>setTimeout(r,20));}return true;}"""))
     # 6. a full browser says so and keeps the last good save
