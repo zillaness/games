@@ -1,4 +1,4 @@
-# file: harness/toss.py | author: Sam Cao | Quick tosses to the running back behind the line (v1.38.3, Sam): a throw a little off is still caught on his feet and he keeps running; wild throws, longer throws and other receivers are as before.
+# file: harness/toss.py | author: Sam Cao | Quick tosses to the running back behind the line (v1.40.1, Sam): a throw a little off is still caught on his feet and he keeps running; wild throws, longer throws and other receivers are as before.
 from playwright.sync_api import sync_playwright
 import os,re
 H=os.path.dirname(os.path.abspath(__file__));SET=re.search(r'SET="""(.*?)"""',open(H+'/realism.py').read(),re.S).group(1)
