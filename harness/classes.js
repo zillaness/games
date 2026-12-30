@@ -2,9 +2,9 @@
 const fs=require('fs');const REPO=__dirname+'/..',[,,N=14,T=9]=process.argv;
 global.sfx=()=>{};global.UI={};global.inp={jx:0,jy:0};
 const lg=['b_league','b_saves','b_hof','b_perf','b_draft','b_bye','c_match'].map(f=>fs.readFileSync(REPO+'/src/'+f+'.js','utf8')).join('\n')+`
-{const f0=mkProspect;mkProspect=function(a,k,f){const p=f0(a,k,f);p.ty=k;p.g0=p.gem;p.w0=(p.frag?'inj ':'')+(p.gam?'gam ':'')+(p.cha>=DIVA.star?'div':'');return p;};}`;
+{const f0=mkProspect;mkProspect=function(a,k,f){const p=f0(a,k,f);p.ty=k;p.g0=p.gem;p.warn=(p.frag?'inj ':'')+(p.gam?'gam ':'')+(p.cha>=DIVA.star?'div':'');return p;};}`;
 const src=lg+`
-const SUB={};
+const SUB={},koLive=()=>false,puntLiveTo=()=>false,koOpen=()=>{};
 const simStart=(${fs.readFileSync(REPO+'/src/f_play.js','utf8').match(/function simGame\(\)\{[\s\S]*?\n(?=function simReport)/)[0].trim().replace(/;?$/,'')});
 (()=>{const DR=[],S85=[],CLS=[],LEFT=[];const SR={};
 for(let L_=0;L_<${+N};L_++){newLeague(L_%32,'dynasty');const reg=[];
@@ -43,7 +43,7 @@ if(DR[0].p.ty!=null){console.log('type counts per draft among 128 picks, [star r
  console.log('classes',n,'best player taken at #1 / 2-10 / 11-32 / rd2 / rd3 / rd4:',where.map(w=>(100*w/n).toFixed(0)+'%').join(' '),'| #1 pick below median starter yr4',(100*bust1/n).toFixed(0)+'%','| top ten bust',(100*b10/x10).toFixed(0)+'%');
  const g=DR.filter(r=>r.p.ty===6&&r.p.g0>1),bl=g.filter(r=>!r.p.gem&&r.p.ovr>=78);console.log('gems drafted per draft',(g.length/NC).toFixed(2),'by round',[1,2,3,4].map(k=>(g.filter(r=>(r.n>>5)+1===k).length/NC).toFixed(2)).join(' '),'broke out',pc(g,r=>!r.p.gem&&r.p.ovr>=78)+'%','| 95+ in league now',G.teams.flatMap(t=>t.ros).filter(p=>p.ovr>=95).length);
  }
-{const nt=G.teams.flatMap(t=>t.ros).filter(p=>p.age<=26),x=nt.filter(p=>p.tr>=0).length;console.log('players 26 and under with a special skill',x,'of',nt.length);}const W={};DR.filter(r=>r.p.ty<2&&r.y.length).forEach(r=>{const k=r.p.w0.trim()||'none';(W[k]=W[k]||[]).push(r.y[0]-r.o);});console.log('best prospects by warning: count, fell 4+ in year one, rose 6+ ',Object.entries(W).map(([k,a])=>k+' '+a.length+' '+pc(a,x=>x<=-4)+'% '+pc(a,x=>x>=6)+'%').join(' | '));
+{const nt=G.teams.flatMap(t=>t.ros).filter(p=>p.age<=26),x=nt.filter(p=>p.tr>=0).length;console.log('players 26 and under with a special skill',x,'of',nt.length);}const W={};DR.filter(r=>r.p.ty<2&&r.y.length).forEach(r=>{const k=r.p.warn.trim()||'none';(W[k]=W[k]||[]).push(r.y[0]-r.o);});console.log('best prospects by warning: count, fell 4+ in year one, rose 6+ ',Object.entries(W).map(([k,a])=>k+' '+a.length+' '+pc(a,x=>x<=-4)+'% '+pc(a,x=>x>=6)+'%').join(' | '));
 const m={};G.teams.forEach(t=>t.ros.forEach(p=>(m[p.pos]=m[p.pos]||[]).push(p.ovr)));console.log('median starter at end',POS.map(k=>k+' '+m[k].sort((a,b)=>b-a)[16*START[k]]).join(', '));})();
 `;
 new Function('require','process','setTimeout',src)(require,process,()=>{});

@@ -39,7 +39,7 @@ function mkProspect(pos,k,few){let o,t,so=null,see; // o, t: what he is. so, see
   p.err=Math.round((so!=null?so-p.ovr:0)+gs()*[2,5,6,7,6,2,3][k]);p.perr=Math.round(see-p.pot+gs()*6);p.sc=0;return p;}
 const diva=p=>p.cha>=DIVA.star;
 function mkClass(){G.cls=[];let z=R(),n=1;while(n<STARS.length-1&&(z-=STARS[n])>0)n++;
-  const of=k=>CLS[k]||[8,.2,1,2,2],kinds=[],few=n<3;for(let i=0;i<n;i++)kinds.push([wpick(POS.map(k=>[k,of(k)[1]])),0]);
+  const of=k=>k==='K'&&oneK()?CLS.K.map((x,i)=>x+CLS.P[i]):CLS[k]||[8,.2,1,2,2],kinds=[],few=n<3;for(let i=0;i<n;i++)kinds.push([wpick(POS.map(k=>[k,of(k)[1]])),0]);
   POS.forEach(k=>{const[size,,...q]=of(k),good=Math.exp(gs()*.35)*.94;let left=size-kinds.filter(x=>x[0]===k&&!x[1]).length;q.forEach((e,i)=>{const m=Math.min(left,count(e*good));left-=m;for(let j=0;j<m;j++)kinds.push([k,i+1]);});while(left-->0)kinds.push([k,4]);});
   [['hype',5],['gem',6]].forEach(([w,i])=>{for(let j=count(ODD[w]);j--;){const l=kinds.filter(x=>x[1]===4&&x[0]!=='K'&&x[0]!=='P');if(l.length)pick(l)[1]=i;}});
   G.cls=kinds.map(([k,i])=>mkProspect(k,i,few)).sort((a,b)=>pval(b,1)-pval(a,1));}

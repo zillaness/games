@@ -5,7 +5,7 @@ SETUP="([h,d])=>{setup0=Object.assign({diff:1,snd:0,push:0,auto:1,hand:h,dirO:d}
 S="[L.car.spin>0?L.car.sd:0,L.car.juke>0?L.car.dy:0,L.car.dive>0]"
 # one tackler running at him by himself. side: where he comes from (-1 above, 0 dead ahead, 1 below), how: move, at: how far away he is when the move starts, dir: which way
 HIT="""([side,how,at,dir])=>{let t=0,f=0,n=1200;for(let i=0;i<n;i++){RUNF();const c=L.rb,d=L.ag.find(a=>a.side==='D'&&a.p.pos==='LB');c.vx=6.5;d.stun=0;d.x=c.x+4;d.y=c.y+side*2.2;d.vx=-4;d.vy=-side*2;let k=0,did=0;while(L.st!=='dead'&&!d.stun&&k++<90){if(!did&&dist(c,d)<at){did=1;if(how==='juke')juke(c,dir);if(how==='spin')spin(c,dir);}step(1/60,{jx:1,jy:0,dash:false});if(d.x<c.x-2)break;}if(L.st==='dead'){t++;if(L.res.t==='fum')f++;}}return[t/n,f/n];}"""
-GRAB="""([way,at])=>{let f=0,n=1500;for(let i=0;i<n;i++){RUNF();const c=L.rb,d=L.ag.find(a=>a.side==='D'&&a.p.pos==='CB');d.stun=0;d.x=c.x+.5;d.y=c.y+.6;grab(c,d);let k=0;while(L.grab&&L.st!=='dead'&&k<200){if(k===Math.round(at*60))spin(c,way);step(1/60,{jx:0,jy:0,dash:false});k++;}if(L.st!=='dead')f++;}return f/n;}"""
+GRAB="""([way,at])=>{let f=0,n=1500;for(let i=0;i<n;i++){RUNF();const c=L.rb,d=L.ag.find(a=>a.side==='D'&&spotOn(a)==='CB');d.stun=0;d.x=c.x+.5;d.y=c.y+.6;grab(c,d);let k=0;while(L.grab&&L.st!=='dead'&&k<200){if(k===Math.round(at*60))spin(c,way);step(1/60,{jx:0,jy:0,dash:false});k++;}if(L.st!=='dead')f++;}return f/n;}"""
 with sync_playwright() as p:
     b=p.chromium.launch();bad=0;E=[]
     def ok(n,v,x=''):
@@ -35,7 +35,7 @@ with sync_playwright() as p:
     no=h(1,'',1.7,0);aw=h(1,'spin',1.7,-1);into=h(1,'spin',1.7,1);jk=h(1,'juke',1.7,1);sq=h(0,'spin',1.7,1);sq2=h(0,'spin',1.7,-1);early=h(1,'spin',4,-1);T_=dict(none=no,juke=jk,away=aw,into=into,ahead=sq,ahead2=sq2,early=early);T_={k:[round(x,3) for x in v] for k,v in T_.items()}
     ok('tackled less often: a juke across his face helps, a spin away from him helps most',no[0]>jk[0]+.2 and jk[0]>aw[0]+.03,T_);ok('into him is worse than no move, and the ball comes out more',into[0]>no[0]+.03 and into[1]>no[1]);ok('dead ahead: either way helps, less than a clean one',aw[0]<sq[0]<no[0]-.2 and abs(sq[0]-sq2[0])<.08);ok('too early does not help',early[0]>no[0]-.05)
     r=[g.evaluate(GRAB,a) for a in ([-1,.5],[1,.5],[-1,.1],[-1,.85])];ok('wrapped up: away on the flash usually works, into him or off the flash does not',.6<r[0]<.82 and max(r[1:])<.14,[round(x,2) for x in r])
-    r=g.evaluate("""()=>{let s=0,t=0,ok_=0;for(let i=0;i<300;i++){RUNF();const c=L.rb,f=spin;M.auto=true;const d=L.ag.find(a=>a.side==='D'&&a.p.pos==='S');d.stun=0;d.x=c.x+4;d.y=c.y+.5;let k=0,w=0;while(L.st!=='dead'&&k++<120){step(1/60,null);if(c.spin>0)w=1;}s+=w;}M.auto=false;return s/300}""");ok('other runners spin now and then',.01<r<.4,r);c.close()
+    r=g.evaluate("""()=>{let s=0,t=0,ok_=0;for(let i=0;i<300;i++){RUNF();const c=L.rb,f=spin;M.auto=true;const d=L.ag.find(a=>a.side==='D'&&spotOn(a)==='S');d.stun=0;d.x=c.x+4;d.y=c.y+.5;let k=0,w=0;while(L.st!=='dead'&&k++<120){step(1/60,null);if(c.spin>0)w=1;}s+=w;}M.auto=false;return s/300}""");ok('other runners spin now and then',.01<r<.4,r);c.close()
     c,g=page();g.evaluate(SETUP,['R','R'])
     g.evaluate("setPC(true)")
     for k,v in (('q',-1),('e',1)):g.evaluate(RUN);g.keyboard.press(k);ok(k.upper()+' spins',g.evaluate(S)[0]==v)

@@ -3,10 +3,10 @@
 // Player rec: n name, pos, y0 first and y1 last season, ny seasons, g games, s career totals, ss this season, b [best season, year], pk best rating, r titles, in year inducted.
 // Coach rec: n, role, y0, y1, ny, w, l, d, pw and pl (playoffs), r, in. Everyone near the bar is kept, so who gets in can change later without losing anybody.
 const HOF={bar:100,keep:90,near:25};
-const HOFK={QB:'py',RB:'ry',WR:'recy',TE:'recy',DL:'sk',LB:'tk',CB:'di',S:'di',K:'fg'}; // the stat each position is known for
+const HOFK={QB:'py',RB:'ry',WR:'recy',TE:'recy',DL:'sk',LB:'tk',CB:'di',S:'di',DB:'di',K:'fg'}; // the stat each position is known for
 const HOFS={py:'passing yards',ptd:'passing touchdowns',int:'interceptions thrown',ry:'rushing yards',rtd:'rushing touchdowns',rec:'catches',recy:'receiving yards',rctd:'receiving touchdowns',tk:'tackles',sk:'sacks',di:'interceptions',fg:'field goals'};
 const HOFP={py:.04,ptd:4,int:-2,ry:.1,rtd:6,recy:.1,rctd:6,tk:1,sk:4,di:6,fg:3}; // points per stat
-const HOFD={QB:165,RB:115,WR:98,TE:50,DL:38,LB:55,CB:36,S:47,K:52}; // what a good season is worth at each position
+const HOFD={QB:165,RB:115,WR:98,TE:50,DL:38,LB:55,CB:36,S:47,DB:40,K:52}; // what a good season is worth at each position
 const hofOn=()=>!!G&&(G.mode==='dynasty'||G.mode==='office');
 const hofYear=(r,y)=>{if(r.y1!==y){r.y1=y;r.ny++;r.ss={};}return r;};
 const hofP=p=>G.hof.p[p.id]=G.hof.p[p.id]||{n:p.n,pos:p.pos,y0:G.year,y1:0,ny:0,g:0,s:{},ss:{},b:0,pk:0,r:0};
@@ -41,7 +41,7 @@ function hofSweep(){if(!hofOn()||!G.hof)return;const H=G.hof,here=new Set(me().r
 // ---- screens ----
 const nameOf=(id,n)=>{const p=id!=null&&findP(id);return p?p.n:n;};
 const hofLine=(r,l)=>l.filter(k=>r.s[k]).map(k=>r.s[k].toLocaleString('en-US')+' '+(r.s[k]===1?HOFS[k].replace('ies','y').replace(/(catch)es/,'$1').replace(/s( |$)/,'$1'):HOFS[k])).join(', ');
-const hofMain={QB:['py','ptd'],RB:['ry','rtd'],WR:['recy','rctd'],TE:['recy','rctd'],DL:['sk','tk'],LB:['tk','sk'],CB:['di','tk'],S:['tk','di'],K:['fg'],OL:[],P:[]};
+const hofMain={QB:['py','ptd'],RB:['ry','rtd'],WR:['recy','rctd'],TE:['recy','rctd'],DL:['sk','tk'],LB:['tk','sk'],CB:['di','tk'],S:['tk','di'],DB:['di','tk'],K:['fg'],OL:[],P:['fg']};
 const pl_=(n,w)=>n+' '+w+(n===1?'':'s');
 const hofSpan=r=>r.y1>r.y0?r.y0+' to '+r.y1:String(r.y0);
 const hofWL=r=>r.w+'-'+r.l+(r.d?'-'+r.d:'');

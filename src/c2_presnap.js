@@ -8,7 +8,7 @@ const shifts=()=>!arc()&&!call2()&&!duo(), flagsOn=()=>!!(G.opt.flags||foe('refs
 function prevMen(prev,pos,play,flip){const O=r=>{const a=prev.ag.find(a=>a.side==='O'&&a.role===r);return a&&a.p;},S=O('S');
   if(pos==='OL')return prev.ag.filter(a=>a.role==='OL').map(a=>a.p);if(pos==='QB')return[prev.qb.p];if(pos==='RB')return[O('R'),S];if(pos==='TE')return[O('T'),S];
   if(pos==='WR'){const x=prev.ag.find(a=>a.role==='X'),same=(x.y<CY)===(FORM[play.f].X[1]*(flip?-1:1)<0);return[...(same?[O('X'),O('Z')]:[O('Z'),O('X')]),S,O('T')];} // the outside receivers stay on their own side
-  return prev.ag.filter(a=>a.side==='D'&&a.p.pos===pos).map(a=>a.p);}
+  return prev.ag.filter(a=>a.side==='D'&&spotOn(a)===pos).map(a=>a.p);}
 const sideOf=y=>y>CY+.05?1:y<CY-.05?-1:0;
 // keep a route attached to a man who is moving: same shape, mirrored when he crosses the ball
 function holdRoute(a){a.rl=a.wp?a.wp.map(w=>[w.x-a.x,w.y-a.y]):null;a.rs=sideOf(a.y)||1;}
@@ -23,7 +23,7 @@ function preInit(){const p=L.pre={t:0,mo:null,quiet:0,n:M.audN||0};L.ag.forEach(
 // Both teams move from where they stand to a new call. off: the offense changed it (the defense has to react), otherwise the defense did
 function realign(op,dp,flip,off){const old=L,at=new Map(old.ag.map(a=>[a.p,a])),mine_=old.me&&old.me.p;setup(op,dp,flip,old);
   // each defender takes the nearest job at his position
-  ['DL','LB','CB','S'].forEach(pos=>{const g=L.ag.filter(a=>a.side==='D'&&a.p.pos===pos).sort((a,b)=>a.y-b.y),men=g.map(a=>a.p).sort((a,b)=>at.has(a)&&at.has(b)?at.get(a).y-at.get(b).y:0);
+  ['DL','LB','CB','S'].forEach(pos=>{const g=L.ag.filter(a=>a.side==='D'&&spotOn(a)===pos).sort((a,b)=>a.y-b.y),men=g.map(a=>a.p).sort((a,b)=>at.has(a)&&at.has(b)?at.get(a).y-at.get(b).y:0);
     const was=g.map(a=>[eff(a,'iq'),has(a.p,'Radar')?.2:0]);g.forEach((a,i)=>{a.p=men[i];a.rd+=(was[i][0]-eff(a,'iq'))*.005+was[i][1]-(has(a.p,'Radar')?.2:0);});});
   if(UI.coach)L.me=null;else if(M.pos===1){const u=L.ag.find(a=>a.p===mine_);if(u)L.me=u;}
   preInit();const n=M.audN||0,f=Math.pow(PRE.again,Math.max(0,n-1))/(1+PRE.learn*(M.aud||0));

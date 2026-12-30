@@ -9,7 +9,7 @@ const PS={QB:g=>g('py')/40+g('ptd')*1.5+(g('ry')+g('recy'))/12+g('rtd')*2-g('int
   LB:g=>g('tk')*.9+g('sk')*3.5+g('ff')*3+g('pd')*1.5+g('di')*5,
   CB:g=>g('tk')*1.2+g('sk')*3.5+g('ff')*3+g('pd')+g('di')*5,
   K:g=>2+g('fg')*2.5,P:()=>5};
-PS.TE=g=>PS.WR(g)*1.25;PS.S=PS.CB;
+PS.TE=g=>PS.WR(g)*1.25;PS.S=PS.DB=PS.CB;
 const ageXP=p=>p.age<25?1.5:p.age<29?.8:.3;
 const teamGm=(t,k)=>t.ros.reduce((s,p)=>s+(p.gm&&p.gm[k]||0),0);
 // Backups who rotate in (Sam: he should get credit if he plays) earn starter pay for their share of the snaps. Without counted snaps, in simulated games, RSHARE is the usual share for the next man up.
