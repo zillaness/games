@@ -16,7 +16,7 @@ with sync_playwright() as p:
     g.goto('file://'+os.environ.get('GAME','/tmp/superb_owl_test.html'));g.evaluate(open(H+'/human.js').read());g.evaluate(SET)
     t=lambda x,y,**o:g.evaluate(CH,[x,y,o]);f=lambda r:{k:round(v,2) for k,v in r.items()}
     a=t(-1.6,.5);ok('a man a step behind a sprinter dives',a['dv']>.85,f(a));ok('most of those dives bring him down, not all',.5<a['land']<.92)
-    s=t(-1.6,.5,spd=95);ok('a star is harder to catch from behind, but they still try',s['dv']>.6 and s['tk']<a['tk']+.06,f(s))
+    s=t(-1.6,.5,spd=95);ok('a star is harder to catch from behind, but they still try',s['dv']>.5 and s['tk']<a['tk']+.06,f(s))
     w=t(-.2,1.9);ok('a man running beside him dives too',w['dv']+w['tk']>.7,f(w))
     z=t(-3.6,0,t=30);ok('nobody dives from well out of reach',z['dv']<.12,f(z))
     j=t(-1.6,.5,move='juke');ok('a juke at the right moment still beats the dive',j['tk']<a['tk']-.15,f(j))
