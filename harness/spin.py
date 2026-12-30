@@ -44,6 +44,8 @@ with sync_playwright() as p:
     g.evaluate("setPC(true)")
     for k,v in (('q',-1),('e',1)):g.evaluate(RUN);g.keyboard.press(k);ok(k.upper()+' spins',g.evaluate(S)[0]==v)
     g.wait_for_timeout(60);ok('keys are shown','Spin' in g.evaluate("$('keys').innerText"));g.evaluate("setPC(false);G.opt.runc='btn'");g.evaluate(RUN);ok('buttons: stick held back + Juke spins, otherwise it jukes',g.evaluate("()=>{inp.jx=-.9;inp.jy=-.4;actJ();const a=[L.rb.spin>0,L.rb.sd];("+RUN+")();inp.jx=.9;actJ();return[...a,L.rb.juke>0,L.rb.spin>0]}")==[True,-1,True,False])
+    r=g.evaluate("""()=>{const go=(a,b,wait)=>{RUNF();const c=L.rb;c.sta=100;L.ag=[c,...L.ag.filter(x=>x.side==='D').slice(0,1)];L.ag[1].x=c.x-20;const mv={s:()=>spin(c,-1),j:()=>juke(c,1)};mv[a]();for(let i=0;i<wait;i++)step(1/60,{jx:1,jy:0,dash:false});mv[b]();const o=[];let p='';for(let i=0;i<50;i++){step(1/60,{jx:1,jy:0,dash:false});const q=c.spin>0?'s':c.juke>0?'j':'';if(q&&q!==p)o.push(q);p=q;}return o.join('')+'/'+Math.round(c.sta<90?1:0);};const RUNF=RUN_;return[go('s','j',5),go('j','s',3),go('s','j',35),go('j','s',20),go('s','s',35),go('j','j',20)]}""".replace('RUN_','('+RUN+')'));ok('a spin runs into a juke and a juke into a spin, asked for early or right after, but the same move twice waits',r[:2]==['sj/1','js/1'] and r[2]=='j/1' and r[3]=='s/1' and r[4][0]=='/' and r[5][0]=='/',r)
+    r=g.evaluate("()=>{const F="+RUN+";F();const c=L.rb;c.sta=20;const a=spin(c,1);for(let i=0;i<30;i++)step(1/60,{jx:1,jy:0,dash:true});juke(c,1);return[a,c.juke>0]}");ok('a tired runner cannot chain',r==[True,False],r)
     # pictures of one spin each way
     g.evaluate("G.opt.runc='swipe';window.requestAnimationFrame=()=>0;1")
     for w,nm in ((-1,'up'),(1,'down')):

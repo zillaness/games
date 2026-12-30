@@ -104,19 +104,20 @@ function fightPose(a,q){const e=a.eng,o=a.side==='O'?a:e,z=o.pz=o.pz||{};if(z.sd
   if(a===o)q.n=b===2&&f<.3?'set':b%2&&f<.4?'punch':b===0&&f<.45?'chop':'drive';
   else q.n=a.mc>L.t+.15?'swim':b===1?(f<.45?'chop':'punch'):b===3&&f<.35?'chop':b===2&&f<.4?'punch':'drive';
   if(hit>.9&&L.st!=='dead'&&Math.random()<.05)L.parts.push({x:a.x-q.f*.7,y:a.y+.1,vx:-q.f*1.6,vy:-1,t:.22,c:M.wx.t==='snow'?'#eef4f4':'#6b5a34'});}
+const slideW=e=>{const k=Math.min(1,e/L.res.sT);return 1-(1-k)*(1-k);}; // how much of his slide is behind him
 function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.dt||0:0,ball=holds(a)&&!L.bw,v0=Math.hypot(a.vx,a.vy);
   if(!z.f||Math.abs(a.vx)>1.2||a.dive>0)z.f=a.face;const q={n:'idle',ball,f:z.f,ox:0,oy:0,up:0,rot:0,flat:0};
   // --- in the air and on the ground ---
   const dv=a.dive>0?a.dive-e:0;
   if(a.dive>0&&!z.d){z.d=1;z.d0=a.dive;z.s=0;}
   if(z.d){if(Math.abs(a.dx)>.2)q.f=Math.sign(a.dx);q.rot=diveRot(a);}
-  if(a.dive>0&&dv>0){const k=1-dv/z.d0;q.n=k<.28?'dive0':'dive1';q.up=Math.sin(Math.min(1,k*1.05)*Math.PI)*.5;q.flat=k>.28;if(e){const v=a===L.car?DIVE.v:leapV(a);q.ox=a.dx*v*e;q.oy=a.dy*v*e;}return q;}
+  if(a.dive>0&&dv>0){const k=1-dv/z.d0;q.n=k<.28?'dive0':'dive1';q.up=Math.sin(Math.min(1,k*1.05)*Math.PI)*.5;q.flat=k>.28;if(e){const v=a===L.car?carV(a):leapV(a);q.ox=a.dx*v*e;q.oy=a.dy*v*e;}return q;}
   if(z.d&&!z.g){z.g=T;for(let i=0;i<7;i++)L.parts.push({x:a.x+(a.dx||0)*.8,y:a.y+.1,vx:(a.dx||0)*3+(Math.random()-.5)*4,vy:-Math.random()*3,t:.28,c:M.wx.t==='snow'?'#eef4f4':i%3?'#6fae5c':'#6b5a34'});}
   const scored=dead&&L.res.t==='td'&&a===L.car,down=dead&&a===L.car&&!scored&&L.res.t!=='oob';
-  if(z.d&&dead){const g=T-z.g,c=a.dive>0?a.dive*(a===L.car?DIVE.v:leapV(a)):0,sl=c+.75*(1-Math.exp(-g*7));q.ox=(a.dx||0)*sl;q.oy=(a.dy||0)*sl;if(a!==L.car||scored)q.rot*=Math.exp(-g*5);
+  if(z.d&&dead){const g=T-z.g,c=a.dive>0?a.dive*(a===L.car?carV(a):leapV(a)):0,sl=c+.75*(1-Math.exp(-g*7));q.ox=(a.dx||0)*sl;q.oy=(a.dy||0)*sl;if(a!==L.car||scored)q.rot*=Math.exp(-g*5);
     if(a===L.car&&!scored||g<.55){q.n='dive2';q.flat=1;return q;}if(g<.85){q.n=g<.7?'crawl':'knee';q.rot=0;return q;}q.rot=0;}
-  else if(down&&L.res.slide){q.n='slide';q.flat=1;q.oy=a.vy*.12*(1-Math.exp(-e*9)); // onSpot() slides him along until the ball is on the spot
-    if(e<.35&&v0>3&&Math.random()<.5)L.parts.push({x:a.x+q.ox+q.f*.9,y:a.y+q.oy+.1,vx:q.f*2+(Math.random()-.5)*3,vy:-Math.random()*2.4,t:.28,c:M.wx.t==='snow'?'#eef4f4':Math.random()<.6?'#6fae5c':'#6b5a34'});return q;}
+  else if(down&&L.res.slide){q.n='slide';q.flat=1;q.oy=L.res.sy*slideW(e); // onSpot() slides him along until the ball is on the spot
+    if(e<L.res.sT*.8&&v0>3&&Math.random()<.5)L.parts.push({x:a.x+q.ox+q.f*.9,y:a.y+q.oy+.1,vx:q.f*2+(Math.random()-.5)*3,vy:-Math.random()*2.4,t:.28,c:M.wx.t==='snow'?'#eef4f4':Math.random()<.6?'#6fae5c':'#6b5a34'});return q;}
   else if(down){const by=L.res.by,S=L.res.x-a.x,on=S>=1.3||S>=.9&&by&&(by.x-a.x)*q.f<0;q.ox=a.vx*.07*(1-Math.exp(-e*8));q.oy=a.vy*.07*(1-Math.exp(-e*8));if(on)q.n=e<.1?'hit':S>=2.1?'dive2':'face';else q.n=e<.1?'hit':e<.22?'fall':'back';q.flat=e>.2;return q;}
   else if(dead&&a===L.res.by&&['tackle','sack','fum'].includes(L.res.t)&&L.car){const c=L.car;q.f=Math.sign(c.x-a.x)||q.f;const w=1-Math.exp(-e*9);q.ox=(c.x-a.x)*.35*w;q.oy=(c.y-a.y)*.35*w;if(e<.2){q.n='wrap';return q;}if(e<.95){q.n=e<.6?'dive2':e<.78?'crawl':'knee';q.flat=e<.6;return q;}if(L.res.t==='sack'){q.n='yay';q.up=Math.abs(Math.sin(e*8))*.6;return q;}}
   const st=a.stun-e;
@@ -152,7 +153,7 @@ function runName(an,v){return(v>6?'run':'jog')+(((Math.floor(an)%4)+4)%4);}
 const PXY=3.1/24, ballIn=n=>{const u=UP[n],h=HANDS[n];return u?u.b?[u.b[0]-7+(u.dx||0),u.b[0]-2+(u.dx||0),18.5-u.b[1]-(u.dy||0)]:null:h?[h[0]-3,h[0]+3,-h[1]]:null;};
 // Keeps the picture and the call the same: a lean turns him about the ball, and once the play is over he comes to rest with the front of the ball exactly on the spot.
 function onSpot(a,q){const b=ballIn(q.n);if(!b)return;const f=q.f*(q.sq||1),lean=f*b[2]*Math.sin(q.rot)*PXY;
-  if(L.st==='dead'&&a===L.car&&['tackle','sack','oob','td'].includes(L.res.t)){const w=1-Math.exp(-(L.dt||0)*9),to=L.res.x-a.x-f*(f>0?b[1]:b[0])*Math.cos(q.rot)*PXY;
+  if(L.st==='dead'&&a===L.car&&['tackle','sack','oob','td'].includes(L.res.t)){const w=L.res.slide?slideW(L.dt||0):1-Math.exp(-(L.dt||0)*9),to=L.res.x-a.x-f*(f>0?b[1]:b[0])*Math.cos(q.rot)*PXY;
     if(L.res.t!=='td')q.ox=to*w;else if(q.ox<to+.2)q.ox+=(to+.2-q.ox)*w;}
   q.ox-=lean;}
 function drawAgent(a){const s=cam.s,home=(a.user?M.home!==0:M.home===0),ti=a.user?G.me:M.opp,big=(lineMan(a)?1.13:1)*(!a.user&&foe('giant')&&lineMan(a)?1.45:1),h=s*3.1*big,u=h/24;
