@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--
-  file: superb_owl_v1.51.html
-  version: 1.51
+  file: superb_owl_v1.45.html
+  version: 1.45
   author: Sam Cao
   created: 2026-12-25
-  last_updated: 2026-12-29
+  last_updated: 2026-12-30
   description: Landscape mobile football game with drag-to-throw passing, called plays and a full general manager mode.
   ai_update: Update last_updated and version. Rename file to match. Append changelog comment at bottom.
 -->
@@ -51,6 +51,7 @@ h1,h2,h3{margin:0;line-height:1.05;font-weight:800}h2{font-size:24px}h3{font-siz
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .pan{background:var(--bg2);border-radius:8px;padding:12px}
 .tabs{display:flex;gap:4px;overflow-x:auto;touch-action:pan-x pan-y;margin-bottom:8px}.tabs button{flex:none;padding:0 11px;min-height:40px}.tabs .on{background:var(--ink);color:#0a1f15}.sort span{flex:none;align-self:center;font-size:14px}.sort button{padding:0 9px;font-size:14px;min-height:38px}
+.dneed{margin-top:8px}.dneed button{line-height:1.05}.dneed .sg{display:block;font-size:12px;font-weight:700;color:var(--gold);margin-top:2px}.dneed .wk{color:var(--dim)}.dneed .on .sg{color:#7a4a00}.dst b{color:var(--ink)}
 .pl{display:flex;align-items:center;gap:9px;min-height:46px;padding:3px 8px;border-bottom:1px solid var(--line);cursor:pointer}
 .pl.sel{background:#ff6a2b44}.pl b{font-weight:700}
 .ov{width:36px;height:32px;flex:none;border-radius:5px;display:grid;place-items:center;font-weight:800;font-size:17px;background:#31614a}
@@ -107,6 +108,9 @@ table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:ta
 .seat .big{font-size:clamp(26px,5vh,44px);font-weight:900;line-height:1;text-shadow:0 4px 0 #0a1f15,0 0 14px #0a1f15}.seat .big small{display:block;font-size:17px;margin-top:6px}
 .seat .dp:empty{display:none}.seat .dp{background:#0f2a1df2;border-radius:10px 10px 0 0;padding:8px 10px;width:min(720px,96%)}.seat .dp .row+.row{margin-top:8px}.seat .dp .dc+.row{margin-top:6px}
 .dc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.dc button{padding:4px;min-height:0;text-align:center;line-height:1.15}.dc button:active{filter:none}.dc canvas{width:100%;height:clamp(56px,13vh,110px);display:block;border-radius:4px;pointer-events:none}.slim .dh{font-size:12px;white-space:nowrap}.slim .dh>div{padding:0 7px}.slim .dc{grid-template-columns:repeat(2,minmax(0,1fr))}.slim .dc canvas{height:52px}.dc small{display:block;font-weight:500;color:var(--dim);font-size:12px}
+.seat .dp.line{background:none;padding:0 14px 14px;width:100%;display:flex;align-items:flex-end;justify-content:space-between}.seat .dp.line.end{justify-content:flex-end}.pkb{display:flex;flex-direction:column;gap:8px;width:132px}.pkb button{min-height:44px}.seat .big_{min-width:120px;min-height:76px;font-size:24px}
+.seat .dm:has(+.dp.line) div:not(.big){margin-top:auto;padding-bottom:10px}.pkb{position:relative}.pk{position:absolute;bottom:0;left:calc(100% + 8px);width:132px;box-sizing:border-box;z-index:2}.pk.r{left:auto;right:calc(100% + 8px)}
+.pk:empty{display:none}.pk{background:#0a1f15;color:#9fb8a8;border-radius:6px;padding:5px;font-size:11px;line-height:1.2;text-align:center}.pk canvas{width:100%;display:block;border-radius:3px;opacity:.75}
 .seat .dp.snap{position:absolute;right:calc(14px + var(--r));bottom:calc(14px + var(--b));width:auto;background:none;padding:0}.seat .dp.snap.l{right:auto;left:calc(14px + var(--l))}.seat .dp.snap button{min-width:120px;min-height:76px;font-size:24px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>

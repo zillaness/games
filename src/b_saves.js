@@ -6,6 +6,7 @@ const sid=(m,n)=>m+(n>1?'_'+n:''),gid=g=>sid(g.mode,g.sl||1);
 const sidOf=id=>{const[m,n]=id.split('_');return{m,n:+n||1};};
 const allSids=()=>SAVED.flatMap(m=>Array.from({length:SLOTS},(_,i)=>sid(m,i+1)));
 const onLoad=[]; // functions that bring an older save up to date: onLoad.push(fn). They run on G after every load, so they must be safe to run twice.
+onLoad.push(()=>posMode()); // first, the others read the list of positions
 function loaded(){onLoad.forEach(f=>f());}
 const rawOf=id=>{try{return localStorage.getItem(KEY+id);}catch(e){return null;}};
 const packed=s=>!!s&&s.startsWith('SD1.');
