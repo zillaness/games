@@ -233,7 +233,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
 document.addEventListener('keydown',e=>{if(e.target.id==='nm'&&e.key==='Enter'){e.preventDefault();A.doren(e.target.dataset.p);}});
 document.addEventListener('change',e=>{if(e.target.id==='cfile'&&e.target.files[0]){e.target.files[0].text().then(t=>{$('code').value=t.trim();});return;}if(e.target.id==='tsel'){TR_={ti:+e.target.value,g:TR_.g,t:[]};gm();}});
 const live=()=>L&&M&&M.phase==='live'&&!paused;
-// ---- PC (Sam): WASD moves, Space snaps and then sprints while held, left mouse throws a bullet, right mouse throws a lob. With the ball in his hands every move is a click: left jukes, right goes by the key he is steering with (see rightMove). Q and E still spin. ----
+// ---- PC (Sam): WASD moves, Space snaps and then sprints while held, left mouse throws a bullet, right mouse throws a lob. With the ball in his hands every move is a click: left jukes, right dives or slides (see rightMove), and holding right while flicking the mouse up or down spins that way (see flick). Q and E still spin. ----
 let PC=false;
 function setPC(v){if(PC===v)return;PC=v;document.body.classList.toggle('pc',v);}
 setPC(!!(window.matchMedia&&matchMedia('(hover: hover) and (pointer: fine)').matches));
@@ -245,12 +245,15 @@ cv.addEventListener('mousedown',e=>{if(!PC||duo()||!live()||UI.coach||K)return;e
   if(M.pos===0&&L.st==='qb'&&!L.play.run){if(e.button!==0&&e.button!==2)return;A.lob(e.button===2?1:0);if(!AIM)AIM={id:'m',btn:e.button,x0:p.x,y0:p.y,on:false};else if(AIM.p)aimAt(AIM.p);return;}
   if(lateAim())return;
   if(myRide()){if(e.button===2)keepBall();else if(e.button===0){L.wait=1;HB='m';}return;}
-  if(e.button===2){if(!lateKeep())actV();}else if(e.button===0){const u=L.me;if(M.pos===0&&u&&u===L.car&&L.st==='run')juke(u,Math.abs(inp.jy)>.2?Math.sign(inp.jy):p.y<sy(u.y)-cam.s*1.1?-1:1);else actJ();}}); // W or S picks the side, otherwise he jukes toward the click
-// Right click and a direction (Sam): W or S without the forward key spins that way, back alone slides. Holding forward, also on a diagonal, or nothing dives, so a runner cutting upfield can still reach for the marker.
-const rightMove=()=>inp.jx>.2?'dive':Math.abs(inp.jy)>.2?'spin':inp.jx<-.2?'slide':'dive';
-addEventListener('mousemove',e=>{if(AIM&&AIM.id==='m'&&L)aimAt(pt(e));});
-addEventListener('mouseup',e=>{if(HB==='m'&&e.button===0)letGo();if(AIM&&AIM.id==='m'&&AIM.btn===e.button){const a=AIM;AIM=null;if(a.on&&live()&&L.st==='qb')throwBall(a.tx,a.ty,UI.lob);}});
-addEventListener('blur',()=>{for(const k in KEYS)KEYS[k]=0;dropAim();});
+  if(e.button===2){if(lateKeep())return;const u=L.me;if(M.pos===0&&u&&u===L.car&&L.st==='run')RCL={u,h:[{x:p.x,y:p.y,t:performance.now()}]};else actV();}else if(e.button===0){const u=L.me;if(M.pos===0&&u&&u===L.car&&L.st==='run')juke(u,Math.abs(inp.jy)>.2?Math.sign(inp.jy):p.y<sy(u.y)-cam.s*1.1?-1:1);else actJ();}}); // W or S picks the side, otherwise he jukes toward the click
+// A plain right click: steering straight back slides, anything else dives.
+const rightMove=()=>inp.jx<-.2&&Math.abs(inp.jy)<=.2?'slide':'dive';
+// The spin is a swipe on the mouse (Sam): hold right and flick up or down, whatever keys are held. It goes off as soon as the flick is clear. The dive waits for the button to come up, so you can hold it ready and pick your moment.
+const FLK={px:24,ms:130};let RCL=null;
+function flick(p){if(!RCL||RCL.done)return;const n=performance.now(),h=RCL.h;h.push({x:p.x,y:p.y,t:n});while(h.length>2&&h[1].t<n-FLK.ms)h.shift();const dx=p.x-h[0].x,dy=p.y-h[0].y;if(Math.abs(dy)>FLK.px&&Math.abs(dy)>=Math.abs(dx)){RCL.done=1;if(live()&&L.car===RCL.u)actS(Math.sign(dy));}}
+addEventListener('mousemove',e=>{if(RCL)flick(pt(e));if(AIM&&AIM.id==='m'&&L)aimAt(pt(e));});
+addEventListener('mouseup',e=>{if(e.button===2&&RCL){const r=RCL;flick(pt(e));RCL=null;if(!r.done&&live()&&L.me===r.u&&L.car===r.u)actV();}if(HB==='m'&&e.button===0)letGo();if(AIM&&AIM.id==='m'&&AIM.btn===e.button){const a=AIM;AIM=null;if(a.on&&live()&&L.st==='qb')throwBall(a.tx,a.ty,UI.lob);}});
+addEventListener('blur',()=>{for(const k in KEYS)KEYS[k]=0;RCL=null;dropAim();});
 function keysUI(){const e=$('keys');let l=null;if(PC&&M&&!paused&&SCREEN==='match'&&!UI.coach&&G.opt.gd!==0&&$('modal').classList.contains('hide')){
     if(K)l=K.kind!=='on'&&!K.end&&(K.st==='snap'||K.st==='aim')?[['WASD','Aim'],['Space','Kick'],canFake()?['F','Keep it']:null]:null;
     else if(M.phase==='pre'&&L)l=[['Space','Snap'],M.pos===0?L.play.run?null:['Click a receiver','Change route']:['Click a defender','Play as him']];
@@ -259,7 +262,7 @@ function keysUI(){const e=$('keys');let l=null;if(PC&&M&&!paused&&SCREEN==='matc
     else if(live()&&L.ret&&L.st!=='run')l=[['WASD',L.ko?'Move':L.st==='punt'?'Move away, let it bounce':'Get to the ball'],L.st==='punt'?['Left click','Fair catch',!!L.fc]:null];
     else if(live()&&L.st==='qb'&&!L.play.run)l=[['WASD','Move'],['Left drag','Bullet',AIM&&!UI.lob],['Right drag','Lob',AIM&&UI.lob]];
     else if(myRide())l=[['Left click','Hand off now'],['Hold left','Make him wait',!!L.wait],['Right click','Keep it and run'],['Space','Hold to sprint',inp.dash]];
-    else if(live()&&(L.st==='run'||L.play.run))l=[['WASD','Take over'],['Space','Hold to sprint',inp.dash],['Left click','Juke',L.me&&L.me.juke>0],...(m=>[['Right click','Dive',m==='dive'],['W S + right click','Spin',m==='spin'],[(dir()>0?'A':'D')+' + right click','Slide',m==='slide']])(rightMove())];}
+    else if(live()&&(L.st==='run'||L.play.run))l=[['WASD','Take over'],['Space','Hold to sprint',inp.dash],['Left click','Juke',L.me&&L.me.juke>0],...(m=>[['Right click','Dive',m==='dive'],['Hold right + flick up or down','Spin',L.me&&L.me.spin>0],[(dir()>0?'A':'D')+' + right click','Slide',m==='slide']])(rightMove())];}
   const h=l?l.filter(Boolean).map(([k,t,on])=>'<span class="'+(on?'hit':'')+'"><kbd>'+k+'</kbd>'+t+'</span>').join(''):'';if(e._h!==h){e._h=h;e.innerHTML=h;}}
 cv.addEventListener('pointerdown',e=>{if(duo()){audio();try{cv.setPointerCapture(e.pointerId);}catch(_){}duoDown(e);return;}audio();setPC(e.pointerType==='mouse');const p=pt(e);try{cv.setPointerCapture(e.pointerId);}catch(_){}if(!M||paused)return;if(K){kickDown(e,p);return;}
   // On defense a thumb can already be resting when the ball is snapped. A quick tap before the snap still picks a defender.
@@ -309,7 +312,7 @@ const lateKeep=()=>!!L&&M.pos===0&&L.st==='run'&&L.gave!=null&&hands(L.play)&&!L
 const jd=()=>({x:inp.jx,y:inp.jy});
 function actJ(){if(!live()||!L.me)return;if(myRide()){L.wait=1;HB='b';return;}const u=L.me;if(L.ret&&M.pos===0&&L.st==='punt'){fairCatch();return;}if(M.pos===1){if(u.eng){rushMove(u,'swim');return;}if(L.st==='air'){playBall(u,'pick');return;}takeOver(tapMan());return;}if(u===L.car&&L.st==='run')(inp.jx<-.35?spin:juke)(u,Math.abs(inp.jy)>.2?Math.sign(inp.jy):(nearest(u,L.ag.filter(a=>a.side==='D'))||{y:0}).y>u.y?-1:1);} // with buttons: stick held back + Juke = spin
 function actS(k){const u=L&&L.me;if(live()&&!UI.coach&&M.pos===0&&u&&u===L.car&&L.st==='run')spin(u,k);}
-function actV(){if(!live()||!L.me)return;if(myRide()){keepBall();return;}const u=L.me;if(M.pos===1){if(L.st==='air'&&!u.eng)playBall(u,'swat');else if(!u.eng)doDive(u,inp.jx,inp.jy);else rushMove(u,'swim');}else if(u===L.car&&L.st==='run'){const k=PC?rightMove():inp.jx<-.35?'slide':'dive';if(k==='slide')slide(u);else if(k==='spin')spin(u,Math.sign(inp.jy));else if(u.x>M.los-3)doDive(u,inp.jx,inp.jy);}} // with buttons: stick held back + Dive = slide
+function actV(){if(!live()||!L.me)return;if(myRide()){keepBall();return;}const u=L.me;if(M.pos===1){if(L.st==='air'&&!u.eng)playBall(u,'swat');else if(!u.eng)doDive(u,inp.jx,inp.jy);else rushMove(u,'swim');}else if(u===L.car&&L.st==='run'){const k=PC?rightMove():inp.jx<-.35?'slide':'dive';if(k==='slide')slide(u);else if(u.x>M.los-3)doDive(u,inp.jx,inp.jy);}} // with buttons: stick held back + Dive = slide
 function dash(on){if(on&&live()&&L.me&&M.pos===1&&L.me.eng){rushMove(L.me,'bull');return;}padDash=on;inp.dash=on;}
 ['pointerup','pointercancel','pointerleave'].forEach(t=>$('bJ').addEventListener(t,()=>{if(HB==='b')letGo();}));
 [['bJ',actJ],['bV',actV]].forEach(([i,f])=>$(i).addEventListener('pointerdown',e=>{e.preventDefault();audio();f();}));
@@ -405,6 +408,7 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.42 (2026-12-30): Fewer positions, as two game options. Kickers: one man does field goals, kickoffs and punts, and every new kicker has a kicking ability or a punting ability, never both, so drafting one is a choice. Secondary: corners and safeties are one position, DB, where the first 2 play corner, the next 2 safety and the fifth is the extra corner. Both are on for new games. Leagues you already started stay as they are until you change them in Options, and you can change back: nobody is cut. On fake kicks the backup quarterback holds when there is no punter.
   v1.43 (2026-12-30): The draft shows one position at a time, and sorting works inside it. Positions where you are short of players or have weak starters are marked, and the marks follow every pick. Auto draft makes one pick or the rest of your draft, but it goes by public grades and ignores your scouting. Scouting a prospect now shows his real speed, power, skill, football IQ and stamina.
   v1.44 (2026-12-30): Live two players uses the regular view from the sideline again, with the men standing up. The players still sit at the short ends, so both see the play side on, and the markers over their men are bigger. The view turns around between plays so the player with the ball has their throwing hand toward the top; View from, in the pause menu, keeps it on one side instead. Aiming shows the regular line and landing spot, which the defense can see too, so look one way and throw the other. Plays are now called for both players unless you choose Pick your own, because each could read the other's menu upside down. Hold Peek to see your call, and Audible changes it without showing the other player what to.
+  v1.45 (2026-12-30): On a computer, spin with the mouse: hold right click and flick up or down, whatever keys are held. The dive now goes off as you let the button up, so you can hold it ready. W or S with right click no longer spins. A spin has a little longer to work, and when one fails the field says why: too early, or into him.
 -->
 </body>
 </html>
