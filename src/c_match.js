@@ -197,25 +197,42 @@ function snap(){L.keep={s:M.stats.slice(),p:L.ag.map(a=>[a.p,JSON.stringify(a.p.
 function armMax(q){return 30+eff(q,'pow')*.28+(has(q.p,'Cannon')?7:0)+(L&&L.play.hail&&q.side==='O'?7:0);}
 function ballSpeed(q,lob,d){const v=(lob?13:19)+eff(q,'pow')*(lob?.05:.09)+(has(q.p,'Cannon')?3:0);return lob?v+Math.max(0,d-15)*.12:v;}
 const missBy=(q,d)=>{const near=Math.min(...L.ag.filter(a=>a.side==='D').map(a=>dist(a,q))),mv=Math.hypot(q.vx,q.vy);return(.25+d*.034)*.71*Math.exp(-(eff(q,'skl')-74)*.03)*(near<2.2?1.6:1)*(mv>3?1.25:1);}; // how far a throw strays
-// A quick toss to the back while he is still behind the line (Sam: he should just catch it and run, not dive and have to get up). He never dives for it, and does not slow down to catch it.
-// The ball drifts a little toward him on the way. pull: how many yards it may drift, rate: how fast (yards a second), past: how far beyond the line still counts, far: the longest such throw, free: if he was blocking he lets go, and that rusher needs this many seconds to get going again
-const TOSS={pull:2,rate:9,past:1.5,far:16,free:.4};
-const isToss=(r,tx,d)=>!!r&&r===L.rb&&!r.stun&&r.x<M.los+.5&&tx<M.los+TOSS.past&&d<TOSS.far;
+// A quick toss to the back, or a receiver, while he is still behind the line (Sam: he should just catch it and run, not dive and have to get up). He never dives for it, and does not slow down to catch it.
+// The ball drifts a little toward him on the way. pull: how many yards it may drift, rate: how fast (yards a second), v: how fast it flies in yards a second (Sam: these need to be faster, so the back can start running sooner). It is a flat underhand pitch, no arc (Sam); flat: up to this many yards, longer ones get a little height, past: how far beyond the line still counts, far: the longest such throw, free: if he was blocking he lets go, and that rusher needs this many seconds to get going again
+const TOSS={v:36,flat:10,pull:2,rate:16,past:1.5,far:16,free:.4};
+const tossT=d=>Math.max(.1,d/TOSS.v);
+const isToss=(r,tx,d)=>!!r&&!r.stun&&r.x<M.los+.5&&tx<M.los+TOSS.past&&d<TOSS.far;
 function letGoBlock(b){const e=b.eng;b.pb=0;if(e){e.eng=null;b.eng=null;b.cd=1;e.slow=Math.max(e.slow||0,TOSS.free);}}
-function asToss(b,pull){L.tgt=b;L.air.toss=1;L.air.pl=pull;letGoBlock(b);}
-// Click or tap a man behind the line and he gets the ball (Sam): he comes and takes a handoff when he is close, otherwise a soft lob goes to where he is running, no aiming. True if it did something.
+function asToss(b,pull){const g=L.air;L.tgt=b;g.pl=pull;if(!g.toss){g.T=tossT(g.d);g.pk=.06+Math.max(0,g.d-TOSS.flat)*.05;g.lob=false;}g.toss=1;letGoBlock(b);}
+// Click or tap a man behind the line and he gets the ball (Sam): he comes and takes a handoff when he is close, otherwise a quick underhand pitch goes to where he is running, no aiming. True if it did something.
 // The back can always be picked. A receiver only if he is still behind the line when the ball gets there: a screen, or a man running behind the quarterback.
 // near: how close is a handoff, reach: where he takes it, wait: how long he has to get there before it becomes a lob, pull: how far that lob may drift to him
 const PICK={near:3,reach:1.3,wait:.7,pull:3};
-function tossSpot(a){const q=L.qb;let x=a.x,y=a.y;for(let i=0;i<3;i++){const T=Math.max(.25,Math.hypot(x-q.x,y-q.y)/ballSpeed(q,true,6));x=a.x+a.vx*T*.9;y=cl(a.y+a.vy*T*.9,1,FW-1);}return{x,y};}
-function tossTo(a){const q=L.qb;if(L.st!=='qb'||L.play.run||L.tk||!L.rec.includes(a)||a.stun||a.x>M.los+.5||q.x>M.los)return false;const w=tossSpot(a);
-  if(a!==L.rb){if(a.rt==='block'||a.wp&&predict(a,.6).x>M.los+TOSS.past||w.x>M.los+TOSS.past)return false;}
-  letGoBlock(a);if(dist(a,q)<PICK.near&&!mesh()){L.tk={a,t:L.t};return true;}
+function tossSpot(a){const q=L.qb;let x=a.x,y=a.y;for(let i=0;i<3;i++){const T=tossT(Math.hypot(x-q.x,y-q.y),true);x=a.x+a.vx*T*.9;y=cl(a.y+a.vy*T*.9,1,FW-1);}return{x,y};}
+// Sam: a route that goes backward (a screen, a swing) is a click, a route that goes forward is a throw you aim.
+const backRt=a=>a.rt&&a.rt!=='block'&&!!RT[a.rt]&&Array.isArray(RT[a.rt][0])&&RT[a.rt][0][0]<0;
+function canPick(a){if(!a||a.stun||a.x>M.los+(backRt(a)?TOSS.past:.5))return false;if(a===L.rb||backRt(a)||L.jm&&L.jm.a===a&&jetWay(a))return true;
+  return a.x<M.los-1.5&&a.rt!=='block'&&!(a.wp&&predict(a,.6).x>M.los+TOSS.past)&&tossSpot(a).x<=M.los+TOSS.past;}
+function tossTo(a,any){const q=L.qb;if(L.st!=='qb'||L.play.run||L.tk||!L.rec.includes(a)||a.stun||q.x>M.los||!any&&!canPick(a))return false;const jet=any||L.jm&&L.jm.a===a?jetWay(a):0;
+  if(jet){L.tk={a,t:L.t,jet};return true;}
+  letGoBlock(a);if(!any&&dist(a,q)<PICK.near&&!mesh()){L.tk={a,t:L.t};return true;}
   return lobTo(a);}
-function lobTo(a){const w=tossSpot(a);L.tk=null;throwBall(Math.min(w.x,M.los+.4),w.y,true);asToss(a,PICK.pull);return true;}
+// The jet sweep (Sam: hand it to a man in motion). A receiver running across behind the line gets the ball as he goes past the quarterback, without slowing down.
+// from: how far from the quarterback he is when the ball is snapped, lane: how far in front of or behind the quarterback he passes, wait: longest he has to get there, carry: after a normal snap he keeps running across this long, so there is time to pick him
+const JET={from:3.4,lane:1.1,wait:1.7,carry:1};
+const jetLane=()=>L.qb.x+(L.qb.x<M.los-3?JET.lane:-JET.lane);
+const jetLeft=(a,s)=>(L.qb.y-a.y)*s; // yards until he passes the quarterback
+// 1 or -1 if he is running across toward the quarterback, else 0
+function jetWay(a){const s=Math.sign(a.vy);return a!==L.rb&&a.x<M.los+.2&&Math.abs(a.vy)>3&&Math.abs(a.vy)>Math.abs(a.vx)*1.2&&jetLeft(a,s)>-.6&&jetLeft(a,s)<9?s:0;}
+// picked before the snap: whatever the play was, it is now a run for him
+function jetPlay(){L.play={...L.play,run:0,pa:0,keep:0,sneak:0,toss:0,lead:0,delay:0,rpo:0,jet:1};}
+function jetCarry(a){const s=Math.sign(a.vy);if(L.play.run||L.play.rpo||!jetWay(a)||a.rt==='block')return;L.jm={a,s};}
+function lobTo(a){const w=tossSpot(a);L.tk=null;throwBall(a===L.rb&&a.x<M.los?Math.min(w.x,M.los+.4):w.x,w.y,true);asToss(a,PICK.pull);return true;}
 // He is on his way to take it
-function takeIt(){const k=L.tk,a=k.a,q=L.qb;if(L.st!=='qb'||a.stun){L.tk=null;return;}if(dist(a,q)>PICK.reach){if(L.t-k.t>PICK.wait)lobTo(a);return;}
-  L.tk=null;L.gave=L.t;L.play={...L.play,run:1,hole:cl(a.y+a.vy*.6-CY,-8,8)*L.flip};L.st='run';L.car=a;L.hand=1;a.vx=Math.max(a.vx,3.4);if(L.me===q)L.me=a;}
+function takeIt(){const k=L.tk,a=k.a,q=L.qb;if(L.st!=='qb'||a.stun){L.tk=null;return;}
+  if(k.jet){if(jetLeft(a,k.jet)>.5){if(L.t-k.t>JET.wait){L.tk=null;lobTo(a);}return;}if(dist(a,q)>2.6){lobTo(a);return;}}
+  else if(dist(a,q)>PICK.reach){if(L.t-k.t>PICK.wait)lobTo(a);return;}
+  L.tk=null;L.gave=L.t;if(L.rp){L.rp=3;L.gv=L.t;}L.play={...L.play,run:1,jet:k.jet?1:0,hole:cl(a.y+(k.jet?k.jet*9:a.vy*.6)-CY,-10,10)*L.flip};L.st='run';L.car=a;L.hand=1;a.vx=Math.max(a.vx,k.jet?1:3.4);if(L.me===q)L.me=a;}
 function tossPull(g,dt){const r=L.tgt,left=g.T-g.t;if(!r||r.stun||g.pl<=0)return;const dx=r.x+r.vx*left-g.tx,dy=r.y+r.vy*left-g.ty,d=Math.hypot(dx,dy);if(d<.3)return;const m=Math.min(d-.3,TOSS.rate*dt,g.pl);g.tx+=dx/d*m;g.ty+=dy/d*m;g.pl-=m;}
 function throwBall(tx,ty,lob){if(L.rp)rpoThrow(tx);const q=L.qb,dx=tx-q.x,dy=ty-q.y;let d=Math.hypot(dx,dy);const mx=armMax(q);if(d>mx){tx=q.x+dx/d*mx;ty=q.y+dy/d*mx;d=mx;}
   const sig=missBy(q,d);tx+=gs()*sig;ty+=gs()*sig;const T=Math.max(.25,d/ballSpeed(q,lob,d));
@@ -242,11 +259,13 @@ function step(dt,inp){
   if(L.ret&&ball!=='run')puntAI(DF,O);else O.forEach(a=>{
     if(a===car&&ball==='run'){if(L.kept&&bootAI(a))return;carrierAI(a,DF,run);return;}
     if(L.kept&&a===L.rb&&t<L.kept+HAND.act){a.gx=a.x+3;a.gy=CY+L.play.hole*L.flip;return;} // the back carries on as if he had it
-    if(opt&&a===L.rb){rpoBack(a);return;}
-    if(a===q){if(ball==='qb'){if(L.rp===1){a.sp=.2;return;}const deep=run?0:(['Gun','Trips','Spread'].includes(L.play.f)?-7.2:-6.6);if(hands(L.play)){ridePass(a);}else if(run){a.gx=a.x+(L.play.keep?1:0);}else{a.gx=M.los+deep;a.gy=CY;a.sp=.75;
+    if(opt&&a===L.rb&&!L.tk){rpoBack(a);return;}
+    if(a===q){if(ball==='qb'){if(L.rp===1||L.tk&&L.tk.jet){a.sp=.2;return;}const deep=run?0:(['Gun','Trips','Spread'].includes(L.play.f)?-7.2:-6.6);if(hands(L.play)){ridePass(a);}else if(run){a.gx=a.x+(L.play.keep?1:0);}else{a.gx=M.los+deep;a.gy=CY;a.sp=.75;
           const n=nearest(a,DF.filter(d=>!d.eng&&!d.stun));if(n&&dist(n,a)<3.2&&t>1){a.gy=a.y+(a.y>n.y?3:-3);a.gx=a.x+(n.x>a.x?-.5:1.8);a.sp=.95;}}}else a.sp=.2;return;}
+    if(L.tk&&L.tk.jet){if(a!==L.tk.a){blockAI(a,DF,L.tk.a,true,'run');return;}a.gx=jetLane();a.gy=a.y+L.tk.jet*4;return;}
+    if(L.jm&&a===L.jm.a&&ball==='qb'){if(t<JET.carry&&jetLeft(a,L.jm.s)>-1){placeRoute(a);a.wi=0;a.gx=jetLane();a.gy=a.y+L.jm.s*4;return;}L.jm=null;placeRoute(a);a.wi=0;}
     if(L.tk&&a===L.tk.a){const d=dist(a,q)||1;a.gx=q.x+(a.x-q.x)/d*.6+q.vx*.2;a.gy=q.y+(a.y-q.y)/d*.6+q.vy*.2;a.sp=1;return;}
-    if(ball==='air'&&L.air.toss&&a!==L.tgt){blockAI(a,DF,L.tgt,false,'run');return;} // a toss behind the line blocks like a run from the moment it is thrown (Sam)
+    if(ball==='air'&&L.air.toss&&L.air.tx<M.los+TOSS.past+.5&&a!==L.tgt){blockAI(a,DF,L.tgt,false,'run');return;} // a toss behind the line blocks like a run from the moment it is thrown (Sam)
     if(a.role==='OL'||a.rt==='block'||(ball==='run'&&a!==car)){blockAI(a,DF,car,rblk,ball);if(opt&&t<RPO.hold&&(a.role==='OL'||a.p.pos==='TE'))a.gx=Math.min(a.gx,M.los+RPO.cap);return;}
     if(ball==='air'){if(a===L.tgt){const g=L.air;a.gx=g.tx;a.gy=g.ty;const dx=g.tx-a.x,dy=g.ty-a.y,d=Math.hypot(dx,dy),r=g.T-g.t,v=Math.hypot(a.vx,a.vy),tv=topV(a),need=d/Math.max(.05,r)/tv,cap=trk(a);a.sp=d<.4?.1:cl(need,.3,cap);if(d>=.4&&need>1){a.spr=1;a.sta=Math.max(0,a.sta-TRACK.drain*dt);}
       if(d<1.1&&v>tv*.55&&(dx*a.vx+dy*a.vy>-.35*v)){a.gx=a.x+a.vx;a.gy=a.y+a.vy;a.sp=Math.min(1,v/tv);} // run through the ball instead of braking on it
@@ -515,7 +534,7 @@ function verdict(o,lob){if(o.out)return{k:'none',t:'Out of bounds',c:'#ffffff'};
 // Getting open. win: chance an even matchup is beaten at a break in the route. hold, more: how long he is frozen. trail, sp: how long, and how much, he runs behind after that. zone: how late a zone defender reacts
 const SEP={win:.36,hold:.26,more:.3,trail:1,sp:.98,zone:.17};
 const READ={risk:.13,open:65,tight:50};
-function stepAir(dt,DF){const g=L.air;g.t+=dt;if(g.toss)tossPull(g,dt);const k=Math.min(1,g.t/g.T);L.ball.x=g.x0+(g.tx-g.x0)*k;L.ball.y=g.y0+(g.ty-g.y0)*k;L.ball.z=1.5+(1-1.5)*k+4*g.pk*k*(1-k);
+function stepAir(dt,DF){const g=L.air;g.t+=dt;if(g.toss)tossPull(g,dt);const k=Math.min(1,g.t/g.T);L.ball.x=g.x0+(g.tx-g.x0)*k;L.ball.y=g.y0+(g.ty-g.y0)*k;const z0=g.toss?.9:1.5;L.ball.z=z0+(1-z0)*k+4*g.pk*k*(1-k);
   if(k>.03&&k<.97)for(const d of DF){if(g.tip[d.p.id]||d.stun)continue;const e=Math.hypot(d.x-L.ball.x,d.y-L.ball.y),see=watching(d);
     if(e>(d.eng?.6:LANE.r)||L.ball.z>(k<.25?2.3:see?LANE.hi:LANE.lo))continue;g.tip[d.p.id]=1;if(d.eng&&R()>.35)continue;
     const c=k<.25?(.1+(has(d.p,'Swatter')?.2:0))*(ez().cont*.4+.6):inLane(d,see,e);if(R()>=c)continue;

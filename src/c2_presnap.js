@@ -36,7 +36,8 @@ function preStep(dt){const p=L&&L.pre;if(!p||L.st!=='pre')return;p.t+=dt;const m
   if(mo&&offSet()){mo.w=(mo.w||0)+dt;if(!mo.st&&mo.w>mo.at){mo.st=1;const a=mo.a,D_=L.ag.filter(d=>d.side==='D');mo.lane=M.los-(L.play.f==='Gun'||L.play.f==='Trips'?2.3:3);
       const f=D_.find(d=>d.man===a);if(f){mo.f=f;f.dl=Math.max(f.dl,.3);}}}
   if(mo&&mo.st===1){const a=mo.a;const far=Math.abs(a.y-a.ey);a.hx=far>1.2?Math.min(a.ex,mo.lane):a.ex;a.hy=a.ey;if(mo.f){const f=mo.f;f.hy=cl(a.y+(f.fy&&Math.abs(f.fy)<2?f.fy:0),1,FW-1);if(!mo.seen&&Math.abs(a.y-f.y)>.1&&f.dl<=0&&far<Math.abs(a.ey-a.y)+9&&Math.hypot(f.vx,f.vy)>2){mo.seen=1;if(M.pos===0&&!UI.coach&&(G.mt||0)<10){G.mt=(G.mt||0)+1;addTxt(f,'He follows: man','#fff');}}}
-    if(far<.1&&Math.abs(a.x-a.ex)<.1)mo.st=2;}
+    if(p.jq){const s=mo.s,q=L.qb;a.hx=jetLane();a.hy=q.y+s*3;if(jetLeft(a,s)<JET.from)p.jgo=1;}
+    else if(far<.1&&Math.abs(a.x-a.ex)<.1)mo.st=2;}
   L.ag.forEach(a=>{const jp=p.jp;if(jp&&jp.on&&jp.a===a)return;if(a.dl>0){a.dl-=dt;a.vx=a.vy=0;return;}
     const dx=a.hx-a.x,dy=a.hy-a.y,d=Math.hypot(dx,dy);if(d<.06){if(d){a.x=a.hx;a.y=a.hy;if(a.side==='O'&&a.rl)placeRoute(a);}a.vx=a.vy=0;return;}
     const im=mo&&mo.a===a&&mo.st===1,v=Math.min(topV(a)*(im?.82:.95),Math.max(1.2,d*7));a.vx=dx/d*v;a.vy=dy/d*v;const s=Math.min(d,v*dt);a.x+=dx/d*s;a.y+=dy/d*s;a.an+=s*2.1;if(a.side==='O'&&a.rl)placeRoute(a);
@@ -55,13 +56,17 @@ function snapFoul(){const p=L.pre;if(!p)return null;const jp=p.jp;
   L.ag.forEach(a=>{if(a.side==='D'&&(a.dl>0||Math.hypot(a.hx-a.x,a.hy-a.y)>1))a.rd+=.2;if(a.wp&&a.side==='O')a.wi=0;});return null;}
 // The computer's quarterback changes the play at the line. Your defense adjusts, and the ball comes out once his men are set.
 function cpuAudible(){let l;for(let i=0;i<6;i++){l=cpuOff();if(!l.sneak&&l.n!==L.play.n)break;}if(l.sneak||l.n===L.play.n)return;UI.op=l;M.audN=(M.audN||0)+1;realign(l,UI.dp,L.flip>0?false:true,1);UI.auto=Math.max(UI.auto,1.7+R()*1.6);holdBy();$('hint').textContent='They changed the play. '+defJob();}
+// Click or tap the man in motion (Sam): the ball is snapped as he gets near the quarterback and he takes it on the run. If he is already past, it is a quick toss.
+function inMotion(){const p=L&&L.pre;return p&&p.mo&&p.mo.st===1&&M.pos===0&&!UI.coach&&!duo()?p.mo.a:null;}
+function preJet(){const a=inMotion();if(!a)return false;const p=L.pre;if(p.jq)return true;p.jq=1;p.mo.s=Math.sign(p.mo.a.ey-a.y)||1;G.jt=(G.jt||0)+1;sfx('switch');return true;}
 function preTick(dt){const f=preStep(dt);if(f){deadFlag(f);return;}if(!L||!L.pre)return;
   if(UI.ca&&(UI.ca-=dt)<=0){UI.ca=0;cpuAudible();}
   const s=$('pre').querySelector('[data-a="snap"]');if(s&&M.pos===0&&L.pre.sh){const o=offSet(),t=o?'Snap':flagsOn()?'Snap early':'Getting set';if(s.textContent!==t){s.textContent=t;s.className=o?'hot':'';}}
+  if(L.pre.jgo){L.pre.jgo=0;doSnap();return;}
   if(L.pre.q&&offSet())doSnap();}
 function deadFlag(f){UI.auto=0;UI.ca=0;$('pre').classList.add('hide');$('hint').textContent='';sfx('whistle');const o=M.pos;markOff(f);L=null;if(liveClk())M.run=0;resetPC();M.phase='dead';banner('Flag: '+f.n,(f.side==='O'?TEAMS[o?M.opp:G.me].n:TEAMS[o?G.me:M.opp].n)+', 5 yards',1.4,()=>{checkQ();route();});}
 // field marks before the snap: who has not picked up the change, who is in motion
-function drawPre(){const p=L.pre;if(!p)return;const mo=p.mo;if(mo&&mo.st===1){const a=mo.a;X.setLineDash([5,6]);X.strokeStyle='#ffffffaa';X.lineWidth=2.5;X.beginPath();X.moveTo(sx(a.x),sy(a.y));X.lineTo(sx(a.ex),sy(a.ey));X.stroke();X.setLineDash([]);}
+function drawPre(){const p=L.pre;if(!p)return;const mo=p.mo;if(mo&&mo.st===1){const a=mo.a;X.setLineDash([5,6]);X.strokeStyle='#ffffffaa';X.lineWidth=2.5;X.beginPath();X.moveTo(sx(a.x),sy(a.y));X.lineTo(sx(a.ex),sy(a.ey));X.stroke();X.setLineDash([]);if(inMotion()&&(p.jq||(G.jt||0)<6))label(p.jq?'Handoff':say('Tap him: hand it off','Click him: hand it off'),sx(a.x),sy(a.y)-cam.s*3.2,p.jq?'#ffd84a':'#fff',15);}
   if(p.sh&&M.pos===0)L.ag.forEach(a=>{if(a.side==='D'&&(a.dl>0||a.lost)&&Math.hypot(a.hx-a.x,a.hy-a.y)>1)label('?',sx(a.x),sy(a.y)-cam.s*3.5,a.lost?'#ffd84a':'#fff',a.lost?24:15);});}
 // ---- audibles at the line, Rules: Pro ----
 function audPanel(){(M.pos?defPanel:offPanel)();}
