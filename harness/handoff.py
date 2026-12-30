@@ -24,7 +24,7 @@ with sync_playwright() as p:
         def sn(nm='Inside Zone'):g.evaluate("a=>GO(a)",nm);w(60);g.evaluate("doSnap()")
         S="[L.st,L.car===L.rb,!!L.kept,+(L.gave||0).toFixed(2)]"
         sn();w(100);hint=g.evaluate("$('hint').textContent");until("L.st!=='qb'");r=g.evaluate(S);ok(n+'do nothing, handoff on time',r[0]=='run' and r[1] and not r[2] and r[3]<.6 and 'Pull back' in hint,[r,hint])
-        sn('Statue of Liberty');until("L.t>.2");T('touchStart',(1,X,200));T('touchEnd');until("L.st!=='qb'");r=g.evaluate(S);ok(n+'a tap gives it early',r[1] and r[3]<.6,r)
+        sn('HB Draw');until("L.t>.2");T('touchStart',(1,X,200));T('touchEnd');until("L.st!=='qb'");r=g.evaluate(S);ok(n+'a tap gives it early',r[1] and r[3]<.6,r)
         sn();until("L.t>.15");T('touchStart',(1,X,200));T('touchMove',(1,X+3,202));until("L.st!=='qb'");w(60);r=g.evaluate(S+".concat(inp.dash)");T('touchEnd');ok(n+'a resting thumb does not hold it up, and sprints',r[1] and r[3]<.6 and r[4],r)
         sn();until("L.t>.15");g.evaluate(CALM);T('touchStart',(1,X,200));T('touchMove',(1,X-f*20,202));T('touchMove',(1,X-f*45,203));until("L.t>.85");r0=g.evaluate("[L.st,!!L.wait]");T('touchEnd');w(80);r=g.evaluate(S);ok(n+'pull back and hold makes him wait, let go and he gives it',(r0==['qb',True] and r[1] and r[3]>.8),[r0,r])
         for s in (-1,1):
@@ -39,7 +39,7 @@ with sync_playwright() as p:
     until=lambda e:g.wait_for_function(e,polling=16,timeout=6000)
     def sn(nm='Inside Zone'):g.evaluate("a=>GO(a)",nm);w(60);g.keyboard.press('Space')
     sn();until("L.t>.2");k=g.evaluate("$('keys').innerText.replace(/\\s+/g,' ')");until("L.st!=='qb'");r=g.evaluate(S);ok('PC: do nothing, handoff on time',r[1] and r[3]<.6 and 'Keep it and run' in k,[r,k])
-    sn('Statue of Liberty');until("L.t>.2");g.mouse.click(700,350);until("L.st!=='qb'");r=g.evaluate(S);ok('PC: left click gives it early',r[1] and r[3]<.6,r)
+    sn('HB Draw');until("L.t>.2");g.mouse.click(700,350);until("L.st!=='qb'");r=g.evaluate(S);ok('PC: left click gives it early',r[1] and r[3]<.6,r)
     sn();until("L.t>.2");g.evaluate(CALM);g.mouse.down();until("L.t>.8");r0=g.evaluate("[L.st,L.wait]");g.screenshot(path='/tmp/hand_wait.png');g.mouse.up();w(60);r=g.evaluate(S);ok('PC: hold left and he waits, let go and he gives it',(r0==['qb',1] and r[1] and r[3]>.75),[r0,r])
     sn();until("L.t>.2");g.mouse.click(700,350,button='right');until("L.st!=='qb'");w(200);r=g.evaluate(S+".concat(L.me===L.qb,L.qb.dive>0)");g.screenshot(path='/tmp/hand_keep.png');ok('PC: right click keeps it, no dive',r[2] and r[4] and not r[5],r)
     sn();g.keyboard.down('w');until("L.t>.3");g.mouse.click(700,350,button='right');until("L.st!=='qb'");r=g.evaluate("L.kd");g.keyboard.up('w');ok('PC: W and right click keeps it upward',r==-1,r)
