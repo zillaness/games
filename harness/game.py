@@ -11,6 +11,6 @@ JS=r"""([N,SK,diff,Q])=>{requestAnimationFrame=()=>0;drawMatch=()=>{};cardArt=()
  return ['Rookie','Veteran','All-star'][diff].padEnd(9)+`won ${w} of ${N}, ${(pf/N).toFixed(1)} to ${(pa/N).toFixed(1)}, ${(pl/N).toFixed(0)} plays\n   you: ${fmtS(A_)}\n   cpu: ${fmtS(D_)}`;}"""
 with sync_playwright() as p:
     b=p.chromium.launch();g=b.new_page(viewport={'width':844,'height':390});E=[];g.on('pageerror',lambda e:E.append(str(e)));g.on('console',lambda x:E.append(x.text) if x.type=='error' else None)
-    for d in range(3):
-        g.goto('file:///tmp/superb_owl_test.html');g.evaluate(LIB);print(g.evaluate(JS,[N,SK,d,Q]),flush=True)
+    for d in map(int,os.environ.get('DIFFS','0,1,2').split(',')):
+        g.goto('file://'+os.environ.get('GAME','/tmp/superb_owl_test.html')+'');g.evaluate(LIB);print(g.evaluate(JS,[N,SK,d,Q]),flush=True)
     if E:print('errors',E[:3])
