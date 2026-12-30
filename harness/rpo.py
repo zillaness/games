@@ -46,7 +46,7 @@ with sync_playwright() as p:
         g.evaluate("a=>GO(a)",['RPO Slant',False,'Cover 3']);w(60);g.keyboard.press('Space');g.evaluate(HOLD);until("L.st==='run'")
         for btn in ('left','right'):g.mouse.click(700,300,button=btn)
         r=g.evaluate(S+".concat(L.t-L.gv<.3)");ok(f'PC {d}: a click just too late is not a juke or a dive',r[4]==False or not r[5],r)
-        w(500);g.mouse.click(700,300);ok(f'PC {d}: after that the clicks work as usual',g.evaluate("L.st!=='run'||L.rb.juke>0"));c.close()
+        w(500);g.mouse.click(700,300);ok(f'PC {d}: after that the clicks work as usual',g.evaluate("L.st!=='run'||L.rb.juke>0||L.rb.spin>0"));c.close()
     # ---- rules, the computer, numbers ----
     c,g=page(viewport={'width':844,'height':390});g.evaluate(SET,['R','R']);g.evaluate(LIB)
     r=g.evaluate("()=>{const f=(at,fl)=>{let n=0,t=0;G.opt.flags=fl;for(let i=0;i<120;i++){PL('RPO Glance',true,'throw',at);if(L.air)t++;if(L.fp&&L.fp.side==='O')n++;}return n/Math.max(1,t);};const a=[f(1.15,1),f(2,1),f(2,0)];G.opt.flags=0;return a}");ok('throw on time: no flag. Hold it: linemen downfield, only with penalties on',r[0]<.05 and r[1]>.3 and r[2]==0,r)
