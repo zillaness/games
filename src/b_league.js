@@ -12,9 +12,9 @@ const PM={QB:1.6,RB:.9,WR:1.1,TE:.85,OL:.9,DL:1.1,LB:.95,CB:1.05,S:.9,DB:1,K:.3,
 const CAP=185, MAXR=46, DEADLINE=8, WEEKS=12;
 const TRAIT={
  QB:[['Cannon','Throws farther and faster'],['Ice Veins','Time slows more while aiming'],['Houdini','Slips out of sacks']],
- RB:[['Bulldozer','Runs through tackles'],['Ankle Breaker','Jukes almost never miss'],['Jet','Dash drains half as fast'],['Hurdler','Dives over tacklers and lands running'],['Spin Cycle','Spins shed more tackles and keep his speed']],
- WR:[['Sticky Hands','Wins contested catches'],['Burner','Extra top speed'],['Route Artist','Separates out of breaks'],['Hurdler','Dives over tacklers and lands running'],['Spin Cycle','Spins shed more tackles and keep his speed']],
- TE:[['Mismatch','Wins contested catches'],['Sixth Lineman','Blocks like a tackle'],['Hurdler','Dives over tacklers and lands running']],
+ RB:[['Bulldozer','Runs through tackles'],['Ankle Breaker','Jukes almost never miss'],['Jet','Dash drains half as fast'],['Hurdler','Hurdles higher and faster, even over a man standing up'],['Spin Cycle','Spins shed more tackles and keep his speed']],
+ WR:[['Sticky Hands','Wins contested catches'],['Burner','Extra top speed'],['Route Artist','Separates out of breaks'],['Hurdler','Hurdles higher and faster, even over a man standing up'],['Spin Cycle','Spins shed more tackles and keep his speed']],
+ TE:[['Mismatch','Wins contested catches'],['Sixth Lineman','Blocks like a tackle'],['Hurdler','Hurdles higher and faster, even over a man standing up']],
  OL:[['Brick Wall','Rushers rarely shed him'],['Road Grader','Drives defenders back on runs']],
  DL:[['Wrecker','Sheds blocks fast'],['Swatter','Blocks low kicks and bats balls']],
  LB:[['Hunter','Rarely misses a tackle'],['Radar','Reads plays instantly']],
