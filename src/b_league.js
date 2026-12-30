@@ -12,9 +12,9 @@ const PM={QB:1.6,RB:.9,WR:1.1,TE:.85,OL:.9,DL:1.1,LB:.95,CB:1.05,S:.9,DB:1,K:.3,
 const CAP=185, MAXR=46, DEADLINE=8, WEEKS=12;
 const TRAIT={
  QB:[['Cannon','Throws farther and faster'],['Ice Veins','Time slows more while aiming'],['Houdini','Slips out of sacks']],
- RB:[['Bulldozer','Runs through tackles'],['Ankle Breaker','Jukes almost never miss'],['Jet','Dash drains half as fast']],
- WR:[['Sticky Hands','Wins contested catches'],['Burner','Extra top speed'],['Route Artist','Separates out of breaks']],
- TE:[['Mismatch','Wins contested catches'],['Sixth Lineman','Blocks like a tackle']],
+ RB:[['Bulldozer','Runs through tackles'],['Ankle Breaker','Jukes almost never miss'],['Jet','Dash drains half as fast'],['Hurdler','Dives over tacklers and lands running']],
+ WR:[['Sticky Hands','Wins contested catches'],['Burner','Extra top speed'],['Route Artist','Separates out of breaks'],['Hurdler','Dives over tacklers and lands running']],
+ TE:[['Mismatch','Wins contested catches'],['Sixth Lineman','Blocks like a tackle'],['Hurdler','Dives over tacklers and lands running']],
  OL:[['Brick Wall','Rushers rarely shed him'],['Road Grader','Drives defenders back on runs']],
  DL:[['Wrecker','Sheds blocks fast'],['Swatter','Blocks low kicks and bats balls']],
  LB:[['Hunter','Rarely misses a tackle'],['Radar','Reads plays instantly']],
@@ -130,9 +130,13 @@ function mkP(pos,ovr,age,pot){pos=posNow(pos);
   for(let i=0;i<40;i++){calc(p);const d=ovr-p.ovr;if(!d)break;const k=pick(ATT.slice(0,4));p[k]=cl(p[k]+Math.sign(d)*2,30,99);}
   calc(p);p.pot=cl(Math.round(pot??p.ovr+Math.max(0,(27-age)*1.6+gs()*4)),p.ovr,99);
   if(p.ovr>=85||(p.pot>=90&&R()<.6)||(p.ovr>=78&&R()<.25))p.tr=ri(0,TRAIT[pos].length-1);
+  if(p.tr<0&&p.pot>=74&&HTR.includes(pos)&&R()<.25)p.tr=TRAIT[pos].length-1; // the hurdle is less rare than the other abilities
   if(pos==='K'&&oneK())p.tr=kickPick(R(),R());
   p.cha=cl(Math.round(48+gs()*21),10,99);p.sal=ask(p);return p;
 }
+// Leagues from before the hurdle: once, about 3 in 10 good backs and receivers with no ability get it, on every team. The same men every time, so reloading is no lottery. G.hd marks a league that has it.
+const HTR=['RB','WR','TE']; // the hurdle is last in their lists of abilities
+function hurdlers(){if(!G||G.hd)return;G.hd=1;everyone().forEach(p=>{if(HTR.includes(p.pos)&&!(p.tr>=0)&&p.ovr>=72&&Math.abs(Math.sin(p.id*12.9898)*43758.5453)%1<.3)p.tr=TRAIT[p.pos].findIndex(t=>t[0]==='Hurdler');});}
 function calc(p){const w=WT[p.pos];p.ovr=Math.round(p.spd*w[0]+p.pow*w[1]+p.skl*w[2]+p.iq*w[3]);}
 function ask(p){return Math.max(.8,Math.round(Math.pow(Math.max(0,(p.ovr-55)/10),2.1)*1.5*PM[p.pos]*10)/10);}
 const has=(p,t)=>p.tr>=0&&TRAIT[p.pos][p.tr]&&TRAIT[p.pos][p.tr][0]===t;
@@ -217,7 +221,7 @@ function strength(t){const g=(pos,n)=>{const l=depth(t,pos).filter(avail).slice(
 const ovrT=t=>{const s=strength(t);return Math.round((s.o+s.d)/2);};
 
 function newLeague(mi,mode){
-  G={v:1,mode:mode||'dynasty',cash:12,hype:50,led:[],fac:{train:0,med:0,stad:0,scout:0},nid:1,me:mi,year:2027,week:0,phase:'season',teams:[],fa:[],picks:[],cls:[],news:[],train:3,scout:4,opt:Object.assign({ql:120,diff:1,snd:1,push:0,auto:1,rules:'pro',flags:1,inj:1,off:'play',dfn:'play',kick:1},setup0||{}),hist:[],tips:0};posMode();
+  G={v:1,mode:mode||'dynasty',cash:12,hype:50,led:[],fac:{train:0,med:0,stad:0,scout:0},nid:1,me:mi,year:2027,week:0,phase:'season',teams:[],fa:[],picks:[],cls:[],news:[],train:3,scout:4,opt:Object.assign({ql:120,diff:1,snd:1,push:0,auto:1,rules:'pro',flags:1,inj:1,off:'play',dfn:'play',kick:1},setup0||{}),hist:[],tips:0,hd:1};posMode();
   for(let i=0;i<32;i++){const t={i,ros:[],co:{},os:OS[(i*5+2)%6],ds:DS[(i*7+1)%6],dep:{},w:0,l:0,d:0,pf:0,pa:0};G.teams.push(t);const q=gs()*2;
     POS.forEach(pos=>{for(let k=0;k<NEED[pos];k++){const st=k<START[pos];const base=st?72+q+gs()*7.5:61+gs()*5;const age=ri(22,33);t.ros.push(mkP(pos,cl(Math.round(base),48,97),age));}});
     // one guaranteed star somewhere on the roster
