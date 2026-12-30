@@ -32,6 +32,8 @@ with sync_playwright() as p:
         T('touchEnd');w(40);q=g.evaluate(S);ok(n+'pull back and he keeps it, let go and he throws',r==['qb',2,True] and q[0]=='air' and q[3]==False,[r,q])
         snap_(up=True);until("L.t>.4");T('touchStart',(2,X2,200));T('touchEnd');w(40);a=g.evaluate("[UI.lob,L.rp]");ok(n+'a tap on the steering side swaps to a lob without pulling it',a==[True,1],a)
         snap_(up=False);until("L.t>.4");T('touchStart',(1,X,200));T('touchMove',(1,X+3,202));until("L.st==='run'");w(60);r=g.evaluate("[L.rp,inp.dash,!!SW]");T('touchEnd');ok(n+'a resting thumb hands off and then sprints',r==[3,True,True],r)
+        snap_(up=False);until("L.t>.1");T('touchStart',(1,X,200));T('touchMove',(1,X+3,202));T('touchEnd');until("L.st!=='qb'");r=g.evaluate("[L.rp,L.car===L.rb,L.gv,L.rb.juke>0||L.rb.dive>0||L.rb.spin>0]");ok(n+'a tap hands it off right away',r[0]==3 and r[1] and r[2]<.5 and not r[3],r)
+        snap_(up=True);until("L.t>.1");T('touchStart',(1,X,200));T('touchMove',(1,X-f*70,206));w(60);T('touchMove',(1,X-f*4,201));w(30);T('touchEnd');w(30);r=g.evaluate("[L.rp,!!L.early]");ok(n+'a pull taken back is not a handoff',r==[2,False],r)
         snap_(up=False);until("L.st==='run'");T('touchStart',(1,X,200));T('touchMove',(1,X-f*20,196));T('touchMove',(1,X-f*40,180));T('touchMove',(1,X-f*60,170));w(20);r=g.evaluate(S);T('touchEnd');ok(n+'a pull just too late is not a spin or a dive',r[0]=='run' and r[4]==False,r)
         snap_(up=False);until("L.st==='run'");T('touchStart',(1,X,200));[T('touchMove',(1,X-f*d_,201)) for d_ in (20,40,60)];T('touchEnd');w(40);r=g.evaluate("[L.rp,!!(L.res&&L.res.slide),L.t-L.gv]");ok(n+'a straight pull just too late is not a slide',r[0]==3 and (not r[1] or r[2]>.3),r)
         snap_(up=False);until("L.t>.3");T('touchStart',(2,X2,200));T('touchMove',(2,X2,160));y0=g.evaluate("L.qb.y");w(300);r=g.evaluate("[L.rp,Math.abs(L.qb.y-CY)]");until("L.st==='run'");w(350);v=g.evaluate("L.rb.vy");T('touchEnd');ok(n+'steering early waits for the back, then steers him',r[1]<1 and v<-1,[r,v])
@@ -46,7 +48,9 @@ with sync_playwright() as p:
         g.evaluate("a=>GO(a)",['RPO Slant',False,'Cover 3']);w(60);g.keyboard.press('Space');g.evaluate(HOLD);until("L.st==='run'")
         for btn in ('left','right'):g.mouse.click(700,300,button=btn)
         r=g.evaluate(S+".concat(L.t-L.gv<.3)");ok(f'PC {d}: a click just too late is not a juke or a dive',r[4]==False or not r[5],r)
-        w(500);g.mouse.click(700,300);ok(f'PC {d}: after that the clicks work as usual',g.evaluate("L.st!=='run'||L.rb.juke>0"));c.close()
+        for b_,want in(('left',True),('right',False)):
+            g.evaluate("a=>GO(a)",['RPO Slant',False,'Cover 3']);w(60);g.keyboard.press('Space');g.evaluate(HOLD);until("L.t>.1");k=keys();g.mouse.click(700,300,button=b_);until("L.st!=='qb'");r=g.evaluate("[L.rp,L.gv]");ok(f'PC {d}: a {b_} click '+('hands it off right away' if want else 'does not'),r[0]==3 and (r[1]<.5)==want and 'Hand off now' in k,r)
+        g.evaluate("a=>GO(a)",['RPO Slant',False,'Cover 3']);w(60);g.keyboard.press('Space');g.evaluate(HOLD);until("L.st==='run'");w(500);g.mouse.click(700,300);ok(f'PC {d}: after that the clicks work as usual',g.evaluate("L.st!=='run'||L.rb.juke>0"));c.close()
     # ---- rules, the computer, numbers ----
     c,g=page(viewport={'width':844,'height':390});g.evaluate(SET,['R','R']);g.evaluate(LIB)
     r=g.evaluate("()=>{const f=(at,fl)=>{let n=0,t=0;G.opt.flags=fl;for(let i=0;i<120;i++){PL('RPO Glance',true,'throw',at);if(L.air)t++;if(L.fp&&L.fp.side==='O')n++;}return n/Math.max(1,t);};const a=[f(1.15,1),f(2,1),f(2,0)];G.opt.flags=0;return a}");ok('throw on time: no flag. Hold it: linemen downfield, only with penalties on',r[0]<.05 and r[1]>.3 and r[2]==0,r)
