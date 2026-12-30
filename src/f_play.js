@@ -247,7 +247,8 @@ cv.addEventListener('mousedown',e=>{if(!PC||duo()||!live()||UI.coach||K)return;e
   if(myRide()){if(e.button===2)keepBall();else if(e.button===0){L.wait=1;HB='m';}return;}
   if(e.button===2){if(lateKeep())return;const u=L.me;if(M.pos===0&&u&&u===L.car&&L.st==='run')RCL={u,t:performance.now(),r:newRoll(p,performance.now())};else actV();}else if(e.button===0){const u=L.me;if(M.pos===0&&u&&u===L.car&&L.st==='run')cutBy(u,Math.abs(inp.jy)>.2?Math.sign(inp.jy):p.y<sy(u.y)-cam.s*1.1?-1:1);else actJ();}}); // W or S picks the side, otherwise he jukes toward the click
 // A plain right click: steering straight back slides, anything else dives.
-const rightMove=()=>inp.jx<-.2&&Math.abs(inp.jy)<=.2?'slide':'dive';
+// Forward and up (W) always hurdles, forward and down (S) always dives.
+const rightMove=()=>Math.abs(inp.jy)<=.2?inp.jx<-.2?'slide':'':inp.jx>.2?inp.jy<0?'hurdle':'dive':'';
 // Hold right and roll the mouse in a circle to spin, whatever keys are held. The dive waits for the button to come up, so you can hold it ready and pick your moment.
 let RCL=null;
 function rollM(p){if(!RCL)return;const k=roll(RCL.r,p,performance.now());if(k){RCL.done=1;if(live()&&L.car===RCL.u)actS(rollSide(k));}}
@@ -262,7 +263,7 @@ function keysUI(){const e=$('keys');let l=null;if(PC&&M&&!paused&&SCREEN==='matc
     else if(live()&&L.ret&&L.st!=='run')l=[['WASD',L.ko?'Move':L.st==='punt'?'Move away, let it bounce':'Get to the ball'],L.st==='punt'?['Left click','Fair catch',!!L.fc]:null];
     else if(live()&&L.st==='qb'&&!L.play.run)l=[['WASD','Move'],['Left drag','Bullet',AIM&&!UI.lob],['Right drag','Lob',AIM&&UI.lob]];
     else if(myRide())l=[['Left click','Hand off now'],['Hold left','Make him wait',!!L.wait],['Right click','Keep it and run'],['Space','Hold to sprint',inp.dash]];
-    else if(live()&&(L.st==='run'||L.play.run))l=[['WASD','Take over'],['Space','Hold to sprint',inp.dash],['Left click',ckBoth(),L.me&&L.me.juke>0],...(m=>[['Right click',dvWord(),dvWord()==='Hurdle'],['Hold right + roll a circle','Spin',L.me&&L.me.spin>0],[(dir()>0?'A':'D')+' + right click',bkWord(),m==='slide']])(rightMove())];}
+    else if(live()&&(L.st==='run'||L.play.run))l=[['WASD','Take over'],['Space','Hold to sprint',inp.dash],['Left click',ckBoth(),L.me&&L.me.juke>0],...(m=>[['Right click',m==='hurdle'?'Hurdle':m==='dive'?'Dive':dvWord(),m==='hurdle'||m===''&&dvWord()==='Hurdle'],[(dir()>0?'D':'A')+' + W or S + right click','Hurdle or dive',m==='hurdle'||m==='dive'],['Hold right + circle','Spin',L.me&&L.me.spin>0],[(dir()>0?'A':'D')+' + right click',bkWord(),m==='slide']])(rightMove())];}
   const h=l?l.filter(Boolean).map(([k,t,on])=>'<span class="'+(on?'hit':'')+'"><kbd>'+k+'</kbd>'+t+'</span>').join(''):'';if(e._h!==h){e._h=h;e.innerHTML=h;}}
 cv.addEventListener('pointerdown',e=>{if(duo()){audio();try{cv.setPointerCapture(e.pointerId);}catch(_){}duoDown(e);return;}audio();setPC(e.pointerType==='mouse');const p=pt(e);try{cv.setPointerCapture(e.pointerId);}catch(_){}if(!M||paused)return;if(K){kickDown(e,p);return;}
   // On defense a thumb can already be resting when the ball is snapped. A quick tap before the snap still picks a defender.
@@ -282,7 +283,7 @@ const dvWord=()=>L&&L.me&&L.me===L.car&&L.st==='run'&&(L.me.hur>0||wouldDo(L.me)
 function gest(){const e=$('gest'),df=M&&M.pos===1,on=!!L&&live()&&!UI.coach&&G.opt.runc!=='btn'&&G.opt.gd!==0&&(df||L.st==='run'&&L.me===L.car||L.play.run);e.classList.toggle('def',!!df);e.classList.toggle('hide',!on);if(!on)return;const f=dir()>0;if(e.dataset.f!==String(f)){e.dataset.f=String(f);e.classList.toggle('left',!f);}
   if(df){const g=G.gl||{},n=performance.now();if(SW&&!SW.gl&&n-SW.t1>250){SW.gl=1;learn('dh');}const mv=MOVE[defMove(L.me)]||'Cut';if($('gw').textContent!=='Swipe: '+mv)$('gw').textContent='Swipe: '+mv;[['gw','ds'],['gs','dh'],['gt','dt']].forEach(([i,k])=>{const c=(GL[k]>n||k==='dh'&&SW?'hit':'')+((g[k]||0)>=6?' known':'');if($(i).className!==c)$(i).className=c;});return;}
   [['gu',-1,0],['gj',1,1]].forEach(([i,k,at])=>{const w=L.st==='run'&&L.me===L.car?ckWord(k):'Juke',c=[...$(i).childNodes].find(x=>x.nodeType===3);if(c&&c.data!==w)c.data=w;});
-  const g=G.gl||{},n=performance.now(),w=$('gd').lastChild,dw=dvWord();if(w.data!==dw)w.data=dw;{const b=[...$('gb').childNodes].find(c=>c.nodeType===3),k=bkWord();if(b&&b.data!==k)b.data=k;if(k==='Slide')GL.b=n+60;}if(dw==='Hurdle')GL.d=n+60;if(SW&&!SW.gl&&n-SW.t1>250){SW.gl=1;learn('s');}[['gu','u'],['gj','j'],['gd','d'],['gc','c'],['gb','b'],['gs','s']].forEach(([i,k])=>{const c=(GL[k]>n||k==='s'&&SW?'hit':'')+((g[k]||0)>=6?' known':'');if($(i).className!==c)$(i).className=c;});}
+  const g=G.gl||{},n=performance.now(),w=$('gd').lastChild,dw=dvWord();if(w.data!==dw)w.data=dw;{const b=[...$('gb').childNodes].find(c=>c.nodeType===3),k=bkWord();if(b&&b.data!==k)b.data=k;if(k==='Slide')GL.b=n+60;}if(dw==='Hurdle')GL.d=n+60;if(SW&&!SW.gl&&n-SW.t1>250){SW.gl=1;learn('s');}[['gu','u'],['gj','j'],['gd','d'],['gc','c'],['gb','b'],['gs','s'],['gh','fu'],['gv','fd']].forEach(([i,k])=>{const c=(GL[k]>n||k==='s'&&SW?'hit':'')+((g[k]||0)>=6?' known':'');if($(i).className!==c)$(i).className=c;});}
 // far: a pull this long is a slide at once, lift: a shorter one counts when the thumb comes off, in pixels
 const SLD={far:52,lift:28},flatBack=(bk,dy)=>Math.abs(dy)<bk*.3;
 // The spin is a circle of any size, like rolling a joystick (Sam), with the thumb or with the mouse while right is held. It may be small, big, slow, flat or unfinished.
@@ -307,6 +308,11 @@ function rollOut(r){if(!r.lock)return 0;let l=0,i=r.q.length;while(i>0&&l<37)l+=
 const rollSide=k=>k*dir();
 // A path that bends may be the start of a circle, so a juke, dive or slide must go farther before it counts. A straight flick is as quick as ever.
 const bend=r=>1+Math.max(0,r.b-10,r.ok?Math.abs(r.a)-20:0)/10,bent=r=>r.lock||r.ok&&Math.abs(r.a)>ROLL.off,flicked=r=>{r.q=[];r.a=r.b=0;r.fl=1;};
+// Which way a flick goes, dx forward (Sam). Straight forward: the situation picks a dive or a hurdle. Forward and up: always a hurdle. Forward and down: always a dive. Steeper than that: up or down, a juke or a spin.
+// Slopes: fwd up to 22 degrees off straight ahead, side from 57. go, late: how far a slanted flick must go, in pixels, while moving and once the thumb stops
+const FLK={fwd:.41,side:1.54,go:40,late:34};
+const slant=(dx,dy)=>dx>0&&Math.abs(dy)>dx*FLK.fwd&&Math.abs(dy)<dx*FLK.side?dy<0?'hurdle':'dive':'',steep=(dx,dy)=>Math.abs(dy)>=(dx>0?dx*FLK.side:-dx);
+function dive2(u,k){if(u.x>M.los-3){doDive(u,1,0,k);learn(k==='hurdle'?'fu':k?'fd':'d');}}
 function swipe(p){const n=performance.now(),dx=(p.x-SW.x0)*dir(),dy=p.y-SW.y0;const re=()=>{SW.x0=p.x;SW.y0=p.y;SW.t0=n;};SW.far=Math.max(SW.far||0,Math.hypot(p.x-SW.sx,p.y-SW.sy));SW.p=p;const o=M&&M.pos===0?roll(SW.r,p,n):0;if(o&&!lateAim()&&!lateKeep()&&carrying()){if(spin(L.me,rollSide(o)))learn('c');re();return;}if(BH&&BH.id===SW.id){const f=(p.x-BH.x)*dir();if(f>14||Math.abs(p.y-BH.y)>22)BH=null;else if(f<0)BH.x=p.x;}if(SW.r.rev){const t=SW.r.rev;SW.r.rev=null;SW.p=t;const f=lateFlick(SW,n);SW.p=p;if(f)return;}if(n<SW.cd||lateAim()){re();return;}
   if(M&&M.pos===1){const d=Math.hypot(dx,dy);if(d>28){if(live()&&L.me&&defSwipe(dx/d,dy/d,n-SW.t1>350))learn('ds');SW.done=1;re();SW.cd=n+220;}else if(n-SW.t0>200)re();return;}
   if(lateKeep()){re();return;}
@@ -314,8 +320,9 @@ function swipe(p){const n=performance.now(),dx=(p.x-SW.x0)*dir(),dy=p.y-SW.y0;co
   const u=L&&L.me,can=live()&&M.pos===0&&u&&u===L.car&&L.st==='run';
   const bk=-dx,f=bend(SW.r);if(can&&bent(SW.r)){const k=rollOut(SW.r);if(k){cutBy(u,k);learn(k<0?'u':'j');SW.r=newRoll(p,n);SW.cd=n+220;}re();return;}
   if(can&&bk>=SLD.far*f&&flatBack(bk,dy)){if(goBack(u))learn('b');flicked(SW.r);if(live()&&L.car===u)BH={id:SW.id,t:n,x:p.x,y:p.y};re();SW.cd=n+200;}
-  else if(Math.abs(dy)>28*f&&Math.abs(dy)>=Math.abs(dx)){if(can){cutBy(u,Math.sign(dy));learn(dy<0?'u':'j');flicked(SW.r);}re();SW.cd=n+220;}
-  else if(dx>44*f&&dx>Math.abs(dy)*1.4){if(can&&u.x>M.los-3){doDive(u,1,0);learn('d');}re();SW.cd=n+220;}
+  else if(can&&slant(dx,dy)&&Math.hypot(dx,dy)>FLK.go*f){dive2(u,slant(dx,dy));flicked(SW.r);re();SW.cd=n+220;}
+  else if(Math.abs(dy)>28*f&&steep(dx,dy)){if(can){cutBy(u,Math.sign(dy));learn(dy<0?'u':'j');flicked(SW.r);}re();SW.cd=n+220;}
+  else if(dx>44*f&&Math.abs(dy)<=dx*FLK.fwd){if(can)dive2(u,'');re();SW.cd=n+220;}
   else if(n-SW.t0>(bk>16?420:200)){if(n-SW.r.t<=70||!lateFlick(SW,n))re();}}
 // A short pull that stops counts too, without lifting the thumb.
 // Back (Sam): a stutter step, or a slide when he is about to be hit (backMove). Pulling back and holding it there is always a slide, to run the clock with nobody near. HOLD: how long, in ms, for the thumb after the stutter, and for the mouse.
@@ -328,7 +335,7 @@ const ckWord=k=>L&&L.car&&cutMove(L.car,k)==='spin'?'Spin':'Juke',ckBoth=()=>{if
 const carrying=()=>live()&&!UI.coach&&M.pos===0&&!!L.me&&L.me===L.car&&L.st==='run';
 // A dive or a slide ends the play, so it waits a blink to be sure it isn't the start of a circle, and so does a juke that bends. Once the thumb stops or lifts it was a flick after all.
 function lateFlick(s,n){const r=s.r,p=s.p;if(!p||n<s.cd||n-s.t0>420||bent(r)||!carrying()||lateKeep()||lateAim())return false;const u=L.me,dx=(p.x-s.x0)*dir(),dy=p.y-s.y0;let k=0;
-  if(-dx>=SLD.far&&flatBack(-dx,dy)){if(goBack(u))learn('b');k=1;}else if(Math.abs(dy)>26&&Math.abs(dy)>=Math.abs(dx)){cutBy(u,Math.sign(dy));learn(dy<0?'u':'j');k=1;}else if(dx>38&&dx>Math.abs(dy)*1.4&&u.x>M.los-3){doDive(u,1,0);learn('d');k=1;}if(k){flicked(r);s.x0=p.x;s.y0=p.y;s.t0=n;s.cd=n+220;}return !!k;}
+  if(-dx>=SLD.far&&flatBack(-dx,dy)){if(goBack(u))learn('b');k=1;}else if(Math.abs(dy)>26&&steep(dx,dy)){cutBy(u,Math.sign(dy));learn(dy<0?'u':'j');k=1;}else if(u.x>M.los-3&&(slant(dx,dy)?Math.hypot(dx,dy)>FLK.late:dx>38)){dive2(u,slant(dx,dy));k=1;}if(k){flicked(r);s.x0=p.x;s.y0=p.y;s.t0=n;s.cd=n+220;}return !!k;}
 // The steering thumb while the quarterback has the ball: slide = move, a quick tap anywhere on that side = swap bullet and lob, even in the middle of a pull back.
 // Lifting off the stick to tap must not stop him, so the last direction carries on for a moment (COAST) and through the tap itself.
 let COAST=null;
@@ -347,7 +354,7 @@ const lateKeep=()=>!!L&&M.pos===0&&L.st==='run'&&L.gave!=null&&hands(L.play)&&!L
 const jd=()=>({x:inp.jx,y:inp.jy});
 function actJ(){if(!live()||!L.me)return;if(myRide()){L.wait=1;HB='b';return;}const u=L.me;if(L.ret&&M.pos===0&&L.st==='punt'){fairCatch();return;}if(M.pos===1){if(u.eng){rushMove(u,'swim');return;}if(L.st==='air'){playBall(u,'pick');return;}takeOver(tapMan());return;}if(u===L.car&&L.st==='run')(inp.jx<-.35?spin:cutBy)(u,Math.abs(inp.jy)>.2?Math.sign(inp.jy):(nearest(u,L.ag.filter(a=>a.side==='D'))||{y:0}).y>u.y?-1:1);} // with buttons: stick held back + Juke = spin
 function actS(k){const u=L&&L.me;if(live()&&!UI.coach&&M.pos===0&&u&&u===L.car&&L.st==='run')spin(u,k);}
-function actV(){if(!live()||!L.me)return;if(myRide()){keepBall();return;}const u=L.me;if(M.pos===1){if(L.st==='air'&&!u.eng)playBall(u,'swat');else if(!u.eng)doDive(u,inp.jx,inp.jy);else rushMove(u,'swim');}else if(u===L.car&&L.st==='run'){const k=PC?rightMove():inp.jx<-.35?'slide':'dive';if(k==='slide'){goBack(u);if(!PC&&live())BH={id:'v',t:performance.now()};}else if(u.x>M.los-3)doDive(u,inp.jx,inp.jy);}} // with buttons: stick held back + Dive = slide
+function actV(){if(!live()||!L.me)return;if(myRide()){keepBall();return;}const u=L.me;if(M.pos===1){if(L.st==='air'&&!u.eng)playBall(u,'swat');else if(!u.eng)doDive(u,inp.jx,inp.jy);else rushMove(u,'swim');}else if(u===L.car&&L.st==='run'){const k=PC?rightMove():inp.jx<-.35?'slide':'';if(k==='slide'){goBack(u);if(!PC&&live())BH={id:'v',t:performance.now()};}else if(u.x>M.los-3)doDive(u,inp.jx,inp.jy,k);}} // with buttons: stick held back + Dive = slide
 function dash(on){if(on&&live()&&L.me&&M.pos===1&&L.me.eng){rushMove(L.me,'bull');return;}padDash=on;inp.dash=on;}
 ['pointerup','pointercancel','pointerleave'].forEach(t=>$('bJ').addEventListener(t,()=>{if(HB==='b')letGo();}));
 ['pointerup','pointercancel','pointerleave'].forEach(t=>$('bV').addEventListener(t,()=>{if(BH&&BH.id==='v')BH=null;}));
@@ -368,7 +375,7 @@ function tick(dt){if(SCREEN!=='match'||!M)return;hud();keysUI();if(paused){retur
   if(M.phase==='pre'&&UI.auto>0&&$('modal').classList.contains('hide')){UI.auto-=dt;if(UI.auto<=0)doSnap();}
   if(live()){holdBack();if(!live())return;if(SW&&performance.now()-SW.r.t>70)lateFlick(SW,performance.now());let {jx,jy}=stick();const kx=(KEYS.ArrowRight||KEYS.KeyD?1:0)-(KEYS.ArrowLeft||KEYS.KeyA?1:0),ky=(KEYS.ArrowDown||KEYS.KeyS?1:0)-(KEYS.ArrowUp||KEYS.KeyW?1:0);if(kx||ky){const m=Math.hypot(kx,ky);jx=kx/m;jy=ky/m;}inp.jx=jx*dir();inp.jy=jy;inp.dash=padDash||(!!SW||!!KEYS.Space)&&!(M.pos===1&&L.me&&L.me.eng);if(L.m2)duoInput();
     const mine_=M.pos===0&&!UI.coach;if(mine_&&AIM&&AIM.on)rpoPull(); // on an option, starting to aim pulls the ball out
-    const slow=mine_&&mesh()&&!duo()?Math.pow(ez().slow,SLO[sloLv(G.opt)]*RPO.slow):AIM&&AIM.on&&L.st==='qb'&&!duo()?Math.pow(rel('glass')?.1:ez().slow*(has(L.qb.p,'Ice Veins')?.6:1),SLO[sloLv(G.opt)]):1;ac+=dt*slow*(arc()?1:.92);const auto=UI.coach;let n=0;if(AIM&&AIM.p&&L.st==='qb')aimAt(AIM.p);while(ac>1/60&&n++<4){ac-=1/60;markPos();if(M.pos===1||auto)qbAI(1/60);if(L&&L.st!=='dead')step(1/60,auto?null:inp);if(L.st==='dead')break;}
+    const slow=mine_&&mesh()&&!duo()?Math.pow(ez().slow,SLO[sloLv(G.opt)]*RPO.slow):AIM&&AIM.on&&L.st==='qb'&&!duo()?Math.pow(rel('glass')?.1:ez().slow*(has(L.qb.p,'Ice Veins')?.6:1),SLO[sloLv(G.opt)]):1,cls=L.cls>0&&!duo()&&!M.auto?Math.pow(COMBO.slow,SLO[sloLv(G.opt)]):1;if(L.cls>0)L.cls-=dt;ac+=dt*slow*cls*(arc()?1:.92);const auto=UI.coach;let n=0;if(AIM&&AIM.p&&L.st==='qb')aimAt(AIM.p);while(ac>1/60&&n++<4){ac-=1/60;markPos();if(M.pos===1||auto)qbAI(1/60);if(L&&L.st!=='dead')step(1/60,auto?null:inp);if(L.st==='dead')break;}
     if(L.st==='dead')afterPlay();else{if(L.st!=='qb'){if(L.rp===3&&AIM&&AIM.id!=='m'&&!SW)SW=newSW({pointerId:AIM.id},AIM.p||{x:AIM.x0,y:AIM.y0});AIM=null;}padMode();}} // after an option handoff, a thumb already resting there sprints
   else if(L&&L.st==='dead')L.dt+=dt;
   if(M)drawSmooth(dt);}
@@ -448,6 +455,7 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.56 (2026-12-30): Hurdle. The dive control now does two things, and the moment decides. When a tackler dives at him, from any side, a back, receiver or tight end leaps over him, lands on his feet and keeps running. A chaser gathers himself just before he dives, and a gold ring marks him: that is the time to leap. If nobody is going low, or the dive would reach the goal line or the first down marker, he dives. The guide shows which one it would be. A man with the new Hurdler ability does it much better, and also over a man standing in front of him; in leagues you already started, some good backs and receivers without an ability now have it.
   v1.57 (2026-12-30): Pulling back is a stutter step when nobody is about to hit you. He chops his feet, men coming at him may freeze for a moment, and he bursts away. With a tackler closing in it is a slide, as before. Pull back and hold to slide any time, and near the goal line with the lead or a tie in the 4th quarter he always slides. The guide shows which one you would get.
   v1.58 (2026-12-30): Spin by rolling a circle, like spinning a joystick, of any size: with the thumb on a phone, or with the mouse while holding right click. The way you roll is the way he spins. It replaces the swipe back and curl. On a computer the dive and slide now go off as you let the right button up, and W or S with right click no longer spins. A spin has a little longer to work, and when one fails the field says why: too early, or into him. Backs and receivers can have a new ability, Spin Cycle: his spins work for longer, shed more tackles and keep his speed. In leagues you already started, some good backs and receivers without an ability now have it. Everyone can still spin. A swipe up or down, or a left click, now picks the move for you: away from a man who is about to hit you or already holds you he spins, otherwise he jukes. The guide shows which one is next. Moves chain: a spin runs straight into a juke, and a juke into a spin. Ask for the second one while he is still in the first and it follows. Every move costs stamina and speed, and doing the same one twice still takes a moment.
+  v1.59 (2026-12-30): Pick the dive or the hurdle yourself. Swipe forward and up and he always hurdles, forward and down and he always dives. Straight forward still picks for you. On a computer, hold W or S while running forward and right click. A dive asked for in the air starts as he lands. Running quarterbacks can hurdle too. Combos: when a move makes a tackler miss, even by a hair, the next move is ready at once, he gets some stamina back and keeps his speed, and time slows for a blink. A swipe made a little early is remembered. Keep it going and the count goes up. Make no move and you are tackled a bit more often.
 -->
 </body>
 </html>

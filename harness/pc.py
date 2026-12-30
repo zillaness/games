@@ -26,8 +26,8 @@ with sync_playwright() as p:
         g.evaluate(PLAY,'Stretch');w(60);g.keyboard.down('Space');w(200);ok('keep holding after the snap and he sprints',g.evaluate("live()&&inp.dash"));g.keyboard.up('Space');w(40);ok('and stops when you let go',not g.evaluate("inp.dash"))
         g.evaluate(RUN);w(60);g.mouse.click(700,300,button='right');ok('right click dives',g.evaluate("L.rb.dive>0"))
         fw,bk=('d','a') if d=='R' else ('a','d');M_="[L.st,L.rb.dive>0,L.rb.spin>0?L.rb.sd:0,!!(L.res&&L.res.slide)]"
-        for ks,ex in (((fw,),['run',True,0,False]),((fw,'w'),['run',True,0,False]),((fw,'s'),['run',True,0,False]),(('w',),['run',True,0,False]),((bk,'w'),['run',True,0,False]),((bk,),['run',False,0,False])):
-            g.evaluate(RUN);w(60);[g.keyboard.down(k) for k in ks];w(50);g.mouse.click(700,300,button='right');r=g.evaluate(M_);h=keys();[g.keyboard.up(k) for k in ks];ok('right click holding '+'+'.join(ks).upper(),r==ex,r)
+        for ks,ex in (((fw,),['run',True,0,False]),((fw,'w'),['run',False,0,False]),((fw,'s'),['run',True,0,False]),(('w',),['run',True,0,False]),((bk,'w'),['run',True,0,False]),((bk,),['run',False,0,False])):
+            g.evaluate(RUN);w(60);[g.keyboard.down(k) for k in ks];w(50);g.mouse.click(700,300,button='right');r=g.evaluate(M_);h=keys();[g.keyboard.up(k) for k in ks];hu=g.evaluate('L.rb.hur>0');ok('right click holding '+'+'.join(ks).upper()+(': always a hurdle' if ks==(fw,'w') else ''),r==ex and hu==(ks==(fw,'w')),[r,hu])
         def back(ms,near):
             g.evaluate(RUN);w(60);near and g.evaluate("(()=>{const c=L.rb,d=L.ag.find(a=>a.side==='D');L.ag=[c,d];L.rec=[];d.eng=null;d.stun=0;d.go=1e9;Object.defineProperty(d,'x',{get:()=>c.x+.2,set(){}});Object.defineProperty(d,'y',{get:()=>c.y+1.43,set(){}});})()");g.keyboard.down(bk);w(40);g.mouse.move(700,300);h=keys();g.mouse.down(button='right');w(ms);r0=g.evaluate(M_);g.mouse.up(button='right');w(20);r=g.evaluate(M_+"");s=g.evaluate("!!(L.rb.stut>0||L.rb.stcd>0)");g.keyboard.up(bk);return r0,r,s,h
         r=back(40,False);ok('back + right click with nobody near is a stutter step, and the key list says so',r[1][0]=='run' and r[2] and 'Stutter' in r[3],r)

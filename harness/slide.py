@@ -24,7 +24,7 @@ with sync_playwright() as p:
         a=draw([(-6,-14),(-20,-24),(-36,-22),(-46,-10),(-46,6)]);ok(n+'a circle that starts by going back spins and does not slide',a[0]=='run' and a[2]==-1 and a[4]==False,a)
         a=[draw([(-20,0)]),draw([(-10,-30)]),draw([(45,4)]),draw([(-4,0)])];ok(n+'a small pull, a juke, a dive and a lift do not slide',a[0]==NONE and a[1][3]==-1 and a[2][4] and a[3]==NONE,a)
         a=draw([(-8*i,0) for i in range(1,8)],140);ok(n+'a thumb drifting back slowly does not slide',a==NONE,a)
-        g.evaluate(RUN);g.wait_for_timeout(80);r=g.evaluate("""()=>{const q=['gu','gj','gd','gc','gs','gb'].map(i=>$(i).getBoundingClientRect()),o=[];for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){const a=q[i],b=q[j];if(a.right>b.left+1&&b.right>a.left+1&&a.bottom>b.top+1&&b.bottom>a.top+1)o.push([i,j]);}return[o,(q[5].left-q[2].left)*dir()<0,q.every(a=>a.left>=0&&a.right<=innerWidth&&a.bottom<=innerHeight)]}""");ok(n+'guide shows Slide behind him, nothing overlaps',r==[[],True,True],r)
+        g.evaluate(RUN);g.wait_for_timeout(80);r=g.evaluate("""()=>{const q=['gu','gj','gd','gc','gs','gb','gh','gv'].map(i=>$(i).getBoundingClientRect()),o=[];for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){const a=q[i],b=q[j];if(a.right>b.left+1&&b.right>a.left+1&&a.bottom>b.top+1&&b.bottom>a.top+1)o.push([i,j]);}return[o,(q[5].left-q[2].left)*dir()<0,q.every(a=>a.left>=0&&a.right<=innerWidth&&a.bottom<=innerHeight)]}""");ok(n+'guide shows Slide behind him, nothing overlaps',r==[[],True,True],r)
         if hand=='R':g.screenshot(path=f'/tmp/slide_guide_{d}.png')
         c.close()
     c,g=page();g.evaluate(SETUP,['R','R']);g.evaluate("window.RUNF="+RUN+";window.requestAnimationFrame=()=>0;G.opt.inj=1;0")

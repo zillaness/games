@@ -31,7 +31,7 @@ with sync_playwright() as p:
         a=draw([(-20,0),(-38,2)],hold=150);ok(n+'a short pull that stops is a stutter step without lifting the thumb',a[0]==STU,a);a=draw([(-20,0),(-38,2)],hold=620);ok(n+'and held longer it is a slide',a[0][:2]==SLI,a)
         a=draw([(-6*i,0) for i in range(1,3)]);ok(n+'a resting thumb that creeps back does nothing',a[1]==NO,a)
         a=draw([(-20,0)]);ok(n+'a small pull does nothing',a[1]==NO,a)
-        g.evaluate(RUN);g.wait_for_timeout(80);r=g.evaluate("""()=>{const q=['gu','gj','gd','gc','gs','gb'].map(i=>$(i).getBoundingClientRect()),o=[];for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){const a=q[i],b=q[j];if(a.right>b.left+1&&b.right>a.left+1&&a.bottom>b.top+1&&b.bottom>a.top+1)o.push([i,j]);}return[o,$('gb').scrollWidth<=$('gb').clientWidth+1,q.every(a=>a.left>=0&&a.right<=innerWidth)]}""");ok(n+'the longer word fits in the guide',r==[[],True,True],r)
+        g.evaluate(RUN);g.wait_for_timeout(80);r=g.evaluate("""()=>{const q=['gu','gj','gd','gc','gs','gb','gh','gv'].map(i=>$(i).getBoundingClientRect()),o=[];for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){const a=q[i],b=q[j];if(a.right>b.left+1&&b.right>a.left+1&&a.bottom>b.top+1&&b.bottom>a.top+1)o.push([i,j]);}return[o,$('gb').scrollWidth<=$('gb').clientWidth+1,q.every(a=>a.left>=0&&a.right<=innerWidth)]}""");ok(n+'the longer word fits in the guide',r==[[],True,True],r)
         if hand=='R':g.screenshot(path=f'/tmp/stut_guide_{d}.png')
         c.close()
     c,g=page();g.evaluate(SETUP,['R','R']);g.evaluate("window.RUNF="+RUN+";window.requestAnimationFrame=()=>0;window.ONE=(ox,oy,vx)=>{RUNF();const c=L.rb,d=L.ag.find(a=>a.side==='D');L.ag=[c,d];L.rec=[];c.vx=8;Object.assign(d,{x:c.x+ox,y:c.y+oy,vx:vx||0,vy:0,stun:0,cd:0,eng:null,dive:0,gth:0,rd:0});return[c,d]};0")

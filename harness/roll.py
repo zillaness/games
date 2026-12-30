@@ -2,7 +2,7 @@
 from playwright.sync_api import sync_playwright
 import re
 src=open(__file__.replace('roll.py','spin.py')).read();RUN=re.search(r'^RUN="(.*)"$',src,re.M).group(1);SETUP=re.search(r'^SETUP="(.*)"$',src,re.M).group(1)
-JS="""()=>{let now=1e6;performance.now=()=>now;let log=[];cutMove=()=>'juke';const s0=spin,j0=juke,d0=doDive,l0=slide;spin=(u,k)=>{log.push(['spin',k,now]);return true;};juke=(u,k)=>log.push(['juke',k,now]);doDive=()=>log.push(['dive',1,now]);slide=()=>{log.push(['slide',1,now]);return true;};stutter=()=>{log.push(['slide',1,now]);return true;};
+JS="""()=>{let now=1e6;performance.now=()=>now;let log=[];cutMove=()=>'juke';const s0=spin,j0=juke,d0=doDive,l0=slide;spin=(u,k)=>{log.push(['spin',k,now]);return true;};juke=(u,k)=>log.push(['juke',k,now]);doDive=(a,x,y,f)=>log.push([f==='hurdle'?'hurdle':f?'down':'dive',1,now]);slide=()=>{log.push(['slide',1,now]);return true;};stutter=()=>{log.push(['slide',1,now]);return true;};
  const rnd=()=>Math.random()-.5;
  // path: list of [ms,x,y]; hold: rest there before lifting
  window.play=(path,hz,hold)=>{RUNF();log=[];now+=5000;const t0=now,X0=420,Y0=200,at=t=>{let i=1;while(i<path.length-1&&path[i][0]<t)i++;const a=path[i-1],b=path[i],k=Math.min(1,Math.max(0,(t-a[0])/(b[0]-a[0]||1)));return{x:X0+a[1]+(b[1]-a[1])*k,y:Y0+a[2]+(b[2]-a[2])*k};},T=path[path.length-1][0];SW=newSW({pointerId:1},at(0));let p=at(0);
@@ -24,8 +24,8 @@ with sync_playwright() as p:
             ok(f'{d} {t} turns: spins the way it turns',min(x[2] for x in r)>=need and sum(x[3] for x in r)<=1,[min(x[2] for x in r),sum(x[3] for x in r)])
             ok(f'{d} {t} turns: soon enough, a third of the way round or so',max(x[6]/x[1] for x in r if x[0]>9)<.55,[x[6] for x in r])
             ok(f'{d} {t} turns: hardly ever anything else',max(x[4] for x in r)<=4,max(x[4] for x in r))
-        for nm,a,l in (('juke',-90,36),('juke',90,36),('dive',0,50),('slide',180,60)):
-            r=g.evaluate(FLK,[nm,a,l]);ok(f'{d} {nm} flick, even a bent one',all(x[2]>=90 for x in r),r)
+        for nm,a,l in (('juke',-90,36),('juke',90,36),('dive',0,50),('dive',-15,54),('dive',15,54),('hurdle',-40,48),('hurdle',-32,48),('hurdle',-48,48),('down',40,48),('down',32,48),('down',48,48),('juke',-66,40),('juke',66,40),('slide',180,60)):
+            r=g.evaluate(FLK,[nm,a,l]);ok(f'{d} {nm} flick at {a}, even a bent one',all(x[2]>=(90 if a%90==0 or abs(a)==40 else 80 if x[0]<30 else 0) for x in r),r)
         r=g.evaluate(CIRC.replace('[1,.7]','[.35]'),[[20,45],[250,450,900],1.2]);ok(f'{d} flat circles count too',min(x[2] for x in r)>=95 and max(x[4] for x in r)<=8,[(x[2],x[4]) for x in r])
         r=g.evaluate(CIRC,[[80],[250,450,900],1.2]);ok(f'{d} a very big one spins, and is seldom a dive or a slide first',min(x[2] for x in r)>=90 and max(x[4] for x in r)<=25,r)
         r=g.evaluate("()=>{let n=0;for(let i=0;i<200;i++){const L=38+i%20,s=i%2?1:-1,w=i%3*8,l=play([[0,0,0],[70,0,-L],[100,s*w/2,-L-4],[130,s*w,-L],[220,s*w,-4]],60,200);if(l.length===1&&l[0][0]==='juke')n++;}return n/200}");ok(f'{d} a juke whose way back bends is not a spin as well',r>.97,r)
