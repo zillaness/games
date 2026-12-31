@@ -4,7 +4,7 @@
 // M.phase 'ko' = a kickoff is due and M.ks says who kicks. With automatic kicking, simulated games and the call-only duel it is still one roll in kickoff().
 // hang: how much longer than a kick at the posts the ball stays up. run: how fast the coverage goes while the ball is up. free, shed: how fast blocked men get loose, in the air and on the return. tk: tackle chance. seam: how often a real lane opens.
 // set, wall: how far in front of the catch the two rows of blockers turn around. kneel: how deep in the end zone the computer still brings it out. lo, hi, start: the angles you can kick at. up: length of the run-up in seconds.
-const KO={from:35,tb:25,oob:40,hang:1.22,run:1.02,free:1.1,shed:.36,tk:.74,seam:.18,pop:.03,set:25,wall:14,kneel:2,lo:28,hi:58,start:38,wide:.33,up:.5,rip:.1,sweet:32,band:3};
+const KO={from:35,tb:25,oob:40,hang:1.22,run:1.02,free:1.1,shed:.36,tk:.74,seam:.18,pop:.03,set:25,wall:14,kneel:2,lo:28,hi:58,start:38,wide:.33,up:.5,rip:.1,sweet:32,band:3,cut:1.5};
 // When you return it yourself, as on punts, you get a little more room.
 const KOR={shed:.32,tk:.64,seam:.24,free:1};
 const koLeg=p=>(24.9+(p.pow-70)*.05+(has(p,'Big Leg')?1:0))*Math.sqrt(1+(M.std==='alt'?.09:0))*hurtLeg(p);
@@ -17,6 +17,13 @@ const koThru=q=>!!q&&q.z>3.33&&Math.abs(q.y)<3.1;
 // A kick that got to the posts, seen from behind. However it ends, it went out the back: a touchback. As in kickOver(), the ball changes hands here.
 function koPostOver(k){const duo_=duo();if(duo_){swapSides();duoView();}if(M.ot&&!M.ko1)M.otp=(M.otp||0)+1;M.run=0;resetPC();M.pos=duo_?0:1;M.los=KO.tb;firstTen();checkQ();const tb='Ball at the '+KO.tb,g=k.res==='good';
   M.ban=g?["It's good! And worth nothing",(k.dk?k.why+'. ':'')+'Touchback, ball at the '+KO.tb]:['Touchback',(k.why||(k.res==='short'?'Just under the crossbar':'Just wide of the posts'))+'. '+tb];M.log.unshift(TEAMS[duo_?M.opp:G.me].a+': Kickoff, '+(g?'through the uprights for no points':'touchback'));if(g)ach('kothru');}
+// Kickoff camera (Sam, a setting): stay behind the ball on every kickoff, then cut to the field KO.cut seconds before it comes down. A touch or a key cuts right away. Not with two players face to face.
+const koCam=()=>G.opt.kcam===1&&!duo();
+// The ball is up and the play goes live. t0: how much of the flight had gone when the camera started to follow. Both teams run that part first, so the coverage is where it would have been.
+function koCut(){const k=K,f=flight(k.ang,k.v,k.az,k.hook,1),g=t=>t/f.t*f.T/PUNT.hang*KO.hang,d=duo();K=null;if(d){swapSides();duoView();}koRun({s:d?1:0,p:k.p,f,at:g(k.t0==null?k.t:k.t0),head:5.5});if(k.t0==null)return;
+  const to=Math.min(g(k.t),L.fl.T-.3),me_=L.me,au=M.auto;L.me=null;M.auto=true;let n=0;while(L.st==='punt'&&L.fl.t<to&&n++<400)step(1/60,{jx:0,jy:0,dash:false});M.auto=au;
+  const b={x:L.fl.lx,y:L.fl.ly};L.me=L.ag.filter(a=>a.side==='D'&&a!==L.pn&&!a.eng&&!a.stun).sort((p,q)=>dist(p,b)-dist(q,b))[0]||me_;cam={x:cl(Math.max(b.x+16,(b.x+L.ball.x)/2),22,84),y:CY,s:H/37};
+  $('hint').textContent='';}
 // Rolled instead of played: automatic kicking or Kickoffs on Skip (yours), Returns on Skip (theirs), simulations and the call-only duel.
 // Returns, punts and kickoffs both, are a setting of their own (Sam), so they still come up with Defense on Skip. Until it is picked it follows Kicking.
 const kicksOn=()=>!!G.opt.kick&&G.opt.off!=='skip',retOn=()=>G.opt.ret==null?kicksOn():!!G.opt.ret;
