@@ -28,7 +28,7 @@ with sync_playwright() as p:
     r=ev("(()=>{kclean(1);M.phase='call';M.auto=true;kickoff(1);const p=M.phase;M.auto=false;return p})()");ok('simulated games still roll it',r=='call',r)
     # your kick
     ev("kclean(0);route()");ok('no snap and no rush',ev("K.df.length")==0)
-    r=ev("[28,33,38,44,50,57].map(a=>{K.ang=a;const q=koRead();return[q.yd,q.T]})");ok('lower goes farther, higher hangs longer',all(b_[0]<a_[0] and b_[1]>a_[1] for a_,b_ in zip(r[1:],r[2:])) and r[0][0]>=r[2][0],r);print('   ',r)
+    r=ev("[28,33,38,44,50,57].map(a=>{K.ang=a;const q=koRead();return[q.yd,q.T]})");ok('lower goes farther, higher hangs longer',all(b_[0]<a_[0] and b_[1]>a_[1] for a_,b_ in zip(r[2:],r[3:])) and r[0][0]>=r[2][0] and r[1][0]>r[2][0],r);print('   ',r)
     r=ev("K.az=.3;K.ang=40;koRead().oob");ok('aimed at the sideline it says out of bounds',r);ev("K.az=0;K.ang=KO.start")
     T('touchStart',(500,150));ok('touching starts the aim',ev("K.st")=='aim');T('touchMove',(500,190));a=ev("K.ang");T('touchMove',(500,110));d=ev("K.ang");ok('dragging aims, inside its limits',a!=d and all(28<=x<=58 for x in(a,d)),[a,d]);ev("K.ang=40;K.az=0")
     T('touchEnd');r=ev("(()=>{let n=0;while(K&&n++<300)tick(1/60);return[...where(),L.me.side,L.ag.filter(a=>a.side==='D').length,L.ag.filter(a=>a.side==='O').length,new Set(L.ag.map(a=>a.p)).size]})()");ok('letting go kicks it, and you cover: 11 on 11, nobody twice',r==['live',None,True,1,'D',11,11,22],r)
@@ -36,6 +36,14 @@ with sync_playwright() as p:
     T('touchStart',(120,280));T('touchMove',(80,280));x0=ev("L.me.x");ev("adv(.8)");ok('the stick moves your man',ev("L.me.x")<x0-1.5);T('touchEnd');m=ev("L.ag.indexOf(L.me)");T('touchStart',(700,250));T('touchEnd');ok('a tap switches men',ev("L.ag.indexOf(L.me)")!=m)
     r=ev("rest()");ok('then they have the ball, first down',r['phase']in('call','pat') and (r['pos']==1 or r['t']=='lost') and r['down']==1,r)
     ev("kclean(0);route()");g.keyboard.press('Space');g.keyboard.press('Space');r=ev("(()=>{let n=0;while(K&&n++<300)tick(1/60);return L&&Math.abs(L.fl.ly-CY)})()");ok('on a computer, Space twice kicks it straight',r is not None and r<6,r);ev("setPC(false)")
+    # through the uprights (Sam): possible, worth nothing, still a touchback
+    ev("""()=>{let RB=null;const r0=route;route=()=>{if(M.ban)RB=M.ban.slice();r0()};window.kothruTest=(pow,ang,az,w,sd)=>{kclean(sd||0);M.wx={t:'clear',x:w||0,y:0,w:Math.abs(w||0)};route();K.p=Object.assign({},K.p,{pow,skl:80,tr:-1,inj:0,fill:1});K.ang=ang;K.az=az;K.st='aim';strike();let n=0,far=0,lab=[];while(K&&n++<1500){tick(1/60);if(K&&K.st==='fly'&&K.t<.05)K.hook=0;if(K&&K.res==='good')lab.push(koOops()?'off':'up');if(K&&K.far){far=1;if(n%5===0)drawKick()}}const b=RB;return{far,live:!!L,ban:b,sc:M.sc.slice(),pos:M.pos,los:M.los,down:M.down,clk:M.clk,phase:M.phase,lab:[...new Set(lab)]}}}""")
+    r=ev("(()=>{delete got.kothru;const r=kothruTest(70,32,0);r.got=!!got.kothru;return r})()");ok('an average leg can put a kickoff through the uprights: no points, a touchback, their ball, no time gone',r['far'] and 'good' in r['ban'][0] and r['sc']==[0,0] and r['pos']==1 and r['los']==25 and r['down']==1 and r['clk']==80 and r['got'],r)
+    ok('the officials signal it, then take it back',r['lab']==['up','off'],r['lab'])
+    r=ev("[kothruTest(70,32,.06),kothruTest(56,32,0),kothruTest(53,32,0),kothruTest(62,32,0,14)]");ok('wide, short and wind: only the good one says so, all of them touchbacks',['good' in x['ban'][0] for x in r]==[False,False,False,True] and all(x['los']==25 and x['pos']==1 and x['sc']==[0,0] for x in r),[x['ban'] for x in r])
+    r=ev("[kothruTest(92,38,0),kothruTest(70,40,0)]");ok('a normal kickoff is the same live play as before',all(x['live'] and not x['far'] for x in r),r)
+    r=ev("(()=>{const o=[];for(let i=0;i<40;i++){kclean(0);M.wx={t:'clear',x:0,y:0,w:0};route();K.ang=32;K.az=.0383;K.st='aim';K.p=Object.assign({},K.p,{pow:85,skl:99,tr:-1,inj:0});strike();let n=0,d=0;while(K&&n++<1500){tick(1/60);if(K&&K.dk)d=1}if(d)o.push([M.log[0],M.los,M.sc.join()])}return o})()");ok('off the iron works too',len(r)>3 and all(x[1]==25 and x[2]=='0,0' for x in r),r[:4])
+    r=ev("(()=>{live_(1,-14,L=>{L.fl.up=true});return rest()})()");ok('theirs through the uprights is worth nothing too',r['t']=='tb' and 'good' in r['ban'][0] and r['sc']==[0,0] and r['los']==25 and r['pos']==0,r)
     # endings
     r=ev("live_(0,-12),rest()");ok('through the end zone is a touchback at the 25',r['t']=='tb' and r['los']==25 and r['pos']==1,r)
     r=ev("live_(0,12,L=>{L.fl.oob=1}),rest()");ok('out of bounds: they start at the 40',r['t']=='kob' and r['los']==40 and 'out of bounds' in r['ban'][0],r)
