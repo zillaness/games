@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: p51_dogfight_3d_v0.2.html
-  version: 0.2
+  file: p51_dogfight_3d_v0.3.html
+  version: 0.3
   author: Sam Cao
   created: 2026-12-30
   last_updated: 2026-12-30
@@ -104,7 +104,7 @@ function waveCfg(w){const late=Math.max(0,w-6);return{count:Math.min(2+w+Math.fl
  spd:Math.min(.45+(w-1)*.13+late*.07,3.5),turn:Math.min(.008+(w-1)*.002+late*.0016,.058),fdly:Math.max(18,100-w*5-late*3)}}
 const WAVES=3;
 // 3D tuning, in metres and seconds. All first guesses.
-const T={cruise:100,boost:148,brake:64,pitch:1.35,yaw:1.12,bank:1.15,roll:2.5,scale:1.5,foeScale:2,bullet:430,life:1.7,fireGap:.085,gunRange:700,hitR:8.5,foeBullet:250,camBack:25,camUp:7.2,ceiling:1500};
+const T={cruise:100,boost:148,brake:64,pitch:1.6,yaw:1.4,bank:1.2,roll:7,scale:1.5,foeScale:2,bullet:430,life:1.7,fireGap:.085,gunRange:700,hitR:8.5,foeBullet:250,camBack:25,camUp:7.2,ceiling:1500};
 // ───────────────────────── settings ─────────────────────────
 const KEY='p51_dogfight_3d';let cfg={diff:'veteran',invert:false,mute:false,flip:false,best:0,sens:1};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
@@ -289,8 +289,10 @@ function grab(n=4){if(touch.on||locked()||S.mode!=='fly')return;const again=()=>
 function release(){try{if(document.pointerLockElement)document.exitPointerLock()}catch(e){}}
 document.addEventListener('pointerlockchange',()=>{if(!locked()&&S.mode==='fly')pause()});
 addEventListener('mousemove',e=>{if(lastPT==='touch'&&performance.now()-touchAt<900)return;const x=clamp(e.movementX||0,-160,160),y=clamp(e.movementY||0,-160,160);if(!x&&!y)return;setTouch(false);if(S.mode!=='fly'||!S.p.alive)return;
- if(!mouse.live){mouse.live=true;S.aim=S.p.f.slice()}const k=.0021*cfg.sens;S.aim=unit(add(add(S.aim,cam.r,x*k),cam.u,(cfg.invert?y:-y)*k));leash()});
-const LEASH=.72;
+ if(!mouse.live){mouse.live=true;S.aim=S.p.f.slice()}const k=.0021*cfg.sens,o=sub(S.aim,S.p.f);S.aim=unit(add(add(S.aim,cam.r,swing(dot(o,cam.r),x*k)),cam.u,swing(dot(o,cam.u),(cfg.invert?y:-y)*k)));leash()});
+// Moving back against a turn pulls the aim point in four times faster, so the plane reverses at once.
+function swing(o,d){if(o*d>=0)return d;const back=Math.min(Math.abs(d)*4,Math.abs(o));return Math.sign(d)*(back+Math.abs(d)-back/4)}
+const LEASH=.55;
 function leash(){const f=S.p.f,a=Math.acos(clamp(dot(S.aim,f),-1,1));if(a>LEASH){let ax=cross(f,S.aim);if(len(ax)<1e-5)ax=S.p.r;S.aim=unit(rotv(f,unit(ax),LEASH))}}
 addEventListener('pointerdown',e=>{lastPT=e.pointerType;if(e.pointerType==='touch'){touchAt=performance.now();if(S.mode==='fly')setTouch(true);return}if(S.mode==='fly'&&!e.target.closest('.tb')){grab();mouse.fire=true;if(!mouse.live){mouse.live=true;S.aim=S.p.f.slice()}}});
 addEventListener('pointerup',e=>{if(e.pointerType==='touch')touchAt=performance.now();mouse.fire=false});addEventListener('contextmenu',e=>e.preventDefault());
@@ -298,7 +300,7 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouse.fire=false;
 function setTouch(v){if(touch.on===v)return;touch.on=v;document.body.classList.toggle('touch',v);ui()}
 const RJ=56,joyEl=$('joy');
 addEventListener('touchstart',e=>{if(S.mode!=='fly')return;for(const t of e.changedTouches){if(t.target.closest&&t.target.closest('.tb'))continue;if(touch.id===null&&(cfg.flip?t.clientX>W*.45:t.clientX<W*.55)){touch.id=t.identifier;touch.ox=t.clientX;touch.oy=t.clientY;touch.x=touch.y=0;joyEl.classList.remove('hidden');joyEl.style.left=t.clientX+'px';joyEl.style.top=t.clientY+'px';knob()}}},{passive:true});
-addEventListener('touchmove',e=>{if(S.mode==='fly'&&e.cancelable)e.preventDefault();for(const t of e.changedTouches)if(t.identifier===touch.id){let x=t.clientX-touch.ox,y=t.clientY-touch.oy;const l=Math.hypot(x,y),k=l>RJ?RJ/l:1;touch.x=x*k/RJ;touch.y=-y*k/RJ;knob()}},{passive:false});
+addEventListener('touchmove',e=>{if(S.mode==='fly'&&e.cancelable)e.preventDefault();for(const t of e.changedTouches)if(t.identifier===touch.id){let x=t.clientX-touch.ox,y=t.clientY-touch.oy;const l=Math.hypot(x,y),k=l>RJ?RJ/l:1;if(l>RJ){touch.ox+=x*(1-k);touch.oy+=y*(1-k);joyEl.style.left=touch.ox+'px';joyEl.style.top=touch.oy+'px'}touch.x=x*k/RJ;touch.y=-y*k/RJ;knob()}},{passive:false});
 const tend=e=>{for(const t of e.changedTouches)if(t.identifier===touch.id)dropJoy()};addEventListener('touchend',tend);addEventListener('touchcancel',tend);
 function dropJoy(){touch.id=null;touch.x=touch.y=0;joyEl.classList.add('hidden')}
 function knob(){joyEl.firstElementChild.style.transform=`translate(${touch.x*RJ}px,${-touch.y*RJ}px)`}
@@ -313,9 +315,9 @@ function setSens(n){cfg.sens=Math.round(clamp(cfg.sens+n*.1,.4,2)*10)/10;S.sensT
 function onWheel(n){setSens(n)}
 let wheelAcc=0;addEventListener('wheel',e=>{if(S.mode!=='fly'&&S.mode!=='pause')return;e.preventDefault();const d=-e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?100:1);if(d*wheelAcc<0)wheelAcc=0;wheelAcc+=d;if(Math.abs(wheelAcc)>=50){onWheel(Math.sign(wheelAcc));wheelAcc=0}},{passive:false});
 document.querySelectorAll('.sens button').forEach(b=>b.onclick=()=>{setSens(+b.dataset.s);sClick()});
-function readInput(dt){if(inp.bot)return;const K=(a,b)=>(keys[a]?1:0)-(keys[b]?1:0),tx=clamp(K('ArrowRight','ArrowLeft')+K('KeyD','KeyA'),-1,1),ty=K('ArrowUp','ArrowDown');kx+=clamp(tx-kx,-dt*5,dt*5);ky+=clamp(ty-ky,-dt*5,dt*5);
+function readInput(dt){if(inp.bot)return;const K=(a,b)=>(keys[a]?1:0)-(keys[b]?1:0),tx=clamp(K('ArrowRight','ArrowLeft')+K('KeyD','KeyA'),-1,1),ty=K('ArrowUp','ArrowDown');kx+=clamp(tx-kx,-dt*9,dt*9);ky+=clamp(ty-ky,-dt*9,dt*9);
  let x=0,y=0;inp.src='key';if(touch.id!==null||touch.on){x=touch.x;y=touch.y;inp.src='touch'}else if(pad.x||pad.y){x=pad.x;y=pad.y;inp.src='pad'}else if(mouse.live)inp.src='mouse';
- const l=Math.hypot(x,y);if(l>0){const m=Math.min(l,1),d=.06,c=Math.max(0,(m-d)/(1-d)),k=(.45*c+.55*c*c)**(1/cfg.sens)/l;x*=k;y*=k}
+ const l=Math.hypot(x,y);if(l>0){const m=Math.min(l,1),d=.06,c=Math.max(0,(m-d)/(1-d)),k=(.7*c+.3*c*c)**(1/cfg.sens)/l;x*=k;y*=k}
  if(tx||ty||kx||ky){if(Math.abs(kx)+Math.abs(ky)>.02){const k=.9*Math.sqrt(cfg.sens);x=kx*k;y=ky*k}}if(cfg.invert)y=-y;if(inp.src==='mouse'){const p=S.p,z=dot(S.aim,p.f);x=clamp(Math.atan2(dot(S.aim,p.r),z)/.32,-1,1);y=clamp(Math.atan2(dot(S.aim,p.u),z)/.3,-1,1)}inp.x=clamp(x,-1,1);inp.y=clamp(y,-1,1);
  inp.fire=!!(keys.Space||keys.KeyZ||mouse.fire||touch.fire||pad.fire);inp.boost=!!(keys.KeyW||keys.ShiftLeft||touch.boost||pad.boost);inp.brake=!!(keys.KeyS||touch.brake||pad.brake)}
 // ───────────────────────── game state ─────────────────────────
@@ -340,10 +342,10 @@ function hurt(n,from){const p=S.p;if(!p.alive||p.inv>0)return;p.hp-=n*D().dmg;p.
 function down(e){e.dead=true;e.fall=0;e.life=Math.random()<.35?.05:rnd(1.6,4.5);e.rollv=rnd(1.5,4)*(Math.random()<.5?-1:1);S.kills++;S.score+=100;if(!S.firstKill)S.firstKill=S.time;S.pop={t:1.2,p:e.p.slice()};boom(e.p,vel(e),false);if(S.foes.every(f=>f.dead))waveDone()}
 function waveDone(){sClear();if(S.wave>=WAVES){S.won=true;S.endT=3.6;say('All bogeys down','Heading home',3.6)}else{S.p.hp=Math.min(100,S.p.hp+30);S.gap=4;say('Wave '+S.wave+' clear','Hull patched up',3)}}
 // ───────────────────────── flight ─────────────────────────
-const ROLL=7;
-function flyPlayer(p,dt){const v=inp.boost?T.boost:inp.brake?T.brake:T.cruise,q=inp.boost?.78:inp.brake?1.18:1;p.spd+=clamp(v-p.f[1]*16-p.spd,-70*dt,60*dt);const ma=inp.src==='mouse'&&!inp.bot,ez=1-Math.exp(-(ma?14:6.5)*dt);p.sx+=(inp.x-p.sx)*ez;p.sy+=(inp.y-p.sy)*ez;
+const ROLL=15;
+function flyPlayer(p,dt){const v=inp.boost?T.boost:inp.brake?T.brake:T.cruise,q=inp.boost?.78:inp.brake?1.18:1;p.spd+=clamp(v-p.f[1]*16-p.spd,-70*dt,60*dt);const ma=inp.src==='mouse'&&!inp.bot,ez=1-Math.exp(-(ma?45:18)*dt);p.sx+=(inp.x-p.sx)*ez;p.sy+=(inp.y-p.sy)*ez;
  let sy=p.sy,sx=p.sx;const g0=ground(p.p[0],p.p[2]);let need=-1e9;for(const t of[.3,.7,1.1,1.6,2.3,3]){const q=add(p.p,p.f,p.spd*t);need=Math.max(need,Math.max(ground(q[0],q[2]),0)+24+6*t-q[1])}
- S.pull=need>0;spin(p,p.r,sy*T.pitch*q*dt);const bt=Math.sign(sx)*Math.abs(sx)**1.35*T.bank;p.rollv+=(ROLL*ROLL*(bt-p.bank)-2*ROLL*p.rollv)*dt;p.rollv=clamp(p.rollv,-T.roll,T.roll);p.bank+=p.rollv*dt;spin(p,p.u,-(sx*.5+Math.sin(p.bank)/Math.sin(T.bank)*.5)*T.yaw*q*dt);
+ S.pull=need>0;spin(p,p.r,sy*T.pitch*q*dt);const bt=Math.sign(sx)*Math.abs(sx)**.9*T.bank;p.rollv+=(ROLL*ROLL*(bt-p.bank)-2*ROLL*p.rollv)*dt;p.rollv=clamp(p.rollv,-T.roll,T.roll);p.bank+=p.rollv*dt;spin(p,p.u,-(sx*.5+Math.sin(p.bank)/Math.sin(T.bank)*.5)*T.yaw*q*dt);
  if(need>0){const k=clamp(need/38,0,1),flat=Math.hypot(p.f[0],p.f[2]);if(p.f[1]<.75){const ax=flat>.08?unit(cross(p.f,[0,1,0])):p.r;spin(p,ax,(.4+2.1*k)*k*dt+Math.max(0,-sy)*T.pitch*q*dt*k)}}
  if(p.p[1]>T.ceiling&&p.f[1]>0)spin(p,unit(cross(p.f,[0,1,0])),-1.5*dt);
  // roll the frame back to level, except while holding a hard pull over the top of a loop
@@ -399,7 +401,7 @@ function step(dt){clock+=dt;const p=S.p;S.time+=dt;
  camera(dt)}
 function camera(dt){const p=S.p;cam.shake=Math.max(0,cam.shake-dt*(1.5+cam.shake*3));if(S.mode==='title'){const a=clock*.13+2.5,o=[Math.cos(a)*24,3.5+Math.sin(clock*.2)*4,Math.sin(a)*24];cam.p=add(p.p,o);cam.f=unit(mul(o,-1));cam.u=[0,1,0];ortho(cam);const wide=W>HT*1.1;if(wide)cam.p=add(cam.p,cam.r,-7.5);else cam.p=add(cam.p,cam.u,-13);cam.fov=.85;return}
  if(!p.alive){cam.p=add(cam.p,cam.f,-14*dt);return}
- const k=1-Math.exp(-6.5*dt);const look=inp.src==='mouse'&&!inp.bot?unit(add(mul(p.f,.6),S.aim,.4)):p.f,lean=rotv(p.u,p.f,p.bank*.24);cam.f=add(mul(cam.f,1-k),look,k);cam.u=add(mul(cam.u,1-k),lean,k);ortho(cam);const b=T.camBack*(1+(p.spd-T.cruise)/T.cruise*.28);cam.p=add(add(p.p,cam.f,-b),cam.u,T.camUp);const g=Math.max(0,ground(cam.p[0],cam.p[2]))+3;if(cam.p[1]<g)cam.p[1]=g;cam.fov+=(1+(p.spd-T.cruise)/T.cruise*.3-cam.fov)*Math.min(1,3*dt)}
+ const k=1-Math.exp(-8*dt);const look=inp.src==='mouse'&&!inp.bot?unit(add(mul(p.f,.6),S.aim,.4)):p.f,lean=rotv(p.u,p.f,p.bank*.24);cam.f=add(mul(cam.f,1-k),look,k);cam.u=add(mul(cam.u,1-k),lean,k);ortho(cam);const b=T.camBack*(1+(p.spd-T.cruise)/T.cruise*.28);cam.p=add(add(p.p,cam.f,-b),cam.u,T.camUp);const g=Math.max(0,ground(cam.p[0],cam.p[2]))+3;if(cam.p[1]<g)cam.p[1]=g;cam.fov+=(1+(p.spd-T.cruise)/T.cruise*.3-cam.fov)*Math.min(1,3*dt)}
 // ───────────────────────── HUD ─────────────────────────
 const CR='#fff3dc',OR='#ff8a35',RD='#ff4a35';let safe={l:0,r:0,t:0,b:0};
 function readSafe(){const c=getComputedStyle(document.documentElement),d=document.createElement('div');d.style.cssText='position:fixed;visibility:hidden;padding:var(--t) var(--r) var(--b) var(--l)';document.body.append(d);const q=getComputedStyle(d);safe={t:parseFloat(q.paddingTop)||0,r:parseFloat(q.paddingRight)||0,b:parseFloat(q.paddingBottom)||0,l:parseFloat(q.paddingLeft)||0};d.remove()}readSafe();addEventListener('resize',()=>setTimeout(readSafe,60));
@@ -457,5 +459,6 @@ reset();show('title');requestAnimationFrame(loop);
   v0.1 (2026-12-30): First 3D build (PRD Phase 0). Full 3D arcade flight, chase camera, twin .50 cals with lead ring and light aim help, one bogey type, three waves using the v5.2 wave counts and difficulty modes, sea, islands and clouds, mouse, keyboard, touch and gamepad. Planes are built in code as named parts with pivots so Blender models can replace them.
   v0.2 (2026-12-30): Steering sensitivity, 0.4x to 2.0x and remembered: scroll wheel while flying, - and + buttons on the title and pause screens.
     Flying rebuilt after Sam's first play: rolling takes time and most of the turn comes from the bank, so it no longer snaps side to side. The mouse is captured in flight and moves an aim point that the plane flies to and holds. The camera leans into turns.
+  v0.3 (2026-12-30): Faster, more immediate flying: input smoothing nearly gone, roll starts at once and is about three times quicker, turning and climbing are quicker, and small stick movements do more. Fixed getting stuck in a turn: moving the mouse back reverses at once, and the phone joystick follows the thumb.
 -->
 </html>
