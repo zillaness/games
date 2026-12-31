@@ -20,7 +20,7 @@ function snapShare(t){const o={},top={};t.ros.forEach(p=>{const k=OFFP.includes(
 // {player id: XP} for team t after beating or losing to e. A game played by hand has about half the snaps of a simulated one, so its numbers count for more (vol); points come even slower there, hence f twice.
 function perfXP(t,e,us,them){const o={},sh=snapShare(t),f=cl(PERF.vol/Math.max(1,teamGm(t,'att')+teamGm(t,'car')+teamGm(e,'att')+teamGm(e,'car')),1,1.5);
   const line=4-2*f*teamGm(e,'sk')+f*teamGm(t,'ry')/18,stop=cl((24-them*f*f)/4,0,5),on={};['OL','DL','LB','CB','S'].forEach(k=>depth(t,k).forEach(p=>on[p.id]=(sh[p.id]||0)*Math.max(0,k==='OL'?line:stop)));
-  t.ros.forEach(p=>{const g=k=>f*(p.gm&&p.gm[k]||0),x=(PS[p.pos]?PS[p.pos](g):0)+(on[p.id]||0);o[p.id]=(cl(x,0,PERF.cap)+(us>them?PERF.win:0)+(t.dep[p.pos].indexOf(p.id)<START[p.pos]?0:(sh[p.id]||0)*(PERF.base-PERF.bench)))*ageXP(p);});return o;}
+  t.ros.forEach(p=>{const g=k=>f*(p.gm&&p.gm[k]||0),x=(PS[p.pos]?PS[p.pos](g):0)+(on[p.id]||0);o[p.id]=(cl(x,0,PERF.cap)+(us>them?PERF.win:0)+(t.dep[p.pos].indexOf(p.id)<START[p.pos]?0:(sh[p.id]||0)*(PERF.base-PERF.bench)))*ageXP(p)+retGm(p);});return o;}
 const perfNet=(t,p,x)=>Math.round(x*(1+(bonus(t).dev||0))*(p.ovr>=p.pot?CEIL:1)); // what he really gains, for the screens
 const xpList=l=>{l=l.filter(x=>x[1]>=3).sort((a,b)=>b[1]-a[1]).slice(0,3);return l.length?'<p style="margin:8px 0 0"><b class="gd">Bonus XP</b> '+l.map(([p,x])=>'<span style="white-space:nowrap">'+esc(p.n)+' <span class="dim">'+p.pos+'</span> <b>+'+x+' XP</b></span>').join(', ')+'</p>':'';};
 // lineup screens: who comes in for whom

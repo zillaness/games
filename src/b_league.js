@@ -321,7 +321,7 @@ function driveStats(o,d,yds,td,to){const up=(t,k)=>depth(t,k).filter(avail),qb=u
   const df=[...up(d,'LB').slice(0,3).map(p=>[p,w(p)*1.5]),...up(d,'S').slice(0,2).map(p=>[p,w(p)]),...up(d,'CB').slice(0,3).map(p=>[p,w(p)*.6]),...up(d,'DL').slice(0,4).map(p=>[p,w(p)*.6])];for(let i=ri(2,5);i--;)bump(wpick(df),'tk',1);
   if(!td&&R()<.2)bump(wpick([...up(d,'DL').slice(0,4).map(p=>[p,w(p)*2]),...up(d,'LB').slice(0,3).map(p=>[p,w(p)*.6])]),'sk',1);
   if(to&&R()<.65){bump(qb,'int',1);bump(wpick([...up(d,'CB').slice(0,3),...up(d,'S').slice(0,2)].map(p=>[p,w(p)])),'di',1);}}
-function gameStats(o,d,pts){const td=Math.floor(pts/7),fg=Math.round((pts-td*7)/3);bump(depth(o,'K').filter(avail)[0],'fg',fg);for(let i=0;i<Math.max(7,td+fg);i++)i<td?driveStats(o,d,ri(50,78),1):i<td+fg?driveStats(o,d,ri(28,52),0):driveStats(o,d,ri(1,24),0,R()<.25);}
+function gameStats(o,d,pts){const td=Math.floor(pts/7),fg=Math.round((pts-td*7)/3);bump(depth(o,'K').filter(avail)[0],'fg',fg);for(let i=0;i<Math.max(7,td+fg);i++)i<td?driveStats(o,d,ri(50,78),1):i<td+fg?driveStats(o,d,ri(28,52),0):driveStats(o,d,ri(1,24),0,R()<.25);for(let i=ri(2,4);i--;)retRoll(o,ri(6,32));}
 // ---- week advance ----
 function simScore(a,b){const A=strength(a),B=strength(b);const f=(o,d)=>{let e=17+(o-d)*.66+gs()*7.5;e=Math.max(0,e);const td=Math.floor(e/7.6),fg=Math.round((e-td*7.6)/3.2);return td*7+fg*3;};let x=f(A.o,B.d)+(R()<.55?0:0),y=f(B.o,A.d);if(x===y)R()<.5?x+=3:y+=3;return[x,y];}
 function apply(a,b,s){const x=G.teams[a],y=G.teams[b];x.pf+=s[0];x.pa+=s[1];y.pf+=s[1];y.pa+=s[0];if(s[0]>s[1]){x.w++;y.l++;}else if(s[0]<s[1]){y.w++;x.l++;}else{x.d++;y.d++;}}

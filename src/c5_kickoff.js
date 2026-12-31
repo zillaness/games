@@ -25,7 +25,7 @@ function koAfter(s){if(M.clk>0){koDue(s);return true;}if(M.ot)return false;const
 // called by route()
 function koGo(){hideCtl();if(duo()){duoClear();if(M.ks===1){swapSides();M.ks=0;}M.hand=M.who;}if(M.ks===0){M.pos=0;startKick('ko');}else cpuKoLive();}
 // the roll, for games that are simulated from here on
-function koDice(){const s=M.ks;M.pos=1-s;M.los=ri(18,34);firstTen();M.phase='call';}
+function koDice(){const s=M.ks;M.pos=1-s;M.los=ri(18,34);retRoll(teamOf(M.pos),M.los);firstTen();M.phase='call';}
 // The computer picks a side, allows for most of the wind, and misses by as much as its kicker is unreliable.
 function cpuKoLive(){const s=1,p=kicker(teamOf(s),'K'),wild=1.4-p.skl/100,v=koLeg(p),ang=cl(41+gs()*4*wild+(p.pow-70)*.12,31,52),w=flight(ang,v,0,0,-1),az=(R()*2-1)*.1-Math.atan2(w.y,w.x)*.85+gs()*.06*wild;koRun({s,p,f:flight(ang,v,az,gs()*.025*wild,-1),at:-1,head:0});}
 // What the aim says before the kick
