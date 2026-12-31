@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: superb_owl_v1.62.2.html
-  version: 1.62.2
+  file: superb_owl_v1.62.3.html
+  version: 1.62.3
   author: Sam Cao
   created: 2026-12-25
   last_updated: 2026-12-31
@@ -1123,7 +1123,7 @@ function step(dt,inp){
   // ---- ball ----
   if(L.st==='air'){stepAir(dt,DF);return;}if(L.ret&&L.st!=='run'){puntBall(dt,DF,O);return;}
   if(!L.car)return;const c=L.car;L.ball.x=c.x+c.face*.35;L.ball.y=c.y;L.ball.z=.9;
-  if(c.y<.1||c.y>FW-.1){finish({t:c===q&&c.x<M.los?'sack':'oob',x:Math.min(99.4,ballX(c))});return;}
+  if(c.y<.1||c.y>FW-.1){finish({t:'oob',x:Math.min(99.4,ballX(c))});return;}
   if(ballX(c)>=100&&L.st==='run'){finish({t:'td',x:100});return;}
   if(c.x<-9.5){finish({t:'tackle',x:c.x});return;}
   if(L.grab){grabTick(dt,inp);if(L.st==='dead')return;}
@@ -1131,7 +1131,7 @@ function step(dt,inp){
   for(const d of DF){const my=mine(d),r=d.dive>0?(my?1.75:1.35):my?1.1:.95;if(d.stun||d.cd>0||(L.grab&&L.grab.d===d)||c.ob&&c.juke>0&&R()<.9||c.gd&&R()<.93||(d.eng&&dist(d,c)>.8)||dist(d,c)>r)continue;if(c===L.me&&!M.auto&&!(c.spin>0)&&typeof hurry==='function')hurry(c);
     let p=(run&&c.x<M.los+4?.54:run?.74:.85)-(arc()?.07:0)+((eff(d,'pow')+eff(d,'skl'))-hold(c))/330;const fast=L.st==='run'&&c.dash&&c.sta>0&&!(run&&c.x<M.los+4),sf=d.eng||c.stun||c.dive>0||c.spin>0||c.hur>0?0:stiff(c)*(run&&c.x<M.los+4?1:d.x<c.x-.5?BALN.back:fast?BALN.arm:1);if(fast&&!d.eng)p+=BALN.tk;const nil=!d.eng&&idle(c);if(nil)p+=COMBO.idle;if(run&&c.x<M.los+4)p*=ez().run*(call2()&&runFront()?CALL.front:1);if(d.eng)p*=L.play.sneak&&run?SNK.eng:.45;if(L.ret)p*=ptk('tk')*(L.seam||1);if(L.play.sneak&&run&&c.x<M.los+3)p*=SNK.tk*(ez().run*.6+.4);if(atGoal()&&run&&c.x>GOAL.from-4&&!L.play.sneak)p*=GOAL.tk;if(c===q&&L.st==='qb')p+=.18-(has(q.p,'Houdini')?.3:0);if(has(c.p,'Bulldozer'))p-=.16;if(has(d.p,'Hunter'))p+=.13;if(d.dive>0)p+=my?.12:LUNGE.grip;if(d.frz>L.t)p*=STUT.flat;const sw=spinOn(c,d);if(sw)p*=spinK(c,sw);if(my)p+=dz().hit-(d.big?.1:0);if(c.juke>0||c.jm>L.t)p*=has(c.p,'Ankle Breaker')||(!c.user&&foe('juke'))||(c.user&&rel('cleats'))?.1:.32;
     if(you(c)){if(sw==='away'||sw==='square')p*=COMBO.mv;else if(!sw&&(c.juke>0||c.jm>L.t))p*=COMBO.mj;if(c.cbt!=null&&L.t-c.cbt<COMBO.free)p*=COMBO.fk;}const gang=DF.some(o=>o!==d&&!o.stun&&dist(o,c)<1.5);if(gang)p+=.15;if(c.stun>0)p=1;p+=.055;if(c.hur>0)p*=hurK(c,d);const arm=R()<sf*(gang?.4:1)*(nil?COMBO.arm:1);
-    if(!arm&&R()<p){if(sw==='into'||sw==='late')spinSay(c,sw);burst(c.x,c.y,8,'#d9e6c8');const fum=R()<(.008+(M.wx.t==='rain'?.006:0)+(has(d.p,'Enforcer')?.03:0)+(d.big?.09:0)+(L.ret&&L.t-L.ct<PUNT.early?ptk('pop'):0)+(sw==='into'?SPIN.fum:0)+(c.hur>0?HURD.fum:0))*(foe('butter')?5:1)*(!c.user&&rel('butter')?6:1);stat(d,'tk',1);sfx('hit');if(fum){if(L.ret){popOut(c,d);return;}finish({t:'fum',x:c.x,by:d});return;}const sk=c===q&&c.x<M.los&&!run;if(sk)stat(d,'sk',1);if(d.big||my&&sk)addTxt(d,sk?'Sack!':'Big hit!','#ffd84a');const fwd=c.hur>0?BALL.dive:sk||c.vx<1?0:cl(BALL.fall+c.vx*.1+(eff(c,'pow')-eff(d,'pow'))*.035-(c.slow>0?.3:0),0,2.4)*(L.play.sneak&&c.x<M.los+3?SNK.fall:atGoal()&&!L.caught?GOAL.fall:1);const x=sk?c.x<=0&&ballX(c)>0?.3:c.x:spotOf(c,fwd);finish({t:x>=100&&!sk?'td':sk?'sack':'tackle',x,by:d});return;}
+    if(!arm&&R()<p){if(sw==='into'||sw==='late')spinSay(c,sw);burst(c.x,c.y,8,'#d9e6c8');const fum=R()<(.008+(M.wx.t==='rain'?.006:0)+(has(d.p,'Enforcer')?.03:0)+(d.big?.09:0)+(L.ret&&L.t-L.ct<PUNT.early?ptk('pop'):0)+(sw==='into'?SPIN.fum:0)+(c.hur>0?HURD.fum:0))*(foe('butter')?5:1)*(!c.user&&rel('butter')?6:1);stat(d,'tk',1);sfx('hit');if(fum){if(L.ret){popOut(c,d);return;}finish({t:'fum',x:c.x,by:d});return;}const sk=isSack(c);if(sk)stat(d,'sk',1);if(d.big||my&&sk)addTxt(d,sk?'Sack!':'Big hit!','#ffd84a');const fwd=c.hur>0?BALL.dive:sk||c.vx<1?0:cl(BALL.fall+c.vx*.1+(eff(c,'pow')-eff(d,'pow'))*.035-(c.slow>0?.3:0),0,2.4)*(L.play.sneak&&c.x<M.los+3?SNK.fall:atGoal()&&!L.caught?GOAL.fall:1);const x=sk?c.x<=0&&ballX(c)>0?.3:c.x:spotOf(c,fwd);finish({t:x>=100&&!sk?'td':sk?'sack':'tackle',x,by:d});return;}
     const sg=sw==='away'||sw==='square';d.stun=sg?.85:.7;d.cd=sg?1.1:.9;const jk=c.juke>0||c.jm>L.t;if(!(c.juke>0)&&!sg&&!(c.hur>0))c.slow=arm&&!jk?.12:.28;addTxt(c,sg?'Spun free!':c.hur>0?'Hurdled!':jk?'Juked!':arm?'Stiff arm!':'Broken tackle!','#ffd84a');sfx('brk');stat(c,'bt',1);if(sg||jk||c.hur>0||c.spin>0)beat(c,d);}
   if(L.car===c)closeCalls(c,DF);
   if(L.t>14&&L.st==='qb'){finish({t:'sack',x:c.x});}
@@ -1413,6 +1413,8 @@ function ballSkill(r){const u=L.m2||L.me;if(!u||!mine(u)||!u.ply)return false;co
 function burst(x,y,n,c){for(let i=0;i<n;i++)L.parts.push({x,y,vx:gs()*3,vy:gs()*3,t:.5,c});}
 
 // ---- result of a play ----
+// A sack is only the quarterback tackled behind the line while he is back to pass (Sam). Not one: running out of bounds, a run, a hit while he is handing it over (the option ride, a back on his way to take it), or once he has crossed the line and come back.
+const isSack=c=>c===L.qb&&c.x<M.los&&L.st==='qb'&&!L.play.run&&L.rp!==1&&!L.tk;
 function finish(r){if(L.st==='dead')return;const c=L.car;L.st='dead';L.res=r;L.dt=0;if(L.ret){puntOver(r);return;}if(['tackle','oob','sack'].includes(r.t))r.x=wholeYd(r.x);const g=Math.round(r.x-M.los);const o=M.pos,nm=a=>a?lastN(a.p):'';let b='',s='';
   const yd=n=>(n>0?'+':'')+n+' yards';
   if(r.t==='td'||r.t==='tackle'||r.t==='oob'||r.t==='sack'||r.t==='fum'){
@@ -1426,7 +1428,7 @@ function finish(r){if(L.st==='dead')return;const c=L.car;L.st='dead';L.res=r;L.d
   else if(r.t==='fum'){b='Fumble!';s=nm(r.by)+' forces it and the defense recovers';stat(r.by,'ff',1);sfx('bad');}
   else if(r.t==='inc'){b=r.drop?'Dropped':r.broke?'Broken up':'Incomplete';sfx('whistle');}
   else if(r.t==='sack'){b='Sack';s=(r.by?nm(r.by)+', ':'')+yd(g);clockStops=false;sfx('whistle');}
-  else{b=yd(g);s=nm(c)+(r.t==='oob'?', out of bounds':r.slide?r.x>=94?' stops short of the goal line':' slides down':'');clockStops=r.t==='oob';sfx('whistle');}
+  else{b=yd(g);s=nm(c)+(r.t==='oob'?', out of bounds':r.slide?r.x>=94?' stops short of the goal line':' slides down':g<0&&r.by?', tackled for a loss':'');clockStops=r.t==='oob';sfx('whistle');}
   if(['td','int','sack'].includes(r.t)||(r.t!=='inc'&&g>=15)){const h=r.t==='td'||g>=15?c:r.by;if(h&&!h.p.fill)M.hot[h.p.id]=6;const os=r.t==='td'||g>=15?o:1-o;M.mom=cl(M.mom+(os?-1:1),-4,4);}
   const po=pm(o),pd=pm(1-o),z=R();
   if(L.fp&&!(L.bump&&L.bump.flag&&L.fp.side==='D'))L.flag=L.fp; // seen before the snap: offside or an illegal shift
@@ -3124,6 +3126,7 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.61.1 (2026-12-31): The players in the challenge replay are the same men as on the field: same helmets, home or away uniforms, skin and proportions, only bigger. The official matches the ones on the field too. The way they move, the ball and the calls work as before.
   v1.62 (2026-12-31): Kicking view: the posts stand on the back line with a short strip, a wall and the fans right behind them, and the end zone and sidelines are drawn. Kicks end up in the seats or off the wall. Onside kicks hop much higher, slightly slower with a mouse and slightly faster on touch.
   v1.62.2 (2026-12-31): Statue of Liberty is a run first again. The quarterback shows the throw for a moment and hands it off about as fast as on any run, twice as fast as before, and no linebacker is sent up at the back. It only becomes a pass if you pull back to aim before the handoff.
+  v1.62.3 (2026-12-31): Not everything is a sack. It is one only when the quarterback is tackled behind the line while he is back to pass. Running out of bounds is out of bounds: the clock stops and the lost yards count as a run. A hit during a handoff, an option or a run is a tackle for a loss, and so is one after he has crossed the line and come back. The result line now says when a man was tackled for a loss.
 -->
 </body>
 </html>
