@@ -12,8 +12,8 @@ const retScore=p=>p.spd*.6+p.skl*.4;
 // Who returns punts: the man picked on the Lineup screen, otherwise the best one who does not start.
 function returner(t){const ok=t.ros.filter(p=>RETPOS.includes(p.pos)&&avail(p)),c=ok.find(p=>p.id===t.pr);if(c)return c;const l=ok.filter(p=>depth(t,p.pos).indexOf(p)>=START[p.pos]);return (l.length?l:ok).sort((a,b)=>retScore(b)-retScore(a))[0]||filler('WR');}
 // The Returns tab on the Lineup screen, in the office and during a game.
-function retTab(){const t=me(),now=returner(t),l=t.ros.filter(p=>RETPOS.includes(p.pos)).sort((a,b)=>retScore(b)-retScore(a)).slice(0,14),st=p=>depth(t,p.pos).indexOf(p)<START[p.pos];
-  return'<div class="row" style="margin-bottom:6px"><span class="sp dim">Who brings punts back. Speed counts most, then skill. Tackles can hurt a starter.</span>'+(t.pr?btn('Let the coach pick','setpr','0','ghost'):'')+'</div>'+l.map(p=>prow(p,'<small class="dim">'+(st(p)?'Starter':'Backup')+', speed '+p.spd+', skill '+p.skl+'</small>'+(p===now?'<b class="ok">Returns punts</b>':avail(p)?btn('Pick','setpr',p.id):''),'none')).join('');}
+function retTab(){const t=me(),now=returner(t),a=t.ros.filter(p=>RETPOS.includes(p.pos)).sort((a,b)=>retScore(b)-retScore(a)),l=a.filter((p,i)=>i<14||p.rk||p===now),st=p=>depth(t,p.pos).indexOf(p)<START[p.pos];
+  return'<div class="row" style="margin-bottom:6px"><span class="sp dim">Who brings kicks back. Speed counts most, then skill.'+(G.opt.inj?' Older players get hurt more on returns, young ones hold up.':'')+(retLearn()?' A rookie learns a lot from them.':'')+'</span>'+(t.pr?btn('Let the coach pick','setpr','0','ghost'):'')+'</div>'+l.map(p=>prow(p,'<small class="dim" style="text-align:right;line-height:1.25">'+(st(p)?'Starter':'Backup')+', speed '+p.spd+', skill '+p.skl+'<br>'+retSays(p)+'</small>'+(p===now?'<b class="ok">Returns kicks</b>':avail(p)?btn('Pick','setpr',p.id):''),'none')).join('');}
 // ---- the kick ----
 const puntLeg=(p,s)=>(18.6+p.pow*.08+(has(p,'Big Leg')?1:0))*Math.sqrt(1+(M.bn[s].leg||0)+(M.std==='alt'?.09:0))*hurtLeg(p);
 // Close to the goal line he takes something off it, so a normal arc comes down near the goal line and a higher one shorter.
@@ -108,7 +108,7 @@ function puntOver(r){const f=L.fl,u=L.rt,nm=lastN(u.p),at=x=>x<=50?'the '+Math.m
   else if(r.t==='kept'&&r.x<=0){b='Touchback';s='A muff, but recovered in the end zone';r.t='tb';sfx('whistle');}
   else if(r.t==='kept'){b=L.muffed==='m'?'Muffed, but they keep it':'Loose ball, but they keep it';if(M.pos===0)b=b.replace('they keep','you keep');s='At '+at(r.x);sfx('whistle');}
   else{b=(ran>0?'+':'')+ran+'-yard return';s=nm+(r.slide?' slides down':r.t==='oob'?', out of bounds':'')+' at '+at(cl(r.x,1,99))+pn(L.start);if(r.x<=0){if(L.ez){b='Touchback';s='Ball at the '+TB;r.t='tb';}else{b='Safety';s=nm+' is caught in the end zone';}}sfx('whistle');}
-  if(L.car&&L.car===u&&['tackle','lost'].includes(r.t)&&!r.slide&&!u.p.fill&&G.opt.inj&&R()<.009*hurtRisk(u.p)*(u.user?1-.15*G.fac.med:1)){hurtP(u.p);s+='. '+nm+' is hurt: '+u.p.it.toLowerCase()+', out '+u.p.inj+' wk';}
+  if(L.car&&L.car===u&&['td','tackle','oob'].includes(r.t)){const h=retDone(u.p,r.t==='td'?100-L.start:ran,r.t==='td',r.t==='tackle'&&!r.slide);if(h)s+='. '+h;}
   const big=r.t==='td'||r.t==='lost'||ran>=20&&r.t!=='tb';if(big){const os=r.t==='lost'?1-M.pos:M.pos;M.mom=cl(M.mom+(os?-1:1),-4,4);}
   M.stop=true;M.ban=[b,s];M.log.unshift(TEAMS[M.pos?G.me:M.opp].a+(L.ko?': Kickoff, ':': Punt, ')+b+(s?' ('+s+')':''));}
 function puntNext(){const r=L.res,o=M.pos,ko=L.ko,TB=ko?KO.tb:20,spot=x=>{resetPC();M.pos=o;M.los=cl(x,1,99);firstTen();checkQ();};L=null;M.run=0;
@@ -125,5 +125,5 @@ const DICE={fair:.12,oob:.05,down:.05,muff:.012,td:.006};
 function puntDice(f0){const s=M.pos,p=kicker(teamOf(s),'P'),v=pooch(puntLeg(p,s),M.los),f=f0||flight(cl(52+gs()*4,42,64),v,0,0,0),yd=f.x-PUNT.back+PUNT.leg+(M.bn[s].punt||0)+(f0?0:gs()*4*(1.4-p.skl/100));let x=100-M.los-yd,z=R(),r=1-s,ret=0;M.clk=Math.max(0,M.clk-9);
   if(x<8&&!f.oob&&R()<.4+(has(p,'Coffin Corner')?-.25:0)-p.skl*.002)x=0;if(x<=0){M.ban=['Touchback',''];turn(20);return;}
   if(!f.oob&&R()<DICE.muff+(has(p,'Knuckler')?.025:0)&&x>8){M.ban=['Muffed punt!','Recovered by the kicking team'];if(M.ot)M.otp=(M.otp||0)+2;M.run=0;resetPC();M.los=cl(100-x,1,99);firstTen();checkQ();return;}
-  if(f.oob);else if((z-=DICE.oob)<0||(z-=DICE.down)<0)x=Math.max(1,x-(z<-DICE.down?0:R()*5));else if((z-=DICE.fair*hangPlus(p))>=0){ret=Math.max(0,10+gs()*7+(M.bn[r].ret||0)*.5+(retScore(returner(teamOf(r)))-75)*.12);if(R()<.05)ret+=ri(10,30);}
+  if(f.oob);else if((z-=DICE.oob)<0||(z-=DICE.down)<0)x=Math.max(1,x-(z<-DICE.down?0:R()*5));else if((z-=DICE.fair*hangPlus(p))>=0){ret=Math.max(0,10+gs()*7+(M.bn[r].ret||0)*.5+(retScore(returner(teamOf(r)))-75)*.12);if(R()<.05)ret+=ri(10,30);if(ret>=1)retRoll(teamOf(r),ret);}
   M.ban=['Punt',Math.round(100-M.los-x)+' yards'+(ret>=1?', '+Math.round(ret)+' back':'')];turn(cl(x+ret,1,85));}

@@ -6,7 +6,7 @@
 // set, wall: how far in front of the catch the two rows of blockers turn around. kneel: how deep in the end zone the computer still brings it out. lo, hi, start: the angles you can kick at. up: length of the run-up in seconds.
 const KO={from:35,tb:25,oob:40,hang:1.22,run:1.02,free:1.1,shed:.36,tk:.74,seam:.18,pop:.03,set:25,wall:14,kneel:2,lo:28,hi:58,start:38,wide:.33,up:.5};
 // When you return it yourself, as on punts, you get a little more room.
-const KOR={shed:.32,tk:.64,seam:.24,free:1};
+const KOR={shed:.32,tk:.52,seam:.24,free:1};
 const koLeg=p=>(24.9+(p.pow-70)*.05+(has(p,'Big Leg')?1:0))*Math.sqrt(1+(M.std==='alt'?.09:0))*hurtLeg(p);
 // Rolled instead of played: automatic kicking or Kickoffs on Skip (yours), Returns on Skip (theirs), simulations and the call-only duel.
 // Returns, punts and kickoffs both, are a setting of their own (Sam), so they still come up with Defense on Skip. Until it is picked it follows Kicking.
@@ -25,7 +25,7 @@ function koAfter(s){if(M.clk>0){koDue(s);return true;}if(M.ot)return false;const
 // called by route()
 function koGo(){hideCtl();if(duo()){duoClear();if(M.ks===1){swapSides();M.ks=0;}M.hand=M.who;}if(M.ks===0){M.pos=0;startKick('ko');}else cpuKoLive();}
 // the roll, for games that are simulated from here on
-function koDice(){const s=M.ks;M.pos=1-s;M.los=ri(18,34);firstTen();M.phase='call';}
+function koDice(){const s=M.ks;M.pos=1-s;M.los=ri(18,34);retRoll(teamOf(M.pos),M.los);firstTen();M.phase='call';}
 // The computer picks a side, allows for most of the wind, and misses by as much as its kicker is unreliable.
 function cpuKoLive(){const s=1,p=kicker(teamOf(s),'K'),wild=1.4-p.skl/100,v=koLeg(p),ang=cl(41+gs()*4*wild+(p.pow-70)*.12,31,52),w=flight(ang,v,0,0,-1),az=(R()*2-1)*.1-Math.atan2(w.y,w.x)*.85+gs()*.06*wild;koRun({s,p,f:flight(ang,v,az,gs()*.025*wild,-1),at:-1,head:0});}
 // What the aim says before the kick
