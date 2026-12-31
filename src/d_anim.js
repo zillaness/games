@@ -75,12 +75,14 @@ function lowArt(put,C,o){const{h,j,p,tr,sk,dk,sl}=C;
   helmet(put,h,tr,sk,o.hd[2],o.hd[0],o.hd[1]);
   const pig=()=>{const[bx,by,an]=o.b,ux=Math.cos(an),uy=Math.sin(an);limb(bx-ux*2,by-uy*2,bx+ux*2,by+uy*2,2,'#8a4a20');limb(bx-ux,by-uy,bx+ux,by+uy,3,'#9a5527');put('#fff',Math.round(bx-1),Math.round(by-1),2,1);};
   if(o.b)pig();arm(o.af);}
+// the dark outline around a finished drawing
+function inkOf(c){const w=c.width,h=c.height,q=document.createElement('canvas');q.width=w;q.height=h;const y=q.getContext('2d');[[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>y.drawImage(c,d[0],d[1]));y.globalCompositeOperation='source-in';y.fillStyle='#14100c';y.fillRect(0,0,w,h);y.globalCompositeOperation='source-over';y.drawImage(c,0,0);return q;}
 // h helmet, j jersey, p pants, tr trim, sk skin. Drawn once, then kept.
 let SPN=0;
 function poseSprite(h,j,p,tr,sk,n,ball){const key=h+j+p+tr+sk+n+(ball?'b':'');if(SPR[key])return SPR[key];if(++SPN>3000){for(const k in SPR)delete SPR[k];SPN=1;}
   const c=document.createElement('canvas');c.width=PW;c.height=PH;const x=c.getContext('2d'),dk='#1a1712';const put=(cl_,a,b,w,q)=>{x.fillStyle=cl_;x.fillRect(PX+a,PY+b,w,q);};
   if(UP[n])manArt(put,{h,j,p,t:tr,s:sk,k:dk},UP[n],ball);else lowArt(put,{h,j,p,tr,sk,dk,sl:/set|punch|drive|chop|swim/.test(n)?shade(j,.84):j},poseArt(n,ball));
-  const q=document.createElement('canvas');q.width=PW;q.height=PH;const y=q.getContext('2d');[[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>y.drawImage(c,d[0],d[1]));y.globalCompositeOperation='source-in';y.fillStyle='#14100c';y.fillRect(0,0,PW,PH);y.globalCompositeOperation='source-over';y.drawImage(c,0,0);return SPR[key]=q;}
+  return SPR[key]=inkOf(c);}
 // The officials face you: cap, striped shirt, white pants. arms: 'down', 'up' (good), 'out' and 'in' (no good, swept wide and crossed low).
 function refSprite(sk,arms){const key='ref'+sk+arms;if(SPR[key])return SPR[key];const c=document.createElement('canvas');c.width=PW;c.height=PH;const x=c.getContext('2d'),B='#16130f',Wh='#f7f4ea',put=(a,l,t,w,h)=>{x.fillStyle=a;x.fillRect(PX+l,PY+t,w,h);};
   put(B,-5,-2,4,2);put(B,1,-2,4,2);put(Wh,-4,-9,3,7);put(Wh,1,-9,3,7);put(Wh,-4,-10,8,3);put(B,-5,-11,10,1);
@@ -91,7 +93,7 @@ function refSprite(sk,arms){const key='ref'+sk+arms;if(SPR[key])return SPR[key];
     else if(arms==='out'){for(let i=0;i<4;i++)at(i%2?B:Wh,5+i*2,-18,2,3);at(sk,13,-18,4,3);}
     else if(arms==='in'){at(Wh,5,-18,2,3);at(B,4,-15,3,2);at(Wh,2,-13,3,2);at(sk,-3,-11-(e>0?1:0),5,2);}
     else{for(let i=0;i<3;i++)at(i%2?B:Wh,5,-18+i*2,2,2);at(sk,5,-12,2,3);}});
-  const q=document.createElement('canvas');q.width=PW;q.height=PH;const y=q.getContext('2d');[[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>y.drawImage(c,d[0],d[1]));y.globalCompositeOperation='source-in';y.fillStyle='#14100c';y.fillRect(0,0,PW,PH);y.globalCompositeOperation='source-over';y.drawImage(c,0,0);return SPR[key]=q;}
+  return SPR[key]=inkOf(c);}
 // The title, the kicks and the replay booth use the same men, cut to the old 20 by 24 frame. 0 standing, 1 to 3 running, 4 arms up.
 function sprite(h,j,p,tr,sk,fr){const key='s'+h+j+p+tr+sk+fr;if(SPR[key])return SPR[key];const s=poseSprite(h,j,p,tr,sk,['idle','jog0','jog1','jog2','whip'][fr]||'idle');const c=document.createElement('canvas');c.width=20;c.height=24;c.getContext('2d').drawImage(s,10-PX,22-PY);return SPR[key]=c;}
 // ---- drawing the men ----
