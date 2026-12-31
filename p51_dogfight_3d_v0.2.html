@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: p51_dogfight_3d_v0.1.html
-  version: 0.1
+  file: p51_dogfight_3d_v0.2.html
+  version: 0.2
   author: Sam Cao
   created: 2026-12-30
   last_updated: 2026-12-30
@@ -41,6 +41,7 @@ button.go{background:var(--orange);border-color:var(--orange);color:#1c0d02;font
 button.go:hover{background:#ff9446}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:14px;margin:14px 0 0}
 .keys b{font-weight:600;color:#ffc48f}
+.sens{align-items:center}.sens button{min-width:48px;font-size:20px;padding:8px}.sens output{min-width:138px;text-align:center;font-size:15px;font-weight:600}
 .note{font-size:13px;opacity:.8}
 body.touch .kb{display:none}body:not(.touch) .tc{display:none}
 #stats{display:grid;grid-template-columns:auto auto;justify-content:start;gap:6px 26px;margin:16px 0;font-size:17px}
@@ -72,10 +73,11 @@ body.flip #bfire{right:auto;left:calc(26px + var(--l))}body.flip #bboost{right:a
   <div class="row" id="diffs"></div>
   <p class="note" id="diffnote"></p>
   <div class="row"><button class="go" id="start">Scramble</button></div>
+  <div class="row sens"><button data-s="-1" aria-label="Lower sensitivity">&minus;</button><output></output><button data-s="1" aria-label="Raise sensitivity">+</button></div>
   <div class="row"><button id="invert"></button><button id="sound"></button><button id="flip" class="tc"></button></div>
-  <div class="keys kb"><b>Mouse or arrows</b><i style="font-style:normal">Steer</i><b>Click or Space</b><i style="font-style:normal">Fire</i><b>W / S</b><i style="font-style:normal">Boost / brake</i><b>Esc, M</b><i style="font-style:normal">Pause, mute</i><b>Gamepad</b><i style="font-style:normal">Left stick, right trigger, A boost, B brake</i></div>
+  <div class="keys kb"><b>Mouse or arrows</b><i style="font-style:normal">Move the white dot, the plane flies to it</i><b>Click or Space</b><i style="font-style:normal">Fire</i><b>W / S</b><i style="font-style:normal">Boost / brake</i><b>Scroll wheel</b><i style="font-style:normal">Sensitivity, in flight</i><b>Esc, M</b><i style="font-style:normal">Pause, mute</i><b>Gamepad</b><i style="font-style:normal">Left stick, right trigger, A boost, B brake</i></div>
 </div></main>
-<div class="screen hidden" id="pause"><div class="col"><h2>Paused</h2><div class="row"><button class="go" id="resume">Resume</button><button id="quit">Quit to title</button></div></div></div>
+<div class="screen hidden" id="pause"><div class="col"><h2>Paused</h2><div class="row sens"><button data-s="-1" aria-label="Lower sensitivity">&minus;</button><output></output><button data-s="1" aria-label="Raise sensitivity">+</button></div><div class="row"><button class="go" id="resume">Resume</button><button id="quit">Quit to title</button></div></div></div>
 <div class="screen hidden" id="over"><div class="col"><h2 id="overh"></h2><p id="overp"></p><div id="stats"></div><div class="row"><button class="go" id="again">Fly again</button><button id="menu">Title</button></div></div></div>
 <script>
 'use strict';
@@ -102,11 +104,12 @@ function waveCfg(w){const late=Math.max(0,w-6);return{count:Math.min(2+w+Math.fl
  spd:Math.min(.45+(w-1)*.13+late*.07,3.5),turn:Math.min(.008+(w-1)*.002+late*.0016,.058),fdly:Math.max(18,100-w*5-late*3)}}
 const WAVES=3;
 // 3D tuning, in metres and seconds. All first guesses.
-const T={cruise:100,boost:148,brake:64,pitch:1.25,yaw:.95,bank:1.2,scale:1.5,foeScale:2,bullet:430,life:1.7,fireGap:.085,gunRange:700,hitR:8.5,foeBullet:250,camBack:25,camUp:7.2,ceiling:1500};
+const T={cruise:100,boost:148,brake:64,pitch:1.35,yaw:1.12,bank:1.15,roll:2.5,scale:1.5,foeScale:2,bullet:430,life:1.7,fireGap:.085,gunRange:700,hitR:8.5,foeBullet:250,camBack:25,camUp:7.2,ceiling:1500};
 // ───────────────────────── settings ─────────────────────────
-const KEY='p51_dogfight_3d';let cfg={diff:'veteran',invert:false,mute:false,flip:false,best:0};
+const KEY='p51_dogfight_3d';let cfg={diff:'veteran',invert:false,mute:false,flip:false,best:0,sens:1};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
 if(!DIFFS[cfg.diff])cfg.diff='veteran';
+cfg.sens=clamp(+cfg.sens||1,.4,2);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}};
 // ───────────────────────── world: islands and clouds in an endless grid ─────────────────────────
 const hash=(x,y)=>{let h=Math.imul(x|0,374761393)+Math.imul(y|0,668265263);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296};
@@ -276,12 +279,21 @@ function tone(f,d,ty,v,f2){if(!ac||cfg.mute)return;const t=ac.currentTime,o=ac.c
 function burst(d,v,f1,f2){if(!ac||cfg.mute||v<.01)return;const t=ac.currentTime,s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noise;f.type='lowpass';f.frequency.setValueAtTime(f1,t);f.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(1e-4,t+d);s.connect(f);f.connect(g);g.connect(master);s.start(t,rnd(.4));s.stop(t+d+.02)}
 const sGun=()=>{tone(760,.06,'square',.06,220);burst(.07,.3,2600,500)},sBoom=(d,big)=>{if(clock-lastBoom<.05)return;lastBoom=clock;const v=clamp(1.3-d/900,.12,1);burst(big?.9:.3,(big?.9:.35)*v,big?1000:1600,90)},sHit=()=>{tone(150,.18,'square',.24,60);burst(.15,.4,900,200)},sTick=()=>tone(1500,.035,'square',.09,1100),sClear=()=>{tone(523,.12,'triangle',.25);setTimeout(()=>tone(784,.2,'triangle',.25),110)},sClick=()=>tone(600,.06,'square',.16);
 // ───────────────────────── input ─────────────────────────
-const inp={x:0,y:0,fire:false,boost:false,brake:false},keys={},mouse={x:0,y:0,fire:false,live:false},touch={on:false,id:null,ox:0,oy:0,x:0,y:0,fire:false,boost:false,brake:false},pad={x:0,y:0,on:false,was:{}};let kx=0,ky=0,lastPT='';
-addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)&&S.mode==='fly')e.preventDefault();if(e.repeat)return;keys[e.code]=true;if(/^Arrow|KeyA|KeyD/.test(e.code))mouse.live=false;if(e.code==='Escape'||e.code==='KeyP')S.mode==='fly'?pause():S.mode==='pause'&&resume();if(e.code==='KeyM')setMute()});
+const inp={x:0,y:0,fire:false,boost:false,brake:false},keys={},mouse={x:0,y:0,fire:false,live:false},touch={on:false,id:null,ox:0,oy:0,x:0,y:0,fire:false,boost:false,brake:false},pad={x:0,y:0,on:false,was:{}};let kx=0,ky=0,lastPT='',touchAt=-1e4,pausedAt=0;
+addEventListener('keydown',e=>{if(e.code==='Tab'&&S.mode==='fly')e.preventDefault();if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)&&S.mode==='fly')e.preventDefault();if(e.repeat)return;keys[e.code]=true;if(/^Arrow|KeyA|KeyD/.test(e.code))mouse.live=false;if(e.code==='Escape'||e.code==='KeyP')S.mode==='fly'?pause():S.mode==='pause'&&performance.now()-pausedAt>250&&resume();if(e.code==='KeyM')setMute()});
 addEventListener('keyup',e=>{keys[e.code]=false});
-addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;setTouch(false);if(Math.abs(e.movementX)+Math.abs(e.movementY)>1||mouse.live){mouse.live=true;mouse.x=e.clientX;mouse.y=e.clientY}});
-addEventListener('pointerdown',e=>{lastPT=e.pointerType;if(e.pointerType==='touch'){if(S.mode==='fly')setTouch(true);return}if(S.mode==='fly'&&!e.target.closest('.tb')){mouse.fire=true;mouse.live=true;mouse.x=e.clientX;mouse.y=e.clientY}});
-addEventListener('pointerup',()=>mouse.fire=false);addEventListener('contextmenu',e=>e.preventDefault());
+// Mouse flying: the pointer is captured, and moving it swings an aim point around the plane. The plane flies to it and holds.
+const locked=()=>document.pointerLockElement===cv;
+// Browsers refuse to recapture for about a second after Esc, so keep trying briefly.
+function grab(n=4){if(touch.on||locked()||S.mode!=='fly')return;const again=()=>n>0&&setTimeout(()=>grab(n-1),450);try{const q=cv.requestPointerLock();if(q&&q.catch)q.catch(again);else again()}catch(e){}}
+function release(){try{if(document.pointerLockElement)document.exitPointerLock()}catch(e){}}
+document.addEventListener('pointerlockchange',()=>{if(!locked()&&S.mode==='fly')pause()});
+addEventListener('mousemove',e=>{if(lastPT==='touch'&&performance.now()-touchAt<900)return;const x=clamp(e.movementX||0,-160,160),y=clamp(e.movementY||0,-160,160);if(!x&&!y)return;setTouch(false);if(S.mode!=='fly'||!S.p.alive)return;
+ if(!mouse.live){mouse.live=true;S.aim=S.p.f.slice()}const k=.0021*cfg.sens;S.aim=unit(add(add(S.aim,cam.r,x*k),cam.u,(cfg.invert?y:-y)*k));leash()});
+const LEASH=.72;
+function leash(){const f=S.p.f,a=Math.acos(clamp(dot(S.aim,f),-1,1));if(a>LEASH){let ax=cross(f,S.aim);if(len(ax)<1e-5)ax=S.p.r;S.aim=unit(rotv(f,unit(ax),LEASH))}}
+addEventListener('pointerdown',e=>{lastPT=e.pointerType;if(e.pointerType==='touch'){touchAt=performance.now();if(S.mode==='fly')setTouch(true);return}if(S.mode==='fly'&&!e.target.closest('.tb')){grab();mouse.fire=true;if(!mouse.live){mouse.live=true;S.aim=S.p.f.slice()}}});
+addEventListener('pointerup',e=>{if(e.pointerType==='touch')touchAt=performance.now();mouse.fire=false});addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouse.fire=false;if(S.mode==='fly')pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.mode==='fly')pause()});
 function setTouch(v){if(touch.on===v)return;touch.on=v;document.body.classList.toggle('touch',v);ui()}
 const RJ=56,joyEl=$('joy');
@@ -295,15 +307,21 @@ $('bpause').addEventListener('click',()=>S.mode==='fly'&&pause());
 function readPad(){let g=null;try{g=[...navigator.getGamepads()].find(q=>q&&q.connected&&q.mapping==='standard')}catch(e){}pad.g=g;if(!g){pad.on=false;pad.x=pad.y=0;return}const dz=v=>{const a=Math.abs(v);return a<.14?0:Math.sign(v)*(a-.14)/.86};pad.x=dz(g.axes[0]);pad.y=-dz(g.axes[1]);const b=i=>g.buttons[i]&&(g.buttons[i].pressed||g.buttons[i].value>.4);pad.fire=b(7)||b(5);pad.boost=b(0);pad.brake=b(1);pad.on=!!(pad.x||pad.y||pad.fire||pad.boost||pad.brake);if(pad.on)mouse.live=false;
  const hit=i=>{const n=!!b(i),r=n&&!pad.was[i];pad.was[i]=n;return r},A=hit(0),St=hit(9),B=hit(1);if(S.mode==='fly'){if(St)pause()}else if(S.mode==='pause'){if(St||A)resume();else if(B)toTitle()}else if(clock-S.modeAt>.6&&(A||St))start()}
 function rumble(s,w,ms){try{const v=pad.g&&pad.g.vibrationActuator;if(v)v.playEffect('dual-rumble',{duration:ms,strongMagnitude:s,weakMagnitude:w}).catch(()=>{})}catch(e){}}
+// Sensitivity: full deflection always gives the full turn; this changes how soon you get there.
+function setSens(n){cfg.sens=Math.round(clamp(cfg.sens+n*.1,.4,2)*10)/10;S.sensT=1.6;save();ui()}
+// The wheel's job lives here alone, so it can become a weapon switch later.
+function onWheel(n){setSens(n)}
+let wheelAcc=0;addEventListener('wheel',e=>{if(S.mode!=='fly'&&S.mode!=='pause')return;e.preventDefault();const d=-e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?100:1);if(d*wheelAcc<0)wheelAcc=0;wheelAcc+=d;if(Math.abs(wheelAcc)>=50){onWheel(Math.sign(wheelAcc));wheelAcc=0}},{passive:false});
+document.querySelectorAll('.sens button').forEach(b=>b.onclick=()=>{setSens(+b.dataset.s);sClick()});
 function readInput(dt){if(inp.bot)return;const K=(a,b)=>(keys[a]?1:0)-(keys[b]?1:0),tx=clamp(K('ArrowRight','ArrowLeft')+K('KeyD','KeyA'),-1,1),ty=K('ArrowUp','ArrowDown');kx+=clamp(tx-kx,-dt*5,dt*5);ky+=clamp(ty-ky,-dt*5,dt*5);
- let x=0,y=0;inp.src='key';if(touch.id!==null||touch.on){x=touch.x;y=touch.y;inp.src='touch'}else if(pad.x||pad.y){x=pad.x;y=pad.y;inp.src='pad'}else if(mouse.live){const R=Math.min(W,HT)*.4;x=(mouse.x-W/2)/R;y=(HT/2-mouse.y)/R;inp.src='mouse'}
- const l=Math.hypot(x,y);if(l>0){const m=Math.min(l,1),d=inp.src==='mouse'?.04:.06,c=Math.max(0,(m-d)/(1-d)),k=(.45*c+.55*c*c)/l;x*=k;y*=k}
- if(tx||ty||kx||ky){if(Math.abs(kx)+Math.abs(ky)>.02){x=kx*.9;y=ky*.9}}if(cfg.invert)y=-y;inp.x=clamp(x,-1,1);inp.y=clamp(y,-1,1);
+ let x=0,y=0;inp.src='key';if(touch.id!==null||touch.on){x=touch.x;y=touch.y;inp.src='touch'}else if(pad.x||pad.y){x=pad.x;y=pad.y;inp.src='pad'}else if(mouse.live)inp.src='mouse';
+ const l=Math.hypot(x,y);if(l>0){const m=Math.min(l,1),d=.06,c=Math.max(0,(m-d)/(1-d)),k=(.45*c+.55*c*c)**(1/cfg.sens)/l;x*=k;y*=k}
+ if(tx||ty||kx||ky){if(Math.abs(kx)+Math.abs(ky)>.02){const k=.9*Math.sqrt(cfg.sens);x=kx*k;y=ky*k}}if(cfg.invert)y=-y;if(inp.src==='mouse'){const p=S.p,z=dot(S.aim,p.f);x=clamp(Math.atan2(dot(S.aim,p.r),z)/.32,-1,1);y=clamp(Math.atan2(dot(S.aim,p.u),z)/.3,-1,1)}inp.x=clamp(x,-1,1);inp.y=clamp(y,-1,1);
  inp.fire=!!(keys.Space||keys.KeyZ||mouse.fire||touch.fire||pad.fire);inp.boost=!!(keys.KeyW||keys.ShiftLeft||touch.boost||pad.boost);inp.brake=!!(keys.KeyS||touch.brake||pad.brake)}
 // ───────────────────────── game state ─────────────────────────
 const S={mode:'title',modeAt:0,foes:[],shots:[],fx:[],motes:[],p:null,wave:0,score:0};
 const newPlane=(kind,p,f)=>({kind,p,...ortho({r:[1,0,0],u:[0,1,0],f}),bank:0,sx:0,sy:0,spd:T.cruise,prop:rnd(6),flash:0,alive:true});
-function reset(){Object.assign(S,{foes:[],shots:[],fx:[],wave:0,score:0,kills:0,fired:0,hits:0,time:0,gap:1.2,msg:null,hurt:0,mark:0,warn:0,endT:0,won:false,firstKill:0});const p=S.p=newPlane('mustang',[950,320,950],[-.2,0,-1]);p.hp=100;p.cool=0;p.inv=0;p.trail=[[],[]];
+function reset(){Object.assign(S,{foes:[],shots:[],fx:[],wave:0,score:0,kills:0,fired:0,hits:0,time:0,gap:1.2,msg:null,hurt:0,mark:0,warn:0,endT:0,won:false,firstKill:0});const p=S.p=newPlane('mustang',[950,320,950],[-.2,0,-1]);p.hp=100;p.cool=0;p.inv=0;p.trail=[[],[]];p.rollv=0;S.aim=p.f.slice();inp.src='key';
  S.motes=[];for(let i=0;i<46;i++)S.motes.push(add(p.p,[rnd(-60,60),rnd(-40,40),rnd(-60,60)]));Object.assign(cam,{p:add(add(p.p,p.f,-T.camBack),[0,T.camUp,0]),r:p.r,u:p.u,f:p.f,fov:1,shake:0})}
 const D=()=>DIFFS[cfg.diff];
 function say(t,s,d=2.4){S.msg={t,s,d,d0:d}}
@@ -322,16 +340,17 @@ function hurt(n,from){const p=S.p;if(!p.alive||p.inv>0)return;p.hp-=n*D().dmg;p.
 function down(e){e.dead=true;e.fall=0;e.life=Math.random()<.35?.05:rnd(1.6,4.5);e.rollv=rnd(1.5,4)*(Math.random()<.5?-1:1);S.kills++;S.score+=100;if(!S.firstKill)S.firstKill=S.time;S.pop={t:1.2,p:e.p.slice()};boom(e.p,vel(e),false);if(S.foes.every(f=>f.dead))waveDone()}
 function waveDone(){sClear();if(S.wave>=WAVES){S.won=true;S.endT=3.6;say('All bogeys down','Heading home',3.6)}else{S.p.hp=Math.min(100,S.p.hp+30);S.gap=4;say('Wave '+S.wave+' clear','Hull patched up',3)}}
 // ───────────────────────── flight ─────────────────────────
-function flyPlayer(p,dt){const v=inp.boost?T.boost:inp.brake?T.brake:T.cruise,q=inp.boost?.78:inp.brake?1.18:1;p.spd+=clamp(v-p.f[1]*16-p.spd,-70*dt,60*dt);p.sx+=clamp(inp.x-p.sx,-7*dt,7*dt);p.sy+=clamp(inp.y-p.sy,-7*dt,7*dt);
+const ROLL=7;
+function flyPlayer(p,dt){const v=inp.boost?T.boost:inp.brake?T.brake:T.cruise,q=inp.boost?.78:inp.brake?1.18:1;p.spd+=clamp(v-p.f[1]*16-p.spd,-70*dt,60*dt);const ma=inp.src==='mouse'&&!inp.bot,ez=1-Math.exp(-(ma?14:6.5)*dt);p.sx+=(inp.x-p.sx)*ez;p.sy+=(inp.y-p.sy)*ez;
  let sy=p.sy,sx=p.sx;const g0=ground(p.p[0],p.p[2]);let need=-1e9;for(const t of[.3,.7,1.1,1.6,2.3,3]){const q=add(p.p,p.f,p.spd*t);need=Math.max(need,Math.max(ground(q[0],q[2]),0)+24+6*t-q[1])}
- S.pull=need>0;spin(p,p.r,sy*T.pitch*q*dt);spin(p,p.u,-sx*T.yaw*q*dt);
+ S.pull=need>0;spin(p,p.r,sy*T.pitch*q*dt);const bt=Math.sign(sx)*Math.abs(sx)**1.35*T.bank;p.rollv+=(ROLL*ROLL*(bt-p.bank)-2*ROLL*p.rollv)*dt;p.rollv=clamp(p.rollv,-T.roll,T.roll);p.bank+=p.rollv*dt;spin(p,p.u,-(sx*.5+Math.sin(p.bank)/Math.sin(T.bank)*.5)*T.yaw*q*dt);
  if(need>0){const k=clamp(need/38,0,1),flat=Math.hypot(p.f[0],p.f[2]);if(p.f[1]<.75){const ax=flat>.08?unit(cross(p.f,[0,1,0])):p.r;spin(p,ax,(.4+2.1*k)*k*dt+Math.max(0,-sy)*T.pitch*q*dt*k)}}
  if(p.p[1]>T.ceiling&&p.f[1]>0)spin(p,unit(cross(p.f,[0,1,0])),-1.5*dt);
  // roll the frame back to level, except while holding a hard pull over the top of a loop
  const err=Math.atan2(p.r[1],p.u[1]),hz=Math.hypot(p.f[0],p.f[2]),hold=p.u[1]<.1&&Math.abs(sy)>.45?0:1;spin(p,p.f,clamp(err*2.6,-2.6,2.6)*hz*hold*dt);
  // ease the nose to the horizon when the stick is let go and nothing is in the sights
- if(Math.hypot(inp.x,inp.y)<.03&&!S.aimT&&hz>.1)spin(p,unit(cross(p.f,[0,1,0])),-p.f[1]*.8*dt);
- ortho(p);p.bank+=(sx*T.bank-p.bank)*Math.min(1,5*dt);p.p=add(p.p,p.f,p.spd*dt);const fl=Math.max(g0,ground(p.p[0],p.p[2]))+10;if(p.p[1]<fl){p.p[1]=fl;if(p.f[1]<.12){p.f[1]=.12;ortho(p)}}p.prop+=38*dt}
+ if(!ma&&Math.hypot(inp.x,inp.y)<.03&&!S.aimT&&hz>.1)spin(p,unit(cross(p.f,[0,1,0])),-p.f[1]*.8*dt);
+ ortho(p);if(ma){if(S.pull||p.p[1]>T.ceiling)S.aim=unit(add(S.aim,p.f,Math.min(1,4*dt)));leash()}p.p=add(p.p,p.f,p.spd*dt);const fl=Math.max(g0,ground(p.p[0],p.p[2]))+10;if(p.p[1]<fl){p.p[1]=fl;if(p.f[1]<.12){p.f[1]=.12;ortho(p)}}p.prop+=38*dt}
 function tips(p,dt,on){for(const[i,s]of[[0,-1],[1,1]]){const t=p.trail[i],b=bankFrame(p,p.bank);t.push({p:add(add(add(p.p,b.r,s*5.6*T.scale),b.u,.05),p.f,-.6),a:on});while(t.length>34)t.shift()}}
 function steer(e,to,rate,dt){const c=clamp(dot(e.f,to),-1,1),a=Math.acos(c);let ax=cross(e.f,to);if(len(ax)<1e-4)ax=e.u;ax=unit(ax);const st=Math.min(a,rate*dt),of=e.f;e.f=unit(rotv(e.f,ax,st));e.u=[0,1,0];if(Math.abs(e.f[1])>.93){e.f[1]=Math.sign(e.f[1])*.93;e.f=unit(e.f)}ortho(e);
  const tr=-(of[2]*e.f[0]-of[0]*e.f[2])/dt,b=clamp(tr/Math.max(rate,.1)*1.25,-1.35,1.35);e.bank+=(b-e.bank)*Math.min(1,3.5*dt);e.sx=clamp(b,-1,1);e.sy=.2}
@@ -355,7 +374,7 @@ function flyFoe(e,dt,i){const p=S.p,to=sub(p.p,e.p),d=len(to),dir=mul(to,1/d);e.
  if(e.hp<e.maxHp*.6&&Math.random()<dt*22)puff(e.p.slice(),mul(e.f,e.spd*.3),1.2,rnd(4,6),1.1,[.2,.2,.2,.5],0);
  // guns: three-round bursts, like the 2D game
  e.cool-=dt;if(p.alive&&e.state==='attack'&&e.cool<=0&&d<480&&facing>.955){e.burst=3;e.bt=0;e.cool=e.fdly*rnd(1,1.7)}
- if(e.burst>0&&(e.bt-=dt)<=0){e.burst--;e.bt=.11;const L=lead(e.p,p.p,vel(p),vel(e),T.foeBullet),k=.016+.008*clamp(3-S.wave,0,2);let q=unit(sub(L.p,e.p));if(dot(q,e.f)<.94)q=e.f;q=unit(add(q,[rnd(-k,k),rnd(-k,k),rnd(-k,k)]));S.shots.push({p:add(e.p,e.f,6),v:add(mul(q,T.foeBullet),vel(e)),t:2,foe:true});burst(.06,.22*clamp(1-d/520,0,1),1700,400)}
+ if(e.burst>0&&(e.bt-=dt)<=0){e.burst--;e.bt=.11;const L=lead(e.p,p.p,vel(p),vel(e),T.foeBullet),k=.022+.008*clamp(3-S.wave,0,2);let q=unit(sub(L.p,e.p));if(dot(q,e.f)<.94)q=e.f;q=unit(add(q,[rnd(-k,k),rnd(-k,k),rnd(-k,k)]));S.shots.push({p:add(e.p,e.f,6),v:add(mul(q,T.foeBullet),vel(e)),t:2,foe:true});burst(.06,.22*clamp(1-d/520,0,1),1700,400)}
  if(p.alive&&d<11){hurt(30,e.p);e.hp=0;down(e);boom(e.p,vel(e),true);e.gone=true}}
 function fire(p){p.cool=T.fireGap;const s=p.gun=-(p.gun||1),b=bankFrame(p,p.bank),o=add(add(p.p,b.r,s*2.1*T.scale),p.f,2.5);let aim=add(p.p,p.f,330);
  // aim help: shots near the lead point bend onto it
@@ -374,13 +393,13 @@ function step(dt){clock+=dt;const p=S.p;S.time+=dt;
   if(b.t>0&&b.p[1]<=0){b.t=0;if(Math.random()<.5)puff([b.p[0],1,b.p[2]],[0,14,0],1,3.5,.5,[.8,.86,.88,.6],0)}else if(b.t>0&&b.p[1]<300&&b.p[1]<ground(b.p[0],b.p[2])){b.t=0;puff(b.p.slice(),[0,5,0],1,4,.6,[.5,.42,.3,.6],0)}}
  S.shots=S.shots.filter(b=>b.t>0);for(const q of S.fx){q.t-=dt;q.p=add(q.p,q.v,dt);q.v=mul(q.v,1-1.1*dt)}S.fx=S.fx.filter(q=>q.t>0);
  for(let i=0;i<S.motes.length;i++){const m=S.motes[i],d=sub(m,cam.p);if(len(d)>75||dot(d,p.f)<-14)S.motes[i]=add(cam.p,add(mul(p.f,rnd(25,70)),add(mul(p.r,rnd(-42,42)),p.u,rnd(-28,28))))}
- S.hurt=Math.max(0,S.hurt-dt*1.6);S.mark=Math.max(0,S.mark-dt);if(S.msg&&(S.msg.d-=dt)<=0)S.msg=null;if(S.pop&&(S.pop.t-=dt)<=0)S.pop=null;
+ S.hurt=Math.max(0,S.hurt-dt*1.6);S.sensT=Math.max(0,(S.sensT||0)-dt);S.mark=Math.max(0,S.mark-dt);if(S.msg&&(S.msg.d-=dt)<=0)S.msg=null;if(S.pop&&(S.pop.t-=dt)<=0)S.pop=null;
  const six=p.alive&&S.foes.some(e=>{if(e.dead||e.state!=='attack')return false;const q=sub(e.p,p.p),d=len(q);return d<520&&dot(q,p.f)/d<-.35&&dot(e.f,q)/d<-.85});S.warn=clamp(S.warn+(six?dt*4:-dt*2),0,1);
  if(S.mode==='fly'){if(S.gap>0&&(S.gap-=dt)<=0)spawnWave();if(S.endT>0&&(S.endT-=dt)<=0)finish()}
  camera(dt)}
 function camera(dt){const p=S.p;cam.shake=Math.max(0,cam.shake-dt*(1.5+cam.shake*3));if(S.mode==='title'){const a=clock*.13+2.5,o=[Math.cos(a)*24,3.5+Math.sin(clock*.2)*4,Math.sin(a)*24];cam.p=add(p.p,o);cam.f=unit(mul(o,-1));cam.u=[0,1,0];ortho(cam);const wide=W>HT*1.1;if(wide)cam.p=add(cam.p,cam.r,-7.5);else cam.p=add(cam.p,cam.u,-13);cam.fov=.85;return}
  if(!p.alive){cam.p=add(cam.p,cam.f,-14*dt);return}
- const k=1-Math.exp(-6.5*dt);cam.f=add(mul(cam.f,1-k),p.f,k);cam.u=add(mul(cam.u,1-k),p.u,k);ortho(cam);const b=T.camBack*(1+(p.spd-T.cruise)/T.cruise*.28);cam.p=add(add(p.p,cam.f,-b),cam.u,T.camUp);const g=Math.max(0,ground(cam.p[0],cam.p[2]))+3;if(cam.p[1]<g)cam.p[1]=g;cam.fov+=(1+(p.spd-T.cruise)/T.cruise*.3-cam.fov)*Math.min(1,3*dt)}
+ const k=1-Math.exp(-6.5*dt);const look=inp.src==='mouse'&&!inp.bot?unit(add(mul(p.f,.6),S.aim,.4)):p.f,lean=rotv(p.u,p.f,p.bank*.24);cam.f=add(mul(cam.f,1-k),look,k);cam.u=add(mul(cam.u,1-k),lean,k);ortho(cam);const b=T.camBack*(1+(p.spd-T.cruise)/T.cruise*.28);cam.p=add(add(p.p,cam.f,-b),cam.u,T.camUp);const g=Math.max(0,ground(cam.p[0],cam.p[2]))+3;if(cam.p[1]<g)cam.p[1]=g;cam.fov+=(1+(p.spd-T.cruise)/T.cruise*.3-cam.fov)*Math.min(1,3*dt)}
 // ───────────────────────── HUD ─────────────────────────
 const CR='#fff3dc',OR='#ff8a35',RD='#ff4a35';let safe={l:0,r:0,t:0,b:0};
 function readSafe(){const c=getComputedStyle(document.documentElement),d=document.createElement('div');d.style.cssText='position:fixed;visibility:hidden;padding:var(--t) var(--r) var(--b) var(--l)';document.body.append(d);const q=getComputedStyle(d);safe={t:parseFloat(q.paddingTop)||0,r:parseFloat(q.paddingRight)||0,b:parseFloat(q.paddingBottom)||0,l:parseFloat(q.paddingLeft)||0};d.remove()}readSafe();addEventListener('resize',()=>setTimeout(readSafe,60));
@@ -403,20 +422,21 @@ function drawHud(){hx.setTransform(dpr,0,0,dpr,0,0);hx.clearRect(0,0,W,HT);if(S.
  if(S.mark>0){hx.strokeStyle='#fff';hx.lineWidth=3;hx.beginPath();for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]]){hx.moveTo(s.x+a*7*u,s.y+b*7*u);hx.lineTo(s.x+a*13*u,s.y+b*13*u)}hx.stroke()}
  // lead ring: put the sight on it
  if(S.aimT){const q=project(S.aimP),t=project(S.aimT.p);if(q.w>0){hx.strokeStyle='rgba(255,138,53,.55)';hx.lineWidth=1.5;hx.beginPath();hx.moveTo(t.x,t.y);hx.lineTo(q.x,q.y);hx.stroke();hx.strokeStyle=OR;hx.lineWidth=3;hx.beginPath();hx.arc(q.x,q.y,(good?11:8)*u,0,7);hx.stroke()}}
- if(inp.src==='mouse'&&S.mode==='fly'){hx.strokeStyle='rgba(255,243,220,.4)';hx.lineWidth=1.5;hx.beginPath();hx.moveTo(cx,cy);hx.lineTo(mouse.x,mouse.y);hx.stroke();hx.fillStyle=CR;hx.beginPath();hx.arc(mouse.x,mouse.y,4,0,7);hx.fill()}
- if(S.warn>.4&&Math.sin(clock*14)>-.5)text('Bogey behind you',W/2,HT*.8,20*u,RD,'center',700);else if(S.pull&&p.f[1]<-.1)text('Pulling up',W/2,HT*.8,16*u,CR,'center');
+ if(inp.src==='mouse'&&S.mode==='fly'){const q=project(add(p.p,S.aim,330)),x=clamp(q.x,24,W-24),y=clamp(q.y,24,HT-24);if(Math.hypot(x-s.x,y-s.y)>20*u){hx.strokeStyle='rgba(255,243,220,.35)';hx.lineWidth=1.5;hx.beginPath();hx.moveTo(s.x,s.y);hx.lineTo(x,y);hx.stroke()}hx.fillStyle='#fff';hx.strokeStyle='rgba(12,26,34,.7)';hx.lineWidth=1.5;hx.beginPath();hx.arc(x,y,5*u,0,7);hx.fill();hx.stroke()}
+ if(S.sensT>0){hx.globalAlpha=clamp(S.sensT*2.5,0,1);const y=HT*.88-safe.b,w=150*u;text('Sensitivity '+cfg.sens.toFixed(1)+'x',W/2,y,17*u,CR,'center');hx.fillStyle='rgba(12,26,34,.55)';hx.fillRect(W/2-w/2,y+8*u,w,6*u);hx.fillStyle=OR;hx.fillRect(W/2-w/2,y+8*u,w*(cfg.sens-.4)/1.6,6*u);hx.globalAlpha=1}
+ if(S.warn>.4&&Math.sin(clock*14)>-.5)text('Bogey behind you',W/2,HT*.8,20*u,RD,'center',700);else if(inp.src==='mouse'&&!inp.bot&&!locked()&&S.mode==='fly')text('Click to capture the mouse',W/2,HT*.8,16*u,CR,'center');else if(S.pull&&p.f[1]<-.1)text('Pulling up',W/2,HT*.8,16*u,CR,'center');
  if(S.hurt>.05&&S.hurtFrom){const r=sub(S.hurtFrom,p.p),a=Math.atan2(-dot(r,cam.u),dot(r,cam.r));hx.strokeStyle=`rgba(255,74,53,${S.hurt})`;hx.lineWidth=6;hx.beginPath();hx.arc(cx,cy,Math.min(W,HT)*.24,a-.3,a+.3);hx.stroke()}
  if(S.pop){const q=project(S.pop.p);if(q.w>0)text('+100',q.x,q.y-(1.2-S.pop.t)*40,20*u,OR,'center',700)}banner(u)}
 function banner(u){if(!S.msg)return;hx.globalAlpha=clamp(S.msg.d*2.5,0,1)*clamp((S.msg.d0-S.msg.d)*6,0,1);text(S.msg.t,W/2,HT*.27,40*u,CR,'center',700);text(S.msg.s,W/2,HT*.27+26*u,18*u,OR,'center');hx.globalAlpha=1}
 // ───────────────────────── screens ─────────────────────────
 function show(m){S.mode=m;S.modeAt=clock;for(const i of['title','pause','over'])$(i).classList.toggle('hidden',i!==m);document.body.classList.toggle('fly',m==='fly');ui()}
-function ui(){$('pad').classList.toggle('hidden',!(S.mode==='fly'&&touch.on));$('bpause').classList.toggle('hidden',!(S.mode==='fly'&&touch.on));document.body.classList.toggle('flip',cfg.flip);$('invert').textContent='Up on the stick: '+(cfg.invert?'dive':'climb');$('sound').textContent='Sound: '+(cfg.mute?'off':'on');$('flip').textContent='Fire button: '+(cfg.flip?'left':'right');$('diffnote').textContent=D().note+(cfg.best?` Best time: ${mmss(cfg.best)}.`:'');[...$('diffs').children].forEach(b=>{b.classList.toggle('on',b.dataset.k===cfg.diff);b.setAttribute('aria-pressed',b.dataset.k===cfg.diff)})}
+function ui(){document.querySelectorAll('.sens output').forEach(o=>o.textContent='Sensitivity '+cfg.sens.toFixed(1)+'x');$('pad').classList.toggle('hidden',!(S.mode==='fly'&&touch.on));$('bpause').classList.toggle('hidden',!(S.mode==='fly'&&touch.on));document.body.classList.toggle('flip',cfg.flip);$('invert').textContent='Up on the stick: '+(cfg.invert?'dive':'climb');$('sound').textContent='Sound: '+(cfg.mute?'off':'on');$('flip').textContent='Fire button: '+(cfg.flip?'left':'right');$('diffnote').textContent=D().note+(cfg.best?` Best time: ${mmss(cfg.best)}.`:'');[...$('diffs').children].forEach(b=>{b.classList.toggle('on',b.dataset.k===cfg.diff);b.setAttribute('aria-pressed',b.dataset.k===cfg.diff)})}
 const mmss=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
-function start(){if(lastPT==='touch')setTouch(true);audio();sClick();reset();dropJoy();mouse.fire=false;mouse.live=mouse.live&&!touch.on;show('fly');say('Scramble','Follow the arrows to the bogeys',1.6);if(touch.on)try{const q=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen({navigationUI:'hide'});if(q&&q.catch)q.catch(()=>{})}catch(e){}}
-function pause(){dropJoy();for(const k of['fire','boost','brake'])touch[k]=false;document.querySelectorAll('.tb').forEach(b=>b.classList.remove('down'));show('pause');engine(false)}
-function resume(){audio();show('fly')}
-function toTitle(){reset();show('title');engine(false)}
-function finish(){engine(false);const acc=S.fired?Math.round(S.hits/S.fired*100):0;if(S.won&&(!cfg.best||S.time<cfg.best)){cfg.best=S.time;save()}$('overh').textContent=S.won?'Mission complete':'Shot down';$('overp').textContent=S.won?'All three waves cleared.':`You made it to wave ${S.wave} of ${WAVES}.`;$('stats').innerHTML=[['Bogeys down',S.kills],['Hit rate',acc+'%'],['Time',mmss(S.time)],['Score',S.score]].map(([a,b])=>`<span>${a}</span><b>${b}</b>`).join('');show('over')}
+function start(){if(lastPT==='touch')setTouch(true);audio();sClick();reset();dropJoy();mouse.fire=false;mouse.live=false;show('fly');grab();say('Scramble','Follow the arrows to the bogeys',1.6);if(touch.on)try{const q=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen({navigationUI:'hide'});if(q&&q.catch)q.catch(()=>{})}catch(e){}}
+function pause(){pausedAt=performance.now();mouse.fire=false;dropJoy();for(const k of['fire','boost','brake'])touch[k]=false;document.querySelectorAll('.tb').forEach(b=>b.classList.remove('down'));show('pause');release();engine(false)}
+function resume(){audio();show('fly');grab()}
+function toTitle(){reset();show('title');release();engine(false)}
+function finish(){engine(false);S.mode='over';release();const acc=S.fired?Math.round(S.hits/S.fired*100):0;if(S.won&&(!cfg.best||S.time<cfg.best)){cfg.best=S.time;save()}$('overh').textContent=S.won?'Mission complete':'Shot down';$('overp').textContent=S.won?'All three waves cleared.':`You made it to wave ${S.wave} of ${WAVES}.`;$('stats').innerHTML=[['Bogeys down',S.kills],['Hit rate',acc+'%'],['Time',mmss(S.time)],['Score',S.score]].map(([a,b])=>`<span>${a}</span><b>${b}</b>`).join('');show('over')}
 function setMute(){cfg.mute=!cfg.mute;if(master)master.gain.value=cfg.mute?0:.32;save();ui()}
 for(const k in DIFFS){const b=document.createElement('button');b.textContent=DIFFS[k].label;b.dataset.k=k;b.onclick=()=>{cfg.diff=k;save();audio();sClick();ui()};$('diffs').append(b)}
 $('start').onclick=$('again').onclick=start;$('resume').onclick=resume;$('quit').onclick=$('menu').onclick=toTitle;$('invert').onclick=()=>{cfg.invert=!cfg.invert;save();ui()};$('sound').onclick=()=>{audio();setMute()};$('flip').onclick=()=>{cfg.flip=!cfg.flip;save();ui()};
@@ -435,5 +455,7 @@ reset();show('title');requestAnimationFrame(loop);
 </body>
 <!-- CHANGELOG
   v0.1 (2026-12-30): First 3D build (PRD Phase 0). Full 3D arcade flight, chase camera, twin .50 cals with lead ring and light aim help, one bogey type, three waves using the v5.2 wave counts and difficulty modes, sea, islands and clouds, mouse, keyboard, touch and gamepad. Planes are built in code as named parts with pivots so Blender models can replace them.
+  v0.2 (2026-12-30): Steering sensitivity, 0.4x to 2.0x and remembered: scroll wheel while flying, - and + buttons on the title and pause screens.
+    Flying rebuilt after Sam's first play: rolling takes time and most of the turn comes from the bank, so it no longer snaps side to side. The mouse is captured in flight and moves an aim point that the plane flies to and holds. The camera leans into turns.
 -->
 </html>
