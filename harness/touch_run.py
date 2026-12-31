@@ -19,7 +19,7 @@ with sync_playwright() as p:
         T('touchMove',[(1,J,280),(2,X,170)]);r=g.evaluate("[L.car.juke>0&&L.car.dy,inp.dash]");ok('flick up jukes up while sprinting',r[0]==-1 and r[1])
         T('touchEnd',[(2,X,170)]);g.wait_for_timeout(60);z=g.evaluate("[inp.dash,!!SW,padDash,live(),L&&L.st,!!JOY,L&&L.res&&L.res.t]");ok('letting go stops the sprint '+str(z),not z[0])
         run();T('touchStart',[(2,X,200)]);T('touchMove',[(2,X,232)]);ok('flick down jukes down',g.evaluate("L.car.dy")==1 and g.evaluate("L.car.juke>0"))
-        run();T('touchStart',[(2,X,200)]);T('touchMove',[(2,X+f*45,204)]);ok('flick forward dives',g.evaluate("L.car.dive>0&&L.car.dx===1"))
+        run();T('touchStart',[(2,X,200)]);T('touchMove',[(2,X+f*45,204)]);ok('flick forward hurdles, nothing to reach for',g.evaluate("L.car.hur>0&&L.car.vx>0"))
         run();T('touchStart',[(2,X,200)]);T('touchMove',[(2,X-f*45,204)]);ok('a short pull back does nothing while the thumb is down, a dive or juke least of all',g.evaluate("L.st==='run'&&!(L.car.dive>0)&&!(L.car.juke>0)"))
         run();T('touchStart',[(2,X,200)])
         for k in range(1,9):g.wait_for_timeout(110);T('touchMove',[(2,X+f*k*7,200+k*5)])

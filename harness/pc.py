@@ -24,10 +24,10 @@ with sync_playwright() as p:
         g.keyboard.down('Space');w(150);a=g.evaluate("[inp.dash,L.rb.sta<100]");g.keyboard.down('w');w(60);g.mouse.click(700,690);j=g.evaluate("[L.rb.juke>0,L.rb.dy,inp.dash]");g.keyboard.up('w');g.keyboard.up('Space');w(60);ok('hold Space sprints, W + left click jukes up without stopping, release stops',a==[True,True] and j==[True,-1,True] and not g.evaluate("inp.dash"),[a,j])
         for y,dy in ((120,-1),(640,1)):g.evaluate(RUN);w(80);g.mouse.click(500,y);ok('left click jukes toward the click',g.evaluate("[L.rb.juke>0,L.rb.dy]")==[True,dy])
         g.evaluate(PLAY,'Stretch');w(60);g.keyboard.down('Space');w(200);ok('keep holding after the snap and he sprints',g.evaluate("live()&&inp.dash"));g.keyboard.up('Space');w(40);ok('and stops when you let go',not g.evaluate("inp.dash"))
-        g.evaluate(RUN);w(60);g.mouse.click(700,300,button='right');ok('right click dives',g.evaluate("L.rb.dive>0"))
+        g.evaluate(RUN);w(60);g.mouse.click(700,300,button='right');ok('right click with nothing to reach for hurdles',g.evaluate("L.rb.hur>0&&!(L.rb.dive>0)"))
         fw,bk=('d','a') if d=='R' else ('a','d');M_="[L.st,L.rb.dive>0,L.rb.spin>0?L.rb.sd:0,!!(L.res&&L.res.slide)]"
-        for ks,ex in (((fw,),['run',True,0,False]),((fw,'w'),['run',False,0,False]),((fw,'s'),['run',True,0,False]),(('w',),['run',True,0,False]),((bk,'w'),['run',True,0,False]),((bk,),['run',False,0,False])):
-            g.evaluate(RUN);w(60);[g.keyboard.down(k) for k in ks];w(50);g.mouse.click(700,300,button='right');r=g.evaluate(M_);h=keys();[g.keyboard.up(k) for k in ks];hu=g.evaluate('L.rb.hur>0');ok('right click holding '+'+'.join(ks).upper()+(': always a hurdle' if ks==(fw,'w') else ''),r==ex and hu==(ks==(fw,'w')),[r,hu])
+        for ks,ex in (((fw,),['run',False,0,False]),((fw,'w'),['run',False,0,False]),((fw,'s'),['run',True,0,False]),(('w',),['run',False,0,False]),((bk,'w'),['run',False,0,False]),((bk,),['run',False,0,False])):
+            g.evaluate(RUN);w(60);[g.keyboard.down(k) for k in ks];w(50);g.mouse.click(700,300,button='right');r=g.evaluate(M_);h=keys();[g.keyboard.up(k) for k in ks];hu=g.evaluate('L.rb.hur>0');ok('right click holding '+'+'.join(ks).upper()+(': always a dive' if ks==(fw,'s') else ''),r==ex and hu==(ks not in((fw,'s'),(bk,))),[r,hu])
         def back(ms,near):
             g.evaluate(RUN);w(60);near and g.evaluate("(()=>{const c=L.rb,d=L.ag.find(a=>a.side==='D');L.ag=[c,d];L.rec=[];d.eng=null;d.stun=0;d.go=1e9;Object.defineProperty(d,'x',{get:()=>c.x+.2,set(){}});Object.defineProperty(d,'y',{get:()=>c.y+1.43,set(){}});})()");g.keyboard.down(bk);w(40);g.mouse.move(700,300);h=keys();g.mouse.down(button='right');w(ms);r0=g.evaluate(M_);g.mouse.up(button='right');w(20);r=g.evaluate(M_+"");s=g.evaluate("!!(L.rb.stut>0||L.rb.stcd>0)");g.keyboard.up(bk);return r0,r,s,h
         r=back(40,False);ok('back + right click with nobody near is a stutter step, and the key list says so',r[1][0]=='run' and r[2] and 'Stutter' in r[3],r)
@@ -48,7 +48,7 @@ with sync_playwright() as p:
         g.mouse.up(button='right');z=g.evaluate(M_);ok('giving up partway round does nothing',z==['run',False,0,False],z)
         g.evaluate(RUN);g.mouse.move(700,350);g.mouse.down(button='right')
         for k in range(1,9):w(60);g.mouse.move(700,350+k*6)
-        r=g.evaluate(M_);g.mouse.up(button='right');z=g.evaluate(M_);ok('a slow drift is not a circle, he dives on letting go',r==['run',False,0,False] and z[1],[r,z])
+        r=g.evaluate(M_);g.mouse.up(button='right');z=g.evaluate(M_);ok('a slow drift is not a circle, he leaps on letting go',r==['run',False,0,False] and g.evaluate('L.rb.hur>0'),[r,z])
         g.evaluate(RUN);g.mouse.move(700,350);g.mouse.down(button='right');g.mouse.move(640,342);w(25);r=g.evaluate(M_);g.mouse.up(button='right');ok('sideways is not a spin',r[2]==0,r)
         g.evaluate(RUN);g.mouse.down(button='right');g.evaluate(RUN);w(30);g.mouse.up(button='right');ok('a button held over from the last play does nothing',g.evaluate(M_)==['run',False,0,False])
         g.evaluate(RUN);w(60);g.screenshot(path=f'/tmp/pc_run_{d}.png')

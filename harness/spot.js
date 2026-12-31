@@ -8,7 +8,7 @@ const _di=X.drawImage;X.drawImage=function(im,...a){if(_last&&im===_last[0]&&a.l
 function spotRun(n,mode,o){o=o||{};const out=[];for(let k=0;k<n;k++){UI.after=null;UI.wait=0;M.ban=null;M.pat=0;M.q=1;M.clk=90;M.pos=k%2;M.phase='call';M.down=1;M.los=o.los||30+k%50;M.ltg=Math.min(100,M.los+(o.tg||10));
   const pool=PLAYS.filter(p=>o.play?p.n===o.play:mode==='catch'?!p.run&&!p.hail:p.run&&!p.sneak),pl=pool[k%pool.length];lineUp(pl,DPLAYS[k%DPLAYS.length]);drawMatch(1/60);doSnap();let far=-99,at=null,dv=0,go=M.los+1+R()*6;
   for(let i=0;i<1100&&L;i++){if(L.st!=='dead'){step(1/60,null);if(L.st==='qb'&&!L.play.run&&L.t>1.5){const r=L.rec[k%3];throwBall(r.x+2,r.y,false);}
-      if(L&&L.st==='run'&&L.car){if(mode==='dive'&&!dv&&L.car.x>go){dv=1;const a=o.ang==null?0:o.ang;doDive(L.car,Math.cos(a),Math.sin(a));}if(mode==='slide'&&!dv&&L.car.x>go&&slide(L.car))dv=1;if(L.st==='run'&&mode==='catch'&&L.grab&&!dv&&k%2){dv=1;doDive(L.car,1,0);}}}
+      if(L&&L.st==='run'&&L.car){if(mode==='dive'&&!dv&&L.car.x>go){dv=1;const a=o.ang==null?0:o.ang;doDive(L.car,Math.cos(a),Math.sin(a),'dive');}if(mode==='slide'&&!dv&&L.car.x>go&&slide(L.car))dv=1;if(L.st==='run'&&mode==='catch'&&L.grab&&!dv&&k%2){dv=1;doDive(L.car,1,0,'dive');}}}
     else L.dt+=1/60;if(!L)break;_nose=null;drawMatch(1/60);const dead=L.st==='dead',ok=!L.bw;
     if(dead&&!at)at={bx:L.car?L.car.x:null,vx:L.car?L.car.vx:0,spin:0};if(_nose!=null&&ok&&(L.st==='run'||dead))far=Math.max(far,_nose);
     if(dead&&L.dt>1.1){const r=L.res;if(['tackle','oob','td','sack'].includes(r.t))out.push({t:r.t,x:r.x,body:at.bx,rest:_nose,far,los:M.los,ltg:M.ltg,dv,p:pl.n});break;}}}
