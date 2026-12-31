@@ -1,0 +1,52 @@
+"""
+file: p51_3d_controls_test.py
+version: 1.0
+author: Sam Cao
+created: 2026-12-30
+last_updated: 2026-12-30
+description: Checks flight safety, every input method, pause and end screens, and phone layout for P-51 Dogfight 3D. usage: p51_3d_controls_test.py GAME.html [outdir]
+ai_update: Update last_updated and version. Append changelog at bottom.
+"""
+import sys,pathlib
+from playwright.sync_api import sync_playwright
+f=pathlib.Path(sys.argv[1]).resolve().as_uri();out=sys.argv[2] if len(sys.argv)>2 else '/tmp/w';bad=0
+def ok(n,c,x=''):
+    global bad;print('ok  ' if c else 'FAIL',n,'' if c else x);bad|=not c
+A=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']
+FLY="""([x,y,sec,p,f])=>{HOLD=true;S.gap=0;S.foes=[];S.p.hp=100;inp.bot=true;inp.x=x;inp.y=y;inp.fire=inp.boost=inp.brake=false;if(p)S.p.p=p;if(f){S.p.f=unit(f);S.p.u=[0,1,0];ortho(S.p)}let low=1e9,inv=false,up=-1,turn=0,pf=S.p.f;for(let i=0;i<sec*60;i++){step(1/60);const q=S.p;low=Math.min(low,q.p[1]-ground(q.p[0],q.p[2]));if(q.u[1]<-.8)inv=true;up=Math.max(up,q.f[1]);turn+=Math.acos(clamp(dot(q.f,pf),-1,1));pf=q.f}const q=S.p;return{low,inv,up,turn,fy:q.f[1],uy:q.u[1],ry:q.r[1],y:q.p[1]}}"""
+with sync_playwright() as pw:
+    b=pw.chromium.launch(args=A);E=[];g=b.new_page(viewport={'width':640,'height':360});g.on('pageerror',lambda e:E.append(str(e)));g.goto(f);g.wait_for_timeout(500)
+    # flight, stepped by hand
+    g.evaluate("HOLD=true;cfg.mute=true;start()")
+    r=g.evaluate(FLY,[0,1,6.5,[950,500,950],[0,0,-1]]);ok('holding up flies a full loop',r['inv'] and r['turn']>6.2,r)
+    r=g.evaluate(FLY,[0,0,6,None,None]);ok('levels itself after letting go',abs(r['fy'])<.12 and r['uy']>.98 and abs(r['ry'])<.05,r)
+    r=g.evaluate(FLY,[0,-1,20,[950,600,950],[0,0,-1]]);ok('holding a dive never hits the water',r['low']>8.5,r)
+    r=g.evaluate(FLY,[0,0,8,[950,500,950],[0.02,-1,-.02]]);ok('pulls out of a straight-down dive',r['low']>10 and r['fy']>-.2,r)
+    r=g.evaluate("""F=>{const R=[],q=[];for(let i=-3;i<4;i++)for(let j=-3;j<4;j++){const c=isleAt(i,j);if(c)q.push(c)}const fly=eval(F);for(const c of q)for(let k=0;k<4;k++){const a=k*1.57,s=[c.x+Math.cos(a)*1300,60,c.z+Math.sin(a)*1300];R.push(fly([0,0,16,s,[-Math.cos(a),0,-Math.sin(a)]]).low)}return[R.length,Math.min(...R)]}""",FLY);ok(f'{r[0]} low passes straight at mountains, none hit',r[1]>8.5,r)
+    r=g.evaluate(FLY,[0,1,60,[950,1400,950],[0,.5,-1]]);ok('stays under the ceiling',r['y']<1800,r)
+    # live loop: mouse and keyboard
+    g.evaluate("inp.bot=false;HOLD=false;toTitle()");g.click('#start');g.wait_for_timeout(300);g.evaluate("S.gap=99")
+    g.mouse.move(320,180);g.mouse.move(420,90);g.wait_for_timeout(500);r=g.evaluate("[inp.x,inp.y,inp.src,S.p.bank]");ok('mouse up and right climbs and turns right',r[0]>.1 and r[1]>.1 and r[2]=='mouse' and r[3]>0,r)
+    g.mouse.down();g.wait_for_timeout(400);g.mouse.up();ok('click fires',g.evaluate("S.fired")>0)
+    f0=g.evaluate("S.p.f");g.keyboard.down('ArrowLeft');g.wait_for_timeout(500);r=g.evaluate("[inp.x,inp.src]");g.keyboard.up('ArrowLeft');ok('left arrow turns left',r[0]<-.4 and r[1]=='key',r)
+    g.keyboard.down('KeyW');g.wait_for_timeout(1200);r=g.evaluate("S.p.spd");g.keyboard.up('KeyW');ok('W boosts',r>108,r)
+    g.keyboard.press('Escape');ok('Esc pauses',g.evaluate("S.mode")=='pause');t=g.evaluate("S.time");g.wait_for_timeout(300);ok('time stops while paused',g.evaluate("S.time")==t);g.keyboard.press('Escape');ok('Esc resumes',g.evaluate("S.mode")=='fly')
+    # gamepad (simulated)
+    g.evaluate("""()=>{window.GP={connected:true,mapping:'standard',axes:[0,0,0,0],buttons:[...Array(17)].map(()=>({pressed:false,value:0}))};navigator.getGamepads=()=>[GP];GP.axes=[.8,-.7,0,0];GP.buttons[7]={pressed:true,value:1};S.fired=0}""");g.wait_for_timeout(500);r=g.evaluate("[inp.x,inp.y,inp.src,S.fired]");ok('gamepad steers and fires',r[0]>.3 and r[1]>.2 and r[2]=='pad' and r[3]>0,r)
+    g.evaluate("GP.axes=[0,0,0,0];GP.buttons[7]={pressed:false,value:0};GP.buttons[9]={pressed:true,value:1}");g.wait_for_timeout(250);ok('Start pauses',g.evaluate("S.mode")=='pause');g.evaluate("GP.buttons[9]={pressed:false,value:0};navigator.getGamepads=()=>[]");g.click('#resume')
+    # end screens
+    g.evaluate("S.p.hp=1;S.p.inv=0;hurt(10,[0,0,0])");g.wait_for_timeout(5500);ok('losing shows the end screen',g.evaluate("S.mode==='over'&&overh.textContent==='Shot down'"),g.evaluate("[S.mode,S.endT]"));g.click('#again');g.evaluate("S.wave=3;S.gap=0;waveDone()");g.evaluate("S.endT=.1");g.wait_for_timeout(900);ok('winning shows the end screen',g.evaluate("S.mode==='over'&&overh.textContent==='Mission complete'"));g.screenshot(path=out+'/over.png')
+    g.reload();g.wait_for_timeout(400);ok('best time is remembered',g.evaluate("cfg.best>0"));ok('desktop: no page errors',not E,E[:3])
+    # phones
+    for name,w,h,ins in(('sideways',852,393,(59,0,59,21)),('upright',393,852,(0,59,0,34)),('small',667,375,(0,0,0,0))):
+        c=b.new_context(viewport={'width':w,'height':h},has_touch=True,is_mobile=True,device_scale_factor=1);g=c.new_page();E=[];g.on('pageerror',lambda e:E.append(str(e)));cd=c.new_cdp_session(g);cd.send('Emulation.setSafeAreaInsetsOverride',{'insets':dict(zip(('left','top','right','bottom'),ins))});g.goto(f);g.wait_for_timeout(500);g.screenshot(path=f'{out}/ph_{name}_title.png')
+        r=g.evaluate("(()=>{const q=document.getElementById('start').getBoundingClientRect();return[q.top,q.bottom,innerHeight,q.left]})()");ok(f'{name}: start button in view',r[0]>=0 and r[1]<=r[2]-ins[3] and r[3]>=ins[0],r)
+        g.locator('#start').tap();g.wait_for_timeout(300);g.evaluate("S.gap=99;S.fired=0");T=lambda t,p:cd.send('Input.dispatchTouchEvent',{'type':t,'touchPoints':p})
+        jx,jy=w*.2,h*.65;T('touchStart',[{'x':jx,'y':jy,'id':1}]);T('touchMove',[{'x':jx+40,'y':jy-30,'id':1}]);q=g.evaluate("(()=>{const q=bfire.getBoundingClientRect();return[q.left+q.width/2,q.top+q.height/2]})()");T('touchStart',[{'x':jx+40,'y':jy-30,'id':1},{'x':q[0],'y':q[1],'id':2}]);g.wait_for_timeout(700)
+        r=g.evaluate("[inp.x,inp.y,S.fired,S.mode]");ok(f'{name}: left thumb steers while right thumb fires',r[0]>.1 and r[1]>.05 and r[2]>0,r);g.evaluate("spawnWave()");g.wait_for_timeout(500);g.screenshot(path=f'{out}/ph_{name}_fly.png');T('touchEnd',[]);g.wait_for_timeout(200);r=g.evaluate("[inp.x,inp.y,inp.fire]");ok(f'{name}: letting go centres the stick',abs(r[0])+abs(r[1])<.01 and not r[2],r)
+        r=g.evaluate("([l,t,r,b])=>['bfire','bboost','bbrake','bpause'].filter(i=>{const q=document.getElementById(i).getBoundingClientRect();return!q.width||q.left<l||q.top<t||q.right>innerWidth-r||q.bottom>innerHeight-b})",list(ins));ok(f'{name}: buttons clear of the cutout',not r,r)
+        g.locator('#bpause').tap();g.wait_for_timeout(150);ok(f'{name}: pause button works',g.evaluate("S.mode")=='pause');ok(f'{name}: no page errors',not E,E[:3]);c.close()
+    b.close()
+sys.exit(bad)
+# CHANGELOG
+# v1.0 (2026-12-30): Initial release.
