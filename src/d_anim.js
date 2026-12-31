@@ -141,7 +141,7 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
   // --- passer ---
   if(a===L.qb&&a.anT){q.f=L.air&&L.air.tx<a.x-1?-1:1;q.n=L.air&&L.air.toss?'mesh':a.anT>.25?'whip':'thru';return q;}
   if(a===L.qb&&riding()){const r=L.rb,sell=L.play.sell&&L.t<giveAt(L.play)-.3;q.f=sell||r.x>a.x-.2?1:-1;q.n=sell?'cock':v>.9?runName(a.vx*q.f<0?-an:an,v):L.t>.2?'mesh':'hold';return q;} // turned to the back, the ball held out. On a draw he shows pass first
-  if(a===L.qb&&mesh()&&(L.t>.25||L.play.sell)){q.f=1;q.n=L.play.sell&&!L.early&&L.t<RPO.give-.15?'cock':'mesh';return q;}
+  if(a===L.qb&&mesh()&&(L.t>.25||L.play.sell)){q.f=1;q.n=L.play.sell&&!L.early&&L.t<rpoAt()-.12?'cock':'mesh';return q;}
   if(a===L.qb&&L.st==='qb'){if(a.vx<4)q.f=1;if(AIM&&AIM.on){q.f=AIM.tx<a.x-1?-1:1;q.n=v>.7?'aim'+runName(a.vx*q.f<0?-an:an,0).slice(3):'cock';return q;}q.n=v>.7?runName(a.vx<0&&q.f===1?-an:an,v):'hold';return q;}
   // --- ball in the air ---
   if(L.st==='air'){const g=L.air,left=g.T-g.t,d=Math.hypot(a.x-g.tx,a.y-g.ty);if(left<.3&&d<2.5&&(a===L.tgt||a.side==='D')){q.n=g.lob||a.ply?'leap':'reach';if(q.n==='leap')q.up=(1-left/.3)*.45;if(Math.abs(g.x0-a.x)>1&&v<3)q.f=Math.sign(g.x0-a.x);return q;}}

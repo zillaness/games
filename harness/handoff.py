@@ -14,7 +14,7 @@ with sync_playwright() as p:
     c,g=page();g.evaluate(SET,['R','R'])
     r=g.evaluate("""()=>{window.requestAnimationFrame=()=>0;const o={};PLAYS.filter(p=>p.run).forEach(p=>{let hi=0,no=0,far=0;for(let i=0;i<120;i++){GO(p.n);snap();M.phase='live';const j=[[0,0],[1,0],[-1,0],[0,1],[0,-1],[R()*2-1,R()*2-1]][i%6];let k=0;while(L.st==='qb'&&k++<900){if(i%4===1&&L.t>.2){L.rb.stun=.3;L.rb.vx=-3;}if(i%4===2&&L.t>.2){L.qb.stun=.3;L.qb.vy=3;}step(1/60,{jx:j[0],jy:j[1],dash:i%2===0});}
       if(L.st==='qb')no++;if(L.st==='run'){hi=Math.max(hi,L.t);if(L.car===L.rb&&!p.toss&&i%4===0)far=Math.max(far,dist(L.rb,L.qb));}}o[p.n]=[+hi.toFixed(2),no,+far.toFixed(1)];});return o;}""")
-    ok('left alone, steered or bumped, every handoff comes on time',all(v[0]<=(1.0 if k=='Statue of Liberty' else .75) and v[1]==0 for k,v in r.items()),r)
+    ok('left alone, steered or bumped, every handoff comes on time',all(v[0]<=.75 and v[1]==0 for k,v in r.items()),r)
     ok('and the two men are close when it does',all(v[2]<3 for v in r.values()));c.close()
     # ---- phone ----
     for h,d in (('R','L'),('L','R'),('R','R')):
