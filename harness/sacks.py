@@ -1,4 +1,4 @@
-# v1.61.2 checks: what is called a sack, on the screen and in the stats. usage: python3 harness/sacks.py [built html] [plays in the sweep]
+# v1.62.1 checks: what is called a sack, on the screen and in the stats. usage: python3 harness/sacks.py [built html] [plays in the sweep]
 import sys
 from playwright.sync_api import sync_playwright
 F=sys.argv[1] if len(sys.argv)>1 else '/tmp/superb_owl_test.html';N=int(sys.argv[2]) if len(sys.argv)>2 else 1500
