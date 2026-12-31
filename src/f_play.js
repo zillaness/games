@@ -482,6 +482,7 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.61.1 (2026-12-31): The players in the challenge replay are the same men as on the field: same helmets, home or away uniforms, skin and proportions, only bigger. The official matches the ones on the field too. The way they move, the ball and the calls work as before.
   v1.62 (2026-12-31): Kicking view: the posts stand on the back line with a short strip, a wall and the fans right behind them, and the end zone and sidelines are drawn. Kicks end up in the seats or off the wall. Onside kicks hop much higher, slightly slower with a mouse and slightly faster on touch.
   v1.62.2 (2026-12-31): Statue of Liberty is a run first again. The quarterback shows the throw for a moment and hands it off about as fast as on any run, twice as fast as before, and no linebacker is sent up at the back. It only becomes a pass if you pull back to aim before the handoff.
+  v1.62.3 (2026-12-31): Not everything is a sack. It is one only when the quarterback is tackled behind the line while he is back to pass. Running out of bounds is out of bounds: the clock stops and the lost yards count as a run. A hit during a handoff, an option or a run is a tackle for a loss, and so is one after he has crossed the line and come back. The result line now says when a man was tackled for a loss.
 -->
 </body>
 </html>
