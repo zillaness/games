@@ -2055,12 +2055,14 @@ function lowArt(put,C,o){const{h,j,p,tr,sk,dk,sl}=C;
   helmet(put,h,tr,sk,o.hd[2],o.hd[0],o.hd[1]);
   const pig=()=>{const[bx,by,an]=o.b,ux=Math.cos(an),uy=Math.sin(an);limb(bx-ux*2,by-uy*2,bx+ux*2,by+uy*2,2,'#8a4a20');limb(bx-ux,by-uy,bx+ux,by+uy,3,'#9a5527');put('#fff',Math.round(bx-1),Math.round(by-1),2,1);};
   if(o.b)pig();arm(o.af);}
+// the dark outline around a finished drawing
+function inkOf(c){const w=c.width,h=c.height,q=document.createElement('canvas');q.width=w;q.height=h;const y=q.getContext('2d');[[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>y.drawImage(c,d[0],d[1]));y.globalCompositeOperation='source-in';y.fillStyle='#14100c';y.fillRect(0,0,w,h);y.globalCompositeOperation='source-over';y.drawImage(c,0,0);return q;}
 // h helmet, j jersey, p pants, tr trim, sk skin. Drawn once, then kept.
 let SPN=0;
 function poseSprite(h,j,p,tr,sk,n,ball){const key=h+j+p+tr+sk+n+(ball?'b':'');if(SPR[key])return SPR[key];if(++SPN>3000){for(const k in SPR)delete SPR[k];SPN=1;}
   const c=document.createElement('canvas');c.width=PW;c.height=PH;const x=c.getContext('2d'),dk='#1a1712';const put=(cl_,a,b,w,q)=>{x.fillStyle=cl_;x.fillRect(PX+a,PY+b,w,q);};
   if(UP[n])manArt(put,{h,j,p,t:tr,s:sk,k:dk},UP[n],ball);else lowArt(put,{h,j,p,tr,sk,dk,sl:/set|punch|drive|chop|swim/.test(n)?shade(j,.84):j},poseArt(n,ball));
-  const q=document.createElement('canvas');q.width=PW;q.height=PH;const y=q.getContext('2d');[[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>y.drawImage(c,d[0],d[1]));y.globalCompositeOperation='source-in';y.fillStyle='#14100c';y.fillRect(0,0,PW,PH);y.globalCompositeOperation='source-over';y.drawImage(c,0,0);return SPR[key]=q;}
+  return SPR[key]=inkOf(c);}
 // The officials face you: cap, striped shirt, white pants. arms: 'down', 'up' (good), 'out' and 'in' (no good, swept wide and crossed low).
 function refSprite(sk,arms){const key='ref'+sk+arms;if(SPR[key])return SPR[key];const c=document.createElement('canvas');c.width=PW;c.height=PH;const x=c.getContext('2d'),B='#16130f',Wh='#f7f4ea',put=(a,l,t,w,h)=>{x.fillStyle=a;x.fillRect(PX+l,PY+t,w,h);};
   put(B,-5,-2,4,2);put(B,1,-2,4,2);put(Wh,-4,-9,3,7);put(Wh,1,-9,3,7);put(Wh,-4,-10,8,3);put(B,-5,-11,10,1);
@@ -2071,7 +2073,7 @@ function refSprite(sk,arms){const key='ref'+sk+arms;if(SPR[key])return SPR[key];
     else if(arms==='out'){for(let i=0;i<4;i++)at(i%2?B:Wh,5+i*2,-18,2,3);at(sk,13,-18,4,3);}
     else if(arms==='in'){at(Wh,5,-18,2,3);at(B,4,-15,3,2);at(Wh,2,-13,3,2);at(sk,-3,-11-(e>0?1:0),5,2);}
     else{for(let i=0;i<3;i++)at(i%2?B:Wh,5,-18+i*2,2,2);at(sk,5,-12,2,3);}});
-  const q=document.createElement('canvas');q.width=PW;q.height=PH;const y=q.getContext('2d');[[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>y.drawImage(c,d[0],d[1]));y.globalCompositeOperation='source-in';y.fillStyle='#14100c';y.fillRect(0,0,PW,PH);y.globalCompositeOperation='source-over';y.drawImage(c,0,0);return SPR[key]=q;}
+  return SPR[key]=inkOf(c);}
 // The title, the kicks and the replay booth use the same men, cut to the old 20 by 24 frame. 0 standing, 1 to 3 running, 4 arms up.
 function sprite(h,j,p,tr,sk,fr){const key='s'+h+j+p+tr+sk+fr;if(SPR[key])return SPR[key];const s=poseSprite(h,j,p,tr,sk,['idle','jog0','jog1','jog2','whip'][fr]||'idle');const c=document.createElement('canvas');c.width=20;c.height=24;c.getContext('2d').drawImage(s,10-PX,22-PY);return SPR[key]=c;}
 // ---- drawing the men ----
@@ -2373,7 +2375,7 @@ function autoRest(){const got=[];let k;while((k=curPick())){if(k.own!==G.me){aiD
 // The rush is real: each man in K.df has a spot and a reach, and a kick is blocked only when it meets one of them. Onside kicks: the ball hops around and you tap it before they fall on it.
 // K.st: set (waiting for the touch), snap (ball on its way back), aim (ball down), swing (leg on its way), fly, and hop for the onside kick.
 const KICK={xp:.9,hold:4,diff:[.7,0,-.35,0],snap:.45,swing:.14,wide:.62,arm:2.55,jump:1.1,cam:3.9,one:[.15,.28,.42,.28],two:[.02,.05,.12,.05]}; // hold = seconds from the snap until the first man gets there on Veteran
-const HOP={win:1.35,r:[44,34,29,34],miss:.6,lead:.95,g:15,touch:.65}; // touch = share of r a finger gets, win = seconds the ball stays loose, r = how close a tap must be in pixels, miss = how long a missed tap costs
+const HOP={win:1.35,r:[44,34,29,34],miss:.6,lead:.95,g:15,touch:.65,mouse:.7,pace:[1.15,.85],up:[5,4.5],fall:24}; // pace = speed of the loose ball on touch and on a PC (Sam: slightly faster and harder on touch, slightly slower on PC), up and fall = how high the loose ball hops and how fast it drops, touch = share of r a finger gets, win = seconds the ball stays loose, r = how close a tap must be in pixels, miss = how long a missed tap costs
 const kicker=(t,pos)=>{const d=depth(t,pos);return d.find(avail)||d[0]||filler(pos);};
 const hurtLeg=p=>p.inj&&p.it!=='Suspended'?(p.sev||1)<2?.95:.89:1;
 // Field goals (Sam): with nobody rushing every healthy kicker can make 60. A weak leg only gets there on a narrow band of low angles, a strong one can kick it higher, over the rush.
@@ -2440,7 +2442,7 @@ function doink(a,b){const k=(K.d-a.x)/(b.x-a.x||1),y=a.y+(b.y-a.y)*k,z=a.z+(b.z-
 function startDoink(kind,p,ok,dbl){const s=Math.sign(p.y)||1;K.dk={kind,ok,dbl,s,t:0,n:1,sh:1};K.p0=p;K.hold=.16;if(dbl){const T=.55;K.dv={x:0,y:(s*.6-p.y)/T,z:(3.33-p.z)/T+5.35*T};K.dk.T=T;}else doinkOff();clang();}
 function clang(){shake=.25;if(!FAST&&G.opt.snd){tone(1180,.5,'square',.06,1120);tone(1770,.7,'triangle',.07,1700);}haptic('hit');}
 function doinkOff(){const d=K.dk,s=d.s;d.T=9;K.dv=d.ok?{x:4.5,y:d.kind==='up'&&!d.dbl?-s*3:0,z:d.kind==='up'&&!d.dbl?.5:4}:{x:d.kind==='up'&&!d.dbl?2:-4.5,y:d.kind==='up'&&!d.dbl?s*4.5:s,z:d.kind==='up'&&!d.dbl?1:4.5};}
-const doinkPos=()=>{const p=K.p0,v=K.dv,t=K.dk.t;return{x:p.x+v.x*t,y:p.y+v.y*t,z:p.z+v.z*t-5.35*t*t};};
+const doinkPos=(t=K.dk.t)=>{const p=K.p0,v=K.dv;return{x:p.x+v.x*t,y:p.y+v.y*t,z:p.z+v.z*t-5.35*t*t};};
 function doinkTick(dt){const d=K.dk;d.sh*=Math.exp(-dt*3.2);K.pan=(K.pan||0)*Math.exp(-dt*2.5);if(K.hold>0){K.hold-=dt;return;}{const a=doinkPos();d.t+=dt*(K.quick?1.6:.8);if(!d.ok)refHit(a,doinkPos());}if(d.dbl&&d.n===1&&d.t>=d.T){K.p0=doinkPos();d.n=2;d.t=0;d.sh=1;K.hold=.16;doinkOff();clang();return;}
   if(!K.res&&d.T===9&&d.t>.55){K.res=d.ok?'good':'wide';K.end=1.3;K.why=(d.dbl?'Double doink':d.kind==='up'?'Doink off the upright':'Doink off the crossbar')+(d.ok?', and in':K.bonk?', and off the referee':'');kickCall();ach('doink');if(d.ok)ach('doinkin');if(d.dbl)ach('doink2');}
   if(K.end&&(K.end-=dt)<=0)kickOver();}
@@ -2457,16 +2459,16 @@ function kickOver(){fakeBtn(false);const k=K;K=null;M.phase='call';const hurt=ki
 // ---- the onside kick ----
 function hopSet(){K.b={x:0,y:0,z:.15};K.cam=0;K.cy=0;K.cd=0;K.r=kdiff(HOP.r);K.win=HOP.win+(K.p.skl-70)*.012;K.men=[];for(let i=0;i<5;i++){{const e=i%2?1:-1;K.men.push({me:1,x:-.6-(i%2)*.5,y:e*(2.2+Math.floor(i/2)*2.2),ox:.2+R()*1.6,oy:e*(1.7+Math.floor(i/2)*.9)});}K.men.push({me:0,x:11+(i%2)*1.6,y:(i-2)*2.8,ox:1+R()*1.4,oy:(i-2)*1.15});}}
 function hopKick(){K.st='hop';K.t=0;const s=R()<.5?-1:1;K.v={x:12.5+R()*1.5,y:s*(1.5+R()*2.5),z:3.4};K.n=0;$('hint').textContent='';sfx('kick');}
-function bounce(){const b=K.b,v=K.v;K.n++;b.z=.15;if(!K.live){v.z=2.6+R()*1.4;v.y+=(R()-.5)*3;return;}
+function bounce(){const b=K.b,v=K.v;K.n++;b.z=.15;if(!K.live){v.z=4+R()*1.6;v.y+=(R()-.5)*3;return;}
   // an oval ball never comes off the turf the way it went in: a new direction every hop, drifting back toward the middle so it stays on the screen
-  const m=3.4+R()*4.4,s=Math.abs(b.y)>3?-Math.sign(b.y):R()<.6?-Math.sign(v.y||1):Math.sign(v.y||1);v.y=s*m;v.x=(b.x>14?-1.2:.8)+(R()-.5)*5;v.z=1.7+R()*R()*5;noise&&!FAST&&G.opt.snd&&noise(.05,.25,300);}
-function hopTick(dt){if(K.st!=='hop')return;K.t+=dt;const b=K.b,v=K.v;K.cd=Math.max(0,K.cd-dt);
-  if(!K.end){v.z-=HOP.g*dt;b.x+=v.x*dt;b.y+=v.y*dt;b.z+=v.z*dt;if(K.live){const q=hopXY();if(q.x<44&&v.y<0||q.x>W-44&&v.y>0)v.y*=-.5;}if(b.z<=.15&&v.z<0)bounce();if(!K.live&&b.x>=10){K.live=1;K.lt=0;v.x*=.25;sfx('switch');}if(K.live){K.lt+=dt;if(K.lt>=K.win){K.res='lost';K.end=1;sfx('bad');}}}
+  const m=3.4+R()*4.4,s=Math.abs(b.y)>3?-Math.sign(b.y):R()<.6?-Math.sign(v.y||1):Math.sign(v.y||1);v.y=s*m;v.x=(b.x>14?-1.2:.8)+(R()-.5)*5;v.z=HOP.up[0]+R()*HOP.up[1];noise&&!FAST&&G.opt.snd&&noise(.05,.25,300);}
+function hopTick(dt){if(K.st!=='hop')return;K.cd=Math.max(0,K.cd-dt);if(!K.end)dt*=HOP.pace[PC?1:0];K.t+=dt;const b=K.b,v=K.v;
+  if(!K.end){v.z-=(K.live?HOP.fall:HOP.g)*dt;b.x+=v.x*dt;b.y+=v.y*dt;b.z+=v.z*dt;if(K.live){const q=hopXY();if(q.x<44&&v.y<0||q.x>W-44&&v.y>0)v.y*=-.5;}if(b.z<=.15&&v.z<0)bounce();if(!K.live&&b.x>=10){K.live=1;K.lt=0;v.x*=.25;sfx('switch');}if(K.live){K.lt+=dt;if(K.lt>=K.win){K.res='lost';K.end=1;sfx('bad');}}}
   const u=K.live?cl(K.lt/K.win,0,1):0,run=1-Math.exp(-dt*2.6);K.men.forEach(m=>{const g=m.me?1.9-u*.6:2.2-u*1.9;const tx=K.res&&(K.res==='got')===!!m.me&&m.ox===K.men[m.me?0:1].ox?b.x:b.x+m.ox*g,ty=K.res&&tx===b.x?b.y:b.y+m.oy*g;m.vx=tx-m.x;m.vy=ty-m.y;m.x+=m.vx*run;m.y+=m.vy*run;});
   K.cam+=(Math.max(0,b.x-1.5)-K.cam)*(1-Math.exp(-dt*3));
   if(K.end&&(K.end-=dt)<=0){const ok=K.res==='got';K=null;$('hint').textContent='';M.phase='call';kickoff(0,ok?1.1:1e-9);if(ok)ach('onside');else M.ban=['Onside kick fails','They fell on it first'];M.banShow=1;route();}}
 const hopXY=()=>kpr(K.b.x,K.b.y,K.b.z+.1);
-function hopTap(p,mouse){if(!K.live){K.soon=K.t;K.mx=p;sfx('juke');return;}if(K.end||K.cd>0)return;const q=hopXY(),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<=K.r*(mouse?.7:HOP.touch)){K.res='got';K.end=.9;K.b.z=.2;sfx('catch');}else{K.cd=HOP.miss;K.mx=p;sfx('juke');}}
+function hopTap(p,mouse){if(!K.live){K.soon=K.t;K.mx=p;sfx('juke');return;}if(K.end||K.cd>0)return;const q=hopXY(),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<=K.r*(mouse?HOP.mouse:HOP.touch)){K.res='got';K.end=.9;K.b.z=.2;sfx('catch');}else{K.cd=HOP.miss;K.mx=p;sfx('juke');}}
 // ---- touches ----
 function kickDown(e,p){if(K.st==='fly'&&K.far){K.quick=1;return;}if(K.st==='set'){if(K.kind==='on'){hopKick();return;}snapKick();}if(K.st==='hop'){hopTap(p,e.pointerType==='mouse');return;}if((K.st==='snap'&&!K.go||K.st==='aim')&&K.id==null){K.id=e.pointerId;K.x0=p.x;K.y0=p.y;K.a0=K.ang;K.z0=K.az;K.mv=0;}}
 function kickMove(p){if(K.st!=='snap'&&K.st!=='aim')return;const f=G.opt.push?-1:1,dx=p.x-K.x0,dy=p.y-K.y0;if(Math.hypot(dx,dy)>7)K.mv=1;if(!K.mv)return;{const[lo,hi,mz]=aimLim();K.ang=cl(K.a0+dy*f*.22,lo,hi);K.az=cl(K.z0-dx*.0011*f,-mz,mz);};}
@@ -2477,15 +2479,27 @@ function kickKey(){if(K.st==='set')K.kind==='on'?hopKick():snapKick();else if(K.
 function kpr(x,y,z){const f=duo()?W*.87:H*1.25,d=Math.max(1.2,x+9-(K.cam||0));return{x:W*(K.kind==='on'?.5:.42+.08*(K.fz||0))+y*f/d,y:H*.4+(K.pan||0)+(KICK.cam+1.3*(K.fz||0)-z)*f/d*.9,s:f/d};}
 function kman(ti,home,x,y,n,o){o=o||{};const q=kpr(x,y,o.z||0),g=kpr(x,y,0),p=pal(ti,home),im=poseSprite(p[0],p[1],p[2],p[3],SKIN[Math.abs(Math.round((o.id||0)*7+ti))%6],n,!!o.ball),k=q.s*(o.h||2.15)/21;
   X.fillStyle='#0004';X.beginPath();X.ellipse(g.x,g.y,q.s*.55,q.s*.16,0,0,7);X.fill();X.save();X.translate(q.x,q.y);X.scale(o.f||1,1);X.drawImage(im,-PX*k,-PY*k,PW*k,PH*k);X.restore();}
-function kball(b,spin,min){const q=kpr(b.x,b.y,b.z),sh=kpr(b.x,b.y,0),r=Math.max(min||5,q.s*.3);X.fillStyle='#0005';X.beginPath();X.ellipse(sh.x,sh.y,Math.max(3,sh.s*.27),Math.max(1.5,sh.s*.09),0,0,7);X.fill();X.save();X.translate(q.x,q.y);X.rotate(spin);leather(r,1.4,-.2);X.restore();}
-function kfield(){const hz=H*.4+(K.pan||0);if(duo()){if(M.who===1)X.setTransform(0,DPR,-DPR,0,H*DPR,0);else X.setTransform(0,-DPR,DPR,0,0,W*DPR);}else X.setTransform(DPR,0,0,DPR,0,0);X.imageSmoothingEnabled=false;X.fillStyle=M.wx.t==='dome'?'#3a3f4a':M.wx.t==='snow'?'#93a6b5':M.wx.t==='rain'?'#5b6b78':'#5aa7d6';X.fillRect(0,0,W,hz);const C=CROWD||crowd();for(let x=0;x<W;x+=256)X.drawImage(C,x,hz-72,256,72);
+function kball(b,spin,min){const q=kpr(b.x,b.y,b.z),sh=kpr(b.x,b.y,0),r=Math.max(min||5,q.s*.3);if(!b.fan&&!(b.x>kback()+WALL.gap)){X.fillStyle='#0005';X.beginPath();X.ellipse(sh.x,sh.y,Math.max(3,sh.s*.27),Math.max(1.5,sh.s*.09),0,0,7);X.fill();}X.save();X.translate(q.x,q.y);X.rotate(spin);leather(r,1.4,-.2);X.restore();}
+function kfield(){const hz=H*.4+(K.pan||0);if(duo()){if(M.who===1)X.setTransform(0,DPR,-DPR,0,H*DPR,0);else X.setTransform(0,-DPR,DPR,0,0,W*DPR);}else X.setTransform(DPR,0,0,DPR,0,0);X.imageSmoothingEnabled=false;X.fillStyle=M.wx.t==='dome'?'#3a3f4a':M.wx.t==='snow'?'#93a6b5':M.wx.t==='rain'?'#5b6b78':'#5aa7d6';X.fillRect(0,0,W,hz);const C=CROWD||crowd();
   if(shake>0){shake-=1/60;X.translate(gs()*3,gs()*3);}
-  X.fillStyle=M.wx.t==='snow'?'#c2d1d2':'#348042';X.fillRect(0,hz,W,H-hz);const c=K.cam||0;for(let i=24+Math.ceil(c/5);i>=Math.floor(c/5)-1;i--){const a=kpr(i*5+5,0,0),b=kpr(Math.max(c-7.5,i*5),0,0);if(i*5+5<=c-7.5)continue;X.fillStyle=M.wx.t==='snow'?(i%2?'#cfdcdc':'#c2d1d2'):i%2?'#3a8a48':'#348042';X.fillRect(0,a.y,W,b.y-a.y+1);X.fillStyle='#f4f1e688';X.fillRect(0,a.y,W,Math.max(1,a.s*.08));}}
+  // The posts stand on the end line. Behind them there is only a short apron, the wall, and the fans right on top of it (Sam: no field behind the goal).
+  const snow=M.wx.t==='snow',B=kback(),WL=B+WALL.gap,near=(K.cam||0)-7.5,band=(a,b,col)=>{a=Math.max(a,near);if(b<=a)return;const p=kpr(b,0,0),q=kpr(a,0,0);X.fillStyle=col;X.fillRect(0,p.y,W,q.y-p.y+1);},line=(x,col,w)=>{if(x<near)return;const p=kpr(x,0,0),h=Math.max(w>.1?2:1,p.s*w);X.fillStyle=col;X.fillRect(0,p.y,W,h);};
+  const base=kpr(WL,0,0),top=kpr(WL,0,WALL.h),up=kpr(WL,0,WALL.h+CRH),im=C.set[K.res==='good'&&M.home===1?1:0][Math.floor(performance.now()/(K.res==='good'?130:420))%4],tw=CRW*base.s;for(let x=base.x-Math.ceil(base.x/tw)*tw;x<W;x+=tw){const a=Math.round(x);X.drawImage(im,a,up.y,Math.round(x+tw)-a,top.y-up.y+1);}X.fillStyle='#0a1f1559';X.fillRect(0,up.y,W,top.y-up.y+1);X.fillStyle='#14251b';X.fillRect(0,up.y-Math.max(2,base.s*.25),W,Math.max(2,base.s*.25));
+  X.fillStyle=TEAMS[M.home===1?G.me:M.opp].c2;X.fillRect(0,top.y,W,base.y-top.y);X.fillStyle='#14251b';X.fillRect(0,top.y,W,Math.max(1.5,base.s*.12));
+  X.fillStyle=snow?'#a7b8bd':'#27613a';X.fillRect(0,base.y,W,Math.max(0,H-base.y));const zg=B-10,ph=((zg%5)+5)%5;for(let i=Math.floor((zg-ph)/5)-1;i*5+ph+5>near&&i>-9;i--){const a=i*5+ph;band(a,a+5,snow?(i%2?'#cfdcdc':'#c2d1d2'):i%2?'#3a8a48':'#348042');line(a+5,'#f4f1e688',.08);}
+  band(zg,B,TEAMS[M.opp].c1);line(zg,'#f4f1e6',.12);
+  [-1,1].forEach(e=>{const quad=(y0,y1,col)=>{const n=Math.max(near,-7.5),p=[[n,y0],[B,y0],[B,y1],[n,y1]].map(q=>kpr(q[0],e*q[1],0));X.fillStyle=col;X.beginPath();p.forEach((q,k)=>k?X.lineTo(q.x,q.y):X.moveTo(q.x,q.y));X.fill();};quad(FW/2,400,snow?'#a7b8bd':'#27613a');quad(FW/2,FW/2+.8,'#f4f1e6');});line(B,'#f4f1e6',.14);}
+// How far away the posts are, from where the ball is kicked.
+const WALL={gap:4.5,h:1.4};
+const kback=()=>K.kind==='punt'?110-M.los+PUNT.back:K.kind==='ko'||K.kind==='on'?75:K.d;
+// Where the ball goes once it is past the posts: off the wall, into the seats, or over the top and gone (null).
+function pastPosts(b){const WL=K.d+WALL.gap;if(b.x<=WL)return b;const P=K.dk?doinkPos:t=>kpos(t,K.ang,K.v,K.az,K.hook);let t=K.dk?K.dk.t:K.t,c=b;while(t>0&&c.x>WL)c=P(t-=.02);const u=b.x-WL;
+  if(c.z<WALL.h)return{x:WL-.2-Math.min(2.6,u*.3),y:c.y,z:.15+Math.abs(Math.sin(u*.7))*.8*Math.exp(-u*.16)};if(c.z<WALL.h+CRH)return{x:WL-.05,y:c.y,z:c.z,fan:1};return b.z<WALL.h+CRH?null:b;}
 // The orange ribbon on top of each upright (Sam), blown by the real wind: it hangs in still air, streams sideways in a crosswind, and lifts but stays short when the wind is along the kick.
 function ribbon(x,y,sc){const w=M.wx.w||0,n=7,u=Math.max(3.8,sc*.27),lift=Math.min(1.45,w*.125),side=w?M.wx.y/w:0,t=performance.now()/1000*(3+w*.5);let px=x,py=y;const l=[];for(let i=0;i<n;i++){const a=cl(lift+Math.sin(t-i*.9)*(w?.1+Math.min(.22,w*.02):.04),0,1.6);l.push([px,py]);px+=Math.sin(a)*side*u*1.05;py+=Math.max(.12,Math.cos(a))*u+(w?Math.sin(t*1.3-i)*u*.12:0);}
   X.fillStyle='#14251b';l.forEach(q=>X.fillRect(q[0]-u/2-1.2,q[1]-u/2-1.2,u+2.4,u+2.4));X.fillStyle='#ff6a1f';l.forEach(q=>X.fillRect(q[0]-u/2,q[1]-u/2,u+.4,u+.4));}
-function drawKick(){if(K.kind==='on'){drawHop();return;}if(K.far){drawPosts();return;}kfield();const cx=W*.42,ko_=K.kind==='ko',punt_=ko_||K.kind==='punt',dst=ko_?75:punt_?100-M.los+8:K.d,v=K.v||kv(),fly=K.st==='fly',us=[G.me,M.home!==0],them=[M.opp,M.home===0];
-  if(dst<95){const L1=kpr(dst,-3.1,0),R1=kpr(dst,3.1,0),z=kpr(dst,0,3.33),t=kpr(dst,0,11);X.fillStyle='#ffd84a';const w=Math.max(3,L1.s*.25);X.fillRect(L1.x-w/2,t.y,w,z.y-t.y);X.fillRect(R1.x-w/2,t.y,w,z.y-t.y);X.fillRect(L1.x-w/2,z.y-w/2,R1.x-L1.x+w,w);X.fillRect((L1.x+R1.x)/2-w/2,z.y,w,L1.y-z.y);ribbon(L1.x,t.y,t.s);ribbon(R1.x,t.y,t.s);}
+function drawKick(){if(K.kind==='on'){drawHop();return;}if(K.far){drawPosts();return;}kfield();const cx=W*.42,ko_=K.kind==='ko',punt_=ko_||K.kind==='punt',dst=kback(),v=K.v||kv(),fly=K.st==='fly',us=[G.me,M.home!==0],them=[M.opp,M.home===0];
+  {const L1=kpr(dst,-3.1,0),R1=kpr(dst,3.1,0),z=kpr(dst,0,3.33),t=kpr(dst,0,11);X.fillStyle='#ffd84a';const w=Math.max(3,L1.s*.25);X.fillRect(L1.x-w/2,t.y,w,z.y-t.y);X.fillRect(R1.x-w/2,t.y,w,z.y-t.y);X.fillRect(L1.x-w/2,z.y-w/2,R1.x-L1.x+w,w);X.fillRect((L1.x+R1.x)/2-w/2,z.y,w,L1.y-z.y);ribbon(L1.x,t.y,t.s);ribbon(R1.x,t.y,t.s);}
   const aiming=K.st==='set'||K.st==='snap'||K.st==='aim',way=aiming&&!K.end?inWay(K.ang,K.az,v):null,col=way?'#ff6a2b':'#fff',men=[],set=K.st==='set';
   K.df.forEach(d=>{const c=Math.abs(d.y)<.2?1:-Math.sign(d.y),r=(Math.floor(K.s*8)+d.i*3)%4,run=d.k==='edge'||(d.k==='loose'||d.k==='lane')&&K.s>d.go,down=K.by===d;
     men.push([d.x,()=>{if(way===d&&!set){const g=kpr(d.x,d.y,0);X.strokeStyle=col;X.lineWidth=3;X.beginPath();X.ellipse(g.x,g.y,g.s*.8,g.s*.24,0,0,7);X.stroke();}kman(...them,d.x,d.y,set?'three':d.j>.05||down?'kjump':d.k==='edge'&&d.u>.88?'dive1':run?'jog'+r:'yay',{f:c,z:d.j*.75,id:d.i,h:2.3});}]);
@@ -2522,10 +2536,10 @@ function drawHop(){kfield();const us=[G.me,M.home!==0],them=[M.opp,M.home===0],b
   label(K.res?won?'Got it!':'They got it':K.live?'Tap the ball!':set?'Onside kick':'Let it cross the gold line',W/2,54,K.res&&!won?'#ffb13a':K.live?'#ffd84a':'#fff',K.live||K.res?28:20);weather();}
 
 // The same shot, following the ball to the posts. The ball is in front of the iron until it gets there, behind it after.
-function drawPosts(){const d=K.d,us=[G.me,M.home!==0],them=[M.opp,M.home===0];kfield();const zc=TEAMS[M.opp].c1;if(d+9-K.cam>1.2){const a=kpr(d,0,0),q=kpr(Math.max(K.cam-7.5,d-10),0,0);X.fillStyle=zc;X.fillRect(0,a.y,W,q.y-a.y);X.fillStyle='#f4f1e6';X.fillRect(0,a.y,W,Math.max(2,a.s*.12));X.fillRect(0,q.y,W,Math.max(2,q.s*.12));}
+function drawPosts(){const d=K.d,us=[G.me,M.home!==0],them=[M.opp,M.home===0];kfield();
   const see=x=>x+9-K.cam>2.4;K.df.slice().sort((p,q)=>q.x-p.x).forEach(m=>{if(see(m.x))kman(...them,m.x,m.y,'yay',{id:m.i,h:2.3});});if(see(6.4))for(let i=0;i<7;i++)kman(...us,6.4,(i-3)*1.3,'drive',{id:i+9});if(see(-.25))kman(...us,-.25,-.6,'kswing',{id:20});
-  const b=K.bonk?bonkPos():K.dk?doinkPos():kpos(K.t,K.ang,K.v,K.az,K.hook),spin=K.bonk?K.bonk.t*9:K.dk?K.dk.t*24+K.dk.n:K.t*14;b.z=b.z<.15?.15+.9*Math.abs(Math.sin(b.z*.4))*Math.exp(b.z*.09):b.z; // it hops when it comes down
-  const ball=()=>kball(b,spin,17),iron=()=>{const sh=K.dk?K.dk.sh*Math.sin(performance.now()/16)*(K.dk.kind==='up'?5:3):0,L1=kpr(d,-3.1,0),R1=kpr(d,3.1,0),z=kpr(d,0,3.33),t=kpr(d,0,11),w=Math.max(5,z.s*.26),hit=K.dk&&K.hold>0,bar=(c,g)=>{X.fillStyle=c;[L1,R1].forEach(q=>{for(let i=0;i<6;i++){const y0=t.y+(z.y-t.y)*i/6;X.fillRect(q.x-w/2-g+sh*(6-i)/6,y0-g,w+g*2,(z.y-t.y)/6+1+g*2);}});X.fillRect(Math.min(L1.x,R1.x)-w/2-g,z.y-w/2-g+sh*.3,Math.abs(R1.x-L1.x)+w+g*2,w+g*2);X.fillRect(z.x-w/2-g,z.y,w+g*2,L1.y-z.y+g);};bar('#14251b',2);bar(hit?'#fff':'#ffd84a',0);ribbon(L1.x+sh,t.y,t.s);ribbon(R1.x+sh,t.y,t.s);};
+  const b_=K.bonk?bonkPos():K.dk?doinkPos():kpos(K.t,K.ang,K.v,K.az,K.hook),b=K.bonk?b_:pastPosts(b_)||{gone:1,x:999,y:0,z:9},spin=b.fan?.6:K.bonk?K.bonk.t*9:K.dk?K.dk.t*24+K.dk.n:K.t*14;b.z=b.z<.15?.15+.9*Math.abs(Math.sin(b.z*.4))*Math.exp(b.z*.09):b.z; // it hops when it comes down
+  const ball=()=>{if(!b.gone)kball(b,spin,17);},iron=()=>{const sh=K.dk?K.dk.sh*Math.sin(performance.now()/16)*(K.dk.kind==='up'?5:3):0,L1=kpr(d,-3.1,0),R1=kpr(d,3.1,0),z=kpr(d,0,3.33),t=kpr(d,0,11),w=Math.max(5,z.s*.26),hit=K.dk&&K.hold>0,bar=(c,g)=>{X.fillStyle=c;[L1,R1].forEach(q=>{for(let i=0;i<6;i++){const y0=t.y+(z.y-t.y)*i/6;X.fillRect(q.x-w/2-g+sh*(6-i)/6,y0-g,w+g*2,(z.y-t.y)/6+1+g*2);}});X.fillRect(Math.min(L1.x,R1.x)-w/2-g,z.y-w/2-g+sh*.3,Math.abs(R1.x-L1.x)+w+g*2,w+g*2);X.fillRect(z.x-w/2-g,z.y,w+g*2,L1.y-z.y+g);};bar('#14251b',2);bar(hit?'#fff':'#ffd84a',0);ribbon(L1.x+sh,t.y,t.s);ribbon(R1.x+sh,t.y,t.s);};
   // the officials under the posts make the call
   const refs=()=>[-1,1].forEach(e=>{const q=kpr(d+REF.x,e*REF.y,0),hit=K.bonk&&K.bonk.e===e,n=!K.res||hit?'down':K.res==='good'?'up':performance.now()%560<330?'out':'in',im=refSprite(SKIN[e>0?1:4],n),k=q.s*3/27;X.save();X.translate(q.x,q.y);if(hit)X.rotate(e*1.45*ease(K.bonk.t/.35));X.drawImage(im,-PX*k,-PY*k,PW*k,PH*k);X.restore();});
   if(b.x>d+REF.x){ball();refs();iron();}else{refs();if(b.x<=d){iron();ball();}else{ball();iron();}} // whatever is farther away is drawn first
@@ -2746,10 +2760,10 @@ function afterPlay(){resetPC();M.phase='dead';const r=L.res;$('pad').classList.a
 function flagUI(){const f=L.flag,r=L.res;$('ban').innerHTML='';modal('<h2>'+f.n+' on the '+(f.side==='O'?'offense':'defense')+(call2()?'. Player '+(f.side==='O'?3-M.who:M.who)+' decides':'')+'</h2><p>The play: '+M.log[0]+'.</p><p class="dim">'+(f.spot?'Ball goes to the spot of the foul with a first down.':f.post?'15 yards added to the end of the play and a first down.':f.y+' yards'+(f.auto?' and an automatic first down':', replay the down')+'.')+'</p><div class="row">'+btn('Accept the penalty','flag','1',!cpuFlag(f)?'':'hot')+btn('Decline, keep the play','flag','0',cpuFlag(f)?'':'hot')+'</div>');}
 // ---- replay booth: an animated close-up that loops in slow motion. Drag across it to scrub. The deciding frame is really in the picture. ----
 let RV=null;
-const RG=168, RP=4; // turf height and pixel size in the 560 x 210 scene
+const RG=168, RU=7; // turf height and the size of one sprite pixel in the 560 x 210 scene
 const ease=v=>{v=cl(v,0,1);return v*v*(3-2*v);}, lerp=(a,b,k)=>a+(b-a)*k;
 function reviewUI(){UI.wait=1e9;const k=L.rev.k,g=Math.abs(L.rev.gap),mine=TEAMS[G.me],his=TEAMS[M.opp],m=.02+g*.014,good=L.rev.good;
-  RV={k,g,good,T:0,hold:0,drag:false,clean:k==='catch'?good:!good,a:k==='drop'?his:mine,b:k==='drop'?mine:his,s1:SKIN[ri(0,5)],s2:SKIN[ri(0,5)],Tk:.52+(good?-m:m)/2,Tb:.52+(good?m:-m)/2};
+  RV={k,g,good,T:0,hold:0,drag:false,clean:k==='catch'?good:!good,a:k==='drop'?his:mine,...rvMen(k),Tk:.52+(good?-m:m)/2,Tb:.52+(good?m:-m)/2};
   modal('<h2>Replay booth</h2><p style="margin:3px 0">'+({catch:'Ruled incomplete. If the ball never touched the turf, it was a catch.',fumble:'Ruled a fumble. If his knee was down before the ball came out, you keep it.',drop:'Ruled a catch. If the ball touched the turf, it is incomplete.'}[k])+'</p><canvas id="rv" width="1120" height="420" style="display:block;margin:0 auto;width:min(100%,'+Math.round(H*.53*8/3)+'px);border-radius:6px;touch-action:none;cursor:ew-resize;background:#10180f"></canvas><div class="row" id="rvb" style="margin-top:6px">'+btn('Challenge the call','chal','','hot')+btn('Let it stand','nochal','','ghost')+'<small class="dim">A lost challenge costs a timeout.</small></div>');
   const c=$('rv'),at=e=>{if(!RV||RV.v)return;const r=c.getBoundingClientRect(),u=ROT?(e.clientY-r.top)/r.height:(e.clientX-r.left)/r.width;RV.T=cl((u-.06)/.88,0,1);};
   c.addEventListener('pointerdown',e=>{e.preventDefault();if(!RV)return;try{c.setPointerCapture(e.pointerId);}catch(_){}RV.drag=true;RV.used=1;at(e);});c.addEventListener('pointermove',e=>{if(RV&&RV.drag)at(e);});const up=()=>{if(RV){RV.drag=false;RV.hold=1.6;}};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);rvDraw();}
@@ -2758,12 +2772,22 @@ function rvTick(dt){if(!RV)return;if(!$('rv')){RV=null;return;}const v=RV.v;
   if(v){const a=v.t;v.t+=dt;RV.T+=(rvKey()-RV.T)*(1-Math.exp(-dt*7));if(a<1&&v.t>=1)sfx(v.ok?'td':'bad');if(v.t>3.2){A.rvend();return;}}
   else if(!RV.drag){if(RV.hold>0)RV.hold-=dt;else{RV.T+=dt*(RV.T>.36&&RV.T<.7?.13:.42);if(RV.T>=1){RV.T=1;if(RV.end){RV.end=0;RV.T=0;}else{RV.end=1;RV.hold=.6;}}}}
   rvDraw();}
-function rvFig(x,l){const q=(v,w)=>Math.round((v-w/2)/RP)*RP;[1,0].forEach(o=>l.forEach(([ax,ay,bx,by,w,c])=>{const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/3)),W=Math.ceil(w/RP)*RP;x.fillStyle=o?'#14100c':c;for(let i=0;i<=n;i++){const X_=q(ax+(bx-ax)*i/n,w),Y_=q(ay+(by-ay)*i/n,w);x.fillRect(X_-o*3,Y_-o*3,W+o*6,W+o*6);}}));}
-// a player from hip, body angle and hand target. ang 0 = lying flat facing right, -PI/2 = upright
-function rvBody(x,h,ang,hand,legs,t,sk,back){const ca=Math.cos(ang),sa=Math.sin(ang),sh=[h[0]+ca*72,h[1]+sa*72],hd=[sh[0]+ca*30+8,sh[1]+sa*30-6],el=[(sh[0]+hand[0])/2-4,(sh[1]+hand[1])/2+(back?-10:12)];
-  rvFig(x,[...legs.flatMap(([k,f])=>[[h[0],h[1],k[0],k[1],24,t.c2],[k[0],k[1],f[0],f[1],16,sk],[f[0],f[1],f[0]+13,f[1]+3,14,'#1a1712']]),[h[0],h[1],h[0]+ca*18,h[1]+sa*18,34,t.c2],[h[0]+ca*26,h[1]+sa*26,sh[0],sh[1],40,t.c1]]);
-  rvFig(x,[[hd[0],hd[1],hd[0]+2,hd[1],36,t.c1]]);x.fillStyle=t.c2;x.fillRect(Math.round(hd[0]/RP)*RP-16,Math.round(hd[1]/RP)*RP-20,32,6);x.fillStyle=sk;x.fillRect(Math.round(hd[0]/RP)*RP+8,Math.round(hd[1]/RP)*RP-4,12,14);x.fillStyle='#e8e4d8';x.fillRect(Math.round(hd[0]/RP)*RP+12,Math.round(hd[1]/RP)*RP+2,12,4);
-  return()=>rvFig(x,[[sh[0],sh[1],el[0],el[1],20,t.c1],[el[0],el[1],hand[0],hand[1],15,sk],[hand[0],hand[1],hand[0]+4,hand[1],16,'#f1ece0']]);}
+// The two men in the picture are the ones from the play, in the uniforms and skin they wear on the field.
+function rvMen(k){const O=L.ag.filter(a=>a.side==='O'),D=L.ag.filter(a=>a.side==='D'),m=(k==='fumble'?L.car:k==='drop'?L.caught:L.tgt)||L.car||O[0],d=L.res&&L.res.by&&L.res.by.side!==m.side?L.res.by:D.slice().sort((p,q)=>Math.hypot(p.x-m.x,p.y-m.y)-Math.hypot(q.x-m.x,q.y-m.y))[0];
+  const w=(a,u)=>[...pal(u?G.me:M.opp,u?M.home!==0:M.home===0),SKIN[a.p.sk]],mine=k!=='drop';return{pa:w(m,mine),pb:w(d,!mine)};}
+// A man in the replay is the field sprite, drawn by lowArt from a skeleton in sprite pixels (feet on 0, up is negative), only bigger. The joints move smoothly between poses.
+const mixPose=(a,b,k)=>{const o={};for(const n of['hip','sh','hd','lb','lf','ab','af'])o[n]=a[n].map((v,i)=>lerp(v,b[n][i],k));o.hd[2]=0;return o;};
+const rvPut=(x,c,X_,Y_,f)=>{x.save();x.translate(X_,Y_);x.scale(RU*f,RU);x.drawImage(c,-PX,-PY);x.restore();};
+let RVC=null;
+function rvPaint(fn){const c=RVC=RVC||document.createElement('canvas');c.width=PW;c.height=PH;const g=c.getContext('2d');fn((col,a,b,w,h)=>{g.fillStyle=col;g.fillRect(PX+a,PY+b,w,h);});return inkOf(c);}
+// Draws him with his feet line at X_,Y_, facing f. Gives back a painter for his near hand, to go over the ball.
+function rvMan(x,X_,Y_,f,o,P){const[h,j,p,tr,sk]=P;rvPut(x,rvPaint(put=>{lowArt(put,{h,j,p,tr,sk,dk:'#1a1712',sl:shade(j,.9)},o);put(tr,Math.round(o.hip[0]+(o.sh[0]-o.hip[0])*.68-1),Math.round(o.hip[1]+(o.sh[1]-o.hip[1])*.68),3,3);}),X_,Y_,f);
+  return()=>rvPut(x,rvPaint(put=>put(sk,Math.round(o.af[2]-1),Math.round(o.af[3]-1),3,2)),X_,Y_,f);}
+// hands to a point in the scene, elbows halfway
+function rvReach(o,X_,Y_,hx,hy,bend){const a=(hx-X_)/RU,b=(hy-Y_)/RU,e=(d,q)=>[(o.sh[0]+a)/2,(o.sh[1]+b)/2+d,a,b+q];o.ab=e(bend-.8,-1.4);o.af=e(bend+.8,.4);return o;}
+const RVP={up:{hip:[-1,-7],sh:[1,-12],hd:[2.4,-16,0],lb:[-3,-4,-6,-1],lf:[2.5,-4,3,0],ab:[4,-9,6,-9],af:[4,-8.4,6.5,-8]},
+  kneel:{hip:[-2.6,-5.4],sh:[2.6,-9],hd:[5,-12.6,0],lb:[-6,-3.6,-9.5,-.4],lf:[2.6,-1.5,-2.6,-.5],ab:[5,-7,7.5,-7],af:[5,-6,8,-6]},
+  flat:{hip:[-3.4,-3],sh:[3,-4.2],hd:[6.4,-7.4,0],lb:[-7.5,-2.4,-11,-3.6],lf:[-2,-1.5,-7,-1],ab:[7,-3,10,-3],af:[7,-2,10.5,-1.6]}};
 const BALLP=['....XXXXX....','..XXXXXXXXX..','.XXXXWWWXXXX.','XXXXXXXXXXXXX','.XXXXXXXXXXX.','..XXXXXXXXX..','....XXXXX....'];
 function rvBall(x,cx,cy,a){x.save();x.translate(cx,cy);x.rotate(a);[1,0].forEach(o=>BALLP.forEach((r,j)=>[...r].forEach((c,i)=>{if(c==='.')return;x.fillStyle=o?'#14100c':c==='W'?'#fff':j<2?'#b5713a':j>4?'#7a421d':'#9a5527';x.fillRect(-26+i*4-o*2,-14+j*4-o*2,4.4+o*4,4.4+o*4);})));x.restore();}
 const ballLow=a=>Math.hypot(26*Math.sin(a),14*Math.cos(a));
@@ -2772,23 +2796,27 @@ function rvDraw(){const c=$('rv');if(!c||!RV)return;const x=c.getContext('2d'),o
   const near=ease((T-.2)/.26)*ease((.95-T)/.2),z=1+(o.k==='fumble'?.4:.5)*near,fx=o.k==='fumble'?285:322,fy=o.k==='fumble'?126:134;x.save();x.translate(280,112);x.scale(z,z);x.translate(-lerp(280,fx,near),-lerp(112,fy,near));
   // stands, wall, turf
   for(let i=-8;i<80;i++)for(let j=0;j<9;j++){x.fillStyle=['#34415e','#4a3b55','#5b4a4a','#2b3650','#6a5a4a'][Math.abs(i*7+j*13+(i*j)%3)%5];x.fillRect(i*9+(j%2)*4,-30+j*11,6,8);}
-  x.fillStyle='#e7e2d3';x.fillRect(-80,72,720,6);x.fillStyle=o.a.c1;x.fillRect(-80,78,720,26);x.fillStyle='#2c6d39';x.fillRect(-80,104,720,64);x.fillStyle='#348042';x.fillRect(-80,RG,720,70);x.fillStyle='#f4f1e6';x.fillRect(120,RG,9,60);x.fillRect(480,RG,9,60);x.fillStyle='#3f9950';for(let i=-18;i<160;i++)x.fillRect(i*4,RG-1-(i*i*7%3),2,3);
+  x.fillStyle='#e7e2d3';x.fillRect(-80,72,720,6);x.fillStyle=shade(o.a.c1,.55);x.fillRect(-80,78,720,26);x.fillStyle='#2c6d39';x.fillRect(-80,104,720,64);x.fillStyle='#348042';x.fillRect(-80,RG,720,70);x.fillStyle='#f4f1e6';x.fillRect(120,RG,9,60);x.fillRect(480,RG,9,60);x.fillStyle='#3f9950';for(let i=-18;i<160;i++)x.fillRect(i*4,RG-1-(i*i*7%3),2,3);
   let by,bx,ba,spot;
-  if(o.k==='fumble'){const fall=ease((T-.12)/.55),hip=[lerp(150,262,ease(T/.75)),lerp(84,132,fall)],ang=lerp(-1.35,-.28,fall),kh=Math.max(0,o.Tk-T),kn=[hip[0]+30,Math.min(RG-12,RG-12-Math.min(kh*190,44))],st=Math.sin(T*16)*(1-fall);
-    const kn2=[hip[0]-20-fall*14,hip[1]+34-fall*4],sh=[hip[0]+Math.cos(ang)*72,hip[1]+Math.sin(ang)*72],carry=[sh[0]+30,sh[1]+22];const out=Math.max(0,T-o.Tb);
-    const hit=ease((T-.05)/.2),dh=[lerp(470,sh[0]+92,hit)+(T>.25?(T-.25)*-8:0),lerp(96,hip[1]+2,hit)];
-    x.save();x.translate(dh[0]*2,0);x.scale(-1,1);rvBody(x,[dh[0]+26,dh[1]],-.35,[dh[0]+122,lerp(90,carry[1]-14,hit)],[[[dh[0]-8,dh[1]+26],[dh[0]-44,RG-14]],[[dh[0]+10,dh[1]+32],[dh[0]-20,RG-10]]],o.b,o.s2)();x.restore();
-    const arm=rvBody(x,hip,ang,[carry[0]-16,carry[1]+4],[[kn2,[kn2[0]-34,Math.min(RG-10,kn2[1]+20)]],[kn,[kn[0]-30-st*6,Math.min(RG-10,kn[1]+26)]]],o.a,o.s1);
-    bx=carry[0]+out*330;by=Math.min(RG-16,carry[1]-out*150+out*out*620);ba=.2+out*9;if(out>0){arm();rvBall(x,bx,by,ba);}else{rvBall(x,bx,by,ba);arm();}
-    if(T>=o.Tk)puff(x,kn[0],(T-o.Tk)/.16,12);spot=o.Tk<o.Tb?[kn[0],RG-8]:[bx,by];}
+  if(o.k==='fumble'){const fall=ease((T-.12)/.4),flop=ease((T-Math.max(o.Tk,.5))/.28),X_=lerp(150,250,ease(T/.75)),kh=o.Tk-T,run=(1-fall)*Math.sin(T*26),p=mixPose(mixPose(RVP.up,RVP.kneel,fall),RVP.flat,flop);
+    p.lb[2]+=run*3;p.lf[2]-=run*3;p.lb[0]+=run*1.6;p.lf[0]-=run*1.6;
+    // the near knee decides the call: always clear of the turf before Tk, on it after
+    if(kh>0){p.lf[1]=Math.min(-2.5,-2.5-Math.min(kh*26,2.4));p.lf[3]=Math.min(p.lf[3],-1);}else p.lf[1]=-1.5;
+    const carry=[X_+(p.sh[0]+5)*RU,RG+(p.sh[1]+3.6)*RU],out=Math.max(0,T-o.Tb),hit=ease((T-.05)/.24);rvReach(p,X_,RG,carry[0]-10,carry[1]+4,1.2);
+    const dX=lerp(520,X_+90,hit)-Math.max(0,T-.3)*10,d=mixPose(mixPose(RVP.up,POSE.wrap,hit),POSE.dive2,ease((T-.42)/.3)),dr=(1-hit)*Math.sin(T*26+1);d.lb[2]+=dr*3;d.lf[2]-=dr*3;
+    rvReach(d,-dX,RG,-lerp(dX-60,carry[0]+(out>0?30:14),hit),lerp(RG-80,carry[1]+6,hit),1);rvMan(x,dX,RG,-1,d,o.pb);
+    const arm=rvMan(x,X_,RG,1,p,o.pa);
+    bx=carry[0]+out*330;by=Math.min(RG-16,carry[1]-out*150+out*out*620);ba=.2+out*9;rvBall(x,bx,by,ba);if(out<=0)arm();
+    const kx=X_+p.lf[0]*RU;if(T>=o.Tk)puff(x,kx,(T-o.Tk)/.16,12);spot=o.Tk<o.Tb?[kx,RG-8]:[bx,by];}
   else{const u=cl(T/.5,0,1),aft=Math.max(0,T-.5),slide=70*(1-Math.exp(-aft*5)),land=ease(aft/.12),gap=2.5+o.g*1.9;
     const ck=[372,RG-ballLow(.1)-(o.clean?gap:-Math.min(3,.8+o.g*.35))];ba=lerp(-.9,.1,u)+aft*.35;bx=lerp(150,ck[0],u)+slide;by=u<1?lerp(18,ck[1],u*u)-Math.sin(u*3.14)*14:ck[1]-ease(aft/.16)*26;
-    const hx=lerp(20,168,Math.pow(u,.8))+slide,hy=lerp(118,112,u)-Math.sin(u*3.14)*16+land*30,an=lerp(-.55,.16,u)-land*.2,hand=[lerp(hx+120,bx-26,ease((T-.2)/.28)),lerp(hy-26,by-6,ease((T-.2)/.28))];const w=Math.sin(T*18)*8*(1-u);
-    rvBody(x,[hx-64-(1-u)*26,hy-30],an-.05,[hx+92,hy-26+land*8],[[[hx-108,hy-20+w],[hx-146,hy-8]],[[hx-104,hy-34-w],[hx-140,hy-46]]],o.b,o.s2,1)();
+    const X_=lerp(20,232,Math.pow(u,.8))+slide,Y_=RG-lerp(34,4,u*u)-Math.sin(u*3.14)*22+land*2,w=Math.sin(T*18)*(1-u),k=ease((T-.16)/.3);
+    const dive=(n,l)=>{const q=mixPose(mixPose(POSE.dive0,POSE.dive1,ease(T/.3)),POSE.dive2,l);q.lb[3]+=w*n;q.lf[3]-=w*n;return q;};
+    rvMan(x,X_-84-(1-u)*30,Y_-42+land*30,1,dive(-1.4,land*.6),o.pb);
     // shadow under the ball: tight against it when it touches, separate when it does not
     const lift=RG-(by+ballLow(ba));x.fillStyle='#0f2413';x.globalAlpha=cl(.75-lift*.012,.12,.75);x.beginPath();x.ellipse(bx,RG+4,24+lift*.12,4,0,0,7);x.fill();x.globalAlpha=1;
-    const arm=rvBody(x,[hx,hy],an,hand,[[[hx-46,hy+4+w],[hx-88,hy-4]],[[hx-42,hy-12-w],[hx-84,hy-24]]],o.a,o.s1);rvBall(x,bx,by,ba);arm();rvFig(x,[[bx-6,by-15,bx+2,by-16,9,'#f1ece0']]);
-    if(!o.clean&&aft>0)puff(x,bx-slide+6,aft/.2,8+Math.round(o.g*2));puff(x,hx+20,(T-.6)/.3,10);spot=[ck[0]+slide,RG-6];}
+    const p=dive(1.4,ease((T-.36)/.16)),h0=[X_+p.af[2]*RU,Y_+p.af[3]*RU];rvReach(p,X_,Y_,lerp(h0[0],bx-24,k),lerp(h0[1],by+2,k),.4);const arm=rvMan(x,X_,Y_,1,p,o.pa);rvBall(x,bx,by,ba);arm();
+    if(!o.clean&&aft>0)puff(x,bx-slide+6,aft/.2,8+Math.round(o.g*2));puff(x,X_-10,(T-.6)/.3,10);spot=[ck[0]+slide,RG-6];}
   x.fillStyle='#4aa85c';for(let i=-18;i<160;i++)if(i%3===0)x.fillRect(i*4+1,RG+3+(i*i%5)*6,3,3);
   const vd=o.v;if(vd&&vd.t>.45){const r=26+Math.sin(vd.t*7)*3;x.strokeStyle=vd.ok?'#8fe388':'#ff6a2b';x.lineWidth=3;x.beginPath();x.arc(spot[0],spot[1],r/Math.sqrt(z)*1.2,0,7);x.stroke();}
   x.restore();
@@ -2796,8 +2824,7 @@ function rvDraw(){const c=$('rv');if(!c||!RV)return;const x=c.getContext('2d'),o
   x.fillStyle='#0005';for(let i=0;i<210;i+=4)x.fillRect(0,i,560,.8);x.fillStyle='#c62f2f';x.fillRect(12,10,vd?92:76,20);x.fillStyle='#fff';x.font='800 13px Arial,sans-serif';x.textAlign='left';x.textBaseline='middle';x.fillText(vd?'VERDICT':'REPLAY',20,21);
   if(!vd){const a=34,b=526;x.fillStyle='#000a';x.fillRect(a-8,190,b-a+16,12);x.fillStyle='#ffffff55';x.fillRect(a,195,b-a,3);x.fillStyle='#ffd84a';x.fillRect(a,195,(b-a)*T,3);x.fillRect(a+(b-a)*T-4,189,8,14);if(!o.used){x.fillStyle='#fff';x.textAlign='center';x.font='700 13px Arial,sans-serif';x.fillText('Drag to rewind and look closely',280,180);}}
   else{const k=ease((vd.t-.55)/.4),rx=lerp(640,478,k),up=ease((vd.t-1)/.25);
-    if(k>0){const Z='#f4f1e6',K_='#1a1712',arm=vd.ok?[[rx-14,96,rx-34,lerp(120,76,up),14,Z],[rx-34,lerp(120,76,up),rx-60,lerp(142,66,up),12,K_],[rx+14,96,rx+26,124,14,Z]]:[[rx-14,96,rx-34,lerp(120,96,up),14,Z],[rx-34,lerp(120,96,up),rx-58,lerp(142,96,up),12,K_],[rx+14,96,rx+34,lerp(120,96,up),14,Z],[rx+34,lerp(120,96,up),rx+56,lerp(142,96,up),12,K_]];
-      rvFig(x,[[rx-10,158,rx-10,206,18,K_],[rx+10,158,rx+10,206,18,K_],[rx,98,rx,146,40,Z],...arm,[rx,68,rx,70,28,'#b9804f'],[rx-2,54,rx+2,54,30,K_]]);x.fillStyle=K_;for(let i=-16;i<20;i+=10)x.fillRect(rx+i,80,5,84);}
+    if(k>0){const q=refSprite('#b9804f',up<.5?'down':vd.ok?'up':'out'),z=4.6;x.drawImage(q,rx-PX*z,206-PY*z,PW*z,PH*z);}
     if(vd.t>1){const s=1+.5*(1-ease((vd.t-1)/.18));x.fillStyle='#0a1f15ee';x.fillRect(0,0,420,48);x.fillStyle=vd.ok?'#8fe388':'#ff6a2b';x.fillRect(0,0,6,48);x.save();x.translate(18,16);x.scale(s,s);x.textAlign='left';x.font='900 22px "Arial Narrow",Arial,sans-serif';x.fillText(vd.ok?'OVERTURNED':'CALL STANDS',0,1);x.restore();x.fillStyle='#fff';x.font='600 14px Arial,sans-serif';x.textAlign='left';x.fillText(vd.why,18,37);}}}
 function rvVerdict(){const k=RV.k,g=RV.good;RV.v={t:0,ok:g,why:k==='fumble'?(g?'His knee was down before the ball came out.':'The ball was out before his knee was down.'):(k==='catch')===g?'He got under it. The ball never touched the turf.':'The ball hit the turf before he had it.'};RV.drag=false;const b=$('rvb');if(b)b.innerHTML=btn('Continue','rvend','','hot')+'<small class="dim">'+(g?'Challenge won.':'Challenge lost: that costs a timeout.')+'</small>';}
 // ---- end of game ----
@@ -3104,6 +3131,8 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.46 (2026-12-30): New draft classes, modeled on the real draft. A class has one to six players who are stars on day one, and when there are only one or two they are close to 99. Ready quarterbacks are rare. The first pick can be a bust. Scouting reports warn about injuries, divas and gambles, and show a Football IQ that points to a player's potential. A very smart player with an ordinary rating can be a hidden gem, but he has to start before you know. Smart rookies can develop a special skill, and smart quarterbacks improve mostly in Skill. Each prospect shows how his stats fit your play style. Players grow much more slowly once they reach their potential.
   v1.60 (2026-12-30): Runner moves. Dives and slides go farther. A runner leaps from the speed he is running, so an open dive moves the ball about 5 yards instead of 3. A slide carries him 2 to 4 yards, farther the faster he was going, instead of 1. A defender right in front still stops either one. Hurdle. The dive control now does two things, and the moment decides. When a tackler dives at him, from any side, a back, receiver or tight end leaps over him, lands on his feet and keeps running. A chaser gathers himself just before he dives, and a gold ring marks him: that is the time to leap. If nobody is going low, or the dive would reach the goal line or the first down marker, he dives. The guide shows which one it would be. A man with the new Hurdler ability does it much better, and also over a man standing in front of him; in leagues you already started, some good backs and receivers without an ability now have it. Pulling back is a stutter step when nobody is about to hit you. He chops his feet, men coming at him may freeze for a moment, and he bursts away. With a tackler closing in it is a slide, as before. Pull back and hold to slide any time, and near the goal line with the lead or a tie in the 4th quarter he always slides. The guide shows which one you would get. Spin by rolling a circle, like spinning a joystick, of any size: with the thumb on a phone, or with the mouse while holding right click. The way you roll is the way he spins. It replaces the swipe back and curl. On a computer the dive and slide now go off as you let the right button up, and W or S with right click no longer spins. A spin has a little longer to work, and when one fails the field says why: too early, or into him. Backs and receivers can have a new ability, Spin Cycle: his spins work for longer, shed more tackles and keep his speed. In leagues you already started, some good backs and receivers without an ability now have it. Everyone can still spin. A swipe up or down, or a left click, now picks the move for you: away from a man who is about to hit you or already holds you he spins, otherwise he jukes. The guide shows which one is next. Moves chain: a spin runs straight into a juke, and a juke into a spin. Ask for the second one while he is still in the first and it follows. Every move costs stamina and speed, and doing the same one twice still takes a moment. Pick the dive or the hurdle yourself. Swipe forward and up and he always hurdles, forward and down and he always dives. Straight forward still picks for you. On a computer, hold W or S while running forward and right click. A dive asked for in the air starts as he lands. Running quarterbacks can hurdle too. Combos: when a move makes a tackler miss, even by a hair, the next move is ready at once, he gets some stamina back and keeps his speed, and time slows for a blink. A swipe made a little early is remembered. Keep it going and the count goes up. Make no move and you are tackled a bit more often.
   v1.61 (2026-12-30): The dive and hurdle control hurdles unless a dive pays: he dives when it reaches the goal line, or the first down marker with a tackler near. Before, he only hurdled in the short moment when a tackler was going low. The gold ring still marks that moment, the best time to leap. Asked for again too soon after a hurdle, he no longer dives.
+  v1.61.1 (2026-12-31): The players in the challenge replay are the same men as on the field: same helmets, home or away uniforms, skin and proportions, only bigger. The official matches the ones on the field too. The way they move, the ball and the calls work as before.
+  v1.62 (2026-12-31): Kicking view: the posts stand on the back line with a short strip, a wall and the fans right behind them, and the end zone and sidelines are drawn. Kicks end up in the seats or off the wall. Onside kicks hop much higher, slightly slower with a mouse and slightly faster on touch.
   v1.63 (2026-12-31): No more spamming one move. The same move again within 3 seconds works less well each time, costs more stamina and gives none back; mixing spins, jukes and hurdles still chains. Every move works less well with several free defenders around him. A spin costs a bit more stamina. After a spin, the swipe picks a juke if he can. Kick returns: a slower, less skilled returner is tackled more and caught from behind, so touchdowns take an athletic star. Kickoffs are easier to bring out to about the 35.
 -->
 </body>
