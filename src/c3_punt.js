@@ -17,7 +17,7 @@ function retTab(){const t=me(),now=returner(t),a=t.ros.filter(p=>RETPOS.includes
   return'<div class="row" style="margin-bottom:6px"><span class="sp dim">Who brings kicks back. Speed counts most, then skill.'+(G.opt.inj?' Older players get hurt more on returns, young ones hold up.':'')+(retLearn()?' A rookie learns a lot from them.':'')+'</span>'+(t.pr?btn('Let the coach pick','setpr','0','ghost'):'')+'</div>'+l.map(p=>prow(p,'<small class="dim" style="text-align:right;line-height:1.25">'+(st(p)?'Starter':'Backup')+', speed '+p.spd+', skill '+p.skl+'<br>'+retSays(p)+'</small>'+(p===now?'<b class="ok">Returns kicks</b>':avail(p)?btn('Pick','setpr',p.id):''),'none')).join('');}
 // ---- the kick ----
 // Once in a while everything opens up for the computer's returner and he can go all the way (Sam: rare and beautiful touchdown returns). odds: how often for an average returner, star: more with each point above RACE.mid, seam: what is left of a tackler's chance, shed: how fast blocked men get loose, next to normal, hold: what is left of every tackle try. ko, punt: the same on his ordinary kickoff and punt returns, set so they average what they do in the NFL.
-const BRK={odds:.03,star:.0015,seam:.1,shed:.2,hold:.12,ko:.53,punt:.8};
+const BRK={odds:.03,star:.0015,seam:.1,shed:.2,hold:.12,ko:.48,punt:.66};
 const retGrip=()=>L.open?BRK.hold:L.ko?BRK.ko:BRK.punt;
 const openField=u=>(u!==L.me||M.auto)&&R()<cl(BRK.odds+(retScore(u.p)-RACE.mid)*BRK.star,.01,.08);
 const puntLeg=(p,s)=>(18.6+p.pow*.08+(has(p,'Big Leg')?1:0))*Math.sqrt(1+(M.bn[s].leg||0)+(M.std==='alt'?.09:0))*hurtLeg(p);
@@ -29,9 +29,9 @@ function flight(ang,v,az,hook,w){const pos=t=>kpos(t,ang,v,az,hook,w);let t=.3;w
 const LEG={mid:75,per:20,hang:.16,aim:5};
 const legUp=p=>cl((p.pow-LEG.mid)/LEG.per,-1,1.1),legHang=p=>1+LEG.hang*legUp(p);
 const hangPlus=p=>(has(p,'Hang Time')?1.12:1)*legHang(p);
-// Muffs. high: added chance for each second it hangs past long. near: added chance with a free man on top of him, fading out at reach yards. fc: what is left of all that when he waved for a fair catch. v: how hard a muffed ball squirts away. slip: how often a man fails to hold on when he gets to it. kv, kslip: the same two on a kickoff, which comes in faster.
-const MUFF={long:4.9,high:.05,near:.06,reach:7,fc:.7,v:1.7,slip:.45,kv:2.6,kslip:.6};
-const muffUp=(T,n)=>Math.max(0,T-MUFF.long)*MUFF.high+MUFF.near*cl(1-n/MUFF.reach,0,1);
+// Muffs. high: added chance for each second it hangs past long. near: added chance with a free man on top of him, fading out at reach yards. fc: what is left of all that when he waved for a fair catch. v: how hard a muffed ball squirts away. slip: how often a man fails to hold on when he gets to it. klong, kv, kslip: the same on a kickoff, which comes in faster.
+const MUFF={long:4.9,high:.05,near:.06,reach:7,fc:.7,v:1.7,slip:.45,klong:4.4,kv:3.2,kslip:.72};
+const muffUp=(T,n)=>Math.max(0,T-(L.ko?MUFF.klong:MUFF.long))*MUFF.high+MUFF.near*cl(1-n/MUFF.reach,0,1);
 // What the aim says before the kick: net spot and hang time.
 function puntRead(){const f=flight(K.ang,K.v||kv(),K.az,0,1),x=100-(M.los+f.x-PUNT.back+PUNT.leg+(M.bn[0].punt||0));return{x,yd:Math.round(100-x-M.los),T:f.T*hangPlus(K.p),oob:f.oob};}
 // ---- setting it up ----
@@ -106,7 +106,7 @@ function puntBall(dt,DF,O){if(L.st==='back'){scoopRun(dt,O);return;}const b=L.ba
 function popOut(u,by,muff){L.st='loose';L.car=null;L.muffed=muff?'m':'f';const mv=muff?L.ko?MUFF.kv:MUFF.v:1;L.ro={x:u.x,y:u.y,z:1,vx:gs()*2.2*mv+(by?Math.sign(u.x-by.x)*2:0),vy:gs()*2.6*mv,vz:2.5+R()*2,t:0,n:0,muff:1};u.miss=L.t+.55;if(by){u.stun=.7;by.stun=Math.max(by.stun,.35);stat(by,'ff',1);}L.ag.filter(a=>Math.hypot(a.x-u.x,a.y-u.y)<9).forEach(a=>{if(a.eng){a.eng.eng=null;a.eng=null;}});addTxt(u,muff?'Muffed!':'Fumble!','#ff6a2b');sfx('bad');shake=.18;}
 // The kicking team picks up a fumble and runs it back. A muff can't be advanced: the returner never had it. L.st is 'back', L.car the man with the ball, heading for 0.
 // odds: how often he picks it up instead of falling on it. fall: an opponent this close and he always falls on it. reach, you: how near a tackler must be, and your own man. tk: chance a try brings him down. miss: how long a tackler is out of it after missing.
-const SCOOP={odds:.55,fall:2.2,reach:.95,you:1.25,tk:.62,miss:.7};
+const SCOOP={odds:.75,fall:1.7,reach:.95,you:1.25,tk:.62,miss:.7};
 function scoop(a,O){L.st='back';L.car=a;L.bk={x:a.x,t:0};a.stun=0;a.dive=0;a.sta=Math.max(a.sta,60);L.ov=null;if(a.eng){a.eng.eng=null;a.eng=null;}O.forEach(o=>{o.bt=L.t+.25;});
   const near=O.filter(o=>!o.stun).sort((p,q)=>dist(p,a)-dist(q,a))[0]||L.rt;if(!M.auto){if(duo()){L.me=near;L.m2=a;}else L.me=M.pos===1?a:near;$('hint').textContent=M.pos===1||duo()?'Run it back!':'Chase him down!';}
   addTxt(a,'Scooped up!','#ffd84a');sfx('catch');}

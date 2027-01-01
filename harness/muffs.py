@@ -27,7 +27,8 @@ def work(jobs):
         b=p.chromium.launch();g=b.new_page(viewport={'width':844,'height':390});E=[];g.on('pageerror',lambda e:E.append(str(e)));g.add_init_script("window.requestAnimationFrame=()=>0");g.goto('file:///tmp/superb_owl_test.html')
         r=g.evaluate(JS,[N,PRE,jobs]);b.close();return r+['ERROR '+e for e in E[:2]]
 J=[['ko',a,0,0] for a in(36,41,46,51,56)]+[['punt',a,0,30] for a in(42,47,52,58,64)]+[['punt',60,0,50]]+[['ko',a,1,0] for a in(41,46)]+[['punt',a,1,30] for a in(47,52)]
-if len(sys.argv)>3 and sys.argv[3]=='you':J=[[k,a,1,30,w] for k,w,a in(('punt',62,50),('punt',75,51),('punt',92,55),('ko',62,40),('ko',75,42),('ko',92,46))]
+if len(sys.argv)>3 and sys.argv[3]=='avg':J=[[k,a,0,30,w] for k,w,a in(('punt',62,52),('punt',75,54),('punt',92,56),('ko',62,42),('ko',75,44),('ko',92,50)) for _ in(0,1)]
+elif len(sys.argv)>3 and sys.argv[3]=='you':J=[[k,a,1,30,w] for k,w,a in(('punt',62,50),('punt',75,51),('punt',92,55),('ko',62,40),('ko',75,42),('ko',92,46))]
 elif len(sys.argv)>3 and sys.argv[3]=='mix':J=[[k,a,0,30,w] for k,w,a in(('punt',62,50),('punt',75,51),('punt',75,56),('punt',92,54),('punt',92,60),('ko',62,42),('ko',75,42),('ko',75,50),('ko',92,46),('ko',92,57))]
 elif len(sys.argv)>3:J=[['punt',a,0,30,w] for a in(47,54,60) for w in(62,75,92)]+[['ko',a,0,0,w] for a in(41,48,54) for w in(62,75,92)]+[['punt',50,1,30,w] for w in(62,75,92)]+[['ko',43,1,0,w] for w in(62,75,92)]
 with ThreadPoolExecutor(4) as ex:R=list(ex.map(lambda j:work([j]),J))
