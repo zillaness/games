@@ -98,6 +98,7 @@ function puntOver(r){const f=L.fl,u=L.rt,nm=lastN(u.p),at=x=>x<=50?'the '+Math.m
   if(r.t==='td'){b='Return touchdown!';s=nm+', '+Math.round(100-L.start)+' yards';sfx('td');}
   else if(r.t==='fair'&&r.x<=0){b='Touchback';s='Fair catch in the end zone, ball at the '+TB;r.t='tb';sfx('whistle');}
   else if(r.t==='fair'){b='Fair catch';s=nm+' at '+at(r.x)+pn(r.x);sfx('whistle');}
+  else if(r.t==='tb'&&L.ko&&L.fl.up&&!L.car){b="It's good! And worth nothing";s='Through the uprights. Touchback, ball at the '+TB;sfx('whistle');}
   else if(r.t==='tb'){b='Touchback';s=(r.knee?nm+' takes a knee, ball':'Ball')+' at the '+TB;sfx('whistle');}
   else if(L.ko&&r.t==='down'){b='Dead ball at '+at(r.x);sfx('whistle');}
   else if(L.ko&&r.t==='kob'&&r.x>0){b='Kicked out of bounds';s='Ball at the '+KO.oob;sfx('whistle');}
