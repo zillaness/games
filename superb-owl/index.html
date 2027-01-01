@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: superb_owl_v1.65.html
-  version: 1.65
+  file: superb_owl_v1.65.1.html
+  version: 1.65.1
   author: Sam Cao
   created: 2026-12-25
   last_updated: 2026-12-31
@@ -1751,7 +1751,7 @@ function puntBall(dt,DF,O){const b=L.ball,u=L.rt;
     const cz=u===L.me&&!M.auto?1.5:1.2;
     if(d<cz&&!L.away&&f.lx>-9.5){const near=DF.some(a=>!a.eng&&!a.stun&&dist(a,u)<2.6),bad=PUNT.muff+(M.wx.t==='rain'?.02:M.wx.t==='snow'?.012:0)+(has(L.kp,'Knuckler')?.045:0)+(near&&!L.fc?.02:0)+Math.max(0,75-eff(u,'skl'))*.0008+(d>.9?.03:0);
       if(R()<bad*(L.fc?.6:1)){popOut(u,null,1);return;}
-      sfx('catch');b.x=u.x;b.y=u.y;b.z=1;if(L.ko&&!L.fc&&koKnee()){L.car=u;finish({t:'tb',x:0,knee:1});return;}if(L.fc){L.car=u;finish({t:'fair',x:ballX(u)});return;}
+      sfx('catch');b.x=u.x;b.y=u.y;b.z=1;if(L.ko&&!L.fc&&koKnee()){L.car=u;finish({t:'tb',x:0,knee:1});return;}if(L.fc){L.car=u;finish({t:'fair',x:ballX(u),fair:1});return;}
       L.st='run';L.car=u;L.ct=L.t;L.hand=2;L.ez=f.lx<=0;M.los=u.x;u.vx*=.5;u.vy*=.5;u.sta=100;L.start=ballX(u);L.seam=R()<ptk('seam')?.4:1;if(L.ko)$('hint').textContent='';DF.forEach(a=>{a.rd=.1;});return;}
     // it hits the grass. The steeper it comes down the sooner it stops, and a football goes where it likes.
     if(f.lx<=0){finish({t:'tb',x:0});return;}
@@ -2141,6 +2141,7 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
     if(a===L.car&&!scored||g<.55){q.n='dive2';q.flat=1;return q;}if(g<.85){q.n=g<.7?'crawl':'knee';q.rot=0;return q;}q.rot=0;}
   else if(down&&L.res.slide){q.n='slide';q.flat=1;q.oy=L.res.sy*slideW(e); // onSpot() slides him along until the ball is on the spot
     if(e<L.res.sT*.8&&v0>3&&Math.random()<.5)L.parts.push({x:a.x+q.ox+q.f*.9,y:a.y+q.oy+.1,vx:q.f*2+(Math.random()-.5)*3,vy:-Math.random()*2.4,t:.28,c:M.wx.t==='snow'?'#eef4f4':Math.random()<.6?'#6fae5c':'#6b5a34'});return q;}
+  else if(down&&(L.res.knee||L.res.fair)){const k=1-Math.exp(-e*6);q.ox=a.vx*.12*k;q.oy=a.vy*.12*k;q.f=1;q.n=e<.14?'reach':L.res.knee&&e>.26?'knee':e<.5&&v0>1?'jog'+Math.floor(e*9)%4:'hold';return q;} // nobody hit him: a knee in the end zone, or standing with a fair catch
   else if(down){const by=L.res.by,S=L.res.x-a.x,on=S>=1.3||S>=.9&&by&&(by.x-a.x)*q.f<0;q.ox=a.vx*.07*(1-Math.exp(-e*8));q.oy=a.vy*.07*(1-Math.exp(-e*8));if(on)q.n=e<.1?'hit':S>=2.1?'dive2':'face';else q.n=e<.1?'hit':e<.22?'fall':'back';q.flat=e>.2;return q;}
   else if(dead&&a===L.res.by&&['tackle','sack','fum'].includes(L.res.t)&&L.car){const c=L.car;q.f=Math.sign(c.x-a.x)||q.f;const w=1-Math.exp(-e*9);q.ox=(c.x-a.x)*.35*w;q.oy=(c.y-a.y)*.35*w;if(e<.2){q.n='wrap';return q;}if(e<.95){q.n=e<.6?'dive2':e<.78?'crawl':'knee';q.flat=e<.6;return q;}if(L.res.t==='sack'){q.n='yay';q.up=Math.abs(Math.sin(e*8))*.6;return q;}}
   const st=a.stun-e;
@@ -2231,7 +2232,7 @@ function crowdLoud(){if(!L||L.st==='pre'||L.st==='qb'||L.st==='air')return 0;con
 function drawCrowd(top,bot){const C=CROWD||crowd(),s=cam.s,l=crowdLoud(),im=C.set[l][Math.floor(performance.now()/(l?130:420))%4],w=CRW*s,h=CRH*s,o=sx(0);let x=o-Math.ceil(o/w)*w;for(;x<W;x+=w){const a=Math.round(x),b=Math.round(x+w)-a;for(let y=top;y>0;y-=h)X.drawImage(im,a,y-h,b,h+.5);for(let y=bot;y<H;y+=h)X.drawImage(im,a,y,b,h+.5);}}
 // ---- punts ----
 // The ball hangs high over the field, so its shadow and the ring show where it is really going. The ring closes as it comes down.
-function puntBallArt(b,s,r){if(L.st==='dead'&&['fair','td','tackle','oob'].includes(L.res.t)&&L.car)return;const PF=.72,x=sx(b.x),gy=sy(b.y),y=gy-b.z*s*PF-s*.12,f=1/(1+b.z*.09);X.fillStyle='rgba(0,0,0,'+(.42*f+.1)+')';X.beginPath();X.ellipse(x,gy,s*.5*(.6+f*.4),s*.2*(.6+f*.4),0,0,7);X.fill();
+function puntBallArt(b,s,r){if(L.st==='dead'&&['fair','td','tackle','oob','tb'].includes(L.res.t)&&L.car)return;const PF=.72,x=sx(b.x),gy=sy(b.y),y=gy-b.z*s*PF-s*.12,f=1/(1+b.z*.09);X.fillStyle='rgba(0,0,0,'+(.42*f+.1)+')';X.beginPath();X.ellipse(x,gy,s*.5*(.6+f*.4),s*.2*(.6+f*.4),0,0,7);X.fill();
   const g=L.fl;if(L.st==='punt'&&g.t>0&&g.at){const p=g.at(Math.max(0,g.t-.05)),q=g.at(Math.min(g.T,g.t+.05));X.lineCap='round';for(let i=1;i<=7;i++){const a=g.at(Math.max(0,g.t-i*.05)),c=g.at(Math.max(0,g.t-(i-1)*.05));X.strokeStyle='rgba(255,255,255,'+(.3*(1-i/8))+')';X.lineWidth=s*.3*(1-i/9);X.beginPath();X.moveTo(sx(a.x),sy(a.y)-a.z*s*PF);X.lineTo(sx(c.x),sy(c.y)-c.z*s*PF);X.stroke();}X.lineCap='butt';
     pigskin(x,Math.max(y,46),r*(1+Math.min(.7,b.z*.035)),Math.atan2(-(q.z-p.z)*PF+(q.y-p.y),(q.x-p.x)*dir()),g.t*21);return;}
   const o=L.ro;pigskin(x,y,r,o?o.t*9*(L.st==='dead'?0:1)+o.n*1.7:0,o?o.t*7:0);}
@@ -2729,7 +2730,8 @@ function delayGame(){sfx('whistle');L=null;hideCtl();M.phase='dead';markOff({sid
 function hud(){$('app').classList.toggle('duo',duo());if(duo()){duoHud();return;}const a=TEAMS[G.me],b=TEAMS[M.opp];if(call2()){hudCall();return;}const h='<div style="background:'+a.c1+';box-shadow:inset 0 -4px 0 '+a.c2+'">'+(M.pos===0?'● ':'')+(h2h()?'P'+M.who+' ':'')+a.a+'&nbsp; '+M.sc[0]+'</div><div>'+(M.phase==='final'?'Final':M.ot?'OT':'Q'+M.q)+'&nbsp; <span'+(UI.tk||M.phase==='live'&&!M.pat?'':' class="stopd"')+'>'+mmss(M.clk)+'</span></div>'+pcBox()+'<div>'+(K&&K.kind==='xp'?'Extra point':M.pat?'Two-point try':koNow()?'Kickoff':L&&L.ret?'Punt':dn()+' at '+(M.los>50?'opp ':'own ')+Math.round(M.los>50?100-M.los:M.los))+'</div><div style="background:'+b.c1+';box-shadow:inset 0 -4px 0 '+b.c2+'">'+M.sc[1]+'&nbsp; '+b.a+(h2h()?' P'+(3-M.who):'')+(M.pos===1?' ●':'')+'</div><button data-a="pause">Menu</button>';if(h!==hudS){hudS=h;$('hud').innerHTML=h;}}
 // in the play calling duel player 1 stays on the left, since the sides swap on every pick
 function hudCall(){const k=M.who===1?0:1,t=i=>TEAMS[(i^k)?M.opp:G.me],box=i=>'<div style="background:'+t(i).c1+';box-shadow:inset 0 -4px 0 '+t(i).c2+'">',ball=i=>M.pos===(i^k);const h=box(0)+(ball(0)?'● ':'')+'P1 '+t(0).a+'&nbsp; '+M.sc[k]+'</div><div>'+(M.phase==='final'?'Final':M.ot?'OT':'Q'+M.q)+'&nbsp; '+mmss(M.clk)+'</div><div>'+(K&&K.kind==='xp'?'Extra point':M.pat?'Two-point try':koNow()?'Kickoff':L&&L.ret?'Punt':dn()+' at '+(M.los>50?'opp ':'own ')+Math.round(M.los>50?100-M.los:M.los))+'</div>'+box(1)+M.sc[1-k]+'&nbsp; '+t(1).a+' P2'+(ball(1)?' ●':'')+'</div><button data-a="pause">Menu</button>';if(h!==hudS){hudS=h;$('hud').innerHTML=h;}}
-function banner(a,b,t,fn){$('ban').innerHTML=a+(b?'<small>'+esc(b)+'</small>':'');UI.wait=t||1.3;UI.after=fn;}
+// The words keep clear of a man taking a knee or standing with a fair catch.
+function banner(a,b,t,fn){const c=L&&L.st==='dead'&&L.car&&(L.res.knee||L.res.fair)?L.car:null;$('ban').style.top=c?sy(c.y)<H*.5?'64%':'12%':'';$('ban').innerHTML=a+(b?'<small>'+esc(b)+'</small>':'');UI.wait=t||1.3;UI.after=fn;}
 // decide what the player sees next
 // ---- pick up where you left off: the match is stored between plays, so a reload costs at most the play in progress ----
 const LIVE=KEY+'live';
@@ -3184,6 +3186,7 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.63 (2026-12-31): A kickoff can go through the uprights, 75 yards away. It takes a flat, clean kick near 32 degrees, straight down the middle: an average leg barely gets there, a weak one needs the wind. You watch it from behind the ball all the way, the officials signal good, and then remember it is a kickoff. No points, still a touchback, and an achievement. New Kickoff camera setting in Options: Follow the ball stays behind every kickoff you kick, then cuts to the field before the catch. Tap to cut sooner.
   v1.64 (2026-12-31): No more spamming one move. The same move again within 3 seconds works less well each time, costs more stamina and gives none back; mixing spins, jukes and hurdles still chains. Every move works less well with several free defenders around him. A spin costs a bit more stamina. After a spin, the swipe picks a juke if he can. Kick returns: a slower, less skilled returner is tackled more and caught from behind, so touchdowns take an athletic star. Kickoffs are easier to bring out to about the 35.
   v1.65 (2026-12-31): Picking a kick returner is a tradeoff. The older he is, the more often a tackle on a return hurts him: about half the usual risk at 23, about five times it at 33. Out of bounds or a slide is always safe. Rookies earn a lot of extra XP from returns, young players some, veterans almost none. The Returns tab shows both for each player. It counts for played, skipped and simulated games, and for every team.
+  v1.65.1 (2026-12-31): A returner who takes a touchback goes down on one knee with the ball instead of falling on his back. On a fair catch he stays on his feet. The result text keeps clear of him.
 -->
 </body>
 </html>
