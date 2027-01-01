@@ -117,7 +117,7 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
   if(z.d){if(Math.abs(a.dx)>.2)q.f=Math.sign(a.dx);q.rot=diveRot(a);}
   if(a.dive>0&&dv>0){const k=1-dv/z.d0;q.n=k<.28?'dive0':'dive1';q.up=Math.sin(Math.min(1,k*1.05)*Math.PI)*.5;q.flat=k>.28;if(e){const v=a===L.car?carV(a):leapV(a);q.ox=a.dx*v*e;q.oy=a.dy*v*e;}return q;}
   if(z.d&&!z.g){z.g=T;for(let i=0;i<7;i++)L.parts.push({x:a.x+(a.dx||0)*.8,y:a.y+.1,vx:(a.dx||0)*3+(Math.random()-.5)*4,vy:-Math.random()*3,t:.28,c:M.wx.t==='snow'?'#eef4f4':i%3?'#6fae5c':'#6b5a34'});}
-  const scored=dead&&L.res.t==='td'&&a===L.car,down=dead&&a===L.car&&!scored&&L.res.t!=='oob';
+  const ranIn=dead&&L.res.t==='lost'&&L.res.back!=null&&L.res.x<=0,scored=dead&&(L.res.t==='td'||ranIn)&&a===L.car,down=dead&&a===L.car&&!scored&&L.res.t!=='oob';
   if(z.d&&dead){const g=T-z.g,c=a.dive>0?a.dive*(a===L.car?carV(a):leapV(a)):0,sl=c+.75*(1-Math.exp(-g*7));q.ox=(a.dx||0)*sl;q.oy=(a.dy||0)*sl;if(a!==L.car||scored)q.rot*=Math.exp(-g*5);
     if(a===L.car&&!scored||g<.55){q.n='dive2';q.flat=1;return q;}if(g<.85){q.n=g<.7?'crawl':'knee';q.rot=0;return q;}q.rot=0;}
   else if(down&&L.res.slide){q.n='slide';q.flat=1;q.oy=L.res.sy*slideW(e); // onSpot() slides him along until the ball is on the spot
@@ -131,7 +131,7 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
   if(a.hur>0&&!dead){const k=1-a.hur/hurOf(a).t;q.n=k<.14||k>.86?'jog0':'hurdle';q.up=Math.sin(k*Math.PI)*1.15;return q;}
   // --- after the whistle everyone coasts to a stop ---
   let v=v0,an=a.an;if(dead){const k=1-Math.exp(-e*4.5);q.ox+=a.vx*.22*k;q.oy+=a.vy*.22*k;an+=v0*.22*k*2.1;v=v0*(1-k);
-    const won=L.res.t==='td'?(L.car?L.car.side:'O'):L.res.t==='int'?'D':'',star=L.res.t==='td'?L.car:L.res.by;
+    const won=L.res.t==='td'?(L.car?L.car.side:'O'):L.res.t==='int'||ranIn?'D':'',star=L.res.t==='td'?L.car:L.res.by;
     if(won===a.side&&star&&e>.35&&(a===star||Math.hypot(a.x-star.x,a.y-star.y)<13)){q.n='yay';q.up=Math.abs(Math.sin(e*8+(a===star?0:a.an)))*(a===star?1.1:.6);return q;}}
   if(L.st==='pre'){q.n=v>.7?runName(an,v):lineMan(a)?'three':'ready';return q;}
   if(L.ret&&L.fc&&a===L.rt&&L.st==='punt'&&L.t-L.fc<.9){q.n=Math.sin(L.t*16)>0?'whip':'leap';return q;} // waving for a fair catch
@@ -187,7 +187,7 @@ function ballWatch(){if(L.st==='pre'||L.st==='air'||L.st==='dead'&&!L.bw){L.bc=n
   if(c!==L.bc){const f=L.bc;if(f)L.bw={x:f.x,y:f.y,z:.9,t:L.t,T:L.play.toss?.26:.12};else if(L.st==='qb'&&L.t<.15)L.bw={x:M.los-.7,y:CY,z:.4,t:L.t,T:Math.abs(c.x-M.los)>3?.24:.1};L.bc=c;}
   if(L.bw&&clockT()-L.bw.t>=L.bw.T)L.bw=null;}
 function drawBall(){const b=L.ball,s=cam.s,LF=.85,r=s*.62;
-  if(L.ret&&L.st!=='run'){puntBallArt(b,s,r);return;}
+  if(L.ret&&L.st!=='run'&&L.st!=='back'&&!(L.st==='dead'&&L.res.back!=null)){puntBallArt(b,s,r);return;}
   if(L.st==='pre'){pigskin(sx(b.x-.7),sy(b.y)-b.z*s*.5,r,0,-.6);return;}
   if(L.st==='air'){const g=L.air,dx=g.tx-g.x0,dy=g.ty-g.y0,k=cl(((b.x-g.x0)*dx+(b.y-g.y0)*dy)/(dx*dx+dy*dy||1),0,1),t=k*g.T;
     // leaves from the hand above the helmet and arrives at the hands, same path in between

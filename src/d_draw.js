@@ -58,7 +58,7 @@ function drawKey(){const k=L.key;if(M.pos!==0||M.auto||UI.coach||duo())return;if
 function weather(){const t=performance.now()/1000;if(M.wx.t==='snow'){X.fillStyle='#fff';for(let i=0;i<90;i++){const x=(i*97+t*(20+i%30)+Math.sin(t+i)*12)%W,y=(i*53+t*(40+i%40))%H;X.fillRect(x,y,3,3);}}else if(M.wx.t==='rain'){X.strokeStyle='#cfe6ff66';X.lineWidth=1.5;X.beginPath();for(let i=0;i<80;i++){const x=(i*83+t*160)%W,y=(i*61+t*(620+i%90))%H;X.moveTo(x,y);X.lineTo(x-3,y+12);}X.stroke();}}
 function drawMatch(dt){
   if(vf())X.setTransform(-DPR,0,0,-DPR,W*DPR,H*DPR);else X.setTransform(DPR,0,0,DPR,0,0);X.imageSmoothingEnabled=false;
-  let tx=M.los+9,ty=CY,ts=H/39;if(L){const f=L.car||L.ball;if(L.ret&&L.st!=='run'&&L.st!=='dead'){const f=L.fl,b=L.ball;tx=L.st==='punt'?cl(Math.max(f.lx+16,(f.lx+b.x)/2),22,84):Math.max(b.x+9,12);ts=L.st==='punt'?H/37:H/31;}else if(L.st==='pre'||L.st==='qb'){tx=M.los+(L.st==='pre'?9:10);}else if(L.st==='air'){tx=Math.max(L.ball.x+3,M.los+6);}else{tx=(L.car?L.car.x:L.ball.x)+5;ty=CY+((L.car?L.car.y:CY)-CY)*.55;ts=H/27;}}
+  let tx=M.los+9,ty=CY,ts=H/39;if(L){const f=L.car||L.ball;if(L.st==='back'){tx=Math.max(f.x-8,8);ts=H/33;}else if(L.ret&&L.st!=='run'&&L.st!=='dead'){const f=L.fl,b=L.ball;tx=L.st==='punt'?cl(Math.max(f.lx+16,(f.lx+b.x)/2),22,84):Math.max(b.x+9,12);ts=L.st==='punt'?H/37:H/31;}else if(L.st==='pre'||L.st==='qb'){tx=M.los+(L.st==='pre'?9:10);}else if(L.st==='air'){tx=Math.max(L.ball.x+3,M.los+6);}else{tx=(L.car?L.car.x:L.ball.x)+5;ty=CY+((L.car?L.car.y:CY)-CY)*.55;ts=H/27;}}
   const k=1-Math.exp(-dt*(L&&L.st==='run'?5:4));cam.x+=(tx-cam.x)*k;cam.y+=(ty-cam.y)*k;cam.s+=(ts-cam.s)*k*.6;
   if(shake>0){shake-=dt;X.translate(gs()*3,gs()*3);}
   drawField();line(M.los,'#5fb4ff',3);if(M.ltg<100)line(M.ltg,'#ffd84a',3);
