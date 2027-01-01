@@ -76,7 +76,7 @@ function puntBall(dt,DF,O){const b=L.ball,u=L.rt;
     const cz=u===L.me&&!M.auto?1.5:1.2;
     if(d<cz&&!L.away&&f.lx>-9.5){const near=DF.some(a=>!a.eng&&!a.stun&&dist(a,u)<2.6),bad=PUNT.muff+(M.wx.t==='rain'?.02:M.wx.t==='snow'?.012:0)+(has(L.kp,'Knuckler')?.045:0)+(near&&!L.fc?.02:0)+Math.max(0,75-eff(u,'skl'))*.0008+(d>.9?.03:0);
       if(R()<bad*(L.fc?.6:1)){popOut(u,null,1);return;}
-      sfx('catch');b.x=u.x;b.y=u.y;b.z=1;if(L.ko&&!L.fc&&koKnee()){L.car=u;finish({t:'tb',x:0,knee:1});return;}if(L.fc){L.car=u;finish({t:'fair',x:ballX(u)});return;}
+      sfx('catch');b.x=u.x;b.y=u.y;b.z=1;if(L.ko&&!L.fc&&koKnee()){L.car=u;finish({t:'tb',x:0,knee:1});return;}if(L.fc){L.car=u;finish({t:'fair',x:ballX(u),fair:1});return;}
       L.st='run';L.car=u;L.ct=L.t;L.hand=2;L.ez=f.lx<=0;M.los=u.x;u.vx*=.5;u.vy*=.5;u.sta=100;L.start=ballX(u);L.seam=R()<ptk('seam')?.4:1;if(L.ko)$('hint').textContent='';DF.forEach(a=>{a.rd=.1;});return;}
     // it hits the grass. The steeper it comes down the sooner it stops, and a football goes where it likes.
     if(f.lx<=0){finish({t:'tb',x:0});return;}

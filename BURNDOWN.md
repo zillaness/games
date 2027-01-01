@@ -71,3 +71,4 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 2026-12-30 PREVIEW v1.57: stutter step (Sam): back = stutter or slide by the situation, hold = slide. STUT, closeTo(), backMove(), stutter() in c_match.js, goBack(), holdBack(), bkWord() in f_play.js; stutter.py, plays.js stutter. Not on the site yet
 - 2026-12-31 DONE, live v1.62.3: what counts as a sack (Sam): isSack() in c_match.js; out of bounds never is. harness/sacks.py
 - 2026-12-31 DONE, live v1.65 (Sam approved both): v1.64 no spamming one move, moves weaker in a crowd, return touchdowns take an athlete (AGAIN, RACE, wall() in c_match.js; again.py); v1.65 age drives injuries on returns and rookies earn XP (RET in b_return.js; returner.py)
+- 2026-12-31 DONE v1.65.1 (branch, awaiting Sam): touchbacks end on a knee, fair catches standing (res.knee, res.fair in poseOf), banner() keeps clear of him
