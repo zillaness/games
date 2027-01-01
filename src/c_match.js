@@ -805,12 +805,14 @@ function qbAI(dt){const q=L.qb;if(L.st!=='qb'||L.play.run)return;if(L.rp){rpoAI(
 // Each call warms up that play, and every deep pass warms up the others some. It cools off as you call something else. What they do about it, from Sam: cover it better, bat more balls down,
 // and a higher pick risk, but only on throws that are badly placed or closely contested. A good throw to an open man carries no extra pick risk.
 // keep: how much of the memory is left a play later, kin: how much another deep pass counts, from, full: the heat where they start to catch on and where they know it cold
-// call: how often they call a defense that answers it, lag, zone: how much sooner men and zones react (seconds), win: fewer beaten breaks, top: yards deeper the deep men stay over the route, bat: more balls batted, cont: a hand in there more often on a contested catch, pick: more picks when contested, rush: a harder rush, run: sooner on a run
-const TEND={keep:.8,kin:.6,from:1.3,full:3.2,call:.9,lag:.18,zone:.16,win:.22,top:1.6,bat:.8,cont:.12,pick:.5,rush:.35,run:.18,say:.3,log:12};
+// call: how often they call a defense that answers it, lag, zone: how much sooner men and zones react (seconds), win: fewer beaten breaks, top: yards deeper the deep men stay over the route, bat: more balls batted, cont: a hand in there more often on a contested catch, pick: more picks when contested, rush: a harder rush, run: sooner on a run, say, cold: when the play card warns you, and when it says they know it, log: how many plays they remember
+const TEND={keep:.8,kin:.6,from:1.3,full:3.2,call:.75,lag:.14,zone:.12,win:.18,top:1.2,bat:.8,cont:.1,pick:.5,rush:.35,run:.18,say:.3,cold:.7,log:12};
 const isDeep=p=>!p.run&&!p.hail&&!p.rpo&&ptype(p)==='long';
 function sawPlay(p){(M.seen=M.seen||[]).push(p.n);if(M.seen.length>TEND.log)M.seen.shift();}
 // how well they know this play by now, 0 to 1
 function readLv(p){if(!M||!M.seen||p.sneak||p.hail||call2()||duo())return 0;let h=0,w=1;for(let i=M.seen.length-1;i>=0;i--){w*=TEND.keep;const n=M.seen[i];if(n===p.n)h+=w;else if(isDeep(p)){const o=PLAYS.find(q=>q.n===n);if(o&&isDeep(o))h+=w*TEND.kin;}}return cl((h-TEND.from)/(TEND.full-TEND.from),0,1);}
+// what the play card says about it, if anything
+const readSay=p=>{const k=readLv(p);return k>=TEND.cold?'They know this':k>=TEND.say?'Catching on':'';};
 // the play they expect most
 function hotPlay(){let b=null,k=0;[...new Set(M.seen||[])].forEach(n=>{const p=PLAYS.find(q=>q.n===n),v=p?readLv(p):0;if(v>k){k=v;b=p;}});return{p:b,k};}
 const onTo=()=>L&&L.know||0;
