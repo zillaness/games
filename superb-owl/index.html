@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
-  file: superb_owl_v1.76.html
-  version: 1.76
+  file: superb_owl_v1.77.html
+  version: 1.77
   author: Sam Cao
   created: 2026-12-25
   last_updated: 2027-01-01
@@ -937,7 +937,7 @@ const BALN={tk:.04,arm:.6,back:.3};
 // Contested catches. base: penalty with a defender on him, near: per yard the defender is closer to the ball, front/lob: defender between passer and receiver on a bullet or a lob, crowd: each extra defender, pick: interception share of misses
 const CON={base:.97,near:.3,front:.3,lob:.1,crowd:.09,pick:.17,lev:2,plev:3};
 // rad, lay: how far from the ball he can still catch it, on his feet and diving
-const CATCH={base:.83,hands:.0034,deep:.0105,reach:.16,dive:.24,str:.005,trk:1.1,rad:1.5,lay:1.85};
+const CATCH={base:.83,hands:.0034,deep:.0105,reach:.16,dive:.24,str:.005,trk:1.1,rad:1.5,lay:1.85,open:.45};
 function topV(a){return (L&&a===L.car&&L.caught?.95:1)*(a.fm||1)*(topSpd[a.p.pos]+eff(a,'spd')*(RCV[a.p.pos]?.036:.028)-(RCV[a.p.pos]?.56:0)+(has(a.p,'Burner')?.35:0)-(M.wx.t==='snow'?.35:0)+(a.user&&rel('boots')?.4:0));}
 
 function newMatch(opp,home){
@@ -1060,7 +1060,7 @@ function tossPull(g,dt){const r=L.tgt,left=g.T-g.t;if(!r||r.stun||g.pl<=0)return
 function throwBall(tx,ty,lob){if(L.rp)rpoThrow(tx);const q=L.qb,dx=tx-q.x,dy=ty-q.y;let d=Math.hypot(dx,dy);const mx=armMax(q);if(d>mx){tx=q.x+dx/d*mx;ty=q.y+dy/d*mx;d=mx;}
   const sig=missBy(q,d);tx+=gs()*sig;ty+=gs()*sig;const T=Math.max(.25,d/ballSpeed(q,lob,d));
   L.st='air';L.car=null;L.air={at:L.t,x0:q.x,y0:q.y,tx,ty,T,t:0,d,pk:lob?2+d*.2:.8+d*.055,lob,tip:{}};q.anT=.35;
-  let best=null,bd=1e9;L.rec.forEach(a=>{const w=predict(a,T);const e=Math.min(Math.hypot(w.x-tx,w.y-ty),Math.max(0,Math.hypot(a.x-tx,a.y-ty)-T*topV(a)*1.1));if(e<bd){bd=e;best=a;}});L.tgt=bd<9?best:null;if(isToss(L.tgt,tx,d))asToss(L.tgt,TOSS.pull);
+  {const w=goesFor(tx,ty,T);L.tgt=w.short<9?w.a:null;}if(isToss(L.tgt,tx,d))asToss(L.tgt,TOSS.pull);
   stat(q,'att',1);sfx('throw');}
 function stat(a,k,n){if(!a||a.p.fill)return;a.p.st[k]=(a.p.st[k]||0)+n;a.p.gm=a.p.gm||{};a.p.gm[k]=(a.p.gm[k]||0)+n;}
 function addTxt(a,s,c){L.txt.push({x:a.x,y:a.y-1.6,o:a.side,s,c:c||'#fff',t:.9});}
@@ -1092,7 +1092,7 @@ function step(dt,inp){
     if(a.role==='OL'||a.rt==='block'||(ball==='run'&&a!==car)){blockAI(a,DF,car,rblk,ball);if(opt&&t<RPO.hold&&(a.role==='OL'||a.p.pos==='TE'))a.gx=Math.min(a.gx,M.los+RPO.cap);return;}
     if(ball==='air'&&L.air.toss&&a===L.tgt){const g=L.air,r=g.T-g.t;if(Math.hypot(a.x+a.vx*r-g.tx,a.y+a.vy*r-g.ty)<g.pl+1){a.gx=a.x+4;a.gy=a.y+cl(a.vy*.4+(g.ty-a.y)*.5,-3,3);return;}} // the ball comes to him, he just goes
     if(ball==='air'){if(a===L.tgt){const g=L.air;if(a.leap>0){a.gx=a.x+a.vx;a.gy=a.y+a.vy;a.sp=Math.min(TRACK.sprint,Math.hypot(a.vx,a.vy)/topV(a));return;} // up for it
-      if(!g.up&&!a.lay&&!a.stun)g.hp=highSpot(a,g,g.t);const s=airEnd(g);a.gx=s.x;a.gy=s.y;const dx=s.x-a.x,dy=s.y-a.y,d=Math.hypot(dx,dy),r=s.t-g.t,v=Math.hypot(a.vx,a.vy),tv=topV(a),slow=Math.max(0,tv-(d>.1?(a.vx*dx+a.vy*dy)/d:v))/(17+eff(a,'spd')*.13)*.5,need=d/Math.max(.05,r-slow)/tv,cap=trk(a);if(g.hp&&r<=HIGH.go){g.up=1;a.leap=HIGH.t;a.lz=g.hp.z;}a.sp=d<.4?.1:cl(need,.3,cap);if(d>=.4&&need>1){a.spr=1;a.sta=Math.max(0,a.sta-TRACK.drain*dt);}
+      if(!g.up&&!a.lay&&!a.stun)g.hp=highSpot(a,g,g.t);const s=airEnd(g);a.gx=s.x;a.gy=s.y;const dx=s.x-a.x,dy=s.y-a.y,d=Math.hypot(dx,dy),r=s.t-g.t,v=Math.hypot(a.vx,a.vy),tv=topV(a),slow=Math.max(0,tv-(d>.1?(a.vx*dx+a.vy*dy)/d:v))/accOf(a,1)*.5,need=d/Math.max(.05,r-slow)/tv,cap=trk(a);if(g.hp&&r<=HIGH.go){g.up=1;a.leap=HIGH.t;a.lz=g.hp.z;}a.sp=d<.4?.1:cl(need,.3,cap);if(d>=.4&&need>1){a.spr=1;a.sta=Math.max(0,a.sta-TRACK.drain*dt);}
       if(d<1.1&&v>tv*.55&&(dx*a.vx+dy*a.vy>-.35*v)){a.gx=a.x+a.vx;a.gy=a.y+a.vy;a.sp=Math.min(1,v/tv);} // run through the ball instead of braking on it
       else if(!g.dv&&!g.toss&&!a.stun&&r<.26&&r>.03&&d>tv*r*cap+.75&&!g.hp&&d<10.5*r+HIGH.lunge&&g.tx<109.5&&g.ty>.3&&g.ty<FW-.3){g.dv=a;a.dx=dx/d;a.dy=dy/d;a.dive=r+.02;a.lay=1;}}else{const g=L.air;if(L.play.hail&&g.lob&&Math.hypot(a.x-g.tx,a.y-g.ty)<9){a.gx=g.tx+({X:-1.6,Z:1.4,S:-.4,T:1.6}[a.role]||0);a.gy=g.ty+({X:1,Z:-1.1,S:-1.7,T:1.3}[a.role]||0);a.sp=1;}else{routeAI(a);a.sp=.6;}}return;}
     if(a.role==='R'&&hands(L.play)&&rideBack(a,q))return;
@@ -1154,7 +1154,7 @@ function step(dt,inp){
     else{if(!a.stun&&L.t>=(a.go||0)){const dx=a.gx-a.x,dy=a.gy-a.y,d=Math.hypot(dx,dy);if(d>.12){let s=m*a.sp*Math.min(1,d/.7)*(mine(a)?dz().spd:a.run_===L.t?CHASE.top[a.p.pos]*(L.ret?RACE.top:1):1)*(L.ret&&a===car?1+cl((a.p.spd-RACE.mid)*RACE.spd,-.1,.05):1)*(a.brst>L.t?(mine(a)?1.25:1.16):1);if(L.grab&&a===L.grab.c)s*=.14;if(a.stut>0){a.stut-=dt;if(a.stut<=0)a.brst=L.t+STUT.burst;s*=STUT.sp;}if(a.frz>L.t)s*=.1;if(inPile(a))s*=SNK.mush*(L.sg||1)*(1+(eff(a,'pow')-70)*.012);if(a.dash){s*=1.2;a.sta-=dt*(has(a.p,'Jet')?22:42)*(a.user&&rel('boots')?.6:1);}vx=dx/d*s;vy=dy/d*s;}}
       if(!a.dash)a.sta=Math.min(100,a.sta+dt*7);
       if(a.eng){if(a.side==='D'){vx=a.ex;vy=a.ey;}else{const d=a.eng;if(!phys&&L.st==='qb'){const ux=q.x-d.x,uy=q.y-d.y,ul=Math.hypot(ux,uy)||1;vx=(d.x+ux/ul*.88-a.x)*6+d.vx;vy=(d.y+uy/ul*.88-a.y)*6+d.vy;const vv=Math.hypot(vx,vy);if(vv>6){vx*=6/vv;vy*=6/vv;}}else{vx=(d.x-a.x-(d.x>(car||q).x?.85:-.85))*6+d.vx;vy=(d.y-a.y)*5+d.vy;}}a.vx=vx;a.vy=vy;}
-      else{const ac=(17+eff(a,'spd')*.13+(a.side==='O'&&a.wp?5:0))*dt,ex=vx-a.vx,ey=vy-a.vy,e=Math.hypot(ex,ey);const k=e>ac?ac/e:1;a.vx+=ex*k;a.vy+=ey*k;}}
+      else{const ac=accOf(a,L.st==='air'&&a===L.tgt)*dt,ex=vx-a.vx,ey=vy-a.vy,e=Math.hypot(ex,ey);const k=e>ac?ac/e:1;a.vx+=ex*k;a.vy+=ey*k;}}
     a.x+=a.vx*dt;a.y+=a.vy*dt;const s=Math.hypot(a.vx,a.vy);a.an+=(s*2.1+(a.stut>0?16:0))*dt;if(Math.abs(a.vx)>.6)a.face=Math.sign(a.vx);if(a!==car){a.y=cl(a.y,.2,FW-.2);a.x=cl(a.x,-9.8,109.8);}});
   if(L.st==='dead')return;
   for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++){const a=A[i],b=A[j],dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;if(d2<.6&&d2>1e-4&&!a.stun&&!b.stun&&!(a.slip||b.slip)){const d=Math.sqrt(d2),k=(.775-d)/2/d;if((a===car||b===car)&&a.side!==b.side)continue;a.x-=dx*k;a.y-=dy*k;b.x+=dx*k;b.y+=dy*k;}}
@@ -1401,7 +1401,11 @@ function rushMove(d,kind){if(!d.eng||d.mc>L.t)return false;d.mc=L.t+.5;d.tr=(d.t
 // under: how far in front of the ball a man defender who does see it steps, to beat the receiver to it
 // match: how fast a man defender runs when his receiver takes off for the ball
 // look: chance a man defender gets his head around to find the ball; the rest play the receiver and never see it. pick, cont: how much a defender who can't see it is worth
-const TRACK={sprint:1.18,drain:42,look:.24,pick:.2,cont:.9,match:1.16,under:.6};
+const TRACK={sprint:1.18,drain:42,look:.24,pick:.2,cont:.9,match:1.16,under:.6,cut:1.2};
+// cut: how much harder than usual he plants and turns when the ball is up and it is his to get (Sam: break off the route for a ball thrown where it's open)
+const accOf=(a,go)=>(17+eff(a,'spd')*.13+(a.side==='O'&&a.wp?5:0))*(go?TRACK.cut:1);
+// Who goes for a ball thrown to this spot: the man who can get there, counting the way he is running now. If several can, the one it is thrown nearest to. short: how far he would miss it by
+function goesFor(tx,ty,T){let b=null,bs=1e9,short=9;L.rec.forEach(a=>{if(a.stun||a.eng)return;const w=predict(a,T),sh=shortOf(a,tx,ty,T-Math.max(0,(a.go||0)-L.t)),s=Math.max(0,sh)+Math.hypot(w.x-tx,w.y-ty)*.12+(a.rt==='block'?1.5:0);if(s<bs){bs=s;b=a;short=sh;}});return{a:b,short};}
 const trk=a=>a.sta>4?TRACK.sprint:CATCH.trk;
 // A ball thrown past him (Sam: he should sprint for it, and jump up and get it if it is low enough as it goes over). If he cannot run under it where it comes down, he looks for the last spot on its way where he can get a hand to it.
 // reach: higher than this he leaves the ground for it, jump: how high an average man catches with a jump, per: more for each point of hands and strength, lo, hi: limits, r: how far to the side he can be, from: how much of the flight must be over first, short: how far short of the landing spot he must be to try it
@@ -1410,7 +1414,7 @@ const HIGH={reach:1.65,jump:2.85,per:.007,lo:2.6,hi:3.25,r:1.1,from:.5,short:.5,
 const jumpZ=a=>cl(HIGH.jump+((eff(a,'skl')+eff(a,'pow'))/2-70)*HIGH.per+(has(a.p,'Mismatch')?.15:0),HIGH.lo,HIGH.hi);
 const airZ=(g,k)=>1.5-.5*k+4*g.pk*k*(1-k); // how high the ball is, k of the way there
 // yards he is short of a spot if he sprints there for t seconds, from the way he is running now
-function shortOf(a,x,y,t){const dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy)||.01,v=(a.vx*dx+a.vy*dy)/d,ac=17+eff(a,'spd')*.13+(a.wp?5:0),vm=topV(a)*trk(a);t=Math.max(0,t-Math.abs(a.vx*dy-a.vy*dx)/d/ac*.5);const t1=Math.max(0,(vm-v)/ac);return d-(t<t1?v*t+ac*t*t/2:v*t1+ac*t1*t1/2+vm*(t-t1));}
+function shortOf(a,x,y,t){const dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy)||.01,v=(a.vx*dx+a.vy*dy)/d,ac=accOf(a,1),vm=topV(a)*trk(a);t=Math.max(0,t-Math.abs(a.vx*dy-a.vy*dx)/d/ac*.5);const t1=Math.max(0,(vm-v)/ac);return d-(t<t1?v*t+ac*t*t/2:v*t1+ac*t1*t1/2+vm*(t-t1));}
 function highSpot(a,g,now){if(g.toss||g.give||g.tp||shortOf(a,g.tx,g.ty,g.T-now)<HIGH.short)return null;const top=jumpZ(a);
   for(let k=.97;k>=HIGH.from;k-=.03){const t=k*g.T-now;if(t<HIGH.go*.6)break;const z=airZ(g,k);if(z>top)continue;const x=g.x0+(g.tx-g.x0)*k,y=g.y0+(g.ty-g.y0)*k;if(y<.4||y>FW-.4||x>109.6)continue;if(shortOf(a,x,y,t)<HIGH.r*.6)return{k,x,y,z,t:k*g.T};}return null;}
 const highCost=(r,z)=>HIGH.cost+HIGH.up*cl((z-HIGH.reach)/1.2,0,1)-(eff(r,'skl')-70)*HIGH.hands;
@@ -1423,7 +1427,8 @@ function tipUp(x,y,ch){const g=L.air;if(g.tp||R()>=ch)return false;const tx=x+gs
   L.air={at:g.at,x0:x,y0:y,tx,ty,T:.62,t:0,d:g.d,pk:.9,lob:true,tip:g.tip,sw:g.sw,tp:1};L.tgt=nearest({x:tx,y:ty},L.rec.filter(r=>!r.stun))||L.tgt;addTxt({x:tx,y:ty},'Tipped!','#ffd84a');sfx('brk');return true;}
 // Everything that decides a catch, in one place, so the aiming display and the real throw agree.
 // dd, dr: how far the defender and the receiver are from the ball. fr: how much closer to the passer the defender stands than the receiver. pk: chance a miss is picked off
-function catchOdds(r,d,dd,dr,fr,crowd,g,lay,hz){let p=(hz?-highCost(r,hz):0)+CATCH.base+ez().hands+eff(r,'skl')*CATCH.hands-Math.max(0,g.d-12)*CATCH.deep-(lay?CATCH.dive-(eff(r,'skl')-70)*.006:Math.max(0,dr-.5)*CATCH.reach)-(M.wx.t==='rain'?.05:M.wx.t==='snow'?.07:0)-(g.tp?.2:0);
+// open: with nobody near him, a ball he has to jump or reach for costs him only this much of the usual (Sam: led in front of him, it should not bounce off the back of his head)
+function catchOdds(r,d,dd,dr,fr,crowd,g,lay,hz){const ez_=d&&dd<1.7?1:CATCH.open;let p=(hz?-Math.max(0,highCost(r,hz))*ez_:0)+CATCH.base+ez().hands+eff(r,'skl')*CATCH.hands-Math.max(0,g.d-12)*CATCH.deep-(lay?CATCH.dive-(eff(r,'skl')-70)*.006:Math.max(0,dr-.5)*CATCH.reach*ez_)-(M.wx.t==='rain'?.05:M.wx.t==='snow'?.07:0)-(g.tp?.2:0);
   const cont=!!d&&dd<1.7;if(L.bump&&L.bump.r===r)p-=.16*L.bump.pw;if(!cont)return{p,pk:0,cont,lev:0};
   const st=has(r.p,'Sticky Hands')||has(r.p,'Mismatch'),lev=cl((dr-dd)*CON.near+cl(fr,-1.2,1.2)*(g.lob?CON.lob:CON.front),-.5,.6); // above zero when the defender has the better spot: closer to the ball, or between it and the receiver
   p-=((CON.base-dd*.1)*(1+lev*CON.lev)+crowd*CON.crowd*(L.play.hail?.3:1))*(L.play.hail?.55:1)*ez().cont*(1+onTo()*TEND.cont)*(1+(eff(d,'skl')-eff(r,'skl'))*.02)*(st?.55:1)*(blind(d)?TRACK.cont:1)-(eff(r,'pow')-eff(d,'pow'))*CATCH.str;
@@ -1432,11 +1437,10 @@ const inLane=(d,see,e)=>(1+onTo()*TEND.bat)*(see?LANE.see:LANE.back)*(1-e/LANE.r
 const watching=d=>!blind(d);
 const laneInt=d=>(LANE.int+(has(d.p,'Ballhawk')?.25:0))*ez().int/(1+onTo()*TEND.bat); // on a play they know, the extra hands in the way knock it down, they don't pick it
 // What a throw to this spot is up against: runs everyone forward the way they really play the ball, and allows for how far this passer strays. Used by the aiming display.
-function readThrow(tx,ty,lob){const q=L.qb,d=Math.hypot(tx-q.x,ty-q.y)||1,T=Math.max(.25,d/ballSpeed(q,lob,d)),pk=lob?2+d*.2:.8+d*.055;let r=null,rm=1e9;
-  L.rec.forEach(a=>{const w=predict(a,T),e=Math.min(Math.hypot(w.x-tx,w.y-ty),Math.max(0,Math.hypot(a.x-tx,a.y-ty)-T*topV(a)*1.1));if(e<rm){rm=e;r=a;}});
+function readThrow(tx,ty,lob){const q=L.qb,d=Math.hypot(tx-q.x,ty-q.y)||1,T=Math.max(.25,d/ballSpeed(q,lob,d)),pk=lob?2+d*.2:.8+d*.055;const who=goesFor(tx,ty,T),r=who.a,rm=who.short;
   const o={r:rm<4?r:null,rm,d,T,out:tx>110||ty<0||ty>FW,p:0,i:0,cont:0,by:null};if(!o.r||o.out)return o;
   const hp=highSpot(r,{x0:q.x,y0:q.y,tx,ty,T,pk,toss:isToss(r,tx,d)},0),far=hp?CATCH.rad:CATCH.lay+.2; // he may go up and get it on the way
-  const dt=1/15,N=Math.ceil(T/dt),E_=hp?Math.min(N,Math.round(hp.t/dt)):N,run=(a,gx,gy,sp,t0)=>{let x=a.x,y=a.y,vx=a.vx,vy=a.vy,X=gx;const P=[[x,y]],ac=(17+eff(a,'spd')*.13)*dt;for(let i=0;i<N;i++){const h=Math.min(dt,T-i*dt),ux=vx,uy=vy;if(gx.length){const w=gx[Math.max(0,i-3)];X=w[0];gy=w[1];}if(i*dt>=t0){const dx=X-x,dy=gy-y,e=Math.hypot(dx,dy)||1,v=sp*Math.min(1,e/.7),ex=dx/e*v-vx,ey=dy/e*v-vy,m=Math.hypot(ex,ey),k=m>ac?ac/m:1;vx+=ex*k;vy+=ey*k;}x+=(vx+ux)/2*h;y+=(vy+uy)/2*h;P.push([x,y]);}return P;};
+  const dt=1/15,N=Math.ceil(T/dt),E_=hp?Math.min(N,Math.round(hp.t/dt)):N,run=(a,gx,gy,sp,t0)=>{let x=a.x,y=a.y,vx=a.vx,vy=a.vy,X=gx;const P=[[x,y]],ac=(a===r?accOf(a,1):17+eff(a,'spd')*.13)*dt;for(let i=0;i<N;i++){const h=Math.min(dt,T-i*dt),ux=vx,uy=vy;if(gx.length){const w=gx[Math.max(0,i-3)];X=w[0];gy=w[1];}if(i*dt>=t0){const dx=X-x,dy=gy-y,e=Math.hypot(dx,dy)||1,v=sp*Math.min(1,e/.7),ex=dx/e*v-vx,ey=dy/e*v-vy,m=Math.hypot(ex,ey),k=m>ac?ac/m:1;vx+=ex*k;vy+=ey*k;}x+=(vx+ux)/2*h;y+=(vy+uy)/2*h;P.push([x,y]);}return P;};
   const RP=run(r,hp?hp.x:tx,hp?hp.y:ty,topV(r)*trk(r),0),rp=RP[E_],D_=L.ag.filter(a=>a.side==='D'&&!a.stun&&!a.eng).map(a=>{const e=Math.hypot(a.x-tx,a.y-ty),v=topV(a),go=a.man===r||e<(T+.6)*v;return{a,P:blind(a)&&a.man===r?run(a,RP,0,v*1.1,0):go&&!blind(a)?run(a,tx,ty,v*1.07,a.rd*.35):run(a,a.gx==null?a.x:a.gx,a.gy==null?a.y:a.gy,v*.9,0),see:watching(a)};}),sg=missBy(q,d)*.9;
   let safe=1,ln=0;const g={d,lob},pull=isToss(o.r,tx,d)?Math.min(TOSS.pull,TOSS.rate*T):0;D_.forEach(z=>{let b=0;for(let i=1;i<=N;i++){const k=Math.min(1,i*dt/T);if(k<.25||k>(hp?hp.k:.96))continue;const h=1.5+4*pk*k*(1-k);if(h>(z.see?LANE.hi:LANE.lo))continue;const e=Math.hypot(z.P[i][0]-q.x-(tx-q.x)*k,z.P[i][1]-q.y-(ty-q.y)*k);if(e<LANE.r+.25)b=Math.max(b,inLane(z.a,z.see,Math.min(e,LANE.r))*(e<LANE.r?1:.5));}if(b){o.i+=safe*b*(z.see?laneInt(z.a):0);safe*=1-b;if(b>ln){ln=b;o.by=z.a;}}});
   const S=[[0,0],[1,0],[-1,0],[0,1],[0,-1]];let p=0,pi=0,c=0,fr_=0;S.forEach(([sx_,sy_])=>{const X=(hp?hp.x:tx)+sx_*sg,Y=(hp?hp.y:ty)+sy_*sg,dr=Math.max(0,Math.hypot(rp[0]-X,rp[1]-Y)-.1-pull);let b=null,dd=9,cr=0;D_.forEach(z=>{const e=Math.max(.15,Math.hypot(z.P[E_][0]-X,z.P[E_][1]-Y)-.2);if(e<2)cr++;if(e<dd){dd=e;b=z;}});if(b&&dd<2)cr--;
@@ -1894,8 +1898,8 @@ function puntDice(f0){const s=M.pos,p=kicker(teamOf(s),'P'),v=pooch(puntLeg(p,s)
 // ---- fake kicks (Sam) ----
 // After the snap on a field goal, extra point or punt you can keep the ball: the holder (your punter, or the backup quarterback when one kicker does it all) stands up, or the punter pulls it down, and it is a live play. He can run or throw.
 // Everyone starts from where the rush has got to, so an early fake catches them flat and a late one is a scramble. A fake on an extra point is a try for two.
-// arm: a kicker throws and runs like a kicker. cold: how long the men in coverage take to see it. slip: a man going for the block flies past for a moment.
-const FAKE={arm:{pow:52,skl:50,iq:48,spd:62},cold:[.3,.5],slip:.4,spot:7.4};
+// arm: whoever holds throws with this, punter, kicker or backup quarterback, so one kicker for everything is no advantage on a fake (Sam). A poor passer, since his receivers are good (Sam: a punter who throws well is unbalanced). far, wary: with this many yards to go or more the coverage plays at the marker, takes only this share of the time to see it, and lines up this much toward the middle from his man (the usual is .4); quick: the slip then, so 4th and 1 works fairly often and 4th and 5 is hard (Sam). cold: how long the men in coverage take to see it. slip: a man going for the block flies past for a moment.
+const FAKE={arm:{pow:52,skl:50,iq:50,spd:62},cold:[.3,.5],slip:.4,spot:7.4,far:3,wary:0,tight:0,quick:.1};
 const FAKES={fg:P('Heavy','Fake field goal','corner','seam','drag','flat','block',{fake:1}),xp:P('Heavy','Fake extra point','corner','post','drag','flat','block',{fake:1}),punt:P('Heavy','Fake punt','corner','seam','drag','flat','block',{fake:1})};
 const FAKE_D=D('4-3','Kick block',[B_,B_,B_],[M_,M_],[Z(15,0),M_],'Everyone rushes');
 const canFake=()=>!!K&&!!FAKES[K.kind]&&(K.st==='aim'||K.st==='snap')&&!K.end&&!K.go&&!call2();
@@ -1907,10 +1911,11 @@ function fakeKick(){if(!canFake())return;if(K.st==='snap'){K.fk=1;return;}
   UI.coach=false;UI.lob=false;setup(FAKES[k.kind],FAKE_D,false);const los=M.los,x0=los-FAKE.spot,h=L.qb,at=(a,x,y)=>{a.x=cl(x,-9,109);a.y=cl(CY+y,1,FW-1);};
   h.p=q;h.kp=FAKE.arm;at(h,x0,k.kind==='punt'?0:.6);L.me=h;
   L.rec.forEach(a=>{const w={X:[-1,-6.4],Z:[-1,6.4],S:[-.6,-5],T:[-.6,5],R:[-FAKE.spot-1,-2]}[a.role];at(a,los+w[0],w[1]);if(a.role==='R'&&k.kind!=='punt'){a.p=k.p;a.kp=FAKE.arm;}setRoute(a);});
+  const tg=M.ltg-los,wy=tg>=FAKE.far;
   // the seven who are coming, where the rush had them, and the men still blocked
   const ru=L.ag.filter(a=>a.side==='D'&&'DL LB'.includes(a.p.pos)).sort((a,b)=>a.y-b.y),df=k.df.slice().sort((a,b)=>a.y*s-b.y*s),ol=L.ag.filter(a=>a.role==='OL');
-  ru.forEach((a,i)=>{const d=df[i];at(a,x0+d.x,d.y*s);a.as=B_;a.bt=0;a.fm=Math.min(a.fm,1);if(d.k==='line'){const o=ol.filter(o=>!o.eng).sort((p,q)=>dist(p,a)-dist(q,a))[0];if(o&&dist(o,a)<2.6){a.eng=o;o.eng=a;a.et=0;}}else a.stun=FAKE.slip;});
-  L.ag.forEach(a=>{if(a.side!=='D'||ru.includes(a))return;const c=FAKE.cold[0]+R()*FAKE.cold[1];a.rd+=c;a.x=los+(spotOn(a)==='CB'?2.5:7+R()*3);if(a.man)a.y=cl(a.man.y+(CY-a.man.y)*.4,1,FW-1);a.bit=c;a.beat=c+.4;});
+  ru.forEach((a,i)=>{const d=df[i];at(a,x0+d.x,d.y*s);a.as=B_;a.bt=0;a.fm=Math.min(a.fm,1);if(d.k==='line'){const o=ol.filter(o=>!o.eng).sort((p,q)=>dist(p,a)-dist(q,a))[0];if(o&&dist(o,a)<2.6){a.eng=o;o.eng=a;a.et=0;}}else a.stun=wy?FAKE.quick:FAKE.slip;});
+    L.ag.forEach(a=>{if(a.side!=='D'||ru.includes(a))return;const c=(FAKE.cold[0]+R()*FAKE.cold[1])*(wy?FAKE.wary:1);a.rd+=c;a.x=los+(spotOn(a)==='CB'?(wy?cl(tg-.5,2.5,5):2.5):7+R()*3);if(a.man)a.y=cl(a.man.y+(CY-a.man.y)*(wy?FAKE.tight:.4),1,FW-1);a.bit=c;a.beat=c+.4;});
   snap();L.ball.x=h.x;L.ball.y=h.y;M.phase='live';addTxt(h,k.kind==='punt'?'He keeps it!':"It's a fake!",'#ffd84a');cam={x:cl(los+4,18,82),y:CY,s:H/36};ac=0;$('hint').textContent='';padMode();}
 // ===================== LIVE KICKOFFS (Sam) =====================
 // The same kicking view and the same live play as a punt, without the rush and with a lower, longer ball. L.ko marks the play, on top of L.ret, so most of it is c3_punt.js.
@@ -2893,6 +2898,7 @@ function padMode(){if(duo()){UI.du=null;duoClear();return;}gest();const p=$('pad
 function aimAt(p){AIM.p=p;const q=L.qb,dx=p.x-AIM.x0,dy=p.y-AIM.y0,d=Math.hypot(dx,dy);AIM.on=d>aimSlack(AIM);if(!AIM.on)return;AIM.far=1;const sg=G.opt.push?1:-1,m=Math.min(1,d/(H*.4)),yd=3+m*(armMax(q)-3);let yd2=yd;let tx=q.x+dx/d*sg*dir()*yd,ty=q.y+dy/d*sg*yd;// pass help: work out which receiver you mean, then lead him. rad = how close your aim must be, k = how much of the lead is done for you
   const lv=Math.min(3,helpLv(G.opt)+(rel('magnet')?1:0)),lp=T_=>T_[Math.floor(lv)]+((T_[Math.ceil(lv)])-T_[Math.floor(lv)])*(lv%1),rad=lp([0,3,5.5,9]),k=lp([0,.6,.85,1]);let b=null,bd=1e9,w=null,T=Math.max(.25,yd/ballSpeed(q,UI.lob,yd));const ang=Math.atan2(ty-q.y,tx-q.x);
   if(rad)L.rec.forEach(r=>{if(r.rt==='block')return;let t=T,g;for(let i=0;i<3;i++){g=predict(r,t);const d=Math.hypot(g.x-q.x,g.y-q.y);t=Math.max(.25,d/ballSpeed(q,UI.lob,d));}const er=(px,py)=>{const d=Math.hypot(px-q.x,py-q.y);let da=Math.abs(Math.atan2(py-q.y,px-q.x)-ang);if(da>Math.PI)da=6.283-da;return Math.hypot(da*Math.max(d,6),(d-yd)*(lv>1.5?.4:.8));};const e=Math.min(er(g.x,g.y),er(r.x,r.y)+.3)-(r===AIM.r?.6:0);if(e<bd){bd=e;b=r;w=g;}});
+  if(b&&bd<rad&&Math.hypot(w.x-tx,w.y-ty)>2.5){const n=performance.now();if(!(AIM.gt>n)||Math.hypot(tx-AIM.gx,ty-AIM.gy)>1.2){const z=readThrow(tx,ty,UI.lob);AIM.gr=verdict(z,UI.lob).k==='open'&&z.r;AIM.gt=n+90;AIM.gx=tx;AIM.gy=ty;}if(AIM.gr){b=AIM.gr;w={x:tx,y:ty};bd=0;}} // you are aiming at open grass and a man can get there: leave it there, he leaves his route for it
   if(b&&bd<rad){tx+=(w.x-tx)*k;ty+=(w.y-ty)*k;const d=Math.hypot(tx-q.x,ty-q.y),mx=armMax(q);T=Math.max(.25,d/ballSpeed(q,UI.lob,d));yd2=d;}else b=null;AIM.r=b;
   let dd=9;L.ag.forEach(a=>{if(a.side==='D')dd=Math.min(dd,Math.hypot(a.x+a.vx*T*.4-tx,a.y+a.vy*T*.4-ty));});AIM.tx=tx;AIM.ty=ty;AIM.pk=UI.lob?2+yd2*.2:.8+yd2*.055;{const n=performance.now();if(!(AIM.vt>n)||!AIM.v||Math.hypot(tx-AIM.vx,ty-AIM.vy)>1.2||AIM.vl!==UI.lob){const o=readThrow(tx,ty,UI.lob);AIM.v=verdict(o,UI.lob);AIM.o=o;AIM.vt=n+90;AIM.vx=tx;AIM.vy=ty;AIM.vl=UI.lob;}}AIM.c=G.opt.rd===0?(b?dd>3?'#8fe388':dd>1.6?'#ffd84a':'#ff6a2b':'#ffffff'):AIM.v.c;}
 function afterPlay(){resetPC();M.phase='dead';const r=L.res;$('pad').classList.add('hide');$('gest').classList.add('hide');$('pre').className='hide';delete $('pre').dataset.lob;$('hint').textContent='';JOY=null;AIM=null;duoReset();G.tips++;if(M.pos===0&&L.rp&&!UI.coach)G.rpn=(G.rpn||0)+1;if(M.pos===0&&(L.play.run||L.caught))G.rt=(G.rt||0)+1;if(['tackle','sack','fum'].includes(r.t))shake=.18;
@@ -3296,6 +3302,7 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.74 (2027-01-01): Receivers go after a ball thrown past them. They sprint for it sooner, jump for one that goes over them low enough to reach, and dive more often when that is the only way. Good hands and strength get up higher and hold on more often. The catch radius is slightly bigger. The aiming label judges better how far he can run, so "Open" is a throw he can usually get to, and one he can only get by stretching says "Long reach".
   v1.75 (2027-01-01): The game remembers your settings. Whatever you last picked, on the setup screen, in Options or while paused, is already selected for your next new game, also after you close the game. Controls, sound, difficulty and how you play offense, defense and kicks carry over between Quick game, Dynasty and Gauntlet. Rules, flags, injuries, quarter length and roster positions are remembered for each mode. Games you already started keep their own settings. Changing the view while paused in a face to face game works right away again.
   v1.76 (2027-01-01): Quicker simulated games. A simulated game ends on Win or Loss, the final score and Continue, with no scrolling. The play by play and bonus XP are closed sections underneath, and so are the stats after Sim to the end. Changing a setting no longer jumps back to the top of the list.
+  v1.77 (2027-01-01): Throw to open grass. The receiver who can really get to the spot leaves his route for it at once and cuts harder, instead of whoever's route ran closest. The aim snap no longer drags a throw back to the route when you aim at open space a man can reach. The aiming label follows the same rule. An open man holds on to more balls he has to reach or jump for. Whoever keeps the ball on a fake kick throws the same, one kicker or a separate punter. A fake with a yard or two to go works fairly often; with more to go the defense plays at the marker and is ready for it.
 -->
 </body>
 </html>
