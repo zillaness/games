@@ -3,6 +3,7 @@ import sys,re # add rpo as a second argument for the run-pass option page, chal 
 s=open('/tmp/superb_owl_test.html').read();k='size();title();resumeLive(true);requestAnimationFrame(loop);';assert k in s
 import os;rpo=sys.argv[2:]==['rpo'];chal=sys.argv[2:]==['chal'];ko=sys.argv[2:]==['ko'] # ko opens on kickoffs
 s=s.replace(k,'size();\n'+('const KOP=1;\n' if ko else '')+open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'rpo_practice.js' if rpo else 'challenge_practice.js' if chal else 'practice.js')).read()+'requestAnimationFrame(loop);')
+k='if(see(6.4))';assert k in s;s=s.replace(k,'if(K.df.length&&see(6.4))') # no blockers either when the defenders are off
 s=s.replace('<title>Superb Owl</title>','<title>Superb Owl '+('option' if rpo else 'challenge' if chal else 'kickoff' if ko else 'punt and kicking')+' practice</title>',1)
 s=re.sub(r'(<meta name="claude:search" content=")[^"]*',r'\1A kicking practice field from a retro pixel football game, for a phone held sideways. '+('Kick off and cover it, return a kickoff, punt,' if ko else 'Punt and cover it, return a punt,')+r' or pick a field goal or an onside kick.',s,count=1)
 if rpo:s=re.sub(r'(<meta name="claude:search" content=")[^"]*',r'\1A practice field for run-pass options from a retro pixel football game, for a phone held sideways or a PC. Read the ringed linebacker: pull back to throw if he runs up, tap the back or wait for the handoff if he stays.',s,count=1)
