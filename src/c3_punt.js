@@ -46,7 +46,7 @@ function puntLive(k){const s=k.s,r=1-s,los=100-M.los;M.pos=r;M.los=los;M.down=1;
 function cpuPuntLive(){const s=M.pos,p=kicker(teamOf(s),'P'),v=pooch(puntLeg(p,s),M.los),near=100-M.los<58,wild=(1.4-p.skl/100),side=R()<.5?-1:1;
   const ang=cl((near?56+R()*6:46+p.skl*.06)+gs()*3*wild,38,68),az=near&&(has(p,'Coffin Corner')||R()<.35)?side*(.2+R()*.12):side*R()*.16;puntLive({s,p,f:flight(ang,v,az,gs()*.03*wild,-1),at:-.7,head:3});}
 // ---- everyone but the ball ----
-function puntAI(DF,O){if(L.ko){koAI(DF,O);return;}const f=L.fl,g=L.ro,u=L.rt,air=L.st==='punt',left=f.T-f.t,b=air?{x:f.lx,y:f.ly}:g,scr=!air&&g.muff,due=air&&!f.oob&&!L.away;
+function puntAI(DF,O){if(L.st==='back'){backAI(DF,O);return;}if(L.ko){koAI(DF,O);return;}const f=L.fl,g=L.ro,u=L.rt,air=L.st==='punt',left=f.T-f.t,b=air?{x:f.lx,y:f.ly}:g,scr=!air&&g.muff,due=air&&!f.oob&&!L.away;
   DF.forEach(a=>{a.sp=ptk('run');if(a===L.pn){a.gx=Math.max(b.x+15,a.x-20);a.gy=CY+(b.y-CY)*.4;a.sp=.7;if(f.t<.2)a.sp=0;return;}
     if(scr){a.gx=b.x+g.vx*.2;a.gy=b.y+g.vy*.2;return;}
     if(!air){const i=DF.filter(d=>!d.stun&&!d.eng).sort((p,q)=>dist(p,b)-dist(q,b)).indexOf(a);if(i>=0&&i<2){a.gx=b.x+g.vx*.35-(b.x<14?.8:0);a.gy=b.y+g.vy*.35;if(b.x<14)a.gx=Math.max(a.gx,.5);}else{a.gx=b.x+3;a.gy=b.y+a.ln*7;}return;}
@@ -66,7 +66,7 @@ function retAI(u,DF,b,left,air,scr){const cpu=u!==L.me||M.auto;u.sp=1;
   u.gx=u.x;u.gy=u.y;u.sp=.1;}
 function fairCatch(){if(!L||!L.ret||L.st!=='punt'||L.fc||L.away)return false;L.fc=L.t||.01;addTxt(L.rt,'Fair catch','#fff');sfx('switch');return true;}
 // ---- the ball ----
-function puntBall(dt,DF,O){const b=L.ball,u=L.rt;
+function puntBall(dt,DF,O){if(L.st==='back'){backRun(dt,O);return;}const b=L.ball,u=L.rt;
   if(L.st==='punt'){const f=L.fl;f.t+=dt;if(f.t<0){b.x=f.x0;b.y=CY;b.z=L.ko?.3:1.1;return;}if(!f.go){f.go=1;if(f.t<.2)sfx('kick');}
     const at=q=>{const p=f.f.pos(q/f.T*f.f.t);return{x:f.x0-p.x*f.k,y:CY+p.y*f.sgn,z:Math.max(0,p.z)};},k=Math.min(f.t,f.T),p=at(k);b.x=p.x;b.y=p.y;b.z=p.z+(L.ko?.3:1.1)*(1-k/f.T);f.at=at;const left=f.T-f.t,d=Math.hypot(u.x-f.lx,u.y-f.ly);
     // the catch is protected
@@ -87,12 +87,24 @@ function puntBall(dt,DF,O){const b=L.ball,u=L.rt;
   if(g.y<0||g.y>FW){finish(g.muff?{t:'kept',x:g.x,out:1}:{t:'kob',x:g.x});return;}
   if(g.x<=0&&!g.muff){finish({t:'tb',x:0});return;}if(g.x<-9.8){finish(g.muff?{t:'kept',x:g.x,out:1}:{t:'tb',x:0});return;}
   const can=a=>!a.stun&&!a.eng&&g.z<1.6&&Math.hypot(a.x-g.x,a.y-g.y)<(a===L.me||a===L.m2?1.15:.95)+(a.dive>0?.5:0);
-  if(g.muff){if(g.t<.35)return;const l=L.ag.filter(a=>can(a)&&!(a.miss>L.t)).sort((p,q)=>Math.hypot(p.x-g.x,p.y-g.y)-Math.hypot(q.x-g.x,q.y-g.y));for(const a of l){if(R()<.35){a.miss=L.t+.4;g.vx+=gs()*2.5;g.vy+=gs()*2.5;continue;}a.x=g.x;a.y=g.y;L.car=a;finish({t:a.side==='D'?'lost':'kept',x:g.x,by:a});return;}return;}
+  if(g.muff){if(g.t<.35)return;const l=L.ag.filter(a=>can(a)&&!(a.miss>L.t)).sort((p,q)=>Math.hypot(p.x-g.x,p.y-g.y)-Math.hypot(q.x-g.x,q.y-g.y));for(const a of l){if(R()<.35){a.miss=L.t+.4;g.vx+=gs()*2.5;g.vy+=gs()*2.5;continue;}a.x=g.x;a.y=g.y;if(a.side==='D'&&L.muffed==='f'&&g.x>BALL.hold&&!O.some(o=>!o.stun&&!o.eng&&dist(o,a)<BACK.fall)){scoop(a,O);return;}L.car=a;finish({t:a.side==='D'?'lost':'kept',x:g.x,by:a});return;}return;}
   if(L.ko?can(u)&&g.t>.15:u===L.me&&!M.auto?can(u)&&g.t>.15&&inp&&Math.hypot(inp.jx,inp.jy)>.18:can(u)&&Math.min(...DF.map(a=>dist(a,u)))>5){L.st='run';L.car=u;L.ct=L.t;L.hand=2;M.los=u.x;sfx('catch');L.start=ballX(u);L.seam=1;return;}
   const d=DF.filter(a=>can(a)&&a!==L.pn).find(a=>mine(a)||sp<3||g.x<10||g.vx>.5||dist(a,u)<6&&g.t>.6);if(d){L.car=null;finish({t:L.ko?'lost':'down',x:Math.max(g.x,.6),by:d});return;}
   if(sp<.45&&g.vz===0&&!L.ko||g.t>7)finish({t:'down',x:Math.max(g.x,.6)});}
 // Dropped, or knocked out of his hands. First man on it keeps it, and the kicking team can't run with it.
 function popOut(u,by,muff){L.st='loose';L.car=null;L.muffed=muff?'m':'f';L.ro={x:u.x,y:u.y,z:1,vx:gs()*2.2+(by?Math.sign(u.x-by.x)*2:0),vy:gs()*2.6,vz:2.5+R()*2,t:0,n:0,muff:1};u.miss=L.t+.55;if(by){u.stun=.7;by.stun=Math.max(by.stun,.35);stat(by,'ff',1);}L.ag.filter(a=>Math.hypot(a.x-u.x,a.y-u.y)<9).forEach(a=>{if(a.eng){a.eng.eng=null;a.eng=null;}});addTxt(u,muff?'Muffed!':'Fumble!','#ff6a2b');sfx('bad');shake=.18;}
+// The kicking team picks up a fumble and runs it back. A muff can't be advanced: the returner never had it. L.st is 'back', L.car the man with the ball, heading for 0.
+// fall: an opponent this close and he just falls on it. reach, you: how near a tackler must be, and your own man. tk: chance a try brings him down. miss: how long a tackler is out of it after missing.
+const BACK={fall:1.5,reach:.95,you:1.25,tk:.62,miss:.7};
+function scoop(a,O){L.st='back';L.car=a;L.bk={x:a.x,t:0};a.stun=0;a.dive=0;a.sta=Math.max(a.sta,60);L.ov=null;if(a.eng){a.eng.eng=null;a.eng=null;}O.forEach(o=>{o.bt=L.t+.25;});
+  const near=O.filter(o=>!o.stun).sort((p,q)=>dist(p,a)-dist(q,a))[0]||L.rt;if(!M.auto){if(duo()){L.me=near;L.m2=a;}else L.me=M.pos===1?a:near;$('hint').textContent=M.pos===1||duo()?'Run it back!':'Chase him down!';}
+  addTxt(a,'Scooped up!','#ffd84a');sfx('catch');}
+function backAI(DF,O){const c=L.car;c.imm=.5;c.sp=1;c.gx=c.x-5;const t=O.filter(o=>!o.stun&&!o.eng&&o.x<c.x+1&&dist(o,c)<8).sort((p,q)=>dist(p,c)-dist(q,c))[0];c.gy=cl(c.y+(t?(c.y>=t.y?4:-4):0),1.5,FW-1.5);
+  O.forEach(o=>{o.cd=.3;const d=dist(o,c),k=Math.min(1.5,d/9);o.sp=1;o.gx=c.x+c.vx*k;o.gy=cl(c.y+c.vy*k,.5,FW-.5);});
+  DF.forEach(a=>{if(a===c||a.eng)return;const o=nearest(a,O.filter(o=>!o.eng&&!o.stun&&o!==L.me));a.sp=1;if(o&&dist(a,o)<9){a.gx=o.x+(c.x-o.x)*.15;a.gy=o.y+(c.y-o.y)*.15;if(dist(a,o)<1.1&&!a.stun&&R()<.05){a.eng=o;o.eng=a;a.et=0;}}else{a.gx=c.x-3;a.gy=c.y+a.ln*5;}});}
+function backRun(dt,O){const c=L.car,b=L.ball,x=c.x-BALL.hold;L.bk.t+=dt;b.x=L.qb.x=c.x+c.face*.35;b.y=L.qb.y=c.y;b.z=.9;const end=x_=>finish({t:'lost',x:x_,by:c,back:Math.round(L.bk.x-Math.max(0,x_))});
+  if(x<=0){end(0);return;}if(c.y<.1||c.y>FW-.1||L.bk.t>14||c.x>109){end(cl(x,.6,99));return;}
+  for(const o of O){if(o.stun||o.eng||o.bt>L.t||dist(o,c)>(o===L.me&&!M.auto?BACK.you:BACK.reach))continue;if(R()<BACK.tk+(eff(o,'skl')-eff(c,'pow'))*.004){stat(o,'tk',1);sfx('hit');c.vx*=.4;c.vy*=.4;end(Math.max(.6,x));return;}o.stun=BACK.miss;o.bt=L.t+1;addTxt(c,'Broke it!','#fff');}}
 // ---- how it ends ----
 // In his own end zone it is a safety only if he put the ball there: he had it in the field and ran or fumbled it back in. A muff never counts as having it. L.ez: he caught it in the end zone and hasn't brought it out.
 const ownSafety=r=>r.x<=0&&!L.ez&&(r.t==='kept'?L.muffed==='f':['tackle','oob'].includes(r.t));
@@ -107,7 +119,7 @@ function puntOver(r){const f=L.fl,u=L.rt,nm=lastN(u.p),at=x=>x<=50?'the '+Math.m
   else if(r.t==='down'){b=r.x<=5.4?'Pinned at '+at(r.x)+'!':'Downed at '+at(r.x);s=ky(r.x)+'-yard punt'+(r.by&&r.by.user&&r.by===L.me?', and you got to it':'');sfx('whistle');}
   else if(r.t==='kob'){b=r.x<=12&&r.x>0?'Coffin corner!':'Out of bounds';if(r.x<=0){b='Touchback';s='Out the back';r.t='tb';}else s='At '+at(r.x)+', '+ky(r.x)+'-yard punt';sfx('whistle');}
   else if(r.t==='kci'){b='Hit him too early';s='Kick catch interference, 15 yards';}
-  else if(r.t==='lost'){b=(L.muffed==='m'?'Muffed':L.muffed?'Fumble':'Loose ball')+', kicking team ball!';s=(r.by?lastN(r.by.p):'')+' recovers';sfx(r.by&&r.by.user?'td':'bad');}
+  else if(r.t==='lost'){b=(L.muffed==='m'?'Muffed':L.muffed?'Fumble':'Loose ball')+', kicking team ball!';s=(r.by?lastN(r.by.p):'')+(r.back>0?' runs it back '+r.back+' yards':' recovers');if(r.x<=0){b=(L.muffed==='m'?'Muffed':L.muffed?'Fumble':'Loose ball')+', touchdown!';s+=r.back>0?'':' in the end zone';}sfx(r.by&&r.by.user?'td':'bad');}
   else if(r.t==='kept'&&ownSafety(r)){b='Safety';r.saf=1;s=nm+' fumbled it back into the end zone';sfx('whistle');}
   else if(r.t==='kept'&&r.x<=0){b='Touchback';s=(L.muffed==='m'?'A muff':'A fumble')+(r.out?', but it went out of the end zone':', but recovered in the end zone');r.t='tb';sfx('whistle');}
   else if(r.t==='kept'){b=L.muffed==='m'?'Muffed, but they keep it':'Loose ball, but they keep it';if(M.pos===0)b=b.replace('they keep','you keep');s='At '+at(r.x);sfx('whistle');}
