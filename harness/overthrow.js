@@ -1,5 +1,5 @@
 // file: harness/overthrow.js | author: Sam Cao | Throws a little past receivers: do they go for it, jump, catch it? Also how much each man the computer moves sprints.
-// usage: node harness/overthrow.js [throws] [built html, or - for the current src] [part: over, sprint, mix; label, grass; default all]. DIFF=0,1,2. PATCH='from=>to' as in plays.js
+// usage: node harness/overthrow.js [throws] [built html, or - for the current src] [part: over, sprint, mix; label, grass, by; default all]. DIFF=0,1,2. PATCH='from=>to' as in plays.js
 const fs=require('fs');global.sfx=()=>{};global.UI={};global.inp={jx:0,jy:0};
 let code;if(process.argv[3]&&process.argv[3]!=='-'){const h=fs.readFileSync(process.argv[3],'utf8');code=h.slice(h.indexOf('<script>')+8,h.indexOf('// ===================== DRAWING + SOUND'));}
 else code=['b_league','b_saves','b_hof','b_perf','b_draft','b_bye','c_match'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n').replace(/^<script>/m,'');
@@ -30,6 +30,12 @@ if(on('grass')){const o={};for(let i=0;i<N*14;i++){if(i%60===0)teams();start(pic
   while(L.st==='air'){m=Math.min(...L.rec.map(a=>a.leap>0?0:Math.hypot(a.x-L.air.tx,a.y-L.air.ty)));step(dt,still);}
   for(const c of ['all',could?'could':'could not','label '+k.k]){const a=o[c]=o[c]||{n:0,c:0,i:0,sh:0,no:0,wr:0,s:0};a.n++;a.s+=(k.n||0)/100;if(L.caught)a.c++;else if(L.res.t==='int')a.i++;else if(m>1.6&&!L.res.broke)a.sh++;if(!tg)a.no++;else if(tg!==best[1])a.wr++;}}
  console.log('--- thrown to open grass off the routes, difficulty '+DF_);Object.keys(o).sort().forEach(k=>{const a=o[k];console.log(k.padEnd(14)+String(a.n).padStart(5)+' throws, said '+pct(a.s,a.n)+', caught '+pct(a.c,a.n)+', picked '+pct(a.i,a.n)+', nobody got there '+pct(a.sh,a.n)+', nobody went '+pct(a.no,a.n)+', not the best placed man '+pct(a.wr,a.n));});}
+// by: led ex yards in front of a man. Of the balls nobody caught, how many passed right by him (or another receiver) at a height he could have reached?
+if(on('by'))for(const ex of[-2,0,2,4]){const o={n:0,c:0,i:0,by:0,dr:0,drc:0,far:0,br:0};for(let i=0;i<N;i++){if(i%60===0)teams();start(pick(P_),null,ri(20,50));const T=.8+R()*1.8;while(L.st==='qb'&&L.t<T)step(dt,still);if(L.st!=='qb')continue;
+  const rs=L.rec.filter(r=>r.rt!=='block'&&r.x>M.los);if(!rs.length)continue;const r=pick(rs),q=L.qb;let t=.6,w;for(let n=0;n<4;n++){w=predict(r,t);t=Math.max(.25,Math.hypot(w.x-q.x,w.y-q.y)/ballSpeed(q,false,1));}const w2=predict(r,t+.1),h=Math.hypot(w2.x-w.x,w2.y-w.y)||1,x=w.x+(w2.x-w.x)/h*ex,y=w.y+(w2.y-w.y)/h*ex;if(x>108||y<1||y>FW-1)continue;
+  throwBall(x,y,false);o.n++;let by=9,m=9,tg=L.tgt||r;while(L.st==='air'){const g=L.air,k=g.t/g.T;if(k>.2&&L.ball.z<2.5)L.rec.forEach(a=>{if(!a.stun)by=Math.min(by,Math.hypot(a.x-L.ball.x,a.y-L.ball.y));});m=Math.hypot(tg.x-g.tx,tg.y-g.ty);step(dt,still);}
+  if(L.caught)o.c++;else if(L.res.t==='int')o.i++;else if(L.res.drop){o.dr++;if(m<.8)o.drc++;}else if(L.res.broke)o.br++;else{o.far++;if(by<1)o.by++;}}
+ console.log('led '+String(ex).padStart(2)+'  '+o.n+' throws, caught '+pct(o.c,o.n)+', picked '+pct(o.i,o.n)+', broken up '+pct(o.br,o.n)+', dropped '+pct(o.dr,o.n)+' (right on him '+pct(o.drc,o.n)+'), missed everyone '+pct(o.far,o.n)+' (went right by a receiver on the way '+pct(o.by,o.n)+')');}
 // the aiming label against what happens: aimed up to 7 yards past, or up to 3 off to any side. short: nobody within reach when the ball comes down
 if(on('label')){const o={},RAW=[];for(let i=0;i<N*10;i++){if(i%60===0)teams();start(pick(P_),null,ri(20,50));const T=.6+R()*2;while(L.st==='qb'&&L.t<T)step(dt,still);if(L.st!=='qb')continue;
   const rs=L.rec.filter(r=>r.rt!=='block'&&r.x>M.los);if(!rs.length)continue;const r=pick(rs),q=L.qb,lob=R()<.4;let w,t=.6;for(let j=0;j<5;j++){w=predict(r,t);const d=Math.hypot(w.x-q.x,w.y-q.y);t=Math.max(.25,d/ballSpeed(q,lob,d));}

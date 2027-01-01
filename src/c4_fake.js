@@ -1,8 +1,8 @@
 // ---- fake kicks (Sam) ----
 // After the snap on a field goal, extra point or punt you can keep the ball: the holder (your punter, or the backup quarterback when one kicker does it all) stands up, or the punter pulls it down, and it is a live play. He can run or throw.
 // Everyone starts from where the rush has got to, so an early fake catches them flat and a late one is a scramble. A fake on an extra point is a try for two.
-// arm: a kicker throws and runs like a kicker. cold: how long the men in coverage take to see it. slip: a man going for the block flies past for a moment.
-const FAKE={arm:{pow:52,skl:50,iq:48,spd:62},cold:[.3,.5],slip:.4,spot:7.4};
+// arm: whoever holds throws with this, punter, kicker or backup quarterback, so one kicker for everything is no advantage on a fake (Sam). Better than a kicker, just below a typical backup quarterback (about 60). cold: how long the men in coverage take to see it. slip: a man going for the block flies past for a moment.
+const FAKE={arm:{pow:57,skl:58,iq:55,spd:62},cold:[.3,.5],slip:.4,spot:7.4};
 const FAKES={fg:P('Heavy','Fake field goal','corner','seam','drag','flat','block',{fake:1}),xp:P('Heavy','Fake extra point','corner','post','drag','flat','block',{fake:1}),punt:P('Heavy','Fake punt','corner','seam','drag','flat','block',{fake:1})};
 const FAKE_D=D('4-3','Kick block',[B_,B_,B_],[M_,M_],[Z(15,0),M_],'Everyone rushes');
 const canFake=()=>!!K&&!!FAKES[K.kind]&&(K.st==='aim'||K.st==='snap')&&!K.end&&!K.go&&!call2();
