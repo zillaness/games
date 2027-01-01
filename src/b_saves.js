@@ -29,6 +29,20 @@ async function loadPacked(id){try{useSave(await gunz(rawOf(id)),id);}catch(e){re
 // Compress every slot except the one in play. The copy is read back and compared first, and a slot that changed meanwhile is left alone.
 let packing=false;
 async function packIdle(){if(packing||typeof CompressionStream==='undefined')return;packing=true;try{for(const id of allSids()){const s=rawOf(id);if(!s||packed(s)||G&&gid(G)===id)continue;if(!slotInfo(id)||slotInfo(id).bad)continue;const c=await pack(s);if(await gunz(c)!==s)continue;if(rawOf(id)===s&&!(G&&gid(G)===id))localStorage.setItem(KEY+id,c);}}catch(e){console.warn(e);}packing=false;if(FULL)save();}
+// ---- the settings you last picked, ready for the next new game. Saves keep their own in G.opt ----
+// 'all' holds what carries over between modes, and each mode holds what only makes sense there. Only picks are stored, so a changed default still reaches everyone who never touched that setting.
+const SETS=KEY+'prefs',FEEL=['snd','vib','push','auto','help','rd','slo','hand','dirO','dirD','runc','gd','asw','pk','kcam'],HOW=['diff','off','dfn','kick','ko','ret'],SEATS=['hand','dirO','dirD'];
+let sets=null;
+function readSets(){if(!sets){try{sets=JSON.parse(localStorage.getItem(SETS));}catch(e){}if(!sets||typeof sets!=='object')sets={};}return sets;}
+const setAt=(m,k)=>m==='h2h'?(k==='snd'||k==='vib'?'all':m):FEEL.includes(k)||HOW.includes(k)?'all':m;
+// Two players take their feel from yours, but not the seats or how they play. Front office never plays its games, so it only takes the difficulty.
+function lastSet(m){const s=readSets(),o={};for(const k in s.all||{})if(m==='h2h'?FEEL.includes(k)&&!SEATS.includes(k):m!=='office'||k==='diff'||FEEL.includes(k))o[k]=s.all[k];return Object.assign(o,s[m]);}
+function keepSet(o,m,k){const s=readSets(),ks=[k,...(k==='hand'?SEATS:k==='rules'?['flags','inj']:k==='call'?['off','dfn','kick','rules','flags','inj']:[])];
+  for(const q of ks){let to=q;if(m==='h2h'&&!SET.m&&M&&M.who===2&&(q==='diff'||q==='diff2'))to=q==='diff'?'diff2':'diff'; // the sheet swaps them while player 2 has the ball
+    const a=s[setAt(m,q)]=s[setAt(m,q)]||{};if(o[q]==null)delete a[to];else a[to]=o[q];}
+  try{localStorage.setItem(SETS,JSON.stringify(s));}catch(e){}}
+// The first time, learn from the save you open: whatever differs from that mode's defaults was your pick.
+onLoad.push(()=>{if(!G||!DEF[G.mode]||Object.keys(readSets()).length)return;const d=Object.assign({diff:1,snd:1,push:0,auto:1},DEF[G.mode]);for(const k of [...FEEL,...HOW,'rules','flags','inj','ql'])if(G.opt[k]!=null&&G.opt[k]!==d[k])keepSet(G.opt,G.mode,k);});
 // ---- names ----
 const lastN=p=>{const i=p.n.indexOf(' ');return i<0?p.n:p.n.slice(i+1);}; // a renamed player may have only one name
 const NAMEMAX=22,cleanName=s=>String(s).replace(/[<>"`&$]/g,'').replace(/\s+/g,' ').trim().slice(0,NAMEMAX).trim();
