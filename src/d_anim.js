@@ -147,6 +147,7 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
   if(a===L.qb&&mesh()&&(L.t>.25||L.play.sell)){q.f=1;q.n=L.play.sell&&!L.early&&L.t<rpoAt()-.12?'cock':'mesh';return q;}
   if(a===L.qb&&L.st==='qb'){if(a.vx<4)q.f=1;if(AIM&&AIM.on){q.f=AIM.tx<a.x-1?-1:1;q.n=v>.7?'aim'+runName(a.vx*q.f<0?-an:an,0).slice(3):'cock';return q;}q.n=v>.7?runName(a.vx<0&&q.f===1?-an:an,v):'hold';return q;}
   // --- ball in the air ---
+  if(a.leap>0&&!dead){const k=1-a.leap/HIGH.t;q.n=a.lz>HIGH.reach?'leap':'reach';q.up=a.lz>HIGH.reach?Math.sin(Math.min(1,k)*Math.PI)*cl((a.lz-HIGH.reach)*1.3,.35,1.1):0;if(ball&&k>.75)q.n='hold';return q;} // going up for a ball thrown past him
   if(L.st==='air'){const g=L.air,left=g.T-g.t,d=Math.hypot(a.x-g.tx,a.y-g.ty);if(left<.3&&d<2.5&&(a===L.tgt||a.side==='D')){q.n=g.lob||a.ply?'leap':'reach';if(q.n==='leap')q.up=(1-left/.3)*.45;if(Math.abs(g.x0-a.x)>1&&v<3)q.f=Math.sign(g.x0-a.x);return q;}}
   if(ball&&L.caught===a){if(z.c==null)z.c=T;if(T-z.c<.13){q.n='reach';return q;}}
   if(a.stut>0&&!dead){q.n='jog'+Math.floor(an)%4;q.rot=-.1;if(Math.random()<.3)L.parts.push({x:a.x+q.f*.3,y:a.y+.1,vx:q.f*2.5+(Math.random()-.5)*2,vy:-Math.random()*2,t:.24,c:M.wx.t==='snow'?'#eef4f4':'#6b5a34'});return q;} // the stutter step: quick feet, leaning back
