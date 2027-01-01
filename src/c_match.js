@@ -121,6 +121,8 @@ const BALN={tk:.04,arm:.6,back:.3};
 const CON={base:.97,near:.3,front:.3,lob:.1,crowd:.09,pick:.17,lev:2,plev:3};
 const CATCH={base:.83,hands:.0034,deep:.0105,reach:.16,dive:.24,str:.005,trk:1.1};
 function topV(a){return (L&&a===L.car&&L.caught?.95:1)*(a.fm||1)*(topSpd[a.p.pos]+eff(a,'spd')*(RCV[a.p.pos]?.036:.028)-(RCV[a.p.pos]?.56:0)+(has(a.p,'Burner')?.35:0)-(M.wx.t==='snow'?.35:0)+(a.user&&rel('boots')?.4:0));}
+// The computer's men sprint on the same terms as you (Sam): 20% faster, and it costs the same stamina. want: now is the time, keep: how much he saves for later. Never call it for a man somebody is steering.
+const sprint=(a,want,keep=5)=>{a.dash=!!want&&!a.eng&&!a.stun&&a.sta>(a.dash?keep:Math.min(95,keep+25));};
 
 function newMatch(opp,home){
   const rc=R()<.5;M={opp,home,sc:[0,0],q:1,clk:G.opt.ql,pos:rc?0:1,first:rc?0:1,los:25,down:1,ltg:35,to:[3,3],run:0,phase:'coin',tempo:'normal',log:[],stats:[0,0,0,0],auto:false,feat:M&&M.feat||'LB',hot:{},mom:0,ch:2,chem:Object.assign(chem(me()),chem(G.teams[opp])),bn:[bonus(me()),bonus(G.teams[opp])]};
@@ -325,6 +327,7 @@ function step(dt,inp){
     if(pp){const w=rushTo(d,q),wx=w.x-d.x,wy=w.y-d.y,wl=Math.hypot(wx,wy)||1,arc_=w!==q&&d.rk!=='in',v=arc_?cl(2.7+adv*.03,1.7,3.6):cl((d.rk==='in'?.95:.8)+adv*.022,.15,1.9)*(ul<2.6?.55:1);d.ex=wx/wl*v;d.ey=wy/wl*v;}
     if(d.et>.35&&R()<rate*dt||d.qk&&d.et>.3){d.qk=false;shed(d);}});
   if(L.grab){const{c:g,d,s:k}=L.grab;d.gx=g.x-.25;d.gy=g.y+k*.8;d.sp=.8;d.dash=false;}
+  if(L.ret)kickSprint(DF,O);
   // ---- movement ----
   A.forEach(a=>{let vx=0,vy=0;const m=topV(a)*(a.slow>0?.55:1);if(a.slow>0)a.slow-=dt;
     if(a.dive>0){a.dive-=dt;const k=(inPile(a)?.3:1)*(a===car?carV(a)*(a.gd?DIVE.wrap:1):leapV(a));vx=a.dx*k;vy=a.dy*k;a.vx=vx;a.vy=vy;if(a.dive<=0){if(a.lay){a.lay=0;a.stun=Math.max(a.stun,.75);}else if(a===car){const x=ballX(a,1)+BALL.slip+(a.gd||inPile(a)||a.dx<0?0:a.dx*carV(a)*DIVE.skid);finish(x>=100&&L.st==='run'?{t:'td',x:100}:{t:'tackle',x:Math.min(99.4,x)});return;}if(a.side==='D'||!a.stun){a.big=0;a.lv=0;a.stun=mine(a)?.5:.8;}}}

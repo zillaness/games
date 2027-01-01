@@ -66,6 +66,19 @@ function puntAI(DF,O){if(L.st==='back'){scoopAI(DF,O);return;}if(L.ko){koAI(DF,O
   O.forEach(a=>{if(a===u){retAI(u,DF,b,left,air,scr);return;}if(scr){a.gx=b.x+g.vx*.2;a.gy=b.y+g.vy*.2;a.sp=1;return;}
     if(!air&&dist(a,b)<4){a.gx=a.x+(a.x-b.x);a.gy=a.y+(a.y-b.y);a.sp=.8;return;} // stay away from a bouncing ball
     const t=a.on&&!a.on.eng&&!a.on.stun?a.on:nearest(a,DF.filter(d=>!d.eng&&!d.stun&&d!==L.pn&&d.x>b.x));if(t&&dist(a,t)<13){const k=Math.min(.6,dist(a,t)*.07);a.gx=t.x+(b.x-t.x)*k;a.gy=t.y+(b.y-t.y)*k;a.sp=1;}else{a.gx=b.x+9;a.gy=b.y+(a.y-b.y)*.6;a.sp=.95;}});}
+// Who sprints on a kick, and when (Sam: the computer hardly used it, not even on kickoff coverage). The coverage bursts downfield and saves some for the tackle, blockers hurry to their spot, and everybody goes all out for a loose ball.
+// far: still this many yards from where it comes down. keep: stamina saved for the return. near: how close to the runner the last burst starts. ball: how close to a loose ball a man goes for it. set: blockers this far from their spot.
+const KSPR={far:8,keep:30,near:13,ball:16,set:5,room:7};
+function kickSprint(DF,O){const st=L.st,f=L.fl,c=L.car,g=L.ro,go=f.t>=0,left=f.T-f.t,ai=a=>M.auto||a!==L.me&&a!==L.m2,to=a=>Math.hypot(a.gx-a.x,a.gy-a.y),b={x:f.lx,y:f.ly};
+  DF.forEach(a=>{if(!ai(a))return;if(st==='punt')sprint(a,a!==L.pn&&go&&!f.oob&&left>.3&&dist(a,b)>KSPR.far,KSPR.keep);
+    else if(st==='loose')sprint(a,a!==L.pn&&dist(a,g)<KSPR.ball&&to(a)>1.5,0);
+    else if(st==='back')sprint(a,a===c||to(a)>4,0);
+    else sprint(a,c&&dist(a,c)<KSPR.near&&dist(a,c)>1.3,0);});
+  O.forEach(a=>{if(!ai(a))return;if(st==='punt')sprint(a,go&&(a===L.rt?!L.away&&dist(a,b)>topV(a)*left*.9:to(a)>KSPR.set&&a.sp>.9),a===L.rt?10:KSPR.keep);
+    else if(st==='loose')sprint(a,g.muff&&dist(a,g)<KSPR.ball&&to(a)>1.5,0);
+    else if(st==='back')sprint(a,dist(a,c)<20,0);
+    else if(a!==c)sprint(a,to(a)>KSPR.set,15);
+    else{const d=DF.filter(o=>!o.stun&&!o.eng&&o!==L.pn);sprint(a,a.x>M.los+2&&(d.some(o=>dist(o,a)<KSPR.room)||!d.some(o=>o.x>a.x-1&&dist(o,a)<15)),0);}});}
 // Going to the ball, and the computer's choice: let it go, wave, or run it back.
 function retAI(u,DF,b,left,air,scr){const cpu=u!==L.me||M.auto;u.sp=1;
   if(air){const d=dist(u,b);
