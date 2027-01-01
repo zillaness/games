@@ -54,6 +54,12 @@ with sync_playwright() as p:
     ev("folK(1,42,0,20)");g.keyboard.press('Space');r=ev("[!K,!!L&&L.st]");ok('so does Space',r==[True,'punt'],r);ev("setPC(false)")
     r=ev("(()=>{const o=[];for(const az of[.3,-.3,.12]){const q=folK(1,38,az);o.push([q.L,L.fl.oob,rest().t])}return o})()");ok('out of bounds and corners work',[x[1] for x in r]==[True,True,False] and r[0][2]==r[1][2]=='kob',r)
     r=ev("(()=>{kclean(0);G.opt.kcam=1;const a=kothruTest(92,32,0);G.opt.kcam=0;return a})()");ok('through the uprights still plays out with it on',r['far'] and 'good' in r['ban'][0] and r['los']==25,r)
+    # Sam: on a touchback he takes a knee, he doesn't fall
+    KN="""(s,mode)=>{for(let j=0;j<200;j++){kclean(s);route();if(s===0){K.ang=34;K.az=0;K.st='aim';strike();let n=0;while(K&&n++<900)tick(1/60);}if(!L)continue;let n=0;while(L&&L.st==='punt'&&n++<900){if(mode==='fair'&&L.fl.t>.5&&!L.fc)L.fc=L.t||.01;tick(1/60);}if(!L||L.st!=='dead'||!L.car||!(mode==='fair'?L.res.fair:L.res.knee)||mode==='deep'&&L.res.t!=='tb')continue;const o=[];for(let i=0;i<70&&L;i++){o.push(poseOf(L.car).n);tick(1/60);}return[...new Set(o)].concat('last:'+o.at(-1))}return null}"""
+    ev("window.KN="+KN+";0")
+    for s,who in((1,'you'),(0,'the computer')):
+        r=ev(f"KN({s},'knee')");ok('a touchback caught by '+who+': down on one knee, never on his back',r and r[-1]=='last:knee' and not set(r)&{'hit','fall','back','face','dive2'},r)
+    r=ev("KN(1,'fair')");ok('a fair catch: he stays on his feet',r and r[-1]=='last:hold' and not set(r)&{'hit','fall','back','face','dive2','knee'},r)
     # endings
     r=ev("live_(0,-12),rest()");ok('through the end zone is a touchback at the 25',r['t']=='tb' and r['los']==25 and r['pos']==1,r)
     r=ev("live_(0,12,L=>{L.fl.oob=1}),rest()");ok('out of bounds: they start at the 40',r['t']=='kob' and r['los']==40 and 'out of bounds' in r['ban'][0],r)

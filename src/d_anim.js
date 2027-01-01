@@ -122,6 +122,7 @@ function poseOf(a){const z=a.pz=a.pz||{},T=clockT(),dead=L.st==='dead',e=dead?L.
     if(a===L.car&&!scored||g<.55){q.n='dive2';q.flat=1;return q;}if(g<.85){q.n=g<.7?'crawl':'knee';q.rot=0;return q;}q.rot=0;}
   else if(down&&L.res.slide){q.n='slide';q.flat=1;q.oy=L.res.sy*slideW(e); // onSpot() slides him along until the ball is on the spot
     if(e<L.res.sT*.8&&v0>3&&Math.random()<.5)L.parts.push({x:a.x+q.ox+q.f*.9,y:a.y+q.oy+.1,vx:q.f*2+(Math.random()-.5)*3,vy:-Math.random()*2.4,t:.28,c:M.wx.t==='snow'?'#eef4f4':Math.random()<.6?'#6fae5c':'#6b5a34'});return q;}
+  else if(down&&(L.res.knee||L.res.fair)){const k=1-Math.exp(-e*6);q.ox=a.vx*.12*k;q.oy=a.vy*.12*k;q.f=1;q.n=e<.14?'reach':L.res.knee&&e>.26?'knee':e<.5&&v0>1?'jog'+Math.floor(e*9)%4:'hold';return q;} // nobody hit him: a knee in the end zone, or standing with a fair catch
   else if(down){const by=L.res.by,S=L.res.x-a.x,on=S>=1.3||S>=.9&&by&&(by.x-a.x)*q.f<0;q.ox=a.vx*.07*(1-Math.exp(-e*8));q.oy=a.vy*.07*(1-Math.exp(-e*8));if(on)q.n=e<.1?'hit':S>=2.1?'dive2':'face';else q.n=e<.1?'hit':e<.22?'fall':'back';q.flat=e>.2;return q;}
   else if(dead&&a===L.res.by&&['tackle','sack','fum'].includes(L.res.t)&&L.car){const c=L.car;q.f=Math.sign(c.x-a.x)||q.f;const w=1-Math.exp(-e*9);q.ox=(c.x-a.x)*.35*w;q.oy=(c.y-a.y)*.35*w;if(e<.2){q.n='wrap';return q;}if(e<.95){q.n=e<.6?'dive2':e<.78?'crawl':'knee';q.flat=e<.6;return q;}if(L.res.t==='sack'){q.n='yay';q.up=Math.abs(Math.sin(e*8))*.6;return q;}}
   const st=a.stun-e;
@@ -212,7 +213,7 @@ function crowdLoud(){if(!L||L.st==='pre'||L.st==='qb'||L.st==='air')return 0;con
 function drawCrowd(top,bot){const C=CROWD||crowd(),s=cam.s,l=crowdLoud(),im=C.set[l][Math.floor(performance.now()/(l?130:420))%4],w=CRW*s,h=CRH*s,o=sx(0);let x=o-Math.ceil(o/w)*w;for(;x<W;x+=w){const a=Math.round(x),b=Math.round(x+w)-a;for(let y=top;y>0;y-=h)X.drawImage(im,a,y-h,b,h+.5);for(let y=bot;y<H;y+=h)X.drawImage(im,a,y,b,h+.5);}}
 // ---- punts ----
 // The ball hangs high over the field, so its shadow and the ring show where it is really going. The ring closes as it comes down.
-function puntBallArt(b,s,r){if(L.st==='dead'&&['fair','td','tackle','oob'].includes(L.res.t)&&L.car)return;const PF=.72,x=sx(b.x),gy=sy(b.y),y=gy-b.z*s*PF-s*.12,f=1/(1+b.z*.09);X.fillStyle='rgba(0,0,0,'+(.42*f+.1)+')';X.beginPath();X.ellipse(x,gy,s*.5*(.6+f*.4),s*.2*(.6+f*.4),0,0,7);X.fill();
+function puntBallArt(b,s,r){if(L.st==='dead'&&['fair','td','tackle','oob','tb'].includes(L.res.t)&&L.car)return;const PF=.72,x=sx(b.x),gy=sy(b.y),y=gy-b.z*s*PF-s*.12,f=1/(1+b.z*.09);X.fillStyle='rgba(0,0,0,'+(.42*f+.1)+')';X.beginPath();X.ellipse(x,gy,s*.5*(.6+f*.4),s*.2*(.6+f*.4),0,0,7);X.fill();
   const g=L.fl;if(L.st==='punt'&&g.t>0&&g.at){const p=g.at(Math.max(0,g.t-.05)),q=g.at(Math.min(g.T,g.t+.05));X.lineCap='round';for(let i=1;i<=7;i++){const a=g.at(Math.max(0,g.t-i*.05)),c=g.at(Math.max(0,g.t-(i-1)*.05));X.strokeStyle='rgba(255,255,255,'+(.3*(1-i/8))+')';X.lineWidth=s*.3*(1-i/9);X.beginPath();X.moveTo(sx(a.x),sy(a.y)-a.z*s*PF);X.lineTo(sx(c.x),sy(c.y)-c.z*s*PF);X.stroke();}X.lineCap='butt';
     pigskin(x,Math.max(y,46),r*(1+Math.min(.7,b.z*.035)),Math.atan2(-(q.z-p.z)*PF+(q.y-p.y),(q.x-p.x)*dir()),g.t*21);return;}
   const o=L.ro;pigskin(x,y,r,o?o.t*9*(L.st==='dead'?0:1)+o.n*1.7:0,o?o.t*7:0);}

@@ -31,7 +31,8 @@ function delayGame(){sfx('whistle');L=null;hideCtl();M.phase='dead';markOff({sid
 function hud(){$('app').classList.toggle('duo',duo());if(duo()){duoHud();return;}const a=TEAMS[G.me],b=TEAMS[M.opp];if(call2()){hudCall();return;}const h='<div style="background:'+a.c1+';box-shadow:inset 0 -4px 0 '+a.c2+'">'+(M.pos===0?'● ':'')+(h2h()?'P'+M.who+' ':'')+a.a+'&nbsp; '+M.sc[0]+'</div><div>'+(M.phase==='final'?'Final':M.ot?'OT':'Q'+M.q)+'&nbsp; <span'+(UI.tk||M.phase==='live'&&!M.pat?'':' class="stopd"')+'>'+mmss(M.clk)+'</span></div>'+pcBox()+'<div>'+(K&&K.kind==='xp'?'Extra point':M.pat?'Two-point try':koNow()?'Kickoff':L&&L.ret?'Punt':dn()+' at '+(M.los>50?'opp ':'own ')+Math.round(M.los>50?100-M.los:M.los))+'</div><div style="background:'+b.c1+';box-shadow:inset 0 -4px 0 '+b.c2+'">'+M.sc[1]+'&nbsp; '+b.a+(h2h()?' P'+(3-M.who):'')+(M.pos===1?' ●':'')+'</div><button data-a="pause">Menu</button>';if(h!==hudS){hudS=h;$('hud').innerHTML=h;}}
 // in the play calling duel player 1 stays on the left, since the sides swap on every pick
 function hudCall(){const k=M.who===1?0:1,t=i=>TEAMS[(i^k)?M.opp:G.me],box=i=>'<div style="background:'+t(i).c1+';box-shadow:inset 0 -4px 0 '+t(i).c2+'">',ball=i=>M.pos===(i^k);const h=box(0)+(ball(0)?'● ':'')+'P1 '+t(0).a+'&nbsp; '+M.sc[k]+'</div><div>'+(M.phase==='final'?'Final':M.ot?'OT':'Q'+M.q)+'&nbsp; '+mmss(M.clk)+'</div><div>'+(K&&K.kind==='xp'?'Extra point':M.pat?'Two-point try':koNow()?'Kickoff':L&&L.ret?'Punt':dn()+' at '+(M.los>50?'opp ':'own ')+Math.round(M.los>50?100-M.los:M.los))+'</div>'+box(1)+M.sc[1-k]+'&nbsp; '+t(1).a+' P2'+(ball(1)?' ●':'')+'</div><button data-a="pause">Menu</button>';if(h!==hudS){hudS=h;$('hud').innerHTML=h;}}
-function banner(a,b,t,fn){$('ban').innerHTML=a+(b?'<small>'+esc(b)+'</small>':'');UI.wait=t||1.3;UI.after=fn;}
+// The words keep clear of a man taking a knee or standing with a fair catch.
+function banner(a,b,t,fn){const c=L&&L.st==='dead'&&L.car&&(L.res.knee||L.res.fair)?L.car:null;$('ban').style.top=c?sy(c.y)<H*.5?'64%':'12%':'';$('ban').innerHTML=a+(b?'<small>'+esc(b)+'</small>':'');UI.wait=t||1.3;UI.after=fn;}
 // decide what the player sees next
 // ---- pick up where you left off: the match is stored between plays, so a reload costs at most the play in progress ----
 const LIVE=KEY+'live';
@@ -367,14 +368,14 @@ let HB=null;
 const TAPR=46;
 // A click is never perfectly still, and he is running (Sam: clicking the back was not forgiving). yd: how close to him counts, in yards, so it is the same on a big screen, where 46 pixels is only 2 yards.
 // The man is picked when the button goes down. quick: a press shorter than this, in ms, may wander this many pixels and still be a click, slow: a longer one this many, far: away from everyone, where it is more likely a throw. touch: the most a thumb may wander.
-const CLICK={yd:5,quick:300,wander:45,slow:22,far:12,touch:20};
+const CLICK={yd:5,quick:300,wander:45,slow:32,far:12,touch:20};
 const pickR=()=>Math.max(TAPR,PC?cam.s*CLICK.yd:0);
 function aimSlack(a){if(a.far||!a.t)return CLICK.far;const q=performance.now()-a.t<CLICK.quick,o=a.man&&canPick(a.man)||a.id==='m'&&a.btn===0&&mesh();return!o?CLICK.far:a.id!=='m'?CLICK.touch:q?CLICK.wander:CLICK.slow;}
 function backMan(p,r){let b=null,bd=r||TAPR;if(!live()||L.st!=='qb'||L.play.run)return null;L.rec.forEach(a=>{if(!canPick(a))return;const d=Math.hypot(sx(a.x)-p.x,sy(a.y)-cam.s*1.4-p.y)-(a===L.rb?8:0);if(d<bd){bd=d;b=a;}});return b;}
 function early(){if(!mesh()||L.early)return false;L.early=1;G.rpe=(G.rpe||0)+1;return true;}
-function giveTo(a){if(!a||UI.coach||M.pos!==0)return false;if(a===L.rb&&mesh())return early();if(typeof tossTo!=='function'||!tossTo(a))return false;G.tk=(G.tk||0)+1;return true;}
+function giveTo(a,late){if(!a||UI.coach||M.pos!==0)return false;if(a===L.rb&&mesh())return early();if(typeof tossTo!=='function'||!tossTo(a,0,late))return false;G.tk=(G.tk||0)+1;return true;}
 // The throwing thumb or the left button let go without having pulled back. On an option that hands it off wherever you touched
-function rpoTap(a){if(a.on||a.far||!live()||UI.coach||M.pos!==0)return;const p={x:a.x0,y:a.y0};if(!giveTo(a.man)&&!giveTo(backMan(p,pickR()))&&a.btn!==2)early();}
+function rpoTap(a){if(a.on||a.far||!live()||UI.coach||M.pos!==0)return;const p={x:a.x0,y:a.y0};if(!giveTo(a.man,1)&&!giveTo(backMan(p,pickR()))&&a.btn!==2)early();}
 const myRide=()=>live()&&!UI.coach&&M.pos===0&&L.me===L.qb&&riding();
 function letGo(){HB=null;if(!L)return;L.wait=0;if(myRide()){L.early=1;G.ho=(G.ho||0)+1;}}
 function keepBall(s){if(rideKeep(s||(Math.abs(inp.jy)>.3?Math.sign(inp.jy):0))){HB=null;G.ho=(G.ho||0)+1;}else if(myRide())L.wantK=s||away();}
@@ -491,7 +492,8 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.63 (2026-12-31): A kickoff can go through the uprights, 75 yards away. It takes a flat, clean kick near 32 degrees, straight down the middle: an average leg barely gets there, a weak one needs the wind. You watch it from behind the ball all the way, the officials signal good, and then remember it is a kickoff. No points, still a touchback, and an achievement. New Kickoff camera setting in Options: Follow the ball stays behind every kickoff you kick, then cuts to the field before the catch. Tap to cut sooner.
   v1.64 (2026-12-31): No more spamming one move. The same move again within 3 seconds works less well each time, costs more stamina and gives none back; mixing spins, jukes and hurdles still chains. Every move works less well with several free defenders around him. A spin costs a bit more stamina. After a spin, the swipe picks a juke if he can. Kick returns: a slower, less skilled returner is tackled more and caught from behind, so touchdowns take an athletic star. Kickoffs are easier to bring out to about the 35.
   v1.65 (2026-12-31): Picking a kick returner is a tradeoff. The older he is, the more often a tackle on a return hurts him: about half the usual risk at 23, about five times it at 33. Out of bounds or a slide is always safe. Rookies earn a lot of extra XP from returns, young players some, veterans almost none. The Returns tab shows both for each player. It counts for played, skipped and simulated games, and for every team.
-  v1.66 (2027-01-01): Clicking your running back for a handoff or a pitch is much more forgiving with a mouse. You can click farther from him, the same distance on any screen size, and moving the mouse a little while you click no longer turns it into a throw. The right button works on him too, and he can still get it just past the line.
+  v1.65.1 (2026-12-31): A returner who takes a touchback goes down on one knee with the ball instead of falling on his back. On a fair catch he stays on his feet. The result text keeps clear of him.
+  v1.66 (2027-01-01): Clicking your running back for a handoff or a pitch is much more forgiving with a mouse. You can click farther from him, the same distance on any screen size, and moving the mouse a little while you click no longer turns it into a throw. The right button works on him too, he can still get it just past the line, and nobody bats the ball down or picks it off on the way.
 -->
 </body>
 </html>

@@ -209,13 +209,15 @@ function asToss(b,pull){const g=L.air;L.tgt=b;g.pl=pull;if(!g.toss){g.T=tossT(g.
 // Click or tap a man behind the line and he gets the ball (Sam): he comes and takes a handoff when he is close, otherwise a quick underhand pitch goes to where he is running, no aiming. True if it did something.
 // The back can always be picked. A receiver only if he is still behind the line when the ball gets there: a screen, or a man running behind the quarterback.
 // near: how close is a handoff, reach: where he takes it, wait: how long he has to get there before it becomes a lob, pull: how far that lob may drift to him
-const PICK={near:3,reach:1.3,wait:.7,pull:3};
+// past: how far past the line the back still counts, late: how far if he was behind it when the button went down, sure: how often he catches a picked pitch, reach2: and how far from it he can be. Nobody bats it down or picks it off, but they can still be there to tackle him (Sam: clicking him was not forgiving enough)
+const PICK={past:2.5,late:5,sure:.995,reach2:2.4,near:3,reach:1.3,wait:.7,pull:3};
 function tossSpot(a){const q=L.qb;let x=a.x,y=a.y;for(let i=0;i<3;i++){const T=tossT(Math.hypot(x-q.x,y-q.y),true);x=a.x+Math.max(a.vx,0)*T*.9+TOSS.lead;y=cl(a.y+a.vy*T*.9,1,FW-1);}return{x,y};}
 // Sam: a route that goes backward (a screen, a swing) is a click, a route that goes forward is a throw you aim.
 const backRt=a=>a.rt&&a.rt!=='block'&&!!RT[a.rt]&&Array.isArray(RT[a.rt][0])&&RT[a.rt][0][0]<0;
-function canPick(a){if(!a||a.stun||a.x>M.los+(a===L.rb||backRt(a)?TOSS.past:.5))return false;if(a===L.rb||backRt(a)||L.jm&&L.jm.a===a&&jetWay(a))return true;
+function canPick(a){if(!a||a.stun||a.x>M.los+(a===L.rb?PICK.past:backRt(a)?TOSS.past:.5))return false;if(a===L.rb||backRt(a)||L.jm&&L.jm.a===a&&jetWay(a))return true;
   return a.x<M.los-1.5&&a.rt!=='block'&&!(a.wp&&predict(a,.6).x>M.los+TOSS.past)&&tossSpot(a).x<=M.los+TOSS.past;}
-function tossTo(a,any){const q=L.qb;if(L.st!=='qb'||L.play.run||L.tk||!L.rec.includes(a)||a.stun||q.x>M.los||!any&&!canPick(a))return false;const jet=any||L.jm&&L.jm.a===a?jetWay(a):0;
+// any: he was in motion. late: he could be picked when the button went down
+function tossTo(a,any,late){const q=L.qb;if(L.st!=='qb'||L.play.run||L.tk||!L.rec.includes(a)||a.stun||q.x>M.los||!any&&!canPick(a)&&!(late&&a.x<M.los+PICK.late))return false;const jet=any||L.jm&&L.jm.a===a?jetWay(a):0;
   if(jet){L.tk={a,t:L.t,jet};return true;}
   letGoBlock(a);if(!any&&dist(a,q)<PICK.near&&(a.x<q.x+.6||dist(a,q)<PICK.reach)&&!mesh()){L.tk={a,t:L.t};return true;}
   return lobTo(a);}
@@ -229,7 +231,7 @@ function jetWay(a){const s=Math.sign(a.vy);return a!==L.rb&&a.x<M.los+.2&&Math.a
 // picked before the snap: whatever the play was, it is now a run for him
 function jetPlay(){L.play={...L.play,run:0,pa:0,keep:0,sneak:0,toss:0,lead:0,delay:0,rpo:0,jet:1};}
 function jetCarry(a){const s=Math.sign(a.vy);if(L.play.run||L.play.rpo||!jetWay(a)||a.rt==='block')return;L.jm={a,s};}
-function lobTo(a){const w=tossSpot(a);L.tk=null;throwBall(a===L.rb&&a.x<M.los?Math.min(w.x,Math.max(a.x,M.los+.4)):w.x,w.y,true);asToss(a,PICK.pull);return true;}
+function lobTo(a){const w=tossSpot(a);L.tk=null;throwBall(a===L.rb&&a.x<M.los?Math.min(w.x,Math.max(a.x,M.los+.4)):w.x,w.y,true);asToss(a,PICK.pull);L.air.give=1;return true;}
 // He is on his way to take it
 function takeIt(){const k=L.tk,a=k.a,q=L.qb;if(L.st!=='qb'||a.stun){L.tk=null;return;}
   if(k.jet){if(jetLeft(a,k.jet)>.5){if(L.t-k.t>JET.wait){L.tk=null;lobTo(a);}return;}if(dist(a,q)>2.6){lobTo(a);return;}}
@@ -617,17 +619,17 @@ function verdict(o,lob){if(o.out)return{k:'none',t:'Out of bounds',c:'#ffffff'};
 const SEP={win:.36,hold:.26,more:.3,trail:1,sp:.98,zone:.17};
 const READ={risk:.13,open:65,tight:50};
 function stepAir(dt,DF){const g=L.air;g.t+=dt;if(g.toss)tossPull(g,dt);const k=Math.min(1,g.t/g.T);L.ball.x=g.x0+(g.tx-g.x0)*k;L.ball.y=g.y0+(g.ty-g.y0)*k;const z0=g.toss?.9:1.5;L.ball.z=z0+(1-z0)*k+4*g.pk*k*(1-k);
-  if(k>.03&&k<.97)for(const d of DF){if(g.tip[d.p.id]||d.stun)continue;const e=Math.hypot(d.x-L.ball.x,d.y-L.ball.y),see=watching(d);
+  if(k>.03&&k<.97&&!g.give)for(const d of DF){if(g.tip[d.p.id]||d.stun)continue;const e=Math.hypot(d.x-L.ball.x,d.y-L.ball.y),see=watching(d);
     if(e>(d.eng?.6:LANE.r)||L.ball.z>(k<.25?2.3:see?LANE.hi:LANE.lo))continue;g.tip[d.p.id]=1;if(d.eng&&R()>.35)continue;
     const c=k<.25?(.1+(has(d.p,'Swatter')?.2:0))*(ez().cont*.4+.6):inLane(d,see,e);if(R()>=c)continue;
     if(k>.25&&see&&R()<(LANE.int+(has(d.p,'Ballhawk')?.25:0))*ez().int){finish({t:'int',x:d.x,by:d});return;}addTxt(d,see?'Batted!':'Hit his back!');stat(d,'pd',1);if(!tipUp(L.ball.x,L.ball.y,.12))finish({t:'inc',x:g.tx,broke:k>.25});return;}
   if(k<1)return;
-  const out=g.tx>110||g.ty<0||g.ty>FW||g.tx<-10;const rs=L.rec.filter(r=>!r.stun&&Math.hypot(r.x-g.tx,r.y-g.ty)<(r.lay?1.7:1.35));const r=nearest({x:g.tx,y:g.ty},rs);const ds=DF.filter(d=>!d.stun&&!d.eng);const d=nearest({x:g.tx,y:g.ty},ds);const dd=d?Math.hypot(d.x-g.tx,d.y-g.ty):9;
+  const out=g.tx>110||g.ty<0||g.ty>FW||g.tx<-10;const rs=L.rec.filter(r=>!r.stun&&Math.hypot(r.x-g.tx,r.y-g.ty)<(r.lay?1.7:1.35)),gv=g.give&&Math.hypot(L.tgt.x-g.tx,L.tgt.y-g.ty)<PICK.reach2;const r=gv?L.tgt:nearest({x:g.tx,y:g.ty},rs);const ds=DF.filter(d=>!d.stun&&!d.eng);const d=nearest({x:g.tx,y:g.ty},ds);const dd=d?Math.hypot(d.x-g.tx,d.y-g.ty):9;
   if(out){finish({t:'inc',x:g.tx});return;}
   if(ballSkill(r))return;
   if(r){const dr=Math.hypot(r.x-g.tx,r.y-g.ty),lay=r.lay,v=Math.hypot(r.vx,r.vy)/topV(r),up=r.vx>-1.5;
     const crowd=ds.filter(o=>o!==d&&Math.hypot(o.x-g.tx,o.y-g.ty)<2).length,fr=d?((d.x-r.x)*(g.x0-g.tx)+(d.y-r.y)*(g.y0-g.ty))/(g.d||1):0,{p,pk,cont,lev}=catchOdds(r,d,dd,dr,fr,crowd,g,lay);
-    if(R()<Math.min(.985,p)){const how=lay?'dive':v>.72&&up?'stride':'stop';L.st='run';L.car=r;L.hand=2;L.cont=cont;L.caught=r;L.how=how;L.cx=r.x;
+    if(R()<(gv?PICK.sure:Math.min(.985,p))){const how=lay?'dive':v>.72&&up?'stride':'stop';L.st='run';L.car=r;L.hand=2;L.cont=cont;L.caught=r;L.how=how;L.cx=r.x;
       if(lay){r.lay=0;r.dive=0;r.stun=.75;r.vx*=.3;r.vy*=.3;}else r.slow=how==='stride'||g.toss&&r===L.tgt?0:.5; // led perfectly he never breaks stride, a dive puts him on the ground until he gets up
       if(g.toss&&r===L.tgt)r.vx=Math.max(r.vx,TOSS.go);stat(L.qb,'cmp',1);stat(r,'rec',1);r.wp=null;r.imm=0;if(d&&cont){if(lay)d.cd=.12;else{grab(r,d);if(r.user&&!M.auto)G.gb=(G.gb||0)+1;}}if(L.me===L.qb)L.me=r;sfx('catch');addTxt(r,lay?'Diving catch!':g.tp?'Off the tip!':cont?(g.lob&&g.d>18?'High-pointed it!':lev<-.12?'Threaded it!':'Contested catch!'):how==='stride'&&g.d>22?'Over the shoulder!':how==='stride'?'In stride!':'Caught',lay||cont?'#ffd84a':how==='stride'?'#8fe388':'#fff');return;}
     if(cont&&R()<pk){finish({t:'int',x:d.x,by:d});return;}
