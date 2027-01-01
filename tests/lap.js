@@ -1,7 +1,7 @@
 // Loads the simulation out of the newest built page, so the tests always check what ships.
 const fs=require('fs'),path=require('path');const dir=path.join(__dirname,'..'),pg=fs.readdirSync(dir).filter(f=>/^slot_racer_v.*\.html$/.test(f)).sort().pop();
 const page=fs.readFileSync(path.join(dir,pg),'utf8'),src=page.slice(page.indexOf('/* ---------- SIMULATION'),page.indexOf('/* ---------- Settings and records'));
-const S=new Function(src+';return {makeRival,rivalDrive,draftOf,nextCorner,raceLine,CARS,makeTrack,newCar,stepCar,makeDriver,drive,contact,speedPlan,at,DT,headAt,posAt,wrapA,clamp,G,PEAK,WIN}')();
+const S=new Function(src+';return {placeCar,gasOnly,makeRival,rivalDrive,draftOf,nextCorner,raceLine,CARS,makeTrack,newCar,stepCar,makeDriver,drive,contact,speedPlan,at,DT,headAt,posAt,wrapA,clamp,G,PEAK,WIN}')();
 S.src=src;S.page=pg;module.exports=S;
 S.lap=function(T,spec,drv,{laps=2,max=200}={}){const c=S.newCar(spec,T,T.len-20,T.line[0]);c.prog=-20;const times=[];let t=0,last=0,n=0,mb=0,vm=0,out=0;
  while(times.length<laps+1&&t<max){const[p,w]=drv(c,t);S.stepCar(c,p,w,S.DT);t+=S.DT;mb=Math.max(mb,Math.abs(c.beta));vm=Math.max(vm,c.vx);out=Math.max(out,Math.abs(c.d));if(c.prog>=n*T.len){times.push(t-last);last=t;n++;}}

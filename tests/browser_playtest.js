@@ -1,11 +1,11 @@
-// Plays the built page in a phone-sized browser: corners, a spin, laps, two races, upright phone. Screenshots go to the temp folder.
+// Plays the built page in a phone-sized browser. Screenshots go to the temp folder.
 const {chromium}=require(process.env.PLAYWRIGHT||'playwright');
 (async()=>{const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
 const cx=await b.newContext({viewport:{width:844,height:390},hasTouch:true,isMobile:true});const p=await cx.newPage();p.on('pageerror',e=>console.log('ERR',e.message));
-const u='file://'+require('path').join(__dirname,'..','slot_racer_v0.1.html')+'';await p.goto(u);await p.waitForTimeout(800);
+const u='file://'+require('path').join(__dirname,'..','slot_racer_v0.2.html');await p.goto(u);await p.waitForTimeout(800);
 // a scripted driver works the same inputs a thumb does
 const go=async(car,mode,skill)=>p.evaluate(([car,mode,skill])=>{const g=slotRacer;document.querySelector(`[data-car=${car}]`).click();document.querySelector(`[data-v=${mode}]`).click();document.querySelector('#go').click();
- g.D=null;window.adv=(n)=>{for(let i=0;i<n&&g.state==='run';i+=8){if(!g.D)g.D=g.makeDriver(g.T,g.me.c,skill);let q;for(let k=0;k<8;k++)q=g.drive(g.D,g.me);g.inp.pid=99;g.inp.pedal=window.force??q[0];g.inp.want=window.forceW??Math.max(-5.5,Math.min(5.5,q[1]));g.skip(8)}return [g.state,g.me.mode,g.me.s|0,g.me.vx|0,+g.me.d.toFixed(1),(g.me.beta*57)|0]}},[car,mode,skill]);
+ g.D=null;window.adv=(n)=>{for(let i=0;i<n&&g.state==='run';i+=8){if(!g.D)g.D=g.makeDriver(g.T,g.me.c,skill);let q;for(let k=0;k<8;k++)q=g.drive(g.D,g.me);const f=window.force??q[0];g.inp.begun=true;g.inp.pid=f<-.03?null:99;g.inp.pedal=Math.max(0,f);g.skip(8)}return [g.state,g.me.mode,g.me.s|0,g.me.vx|0,+g.me.d.toFixed(1),(g.me.beta*57)|0]}},[car,mode,skill]);
 const snap=async n=>{await p.waitForTimeout(160);await p.screenshot({path:require('path').join(require('os').tmpdir(),n)})};
 await go('muscle','trial',.85);let st;const until=async(f,max=400)=>{for(let i=0;i<max;i++){st=await p.evaluate(()=>adv(24));if(f(st))break}return st};
 console.log(await until(s=>s[2]>215&&s[2]<400));await snap('a1.png');console.log(await until(s=>s[2]>292&&s[2]<500));await snap('a2.png');
