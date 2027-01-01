@@ -87,15 +87,15 @@ function puntBall(dt,DF,O){if(L.st==='back'){backRun(dt,O);return;}const b=L.bal
   if(g.y<0||g.y>FW){finish(g.muff?{t:'kept',x:g.x,out:1}:{t:'kob',x:g.x});return;}
   if(g.x<=0&&!g.muff){finish({t:'tb',x:0});return;}if(g.x<-9.8){finish(g.muff?{t:'kept',x:g.x,out:1}:{t:'tb',x:0});return;}
   const can=a=>!a.stun&&!a.eng&&g.z<1.6&&Math.hypot(a.x-g.x,a.y-g.y)<(a===L.me||a===L.m2?1.15:.95)+(a.dive>0?.5:0);
-  if(g.muff){if(g.t<.35)return;const l=L.ag.filter(a=>can(a)&&!(a.miss>L.t)).sort((p,q)=>Math.hypot(p.x-g.x,p.y-g.y)-Math.hypot(q.x-g.x,q.y-g.y));for(const a of l){if(R()<.35){a.miss=L.t+.4;g.vx+=gs()*2.5;g.vy+=gs()*2.5;continue;}a.x=g.x;a.y=g.y;if(a.side==='D'&&L.muffed==='f'&&g.x>BALL.hold&&!O.some(o=>!o.stun&&!o.eng&&dist(o,a)<BACK.fall)){scoop(a,O);return;}L.car=a;finish({t:a.side==='D'?'lost':'kept',x:g.x,by:a});return;}return;}
+  if(g.muff){if(g.t<.35)return;const l=L.ag.filter(a=>can(a)&&!(a.miss>L.t)).sort((p,q)=>Math.hypot(p.x-g.x,p.y-g.y)-Math.hypot(q.x-g.x,q.y-g.y));for(const a of l){if(R()<.35){a.miss=L.t+.4;g.vx+=gs()*2.5;g.vy+=gs()*2.5;continue;}a.x=g.x;a.y=g.y;if(a.side==='D'&&L.muffed==='f'&&g.x>BALL.hold&&R()<BACK.odds&&!O.some(o=>!o.stun&&!o.eng&&dist(o,a)<BACK.fall)){scoop(a,O);return;}L.car=a;finish({t:a.side==='D'?'lost':'kept',x:g.x,by:a});return;}return;}
   if(L.ko?can(u)&&g.t>.15:u===L.me&&!M.auto?can(u)&&g.t>.15&&inp&&Math.hypot(inp.jx,inp.jy)>.18:can(u)&&Math.min(...DF.map(a=>dist(a,u)))>5){L.st='run';L.car=u;L.ct=L.t;L.hand=2;M.los=u.x;sfx('catch');L.start=ballX(u);L.seam=1;return;}
   const d=DF.filter(a=>can(a)&&a!==L.pn).find(a=>mine(a)||sp<3||g.x<10||g.vx>.5||dist(a,u)<6&&g.t>.6);if(d){L.car=null;finish({t:L.ko?'lost':'down',x:Math.max(g.x,.6),by:d});return;}
   if(sp<.45&&g.vz===0&&!L.ko||g.t>7)finish({t:'down',x:Math.max(g.x,.6)});}
 // Dropped, or knocked out of his hands. First man on it keeps it, and the kicking team can't run with it.
 function popOut(u,by,muff){L.st='loose';L.car=null;L.muffed=muff?'m':'f';L.ro={x:u.x,y:u.y,z:1,vx:gs()*2.2+(by?Math.sign(u.x-by.x)*2:0),vy:gs()*2.6,vz:2.5+R()*2,t:0,n:0,muff:1};u.miss=L.t+.55;if(by){u.stun=.7;by.stun=Math.max(by.stun,.35);stat(by,'ff',1);}L.ag.filter(a=>Math.hypot(a.x-u.x,a.y-u.y)<9).forEach(a=>{if(a.eng){a.eng.eng=null;a.eng=null;}});addTxt(u,muff?'Muffed!':'Fumble!','#ff6a2b');sfx('bad');shake=.18;}
 // The kicking team picks up a fumble and runs it back. A muff can't be advanced: the returner never had it. L.st is 'back', L.car the man with the ball, heading for 0.
-// fall: an opponent this close and he just falls on it. reach, you: how near a tackler must be, and your own man. tk: chance a try brings him down. miss: how long a tackler is out of it after missing.
-const BACK={fall:1.5,reach:.95,you:1.25,tk:.62,miss:.7};
+// odds: how often he picks it up instead of falling on it. fall: an opponent this close and he always falls on it. reach, you: how near a tackler must be, and your own man. tk: chance a try brings him down. miss: how long a tackler is out of it after missing.
+const BACK={odds:.4,fall:2.5,reach:.95,you:1.25,tk:.62,miss:.7};
 function scoop(a,O){L.st='back';L.car=a;L.bk={x:a.x,t:0};a.stun=0;a.dive=0;a.sta=Math.max(a.sta,60);L.ov=null;if(a.eng){a.eng.eng=null;a.eng=null;}O.forEach(o=>{o.bt=L.t+.25;});
   const near=O.filter(o=>!o.stun).sort((p,q)=>dist(p,a)-dist(q,a))[0]||L.rt;if(!M.auto){if(duo()){L.me=near;L.m2=a;}else L.me=M.pos===1?a:near;$('hint').textContent=M.pos===1||duo()?'Run it back!':'Chase him down!';}
   addTxt(a,'Scooped up!','#ffd84a');sfx('catch');}
