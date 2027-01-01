@@ -120,7 +120,7 @@ const BALN={tk:.04,arm:.6,back:.3};
 // Contested catches. base: penalty with a defender on him, near: per yard the defender is closer to the ball, front/lob: defender between passer and receiver on a bullet or a lob, crowd: each extra defender, pick: interception share of misses
 const CON={base:.97,near:.3,front:.3,lob:.1,crowd:.09,pick:.17,lev:2,plev:3};
 // rad, lay: how far from the ball he can still catch it, on his feet and diving
-const CATCH={base:.83,hands:.0034,deep:.0105,reach:.16,dive:.24,str:.005,trk:1.1,rad:1.5,lay:1.85};
+const CATCH={base:.83,hands:.0034,deep:.0105,reach:.16,dive:.24,str:.005,trk:1.1,rad:1.5,lay:1.85,open:.45};
 function topV(a){return (L&&a===L.car&&L.caught?.95:1)*(a.fm||1)*(topSpd[a.p.pos]+eff(a,'spd')*(RCV[a.p.pos]?.036:.028)-(RCV[a.p.pos]?.56:0)+(has(a.p,'Burner')?.35:0)-(M.wx.t==='snow'?.35:0)+(a.user&&rel('boots')?.4:0));}
 
 function newMatch(opp,home){
@@ -610,7 +610,8 @@ function tipUp(x,y,ch){const g=L.air;if(g.tp||R()>=ch)return false;const tx=x+gs
   L.air={at:g.at,x0:x,y0:y,tx,ty,T:.62,t:0,d:g.d,pk:.9,lob:true,tip:g.tip,sw:g.sw,tp:1};L.tgt=nearest({x:tx,y:ty},L.rec.filter(r=>!r.stun))||L.tgt;addTxt({x:tx,y:ty},'Tipped!','#ffd84a');sfx('brk');return true;}
 // Everything that decides a catch, in one place, so the aiming display and the real throw agree.
 // dd, dr: how far the defender and the receiver are from the ball. fr: how much closer to the passer the defender stands than the receiver. pk: chance a miss is picked off
-function catchOdds(r,d,dd,dr,fr,crowd,g,lay,hz){let p=(hz?-highCost(r,hz):0)+CATCH.base+ez().hands+eff(r,'skl')*CATCH.hands-Math.max(0,g.d-12)*CATCH.deep-(lay?CATCH.dive-(eff(r,'skl')-70)*.006:Math.max(0,dr-.5)*CATCH.reach)-(M.wx.t==='rain'?.05:M.wx.t==='snow'?.07:0)-(g.tp?.2:0);
+// open: with nobody near him, a ball he has to jump or reach for costs him only this much of the usual (Sam: led in front of him, it should not bounce off the back of his head)
+function catchOdds(r,d,dd,dr,fr,crowd,g,lay,hz){const ez_=d&&dd<1.7?1:CATCH.open;let p=(hz?-Math.max(0,highCost(r,hz))*ez_:0)+CATCH.base+ez().hands+eff(r,'skl')*CATCH.hands-Math.max(0,g.d-12)*CATCH.deep-(lay?CATCH.dive-(eff(r,'skl')-70)*.006:Math.max(0,dr-.5)*CATCH.reach*ez_)-(M.wx.t==='rain'?.05:M.wx.t==='snow'?.07:0)-(g.tp?.2:0);
   const cont=!!d&&dd<1.7;if(L.bump&&L.bump.r===r)p-=.16*L.bump.pw;if(!cont)return{p,pk:0,cont,lev:0};
   const st=has(r.p,'Sticky Hands')||has(r.p,'Mismatch'),lev=cl((dr-dd)*CON.near+cl(fr,-1.2,1.2)*(g.lob?CON.lob:CON.front),-.5,.6); // above zero when the defender has the better spot: closer to the ball, or between it and the receiver
   p-=((CON.base-dd*.1)*(1+lev*CON.lev)+crowd*CON.crowd*(L.play.hail?.3:1))*(L.play.hail?.55:1)*ez().cont*(1+onTo()*TEND.cont)*(1+(eff(d,'skl')-eff(r,'skl'))*.02)*(st?.55:1)*(blind(d)?TRACK.cont:1)-(eff(r,'pow')-eff(d,'pow'))*CATCH.str;

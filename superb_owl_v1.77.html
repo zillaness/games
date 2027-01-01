@@ -936,7 +936,7 @@ const BALN={tk:.04,arm:.6,back:.3};
 // Contested catches. base: penalty with a defender on him, near: per yard the defender is closer to the ball, front/lob: defender between passer and receiver on a bullet or a lob, crowd: each extra defender, pick: interception share of misses
 const CON={base:.97,near:.3,front:.3,lob:.1,crowd:.09,pick:.17,lev:2,plev:3};
 // rad, lay: how far from the ball he can still catch it, on his feet and diving
-const CATCH={base:.83,hands:.0034,deep:.0105,reach:.16,dive:.24,str:.005,trk:1.1,rad:1.5,lay:1.85};
+const CATCH={base:.83,hands:.0034,deep:.0105,reach:.16,dive:.24,str:.005,trk:1.1,rad:1.5,lay:1.85,open:.45};
 function topV(a){return (L&&a===L.car&&L.caught?.95:1)*(a.fm||1)*(topSpd[a.p.pos]+eff(a,'spd')*(RCV[a.p.pos]?.036:.028)-(RCV[a.p.pos]?.56:0)+(has(a.p,'Burner')?.35:0)-(M.wx.t==='snow'?.35:0)+(a.user&&rel('boots')?.4:0));}
 
 function newMatch(opp,home){
@@ -1426,7 +1426,8 @@ function tipUp(x,y,ch){const g=L.air;if(g.tp||R()>=ch)return false;const tx=x+gs
   L.air={at:g.at,x0:x,y0:y,tx,ty,T:.62,t:0,d:g.d,pk:.9,lob:true,tip:g.tip,sw:g.sw,tp:1};L.tgt=nearest({x:tx,y:ty},L.rec.filter(r=>!r.stun))||L.tgt;addTxt({x:tx,y:ty},'Tipped!','#ffd84a');sfx('brk');return true;}
 // Everything that decides a catch, in one place, so the aiming display and the real throw agree.
 // dd, dr: how far the defender and the receiver are from the ball. fr: how much closer to the passer the defender stands than the receiver. pk: chance a miss is picked off
-function catchOdds(r,d,dd,dr,fr,crowd,g,lay,hz){let p=(hz?-highCost(r,hz):0)+CATCH.base+ez().hands+eff(r,'skl')*CATCH.hands-Math.max(0,g.d-12)*CATCH.deep-(lay?CATCH.dive-(eff(r,'skl')-70)*.006:Math.max(0,dr-.5)*CATCH.reach)-(M.wx.t==='rain'?.05:M.wx.t==='snow'?.07:0)-(g.tp?.2:0);
+// open: with nobody near him, a ball he has to jump or reach for costs him only this much of the usual (Sam: led in front of him, it should not bounce off the back of his head)
+function catchOdds(r,d,dd,dr,fr,crowd,g,lay,hz){const ez_=d&&dd<1.7?1:CATCH.open;let p=(hz?-Math.max(0,highCost(r,hz))*ez_:0)+CATCH.base+ez().hands+eff(r,'skl')*CATCH.hands-Math.max(0,g.d-12)*CATCH.deep-(lay?CATCH.dive-(eff(r,'skl')-70)*.006:Math.max(0,dr-.5)*CATCH.reach*ez_)-(M.wx.t==='rain'?.05:M.wx.t==='snow'?.07:0)-(g.tp?.2:0);
   const cont=!!d&&dd<1.7;if(L.bump&&L.bump.r===r)p-=.16*L.bump.pw;if(!cont)return{p,pk:0,cont,lev:0};
   const st=has(r.p,'Sticky Hands')||has(r.p,'Mismatch'),lev=cl((dr-dd)*CON.near+cl(fr,-1.2,1.2)*(g.lob?CON.lob:CON.front),-.5,.6); // above zero when the defender has the better spot: closer to the ball, or between it and the receiver
   p-=((CON.base-dd*.1)*(1+lev*CON.lev)+crowd*CON.crowd*(L.play.hail?.3:1))*(L.play.hail?.55:1)*ez().cont*(1+onTo()*TEND.cont)*(1+(eff(d,'skl')-eff(r,'skl'))*.02)*(st?.55:1)*(blind(d)?TRACK.cont:1)-(eff(r,'pow')-eff(d,'pow'))*CATCH.str;
@@ -1896,8 +1897,8 @@ function puntDice(f0){const s=M.pos,p=kicker(teamOf(s),'P'),v=pooch(puntLeg(p,s)
 // ---- fake kicks (Sam) ----
 // After the snap on a field goal, extra point or punt you can keep the ball: the holder (your punter, or the backup quarterback when one kicker does it all) stands up, or the punter pulls it down, and it is a live play. He can run or throw.
 // Everyone starts from where the rush has got to, so an early fake catches them flat and a late one is a scramble. A fake on an extra point is a try for two.
-// arm: a kicker throws and runs like a kicker. cold: how long the men in coverage take to see it. slip: a man going for the block flies past for a moment.
-const FAKE={arm:{pow:52,skl:50,iq:48,spd:62},cold:[.3,.5],slip:.4,spot:7.4};
+// arm: a kicker throws and runs like a kicker. A backup quarterback who holds throws and runs with his own ratings (Sam: the ball doesn't go where I aim it). cold: how long the men in coverage take to see it. slip: a man going for the block flies past for a moment.
+const FAKE={arm:{pow:56,skl:62,iq:55,spd:62},cold:[.3,.5],slip:.4,spot:7.4};
 const FAKES={fg:P('Heavy','Fake field goal','corner','seam','drag','flat','block',{fake:1}),xp:P('Heavy','Fake extra point','corner','post','drag','flat','block',{fake:1}),punt:P('Heavy','Fake punt','corner','seam','drag','flat','block',{fake:1})};
 const FAKE_D=D('4-3','Kick block',[B_,B_,B_],[M_,M_],[Z(15,0),M_],'Everyone rushes');
 const canFake=()=>!!K&&!!FAKES[K.kind]&&(K.st==='aim'||K.st==='snap')&&!K.end&&!K.go&&!call2();
@@ -1907,7 +1908,7 @@ const holder=t=>oneK()?depth(t,'QB').filter(avail)[1]||filler('QB'):kicker(t,'P'
 function fakeKick(){if(!canFake())return;if(K.st==='snap'){K.fk=1;return;}
   const k=K,q=k.kind==='punt'?k.p:holder(me()),s=-dir();K=null;fakeBtn(false);if(k.kind==='xp'){M.pat=1;twoPt();}
   UI.coach=false;UI.lob=false;setup(FAKES[k.kind],FAKE_D,false);const los=M.los,x0=los-FAKE.spot,h=L.qb,at=(a,x,y)=>{a.x=cl(x,-9,109);a.y=cl(CY+y,1,FW-1);};
-  h.p=q;h.kp=FAKE.arm;at(h,x0,k.kind==='punt'?0:.6);L.me=h;
+  h.p=q;if(q.pos!=='QB')h.kp=FAKE.arm;at(h,x0,k.kind==='punt'?0:.6);L.me=h;
   L.rec.forEach(a=>{const w={X:[-1,-6.4],Z:[-1,6.4],S:[-.6,-5],T:[-.6,5],R:[-FAKE.spot-1,-2]}[a.role];at(a,los+w[0],w[1]);if(a.role==='R'&&k.kind!=='punt'){a.p=k.p;a.kp=FAKE.arm;}setRoute(a);});
   // the seven who are coming, where the rush had them, and the men still blocked
   const ru=L.ag.filter(a=>a.side==='D'&&'DL LB'.includes(a.p.pos)).sort((a,b)=>a.y-b.y),df=k.df.slice().sort((a,b)=>a.y*s-b.y*s),ol=L.ag.filter(a=>a.role==='OL');
@@ -3294,7 +3295,7 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.71 (2027-01-01): The defense reads a play you keep calling. Each repeat in a row teaches them a little: they cover it closer, bat more balls down, and a badly placed or closely contested throw is likelier to be picked. A good throw to an open man carries no extra risk. Deep passes count toward each other, so rotating them only helps some. It wears off as you call something else, and a favorite play now and then is safe. The play card says when they are catching on. They also answer with defenses that really stop the play. Fixed: when a play was flipped, the two corners in a zone each guarded the far side of the field, which left deep passes wide open.
   v1.74 (2027-01-01): Receivers go after a ball thrown past them. They sprint for it sooner, jump for one that goes over them low enough to reach, and dive more often when that is the only way. Good hands and strength get up higher and hold on more often. The catch radius is slightly bigger. The aiming label judges better how far he can run, so "Open" is a throw he can usually get to, and one he can only get by stretching says "Long reach".
   v1.75 (2027-01-01): The game remembers your settings. Whatever you last picked, on the setup screen, in Options or while paused, is already selected for your next new game, also after you close the game. Controls, sound, difficulty and how you play offense, defense and kicks carry over between Quick game, Dynasty and Gauntlet. Rules, flags, injuries, quarter length and roster positions are remembered for each mode. Games you already started keep their own settings. Changing the view while paused in a face to face game works right away again.
-  v1.77 (2027-01-01): Throw to open grass. The receiver who can really get to the spot leaves his route for it at once and cuts harder, instead of whoever's route ran closest. The aim snap no longer drags a throw back to the route when you aim at open space a man can reach. The aiming label follows the same rule.
+  v1.77 (2027-01-01): Throw to open grass. The receiver who can really get to the spot leaves his route for it at once and cuts harder, instead of whoever's route ran closest. The aim snap no longer drags a throw back to the route when you aim at open space a man can reach. The aiming label follows the same rule. An open man holds on to more balls he has to reach or jump for. When the backup quarterback holds for a kick and keeps it, he throws like a quarterback, and a punter or kicker misses his aim by less than before.
 -->
 </body>
 </html>
