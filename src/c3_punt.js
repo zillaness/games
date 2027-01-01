@@ -3,10 +3,11 @@
 // L.st: punt (ball in the air), loose (bouncing, or fumbled), run (somebody is returning it), dead. L.ret marks the whole play, L.fl is the flight, L.ro the loose ball, L.rt the returner.
 // hang: how much longer than a kick at the posts the ball stays up. halo: how close the coverage may stand to a man waiting for it. muff: chance to drop it. early, pop: a hit this soon after the catch knocks it loose this often.
 // run: how fast the coverage goes while the ball is up. jam: chance a gunner is held up at the line. shed: how fast blocked men get free, free: how much faster than that while the ball is up. tk: tackle chance on a returner. seam: how often the blocks open a real lane. leg: yards a punt carries past a kick at the posts. close, near: when the computer's returner waves for a fair catch, in yards to the nearest free man.
-const PUNT={hang:1.36,halo:1.9,muff:.02,early:.55,pop:.13,jam:.3,shed:.36,free:2.6,tk:.82,close:5.2,near:9,back:8,leg:4,head:5,run:1.2,seam:.09};
+const PUNT={hang:1.36,halo:1.9,muff:.02,early:.55,pop:.13,jam:.3,shed:.32,free:2.6,tk:.74,close:5.2,near:9,back:8,leg:4,head:5,run:1.2,seam:.14};
 // When you return it yourself, the coverage gives you room: Sam found there was almost no chance for a return. ptk picks the number for this punt.
 const RETN={run:.93,free:1.3,tk:.6,seam:.25,shed:.3,jam:.5,pop:.09};
-const ptk=k=>L&&L.ko?(L.rt.user&&!M.auto&&k in KOR?KOR[k]:KO[k]):L&&L.rt&&L.rt.user&&!M.auto&&k in RETN?RETN[k]:PUNT[k];
+const ptk=k=>(k==='shed'&&L&&L.open?BRK.shed:1)*ptk0(k);
+const ptk0=k=>L&&L.ko?(L.rt.user&&!M.auto&&k in KOR?KOR[k]:KO[k]):L&&L.rt&&L.rt.user&&!M.auto&&k in RETN?RETN[k]:PUNT[k];
 const RETPOS=['WR','RB','CB','S','DB'];
 const retScore=p=>p.spd*.6+p.skl*.4;
 // Who returns punts: the man picked on the Lineup screen, otherwise the best one who does not start.
@@ -15,12 +16,22 @@ function returner(t){const ok=t.ros.filter(p=>RETPOS.includes(p.pos)&&avail(p)),
 function retTab(){const t=me(),now=returner(t),a=t.ros.filter(p=>RETPOS.includes(p.pos)).sort((a,b)=>retScore(b)-retScore(a)),l=a.filter((p,i)=>i<14||p.rk||p===now),st=p=>depth(t,p.pos).indexOf(p)<START[p.pos];
   return'<div class="row" style="margin-bottom:6px"><span class="sp dim">Who brings kicks back. Speed counts most, then skill.'+(G.opt.inj?' Older players get hurt more on returns, young ones hold up.':'')+(retLearn()?' A rookie learns a lot from them.':'')+'</span>'+(t.pr?btn('Let the coach pick','setpr','0','ghost'):'')+'</div>'+l.map(p=>prow(p,'<small class="dim" style="text-align:right;line-height:1.25">'+(st(p)?'Starter':'Backup')+', speed '+p.spd+', skill '+p.skl+'<br>'+retSays(p)+'</small>'+(p===now?'<b class="ok">Returns kicks</b>':avail(p)?btn('Pick','setpr',p.id):''),'none')).join('');}
 // ---- the kick ----
+// Once in a while everything opens up for the computer's returner and he can go all the way (Sam: rare and beautiful touchdown returns). odds: how often for an average returner, star: more with each point above RACE.mid, seam: what is left of a tackler's chance, shed: how fast blocked men get loose, next to normal, hold: what is left of every tackle try. ko, punt: the same on his ordinary kickoff and punt returns, set so they average what they do in the NFL.
+const BRK={odds:.03,star:.0015,seam:.1,shed:.2,hold:.12,ko:.53,punt:.8};
+const retGrip=()=>L.open?BRK.hold:L.ko?BRK.ko:BRK.punt;
+const openField=u=>(u!==L.me||M.auto)&&R()<cl(BRK.odds+(retScore(u.p)-RACE.mid)*BRK.star,.01,.08);
 const puntLeg=(p,s)=>(18.6+p.pow*.08+(has(p,'Big Leg')?1:0))*Math.sqrt(1+(M.bn[s].leg||0)+(M.std==='alt'?.09:0))*hurtLeg(p);
 // Close to the goal line he takes something off it, so a normal arc comes down near the goal line and a higher one shorter.
 const pooch=(v,los)=>Math.min(v,Math.sqrt(10.7*Math.max(4,100-los+PUNT.back-PUNT.leg-6)));
 // The whole flight from where he stands: lx yards downfield, ly to his right, T seconds up. A ball that crosses the sideline ends there.
 function flight(ang,v,az,hook,w){const pos=t=>kpos(t,ang,v,az,hook,w);let t=.3;while(t<9&&pos(t).z>0){if(Math.abs(pos(t).y)>CY)break;t+=1/60;}const e=pos(t);return{pos,t,x:e.x,y:e.y,oob:Math.abs(e.y)>CY,T:t*PUNT.hang,ang,v};}
-const hangPlus=p=>has(p,'Hang Time')?1.12:1;
+// A better leg keeps the ball up longer as well as kicking it farther, so a good kicker gets his men there and a poor one does not (Sam: invest in a good kicker and you get chances to recover a muff). hang: how much longer from an average leg (mid) to a top one (mid + per). aim: how many degrees higher the computer's top legs kick.
+const LEG={mid:75,per:20,hang:.16,aim:5};
+const legUp=p=>cl((p.pow-LEG.mid)/LEG.per,-1,1.1),legHang=p=>1+LEG.hang*legUp(p);
+const hangPlus=p=>(has(p,'Hang Time')?1.12:1)*legHang(p);
+// Muffs. high: added chance for each second it hangs past long. near: added chance with a free man on top of him, fading out at reach yards. fc: what is left of all that when he waved for a fair catch. v: how hard a muffed ball squirts away. slip: how often a man fails to hold on when he gets to it. kv, kslip: the same two on a kickoff, which comes in faster.
+const MUFF={long:4.9,high:.05,near:.06,reach:7,fc:.7,v:1.7,slip:.45,kv:2.6,kslip:.6};
+const muffUp=(T,n)=>Math.max(0,T-MUFF.long)*MUFF.high+MUFF.near*cl(1-n/MUFF.reach,0,1);
 // What the aim says before the kick: net spot and hang time.
 function puntRead(){const f=flight(K.ang,K.v||kv(),K.az,0,1),x=100-(M.los+f.x-PUNT.back+PUNT.leg+(M.bn[0].punt||0));return{x,yd:Math.round(100-x-M.los),T:f.T*hangPlus(K.p),oob:f.oob};}
 // ---- setting it up ----
@@ -44,7 +55,7 @@ function puntLive(k){const s=k.s,r=1-s,los=100-M.los;M.pos=r;M.los=los;M.down=1;
   $('hint').textContent=r===0?say('Tap for a fair catch, or steer away and let it bounce.','Click for a fair catch, or steer away and let it bounce.'):'';padMode();}
 // The computer's punter: height for hang time, toward a corner when he is close enough.
 function cpuPuntLive(){const s=M.pos,p=kicker(teamOf(s),'P'),v=pooch(puntLeg(p,s),M.los),near=100-M.los<58,wild=(1.4-p.skl/100),side=R()<.5?-1:1;
-  const ang=cl((near?56+R()*6:46+p.skl*.06)+gs()*3*wild,38,68),az=near&&(has(p,'Coffin Corner')||R()<.35)?side*(.2+R()*.12):side*R()*.16;puntLive({s,p,f:flight(ang,v,az,gs()*.03*wild,-1),at:-.7,head:3});}
+  const ang=cl((near?56+R()*6:46+p.skl*.06)+legUp(p)*LEG.aim+gs()*3*wild,38,68),az=near&&(has(p,'Coffin Corner')||R()<.35)?side*(.2+R()*.12):side*R()*.16;puntLive({s,p,f:flight(ang,v,az,gs()*.03*wild,-1),at:-.7,head:3});}
 // ---- everyone but the ball ----
 function puntAI(DF,O){if(L.st==='back'){scoopAI(DF,O);return;}if(L.ko){koAI(DF,O);return;}const f=L.fl,g=L.ro,u=L.rt,air=L.st==='punt',left=f.T-f.t,b=air?{x:f.lx,y:f.ly}:g,scr=!air&&g.muff,due=air&&!f.oob&&!L.away;
   DF.forEach(a=>{a.sp=ptk('run');if(a===L.pn){a.gx=Math.max(b.x+15,a.x-20);a.gy=CY+(b.y-CY)*.4;a.sp=.7;if(f.t<.2)a.sp=0;return;}
@@ -74,10 +85,10 @@ function puntBall(dt,DF,O){if(L.st==='back'){scoopRun(dt,O);return;}const b=L.ba
     if(left>0)return;
     if(f.oob){finish({t:'kob',x:f.lx});return;}
     const cz=u===L.me&&!M.auto?1.5:1.2;
-    if(d<cz&&!L.away&&f.lx>-9.5){const near=DF.some(a=>!a.eng&&!a.stun&&dist(a,u)<2.6),bad=PUNT.muff+(M.wx.t==='rain'?.02:M.wx.t==='snow'?.012:0)+(has(L.kp,'Knuckler')?.045:0)+(near&&!L.fc?.02:0)+Math.max(0,75-eff(u,'skl'))*.0008+(d>.9?.03:0);
-      if(R()<bad*(L.fc?.6:1)){popOut(u,null,1);return;}
+    if(d<cz&&!L.away&&f.lx>-9.5){const near=Math.min(99,...DF.filter(a=>!a.eng&&!a.stun).map(a=>dist(a,u))),bad=PUNT.muff+(M.wx.t==='rain'?.02:M.wx.t==='snow'?.012:0)+(has(L.kp,'Knuckler')?.045:0)+muffUp(f.T,near)+Math.max(0,75-eff(u,'skl'))*.0008+(d>.9?.03:0);
+      if(R()<bad*(L.fc?MUFF.fc:1)){popOut(u,null,1);return;}
       sfx('catch');b.x=u.x;b.y=u.y;b.z=1;if(L.ko&&!L.fc&&koKnee()){L.car=u;finish({t:'tb',x:0,knee:1});return;}if(L.fc){L.car=u;finish({t:'fair',x:ballX(u),fair:1});return;}
-      L.st='run';L.car=u;L.ct=L.t;L.hand=2;L.ez=f.lx<=0;M.los=u.x;u.vx*=.5;u.vy*=.5;u.sta=100;L.start=ballX(u);L.seam=R()<ptk('seam')?.4:1;if(L.ko)$('hint').textContent='';DF.forEach(a=>{a.rd=.1;});return;}
+      L.st='run';L.car=u;L.ct=L.t;L.hand=2;L.ez=f.lx<=0;M.los=u.x;u.vx*=.5;u.vy*=.5;u.sta=100;L.start=ballX(u);L.open=openField(u);L.seam=L.open?BRK.seam:R()<ptk('seam')?.4:1;if(L.ko)$('hint').textContent='';DF.forEach(a=>{a.rd=.1;});return;}
     // it hits the grass. The steeper it comes down the sooner it stops, and a football goes where it likes.
     if(f.lx<=0){finish({t:'tb',x:0});return;}
     const th=f.f.ang*Math.PI/180,v=f.f.v*drive(f.f.ang)*Math.cos(th)*f.k/(L.ko?KO.hang:PUNT.hang),bs=has(L.kp,'Backspin'),q=bs?-.12+R()*.2:cl(.15+R()*.6+(50-f.f.ang)*.012,-.05,.95);L.st='loose';L.ro={x:f.lx,y:f.ly,z:.1,vx:-v*q,vy:gs()*1.6,vz:3.2+R()*2.6,t:0,n:0};L.qb.x=f.lx;L.qb.y=f.ly;sfx('hit');return;}
@@ -87,15 +98,15 @@ function puntBall(dt,DF,O){if(L.st==='back'){scoopRun(dt,O);return;}const b=L.ba
   if(g.y<0||g.y>FW){finish(g.muff?{t:'kept',x:g.x,out:1}:{t:'kob',x:g.x});return;}
   if(g.x<=0&&!g.muff){finish({t:'tb',x:0});return;}if(g.x<-9.8){finish(g.muff?{t:'kept',x:g.x,out:1}:{t:'tb',x:0});return;}
   const can=a=>!a.stun&&!a.eng&&g.z<1.6&&Math.hypot(a.x-g.x,a.y-g.y)<(a===L.me||a===L.m2?1.15:.95)+(a.dive>0?.5:0);
-  if(g.muff){if(g.t<.35)return;const l=L.ag.filter(a=>can(a)&&!(a.miss>L.t)).sort((p,q)=>Math.hypot(p.x-g.x,p.y-g.y)-Math.hypot(q.x-g.x,q.y-g.y));for(const a of l){if(R()<.35){a.miss=L.t+.4;g.vx+=gs()*2.5;g.vy+=gs()*2.5;continue;}a.x=g.x;a.y=g.y;if(a.side==='D'&&L.muffed==='f'&&g.x>BALL.hold&&R()<SCOOP.odds&&!O.some(o=>!o.stun&&!o.eng&&dist(o,a)<SCOOP.fall)){scoop(a,O);return;}L.car=a;finish({t:a.side==='D'?'lost':'kept',x:g.x,by:a});return;}return;}
+  if(g.muff){if(g.t<.35)return;const l=L.ag.filter(a=>can(a)&&!(a.miss>L.t)).sort((p,q)=>Math.hypot(p.x-g.x,p.y-g.y)-Math.hypot(q.x-g.x,q.y-g.y));for(const a of l){if(R()<(L.muffed==='m'?L.ko?MUFF.kslip:MUFF.slip:.35)){a.miss=L.t+.4;g.vx+=gs()*2.5;g.vy+=gs()*2.5;continue;}a.x=g.x;a.y=g.y;if(a.side==='D'&&L.muffed==='f'&&g.x>BALL.hold&&R()<SCOOP.odds&&!O.some(o=>!o.stun&&!o.eng&&dist(o,a)<SCOOP.fall)){scoop(a,O);return;}L.car=a;finish({t:a.side==='D'?'lost':'kept',x:g.x,by:a});return;}return;}
   if(L.ko?can(u)&&g.t>.15:u===L.me&&!M.auto?can(u)&&g.t>.15&&inp&&Math.hypot(inp.jx,inp.jy)>.18:can(u)&&Math.min(...DF.map(a=>dist(a,u)))>5){L.st='run';L.car=u;L.ct=L.t;L.hand=2;M.los=u.x;sfx('catch');L.start=ballX(u);L.seam=1;return;}
   const d=DF.filter(a=>can(a)&&a!==L.pn).find(a=>mine(a)||sp<3||g.x<10||g.vx>.5||dist(a,u)<6&&g.t>.6);if(d){L.car=null;finish({t:L.ko?'lost':'down',x:Math.max(g.x,.6),by:d});return;}
   if(sp<.45&&g.vz===0&&!L.ko||g.t>7)finish({t:'down',x:Math.max(g.x,.6)});}
 // Dropped, or knocked out of his hands. First man on it keeps it, and the kicking team can't run with it.
-function popOut(u,by,muff){L.st='loose';L.car=null;L.muffed=muff?'m':'f';L.ro={x:u.x,y:u.y,z:1,vx:gs()*2.2+(by?Math.sign(u.x-by.x)*2:0),vy:gs()*2.6,vz:2.5+R()*2,t:0,n:0,muff:1};u.miss=L.t+.55;if(by){u.stun=.7;by.stun=Math.max(by.stun,.35);stat(by,'ff',1);}L.ag.filter(a=>Math.hypot(a.x-u.x,a.y-u.y)<9).forEach(a=>{if(a.eng){a.eng.eng=null;a.eng=null;}});addTxt(u,muff?'Muffed!':'Fumble!','#ff6a2b');sfx('bad');shake=.18;}
+function popOut(u,by,muff){L.st='loose';L.car=null;L.muffed=muff?'m':'f';const mv=muff?L.ko?MUFF.kv:MUFF.v:1;L.ro={x:u.x,y:u.y,z:1,vx:gs()*2.2*mv+(by?Math.sign(u.x-by.x)*2:0),vy:gs()*2.6*mv,vz:2.5+R()*2,t:0,n:0,muff:1};u.miss=L.t+.55;if(by){u.stun=.7;by.stun=Math.max(by.stun,.35);stat(by,'ff',1);}L.ag.filter(a=>Math.hypot(a.x-u.x,a.y-u.y)<9).forEach(a=>{if(a.eng){a.eng.eng=null;a.eng=null;}});addTxt(u,muff?'Muffed!':'Fumble!','#ff6a2b');sfx('bad');shake=.18;}
 // The kicking team picks up a fumble and runs it back. A muff can't be advanced: the returner never had it. L.st is 'back', L.car the man with the ball, heading for 0.
 // odds: how often he picks it up instead of falling on it. fall: an opponent this close and he always falls on it. reach, you: how near a tackler must be, and your own man. tk: chance a try brings him down. miss: how long a tackler is out of it after missing.
-const SCOOP={odds:.4,fall:2.5,reach:.95,you:1.25,tk:.62,miss:.7};
+const SCOOP={odds:.55,fall:2.2,reach:.95,you:1.25,tk:.62,miss:.7};
 function scoop(a,O){L.st='back';L.car=a;L.bk={x:a.x,t:0};a.stun=0;a.dive=0;a.sta=Math.max(a.sta,60);L.ov=null;if(a.eng){a.eng.eng=null;a.eng=null;}O.forEach(o=>{o.bt=L.t+.25;});
   const near=O.filter(o=>!o.stun).sort((p,q)=>dist(p,a)-dist(q,a))[0]||L.rt;if(!M.auto){if(duo()){L.me=near;L.m2=a;}else L.me=M.pos===1?a:near;$('hint').textContent=M.pos===1||duo()?'Run it back!':'Chase him down!';}
   addTxt(a,'Scooped up!','#ffd84a');sfx('catch');}
@@ -140,6 +151,6 @@ const DICE={fair:.12,oob:.05,down:.05,muff:.012,td:.006};
 // f0: a punt kicked by hand in the play calling duel, where nobody steers the coverage.
 function puntDice(f0){const s=M.pos,p=kicker(teamOf(s),'P'),v=pooch(puntLeg(p,s),M.los),f=f0||flight(cl(52+gs()*4,42,64),v,0,0,0),yd=f.x-PUNT.back+PUNT.leg+(M.bn[s].punt||0)+(f0?0:gs()*4*(1.4-p.skl/100));let x=100-M.los-yd,z=R(),r=1-s,ret=0;M.clk=Math.max(0,M.clk-9);
   if(x<8&&!f.oob&&R()<.4+(has(p,'Coffin Corner')?-.25:0)-p.skl*.002)x=0;if(x<=0){M.ban=['Touchback',''];turn(20);return;}
-  if(!f.oob&&R()<DICE.muff+(has(p,'Knuckler')?.025:0)&&x>8){M.ban=['Muffed punt!','Recovered by the kicking team'];if(M.ot)M.otp=(M.otp||0)+2;M.run=0;resetPC();M.los=cl(100-x,1,99);firstTen();checkQ();return;}
+  if(!f.oob&&R()<Math.max(.003,DICE.muff*(1+legUp(p)))+(has(p,'Knuckler')?.025:0)&&x>8){M.ban=['Muffed punt!','Recovered by the kicking team'];if(M.ot)M.otp=(M.otp||0)+2;M.run=0;resetPC();M.los=cl(100-x,1,99);firstTen();checkQ();return;}
   if(f.oob);else if((z-=DICE.oob)<0||(z-=DICE.down)<0)x=Math.max(1,x-(z<-DICE.down?0:R()*5));else if((z-=DICE.fair*hangPlus(p))>=0){ret=Math.max(0,10+gs()*7+(M.bn[r].ret||0)*.5+(retScore(returner(teamOf(r)))-75)*.12);if(R()<.05)ret+=ri(10,30);if(ret>=1)retRoll(teamOf(r),ret);}
   M.ban=['Punt',Math.round(100-M.los-x)+' yards'+(ret>=1?', '+Math.round(ret)+' back':'')];turn(cl(x+ret,1,85));}
