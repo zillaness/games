@@ -1,0 +1,13 @@
+// PRD section 7 success criteria, run on the sim inside the built page's source. node tests.js
+const S=require('./lap.js');require('./pad.js');const H=require('./hot.js'),P=require('./passes.js');const T=S.makeTrack();let bad=0;
+const ok=(n,c,d)=>{console.log((c?'ok   ':'FAIL ')+n+'  '+(d||''));if(!c)bad++};const [M,F,A]=S.CARS;
+const src=S.src,phys=src.slice(src.indexOf('function stepCar'),src.indexOf('function contact'));
+ok('no car-type special cases in the physics',!/\b(muscle|hatch|rally|RWD|FWD|AWD)\b|\.id\b/.test(phys));
+for(const R of [20,45]){const o={R};const f=S.padRun(F,.97,1,o),m=S.padRun(M,.97,.65,o),m1=S.padRun(M,.97,1,o),a=S.padRun(A,.97,1,o);
+ ok(`R${R}: FWD on full power runs wide without sliding`,f.wide>10&&f.beta<6&&f.spin===null,`wide ${f.wide} m, slide ${f.beta} deg`);ok(`R${R}: RWD on 65% power holds a slide`,m.beta>18&&m.spin===null,`slide ${m.beta} deg`);ok(`R${R}: RWD on full power spins`,m1.spin!==null,`after ${m1.spin} s`);ok(`R${R}: AWD pushes wide, slides a little at most`,a.beta<15&&a.spin===null&&a.wide>5,`wide ${a.wide} m, slide ${a.beta} deg`)}
+for(const c of S.CARS){let b=1e9;for(const k of [.75,.8,.85,.9])b=Math.min(b,S.lap(T,c,q=>q.D?S.drive(q.D,q):S.drive(q.D=S.makeDriver(T,c,k),q)).times[1]);const fl=S.lap(T,c,k=>[1,T.line[Math.round(k.s+k.vx*.25)%T.N]]);ok(`${c.id}: flat out is slower than a sensible lap`,Math.min(...fl.times)>b*1.25,`${b} s against ${Math.min(...fl.times)} s`)}
+{let clean=null;for(const k of [1])clean=H.go(M,1,'tidy');let top=null;for(let o=1.02;o<1.3;o+=.02){const d=H.bestDrift(M,o);if(d&&d.b>=14&&(!top||d.hot>top.hot))top=d}
+ ok('RWD drift save survives an entry 8%+ over the clean one',top&&top.hot>=clean.hot*1.08,`${clean.hot} m/s clean, ${top&&top.hot} m/s saved (+${((top.hot/clean.hot-1)*100).toFixed(0)}%)`);ok('...and loses time to the clean corner',top&&top.t>clean.t,`${clean.t} s against ${top&&top.t} s`)}
+for(const c of S.CARS){const g=P.race(c,{from:60,to:420,gap:9,atk:P.dive(1.12,215)}),b=P.race(c,{from:60,to:420,gap:9,atk:P.dive(1.3,215)});ok(`${c.id}: a timed dive bomb passes`,g.end>2,`${g.end} m`);ok(`${c.id}: braking far too late loses the place`,b.end<-2,`${b.end} m`);
+ let be=null;for(const sl of [.9,.94,.98,1])for(const pw of [860,900,930])for(const fu of [945,965,985]){const e=P.race(c,{from:700,to:T.len+230,gap:9,atk:P.exit(sl,pw,fu)});if(!be||e.end>be.end)be=e}const e2=P.race(c,{from:700,to:T.len+230,gap:9,atk:c.df===.38?P.exit(1.25,740,745):P.exit(1,760,800)});ok(`${c.id}: a better exit passes down the straight`,be.end>1,`${be.end} m`);ok(`${c.id}: power far too early doesn't`,e2.end<0,`${e2.end} m, ${e2.spins} spins`)}
+console.log(bad?bad+' FAILED':'all ok');process.exit(bad?1:0);
