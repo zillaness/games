@@ -73,4 +73,4 @@ Phase 0 usage experiment: skipped, no usage readings.
 - 2026-12-31 DONE, live v1.62.3: what counts as a sack (Sam): isSack() in c_match.js; out of bounds never is. harness/sacks.py
 - 2026-12-31 DONE, live v1.65 (Sam approved both): v1.64 no spamming one move, moves weaker in a crowd, return touchdowns take an athlete (AGAIN, RACE, wall() in c_match.js; again.py); v1.65 age drives injuries on returns and rookies earn XP (RET in b_return.js; returner.py)
 - 2026-12-31 DONE v1.65.1 (live): touchbacks end on a knee, fair catches standing (res.knee, res.fair in poseOf), banner() keeps clear of him
-- 2026-12-31 DONE v1.67 (branch claude/superb-owl-return-safety, awaiting Sam): safeties on returns, ownSafety() in c3_punt.js; L.ez clears once the ball is out of the end zone
+- 2026-12-31 DONE v1.67 (live): safeties on returns, ownSafety() in c3_punt.js; L.ez clears once the ball is out of the end zone
