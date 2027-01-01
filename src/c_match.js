@@ -213,7 +213,7 @@ const PICK={near:3,reach:1.3,wait:.7,pull:3};
 function tossSpot(a){const q=L.qb;let x=a.x,y=a.y;for(let i=0;i<3;i++){const T=tossT(Math.hypot(x-q.x,y-q.y),true);x=a.x+Math.max(a.vx,0)*T*.9+TOSS.lead;y=cl(a.y+a.vy*T*.9,1,FW-1);}return{x,y};}
 // Sam: a route that goes backward (a screen, a swing) is a click, a route that goes forward is a throw you aim.
 const backRt=a=>a.rt&&a.rt!=='block'&&!!RT[a.rt]&&Array.isArray(RT[a.rt][0])&&RT[a.rt][0][0]<0;
-function canPick(a){if(!a||a.stun||a.x>M.los+(backRt(a)?TOSS.past:.5))return false;if(a===L.rb||backRt(a)||L.jm&&L.jm.a===a&&jetWay(a))return true;
+function canPick(a){if(!a||a.stun||a.x>M.los+(a===L.rb||backRt(a)?TOSS.past:.5))return false;if(a===L.rb||backRt(a)||L.jm&&L.jm.a===a&&jetWay(a))return true;
   return a.x<M.los-1.5&&a.rt!=='block'&&!(a.wp&&predict(a,.6).x>M.los+TOSS.past)&&tossSpot(a).x<=M.los+TOSS.past;}
 function tossTo(a,any){const q=L.qb;if(L.st!=='qb'||L.play.run||L.tk||!L.rec.includes(a)||a.stun||q.x>M.los||!any&&!canPick(a))return false;const jet=any||L.jm&&L.jm.a===a?jetWay(a):0;
   if(jet){L.tk={a,t:L.t,jet};return true;}

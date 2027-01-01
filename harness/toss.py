@@ -51,4 +51,18 @@ with sync_playwright() as p:
         n=[opt('RPO Slant',1) for _ in range(10)];ok(kind+': option, pulled it but want to run: click the back and he still gets it',sum(x[5]==4 for x in n)>7,n[0])
         n=[opt('RPO Bubble',0) for _ in range(10)];ok(kind+': option, click the screen receiver and he gets it',sum(x[5]==2 for x in n)>7,n[0])
         c.close()
+    # a click with a hand that is not perfectly still, on a big screen (Sam: clicking the back was not forgiving, v1.66)
+    c=b.new_context(viewport={'width':1600,'height':900});g=c.new_page();g.on('pageerror',lambda e:E.append(str(e)));g.goto('file://'+os.environ.get('GAME','/tmp/superb_owl_test.html'));g.evaluate(open(H+'/human.js').read());g.evaluate(SET)
+    def press(play,off,mv,btn='left',wait=0):
+        x,y,s=g.evaluate("(n)=>{GO(n,'Cover 3',40);AIM=null;PC=true;M.phase='live';for(let i=0;i<18;i++)step(1/60,IN(0,0));cam={x:M.los,y:CY,s:H/39};return[sx(L.rb.x),sy(L.rb.y)-cam.s*1.4,cam.s];}",play);y+=off*s;g.mouse.move(x,y);g.mouse.down(button=btn)
+        for i in (1,2,3):g.mouse.move(x-mv*i/3,y)
+        if wait:g.wait_for_timeout(wait);g.mouse.move(x-mv+1,y)
+        g.evaluate("()=>{if(AIM&&AIM.on)rpoPull();}");g.mouse.up(button=btn)
+        return g.evaluate("()=>{const th=L.st==='air'&&!L.air.toss;let k=0;while(L.st==='qb'&&k++<60)step(1/60,IN(0,0));while(L.st==='air'&&k++<200)step(1/60,IN(0,0));return[th,L.car===L.rb];}")
+    for play in ('Curls','RPO Slant'):
+        for n,a in (('3.5 yards off',(3.5,0)),('moving 30 pixels',(0,30)),('with the right button',(0,10,'right'))):
+            r=[press(play,*a) for _ in range(12)];ok('big screen, '+play+', click '+n+': he gets it',sum(x[1] for x in r)>9 and not any(x[0] for x in r),sum(x[1] for x in r))
+        r=[press(play,0,-120) for _ in range(6)];ok('big screen, '+play+', a real drag from the back is still a throw',all(x[0] for x in r),r[0])
+        r=[press(play,0,-60,'left',400) for _ in range(3)];ok('big screen, '+play+', a slow short drag is still a throw',all(x[0] for x in r),r[0])
+    c.close()
     print('errors',E);print('RESULT','PASS' if not bad and not E else 'FAIL')
