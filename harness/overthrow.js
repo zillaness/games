@@ -1,5 +1,5 @@
 // file: harness/overthrow.js | author: Sam Cao | Throws a little past receivers: do they go for it, jump, catch it? Also how much each man the computer moves sprints.
-// usage: node harness/overthrow.js [throws] [built html, or - for the current src] [part: over, sprint, mix; label; default all]. DIFF=0,1,2. PATCH='from=>to' as in plays.js
+// usage: node harness/overthrow.js [throws] [built html, or - for the current src] [part: over, sprint, mix; label, grass; default all]. DIFF=0,1,2. PATCH='from=>to' as in plays.js
 const fs=require('fs');global.sfx=()=>{};global.UI={};global.inp={jx:0,jy:0};
 let code;if(process.argv[3]&&process.argv[3]!=='-'){const h=fs.readFileSync(process.argv[3],'utf8');code=h.slice(h.indexOf('<script>')+8,h.indexOf('// ===================== DRAWING + SOUND'));}
 else code=['b_league','b_saves','b_hof','b_perf','b_draft','b_bye','c_match'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n').replace(/^<script>/m,'');
@@ -22,6 +22,14 @@ function past(ex,lob,hands,far){const o={n:0,c:0,i:0,try_:0,idle:0,jump:0,dive:0
   return 'caught '+pct(o.c,o.n)+'  picked '+pct(o.i,o.n)+'  reached up for it '+pct(o.jump,o.n)+', off the ground '+pct(o.hj,o.n)+'  dived '+pct(o.dive,o.n)+'  fell with no jump or dive '+pct(o.idle,o.n);}
 if(on('over')){console.log('--- balls thrown past a running receiver');for(const lob of [false,true])for(const ex of [0,1,2,3,4,6])console.log(((lob?'lob':'bullet')+' +'+ex).padEnd(12)+past(ex,lob));
  for(const h of [60,75,92])console.log(('hands '+h+', +3').padEnd(14)+past(3,false,h)+'\\n'+" ".repeat(14)+past(3,true,h));}
+// thrown to open grass away from every route: 3 to 9 yards off one man's path, no defender near where it lands. could: somebody is able to run there in time
+if(on('grass')){const o={};for(let i=0;i<N*14;i++){if(i%60===0)teams();start(pick(P_),null,ri(20,50));const T=.8+R()*2;while(L.st==='qb'&&L.t<T)step(dt,still);if(L.st!=='qb')continue;
+  const rs=L.rec.filter(r=>r.rt!=='block'&&r.x>M.los);if(!rs.length)continue;const r=pick(rs),q=L.qb,lob=R()<.4,D_=L.ag.filter(a=>a.side==='D'&&!a.eng);let b=null;
+  for(let j=0;j<12&&!b;j++){const th=R()*6.283,e=3+R()*6;let w,t=.7;for(let n=0;n<4;n++){w=predict(r,t);const d=Math.hypot(w.x+Math.cos(th)*e-q.x,w.y+Math.sin(th)*e-q.y);t=Math.max(.25,d/ballSpeed(q,lob,d));}const x=w.x+Math.cos(th)*e,y=w.y+Math.sin(th)*e;if(x<M.los+2||x>107||y<1||y>FW-1||Math.hypot(x-q.x,y-q.y)>armMax(q)-2)continue;if(Math.min(...D_.map(z=>Math.hypot(z.x+z.vx*t*.5-x,z.y+z.vy*t*.5-y)))<4)continue;if(Math.min(...rs.map(a=>{const p=predict(a,t);return Math.hypot(p.x-x,p.y-y);}))<3)continue;b={x,y,t};}
+  if(!b)continue;const z=readThrow(b.x,b.y,lob),k=verdict(z,lob);throwBall(b.x,b.y,lob);L.air.tx=b.x;L.air.ty=b.y;const tg=L.tgt,l=L.rec.filter(a=>!a.stun&&!a.eng).map(a=>[shortOf(a,b.x,b.y,L.air.T),a]).sort((a,c)=>a[0]-c[0]),best=l[0],could=best[0]<CATCH.rad;let m=9;
+  while(L.st==='air'){m=Math.min(...L.rec.map(a=>a.leap>0?0:Math.hypot(a.x-L.air.tx,a.y-L.air.ty)));step(dt,still);}
+  for(const c of ['all',could?'could':'could not','label '+k.k]){const a=o[c]=o[c]||{n:0,c:0,i:0,sh:0,no:0,wr:0,s:0};a.n++;a.s+=(k.n||0)/100;if(L.caught)a.c++;else if(L.res.t==='int')a.i++;else if(m>1.6&&!L.res.broke)a.sh++;if(!tg)a.no++;else if(tg!==best[1])a.wr++;}}
+ console.log('--- thrown to open grass off the routes, difficulty '+DF_);Object.keys(o).sort().forEach(k=>{const a=o[k];console.log(k.padEnd(14)+String(a.n).padStart(5)+' throws, said '+pct(a.s,a.n)+', caught '+pct(a.c,a.n)+', picked '+pct(a.i,a.n)+', nobody got there '+pct(a.sh,a.n)+', nobody went '+pct(a.no,a.n)+', not the best placed man '+pct(a.wr,a.n));});}
 // the aiming label against what happens: aimed up to 7 yards past, or up to 3 off to any side. short: nobody within reach when the ball comes down
 if(on('label')){const o={},RAW=[];for(let i=0;i<N*10;i++){if(i%60===0)teams();start(pick(P_),null,ri(20,50));const T=.6+R()*2;while(L.st==='qb'&&L.t<T)step(dt,still);if(L.st!=='qb')continue;
   const rs=L.rec.filter(r=>r.rt!=='block'&&r.x>M.los);if(!rs.length)continue;const r=pick(rs),q=L.qb,lob=R()<.4;let w,t=.6;for(let j=0;j<5;j++){w=predict(r,t);const d=Math.hypot(w.x-q.x,w.y-q.y);t=Math.max(.25,d/ballSpeed(q,lob,d));}
