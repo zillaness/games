@@ -1,18 +1,18 @@
 <!DOCTYPE html>
 <!--
-  file: slot_racer_v0.1.html
-  version: 0.1
+  file: slot_racer_v0.2.html
+  version: 0.2
   author: Sam Cao
   created: 2026-12-31
-  last_updated: 2026-12-31
-  description: Slot Racer (placeholder name), first playable test: two-thumb landscape phone racing with real weight transfer. One track, three cars, time trial and one rival.
+  last_updated: 2027-01-01
+  description: Slot Racer (placeholder name), first playable test: one-thumb landscape phone racing with real weight transfer. One track, three cars, time trial and one rival.
   ai_update: Update last_updated and version. Rename file to match. Append changelog at bottom.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Slot Racer</title>
-<meta name="claude:search" content="Slot Racer is a two-thumb racing game for a phone held sideways. The car follows the road by itself; the right thumb works a throttle and brake slider and the left thumb slides the car across the road. Three cars with front, rear and all-wheel drive, a short circuit with a hairpin, S-bend and sweeper, a time trial and a race against one rival. Bright low-poly 3D look.">
+<meta name="claude:search" content="Slot Racer is a one-thumb racing game for a phone held sideways, seen from above at an angle. The car steers itself around the road like a slot car; you only work the gas, and letting go slows it down. Three cars with front, rear and all-wheel drive, a short circuit with a hairpin, S-bend and sweeper, a time trial and a race against one rival. Bright low-poly 3D look.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <style>
@@ -321,29 +321,39 @@ function drive(D, c) {
 const LEVELS = { easy: { skill: .50, top: .74 }, medium: { skill: .72, top: .92 }, hard: { skill: .86, top: 1 } };
 function makeRival(T, spec, level, rnd) { const L = LEVELS[level], D = makeDriver(T, spec, L.skill); D.top = L.top; D.rnd = rnd || Math.random; D.alt = null; D.cover = false; D.corner = null; return D; }
 function nextCorner(T, s) { let best = null, bd = 1e9; for (const c of T.corners) { let g = c.s * T.ds - s; if (g < -((c.e - c.s) * T.ds)) g += T.len; if (g < bd) { bd = g; best = c; } } return [best, bd]; }
+/* Where on the road the car puts itself: the racing line, or around whoever is in the way. Same for you and the rival. */
+function placeCar(D, c, o, dt, cover) {
+  const T = c.T, v = c.vx, [cn, dist] = nextCorner(T, c.s), inside = cn.dir; let gap = o ? o.prog - c.prog : 999, tgt = null; if (o) gap -= Math.round(gap / T.len) * T.len; const dd = o ? o.d - c.d : 99;
+  if (o && o.mode === 'drive') {
+    if (Math.abs(gap) < 6.5) { const sg = Math.sign(dd) || -inside; tgt = o.d - sg * 2.7; if (Math.abs(tgt) > T.W - 1.2) tgt = Math.sign(tgt) * (T.W - 1.2); } // side by side: leave room
+    else if (gap > 0 && gap < 24 && v > o.vx - 1) { // close behind: go inside before a corner, else the side with more room
+      const side = dist < 140 ? inside : (o.d > 0 ? -1 : 1); tgt = clamp(o.d + side * 2.8, -(T.W - 1.3), T.W - 1.3);
+      if (Math.abs(tgt - o.d) < 2.2) tgt = clamp(o.d - side * 2.8, -(T.W - 1.3), T.W - 1.3); }
+    else if (cover && gap > -16 && gap < 0 && dist > 5 && dist < 130) tgt = inside * 2.6;
+  } else if (o && gap > 0 && gap < 45) tgt = o.d > 0 ? o.d - 4 : o.d + 4; // a spun car ahead
+  D.alt = tgt; const base = D.line[((Math.round((c.s + v * .45) / T.ds) % T.N) + T.N) % T.N];
+  const offw = tgt === null ? 0 : tgt - base; D.off += clamp(offw - D.off, -7 * dt, 7 * dt);
+  return base + D.off;
+}
+/* One control: the gas. g is how far it's pushed, or null with no thumb on it. Letting go slows the car like a slot car,
+   only as hard as the front tires can take in the corner they're in. */
+const LIFT = .9;
+function gasOnly(c, g) { return g === null ? -LIFT * Math.max(.12, Math.sqrt(Math.max(0, 1 - Math.pow(Math.min(1, (c.yf || 0) * 1.02), 2)))) : clamp(g, 0, 1); }
 function rivalDrive(D, c, o, dt) {
   const T = c.T; let gap = o ? o.prog - c.prog : 999; if (o) gap -= Math.round(gap / T.len) * T.len;
   const [cn, dist] = nextCorner(T, c.s), inside = cn.dir; // + is left
   if (cn !== D.corner) { // once per corner: small spread in the braking point, a real mistake now and then when pushed
     D.corner = cn; const pushed = gap < -4 && gap > -16; D.over = 1 + (D.rnd() - .5) * .03; if (pushed && D.rnd() < .25) D.over = 1.08 + D.rnd() * .05; D.cover = pushed && D.rnd() < .5; }
-  let tgt = null, cap = 1; const v = c.vx, dd = o ? o.d - c.d : 99;
-  if (o && o.mode === 'drive') {
-    if (Math.abs(gap) < 6.5) { const sg = Math.sign(dd) || -inside; tgt = o.d - sg * 2.7; if (Math.abs(tgt) > T.W - 1.2) tgt = Math.sign(tgt) * (T.W - 1.2); } // side by side: leave room
-    else if (gap > 0 && gap < 26 && v > o.vx - 1) { // close behind: go inside before a corner, else the side with more room
-      const side = dist < 140 ? inside : (o.d > 0 ? -1 : 1); tgt = clamp(o.d + side * 2.8, -(T.W - 1.3), T.W - 1.3);
-      if (Math.abs(tgt - o.d) < 2.2) tgt = clamp(o.d - side * 2.8, -(T.W - 1.3), T.W - 1.3); if (gap < 9 && Math.abs(dd) < 2 && v > o.vx) cap = clamp((gap - 5) * .25, -.5, 1); }
-    else if (D.cover && gap > -16 && gap < 0 && dist > 5 && dist < 130) tgt = inside * 2.6;
-  } else if (o && gap > 0 && gap < 45) tgt = o.d > 0 ? o.d - 4 : o.d + 4; // a spun car ahead
-  D.alt = tgt; const base = D.line[((Math.round((c.s + v * .45) / T.ds) % T.N) + T.N) % T.N];
-  const offw = tgt === null ? 0 : tgt - base; D.off += clamp(offw - D.off, -7 * dt, 7 * dt);
+  const w = placeCar(D, c, o, dt, D.cover), v = c.vx, dd = o ? o.d - c.d : 99; let cap = 1;
+  if (o && o.mode === 'drive' && gap > 0 && gap < 9 && Math.abs(dd) < 2 && v > o.vx) cap = clamp((gap - 5) * .25, -.5, 1);
   const ov = D.over; if (Math.abs(D.off) > .8) D.over = Math.min(D.over, 1) * (1 - Math.min(.12, .02 * Math.abs(D.off))); // off the line the corner is tighter
-  const r = drive(D, c); D.over = ov; r[0] = Math.min(r[0], cap, c.mode === 'recover' ? 1 : D.top); return r;
+  const r = drive(D, c); r[1] = w; D.over = ov; r[0] = Math.min(r[0], cap, c.mode === 'recover' ? 1 : D.top); return r;
 }
 function draftOf(c, o) { let g = o.prog - c.prog; g -= Math.round(g / c.T.len) * c.T.len; return g > 3 && g < 26 && Math.abs(o.d - c.d) < 2 ? 1 - Math.max(0, g - 8) / 18 : 0; }
 
 
 /* ---------- Settings and records (kept in this browser when it allows) ---------- */
-const KEY = 'slotracer.v1', DEF = { car: 'muscle', mode: 'trial', level: 'medium', rival: 'rally', swap: 'off', mark: 'on', sound: 'on', data: 'off', seen: 0, best: {} };
+const KEY = 'slotracer.v1', DEF = { car: 'muscle', mode: 'trial', level: 'medium', rival: 'rally', swap: 'off', mark: 'on', sound: 'on', view: 'iso', data: 'off', seen: 0, best: {} };
 let cfg = { ...DEF }; try { cfg = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} };
 const $ = id => document.getElementById(id), carOf = id => CARS.find(c => c.id === id) || CARS[0];
@@ -427,6 +437,7 @@ function buildWorld() {
   { const a = W3(0, 8, 0), b = W3(0, -8, 0); box(o, a[0] - .3, 5.2, Math.min(a[2], b[2]), a[0] + .3, 6.5, Math.max(a[2], b[2]), [.90, .22, .16]); for (let q = 0; q < 8; q++) { const z = Math.min(a[2], b[2]) + q * 2; box(o, a[0] - .34, 5.2, z, a[0] + .34, 5.5, z + 1, [.97, .96, .92]); } }
   for (const c of C) for (let q = 1; q <= 3; q++) {
     const s = c.s - q * (c === C[0] ? 45 : 22) - 6, prev = C[(C.indexOf(c) + 3) % 4]; if (c !== C[0] && s < prev.e + 6) continue;
+    for (let b = 0; b < q; b++) for (const e of [1, -1]) quad(o, W3(s + b * 2.2, e * 3.2, .022), W3(s + b * 2.2, e * 5.9, .022), W3(s + b * 2.2 + 1.1, e * 5.9, .022), W3(s + b * 2.2 + 1.1, e * 3.2, .022), [1, .80, .18], UP);
     const d = -(T.WR[Math.round(s)] + .7), p = W3(s, d, 0), h = headAt(T, s), f = [Math.cos(h), 0, -Math.sin(h)], r = [Math.sin(h), 0, Math.cos(h)], at3 = (x, y, e) => [p[0] + r[0] * x - f[0] * e, y, p[2] + r[2] * x - f[2] * e], back = [-f[0], 0, -f[2]];
     post(s, d, 1.3, [.3, .3, .3], .08); quad(o, at3(-.8, 1.1, 0), at3(.8, 1.1, 0), at3(.8, 3.1, 0), at3(-.8, 3.1, 0), [.98, .97, .94], back);
     for (let b = 0; b < q; b++) quad(o, at3(-.6, 1.3 + b * .58, .05), at3(.6, 1.3 + b * .58, .05), at3(.6, 1.68 + b * .58, .05), at3(-.6, 1.68 + b * .58, .05), [.90, .18, .14], back);
@@ -436,7 +447,7 @@ function buildWorld() {
     quad(o, mk(-.9, .1), mk(.1, .42), mk(.7, .42), mk(-.3, .1), [1, .8, .1], UP); quad(o, mk(.1, .42), mk(-.9, .75), mk(-.3, .75), mk(.7, .42), [1, .8, .1], UP); }
   const free = (x, y, m) => { for (let i = 0; i < N; i += 5) if (Math.hypot(T.X[i] - x, T.Y[i] - y) < m) return false; return true; };
   // grandstand with a crowd, on the outside of the main straight
-  const stand = (x0, n) => { for (let b = 0; b < n; b++) { const x = x0 + b * 22; for (let r = 0; r < 6; r++) { box(o, x, 0, 16 + r * 1.6, x + 20, 1 + r * .9, 17.6 + r * 1.6, [.72, .74, .78]); for (let p = 0; p < 15; p++) if (R() < .8) { const q = x + .6 + p * 1.3, c = [[.9, .25, .2], [1, .8, .2], [.1, .5, .55], [.95, .95, .92], [.2, .3, .6]][R() * 5 | 0]; box(o, q, 1 + r * .9, 16.4 + r * 1.6, q + .6, 1.95 + r * .9, 16.9 + r * 1.6, c); } } box(o, x - .5, 8.6, 16, x + 20.5, 8.9, 27, [.90, .22, .16]); box(o, x, 0, 26, x + .4, 8.6, 26.4, [.5, .5, .55]); } };
+  const stand = (x0, n) => { for (let b = 0; b < n; b++) { const x = x0 + b * 22; for (let r = 0; r < 6; r++) { box(o, x, 0, 16 + r * 1.6, x + 20, 1 + r * .9, 17.6 + r * 1.6, [.72, .74, .78]); for (let p = 0; p < 15; p++) if (R() < .8) { const q = x + .6 + p * 1.3, c = [[.9, .25, .2], [1, .8, .2], [.1, .5, .55], [.95, .95, .92], [.2, .3, .6]][R() * 5 | 0]; box(o, q, 1 + r * .9, 16.4 + r * 1.6, q + .6, 1.95 + r * .9, 16.9 + r * 1.6, c); } } box(o, x - .5, 0, 25.6, x + 20.5, 7.6, 26, [.90, .22, .16]); } };
   stand(40, 4); stand(240, 3);
   for (let q = 0; q < 520; q++) { const x = -330 + R() * 950, y = -240 + R() * 640; if (!free(x, y, 22) || (y < -10 && y > -34 && x > 20 && x < 320)) continue; const h = 5 + R() * 6, w = 1.6 + R() * 1.6, g = .36 + R() * .16, c = R() < .12 ? [.85, .58, .20] : [g * .55, g, g * .45]; box(o, x - .25, 0, -y - .25, x + .25, h * .35, -y + .25, [.42, .30, .2]);
     for (let l = 0; l < 2; l++) { const b = h * (.25 + l * .3), t = h * (.72 + l * .28), ww = w * (1 - l * .28); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, b2 = a + Math.PI / 3; tri(o, [x + Math.cos(a) * ww, b, -y + Math.sin(a) * ww], [x, t, -y], [x + Math.cos(b2) * ww, b, -y + Math.sin(b2) * ww], c, nrm([Math.cos(a + .5), .6, Math.sin(a + .5)])); } } }
@@ -507,38 +518,36 @@ function sounds(live) {
 function blip(f, t, g = .25, type = 'square') { if (!AC || cfg.sound !== 'on') return; const o = AC.createOscillator(), a = AC.createGain(); o.type = type; o.frequency.value = f; a.gain.value = g; a.gain.exponentialRampToValueAtTime(.001, AC.currentTime + t); o.connect(a); a.connect(AC.destination); o.start(); o.stop(AC.currentTime + t); }
 function thump(g) { if (!AC || cfg.sound !== 'on') return; const s = AC.createBufferSource(), f = AC.createBiquadFilter(), a = AC.createGain(); s.buffer = snd.nb; f.type = 'lowpass'; f.frequency.value = 380; a.gain.value = g; a.gain.exponentialRampToValueAtTime(.001, AC.currentTime + .35); s.connect(f); f.connect(a); a.connect(AC.destination); s.start(); s.stop(AC.currentTime + .4); }
 
-/* ---------- Input: two sliders, plus keyboard and gamepad ---------- */
-const inp = { pedal: 0, want: 0, pid: null, sid: null, oy: 0, lx: 0, key: {}, kp: 0, touch: true };
-const PUP = 78, PDN = 64, ACROSS = 150;
-stage.addEventListener('pointerdown', e => { audio(); if (state !== 'run' || e.target.closest('button')) return; e.preventDefault(); inp.touch = e.pointerType !== 'mouse' || inp.touch; const [x, y] = local(e), right = (x > SW / 2) !== (cfg.swap === 'on');
-  if (right) { if (inp.pid === null) { inp.pid = e.pointerId; inp.oy = y; inp.pedal = 0; inp.py = y; inp.px = x; } } else if (inp.sid === null) { inp.sid = e.pointerId; inp.lx = x; } });
-addEventListener('pointermove', e => { const [x, y] = local(e);
-  if (e.pointerId === inp.pid) { let d = inp.oy - y; if (d > PUP) { inp.oy = y + PUP; d = PUP; } if (d < -PDN) { inp.oy = y - PDN; d = -PDN; } inp.pedal = Math.abs(d) < 7 ? 0 : d > 0 ? (d - 7) / (PUP - 7) : (d + 7) / (PDN - 7); }
-  if (e.pointerId === inp.sid) { inp.want = clamp(inp.want - (x - inp.lx) * 11 / ACROSS, -5.5, 5.5); inp.lx = x; } });
-const up = e => { if (e.pointerId === inp.pid) { inp.pid = null; inp.pedal = 0; } if (e.pointerId === inp.sid) inp.sid = null; };
+/* ---------- View from above: a fixed angle, so the track never spins around ---------- */
+const ISO = { a: -.42, el: .92, fov: .46 }; // turn of the map, tilt down, lens
+
+/* ---------- Input: one slider anywhere on the screen, or a key, or a trigger ---------- */
+const inp = { pedal: 0, pid: null, oy: 0, key: {}, kp: 0, begun: false };
+const PUP = 96; // thumb travel from nothing to full gas
+stage.addEventListener('pointerdown', e => { audio(); if (state !== 'run' || e.target.closest('button')) return; e.preventDefault(); if (inp.pid !== null) return; inp.pid = e.pointerId; inp.oy = local(e)[1]; inp.pedal = 0; inp.begun = true; });
+addEventListener('pointermove', e => { if (e.pointerId !== inp.pid) return; const y = local(e)[1]; let d = inp.oy - y; if (d > PUP) { inp.oy = y + PUP; d = PUP; } if (d < 0) { inp.oy = y; d = 0; } inp.pedal = d < 5 ? 0 : (d - 5) / (PUP - 5); });
+const up = e => { if (e.pointerId === inp.pid) { inp.pid = null; inp.pedal = 0; } };
 addEventListener('pointerup', up); addEventListener('pointercancel', up); stage.addEventListener('contextmenu', e => e.preventDefault()); stage.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 addEventListener('keydown', e => { if (/^(Arrow|Space)/.test(e.code) && state === 'run') e.preventDefault(); if (!e.repeat) audio(); inp.key[e.code] = true; if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) pause(); });
-addEventListener('keyup', e => { inp.key[e.code] = false; }); addEventListener('blur', () => { inp.key = {}; inp.pid = inp.sid = null; inp.pedal = 0; });
+addEventListener('keyup', e => { inp.key[e.code] = false; }); addEventListener('blur', () => { inp.key = {}; inp.pid = null; inp.pedal = 0; });
 let padBtn = false;
-function readInput(dt) {
-  const k = inp.key, U = k.ArrowUp || k.KeyW, D = k.ArrowDown || k.KeyS, L = k.ArrowLeft || k.KeyA, R = k.ArrowRight || k.KeyD;
-  const tgt = D ? -1 : U ? (k.ShiftLeft || k.ShiftRight ? .5 : 1) : 0, sp = tgt === 0 || Math.sign(tgt) !== Math.sign(inp.kp) ? 7 : 2.2; inp.kp += clamp(tgt - inp.kp, -sp * dt, sp * dt);
-  if (L || R) { inp.want = clamp(inp.want + (L ? 1 : -1) * 8 * dt, -5.5, 5.5); }
-  let p = inp.pid !== null ? inp.pedal : inp.kp;
-  try { const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(g => g && g.connected); if (gp) { const t = (gp.buttons[7] || {}).value || 0, b = (gp.buttons[6] || {}).value || 0, x = gp.axes[0] || 0; if (t > .03 || b > .03) p = b > .03 ? -b : t; if (Math.abs(x) > .12) inp.want = clamp(inp.want - x * 9 * dt, -5.5, 5.5); const st = (gp.buttons[9] || {}).pressed; if (st && !padBtn) pause(); padBtn = st; } } catch (e) {}
-  return p;
+function readInput(dt) { // 0 to 1 is gas, null is no thumb on it
+  const k = inp.key, on = k.ArrowUp || k.KeyW || k.Space, tgt = on ? (k.ShiftLeft || k.ShiftRight ? .5 : 1) : 0; inp.kp = on ? inp.kp + clamp(tgt - inp.kp, -5 * dt, 2 * dt) : 0;
+  let g = inp.pid !== null ? inp.pedal : on ? inp.kp : null;
+  try { const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(q => q && q.connected); if (gp) { const t = (gp.buttons[7] || {}).value || 0; if (t > .03) g = t; const st = (gp.buttons[9] || {}).pressed; if (st && !padBtn) pause(); padBtn = st; } } catch (e) {}
+  if (g !== null) inp.begun = true; return g;
 }
 
 /* ---------- Game ---------- */
-let state = 'menu', me = null, foe = null, brain = null, clock = 0, lapT = 0, lapN = 0, laps = [], trace = [], bestTrace = null, msg = '', msgT = 0, count = 0, over = null, draftMsg = 0, ped = 0;
+let state = 'menu', me = null, foe = null, brain = null, auto = null, clock = 0, lapT = 0, lapN = 0, laps = [], trace = [], bestTrace = null, msg = '', msgT = 0, count = 0, over = null, draftMsg = 0, ped = 0;
 const LAPS = 3, best = () => cfg.best[cfg.car] || null;
 function say(t, d = 1.2) { msg = t; msgT = d; }
 function start() {
   audio(); document.activeElement && document.activeElement.blur(); const sp = carOf(cfg.car), race = cfg.mode === 'race'; parts.length = 0; skids.length = 0;
-  const s0 = T.len - (race ? 24 : 78); me = newCar(sp, T, s0, race ? -2.6 : 0); me.prog = s0 - T.len; inp.want = me.d; inp.kp = 0; inp.pid = inp.sid = null; inp.pedal = 0;
+  const s0 = T.len - (race ? 24 : 78); me = newCar(sp, T, s0, race ? -2.6 : 0); me.prog = s0 - T.len; inp.kp = 0; inp.pid = null; inp.pedal = 0; inp.begun = false; auto = makeDriver(T, sp, .9);
   foe = null; brain = null; if (race) { foe = newCar(cfg.rival === cfg.car ? { ...sp, col: ALT, alt: 1 } : carOf(cfg.rival), T, T.len - 15, 2.6); foe.prog = -15; brain = makeRival(T, foe.c, cfg.level); } else me.vx = 22;
   clock = 0; lapT = 0; lapN = 0; laps = []; trace = []; bestTrace = best() && best().trace; over = null; cam.a = null; count = race ? 3.6 : 0; state = 'run'; show(); const first = !cfg.seen; if (first) { cfg.seen = 1; save(); }
-  if (!race) say(first ? 'Brake before the corner, squeeze out of it' : 'Time starts at the line', first ? 4 : 1.8);
+  if (!race) say(first ? 'Push up for gas. Let go to slow down.' : 'Time starts at the line', first ? 4 : 1.8);
 }
 function pause() { if (state === 'run') { state = 'pause'; dialog('Paused', '', [['Resume', () => { state = 'run'; show(); }], ['Restart', start], ['Menu', menu]]); } else if (state === 'pause') { state = 'run'; show(); } }
 function menu() { state = 'menu'; me = foe = null; show(); }
@@ -552,10 +561,10 @@ function crossLine() {
 function finish(won) { over = { won, gap: Math.abs(me.prog - foe.prog) }; state = 'done'; dialog(won ? 'You win' : 'Beaten', (won ? 'You' : foe.c.name) + ' finished ' + Math.round(over.gap) + ' m ahead.\nBest lap ' + fmt(laps.length ? Math.min(...laps) : null), [['Race again', start], ['Menu', menu]]); }
 function events(c, mine) { for (const e of c.ev.splice(0)) { if (e === 'tap') { if (mine) thump(.35); } else if (e === 'crash') { if (mine) { thump(1); say('Into the wall', 1); shake = .6; } for (let i = 0; i < 14; i++) puff(c.x, .6, -c.y, (Math.random() - .5) * 9, (Math.random() - .5) * 9, .25, .5, [1, .8, .35, 1], 0); } else if (mine && e === 'spin') say('Spun it', 1); else if (mine && e === 'clean') { say('Clean recovery', 1); blip(660, .15, .15, 'triangle'); } } }
 function tick(dt) {
-  if (count > 0) { const a = Math.ceil(count - .6); count -= dt; const b = Math.ceil(count - .6); if (a !== b && b >= 0) { blip(b > 0 ? 440 : 880, b > 0 ? .15 : .4, .2); } if (count > .6) { ped = readInput(dt); me.thr = Math.max(0, ped); me.wheel = 0; return; } }
+  if (count > 0) { const a = Math.ceil(count - .6); count -= dt; const b = Math.ceil(count - .6); if (a !== b && b >= 0) { blip(b > 0 ? 440 : 880, b > 0 ? .15 : .4, .2); } if (count > .6) { ped = readInput(dt); me.thr = ped || 0; me.wheel = 0; return; } }
   ped = readInput(dt); const p0 = me.prog;
   if (foe) { me.draft = draftOf(me, foe); foe.draft = draftOf(foe, me); const r = rivalDrive(brain, foe, me, dt); stepCar(foe, r[0], r[1], dt); }
-  stepCar(me, ped, inp.want, dt);
+  stepCar(me, !inp.begun && !foe ? .2 : gasOnly(me, ped), placeCar(auto, me, foe, dt, false), dt); // the car steers; you only give it gas
   if (foe) { const k = contact(me, foe); if (k > .5 && clock - (me.lastHit || -9) > .4) { thump(.5 * k); me.lastHit = clock; } }
   clock += dt; lapT += dt; if (Math.floor(me.prog / T.len) > Math.floor(p0 / T.len) && Math.floor(me.prog / T.len) >= lapN) crossLine();
   const k = Math.floor((me.prog - (lapN - 1) * T.len) / 10); if (lapN > 0 && k >= 0 && trace[k] === undefined) { while (trace.length < k) trace.push(lapT); trace[k] = lapT; }
@@ -574,6 +583,12 @@ function render(dt) {
   const asp = SW / SH; let eye, tgt, fov = .98, cars = [];
   if (state === 'menu' || !me) {
     const t = performance.now() / 1000, p = posAt(T, 60, 0), c = menuCar; c.x = p[0]; c.y = p[1]; c.h = headAt(T, 60) + .0; c.vx = 0; c.nf = c.c.wf; c.ay = 0; const a = t * .22; eye = [c.x + Math.cos(a) * 8.6, 2.3, -c.y + Math.sin(a) * 8.6]; tgt = [c.x, .5, -c.y]; cars = [c]; fov = .8;
+  } else if (cfg.view === 'iso') {
+    cars = foe ? [me, foe] : [me]; const v = Math.hypot(me.vx, me.vy), C = Math.cos(ISO.a), S = Math.sin(ISO.a), zw = 46 + v * 1.35, ah = posAt(T, me.s + 8 + v * 1.7, 0);
+    if (cam.a === null) { cam.w = zw; cam.ox = cam.oy = 0; } cam.a = 0; const e = 1 - Math.exp(-dt * 2.2); cam.w += (zw - cam.w) * (1 - Math.exp(-dt * 1.3));
+    const dx = (ah[0] - me.x) * .62, dy = (ah[1] - me.y) * .62, ox = clamp(dx * C + dy * S, -.31 * cam.w, .31 * cam.w), oy = clamp(-dx * S + dy * C, -.15 * cam.w, .15 * cam.w); cam.ox += (ox - cam.ox) * e; cam.oy += (oy - cam.oy) * e;
+    shake = Math.max(0, shake - dt * 1.6); const j = shake * 1.5 + (me.off && v > 5 ? .15 : 0), px = me.x + cam.ox * C - cam.oy * S + (Math.random() - .5) * j, py = me.y + cam.ox * S + cam.oy * C + (Math.random() - .5) * j;
+    fov = ISO.fov; const D = cam.w / (2 * Math.tan(fov / 2) * asp), g = D * Math.cos(ISO.el); eye = [px + S * g, D * Math.sin(ISO.el), -(py - C * g)]; tgt = [px, 0, -py];
   } else {
     cars = foe ? [me, foe] : [me]; const v = Math.hypot(me.vx, me.vy), road = headAt(T, me.s + 9 + v * .22), vd = me.mode === 'drive' && v > 6 ? me.h + Math.atan2(me.vy, me.vx) : headAt(T, me.s), want = road + wrapA(vd - road) * .45;
     if (cam.a === null) cam.a = want; cam.a += wrapA(want - cam.a) * (1 - Math.exp(-dt * 5)); shake = Math.max(0, shake - dt * 1.6); const j = shake + (me.off && v > 5 ? .10 : 0), sx = (Math.random() - .5) * j, sy = (Math.random() - .5) * j, dist = 7.6 - clamp((me.c.wf - me.nf) * -3, -.5, .6), C = Math.cos(cam.a), S = Math.sin(cam.a);
@@ -585,7 +600,6 @@ function render(dt) {
   // on the road: skid marks, shadows, where your left thumb is asking to go
   const o = []; for (const k of skids) { const dx = k[2] - k[0], dy = k[3] - k[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * .13, ny = dx / l * .13; quad(o, [k[0] + nx, .025, -k[1] - ny], [k[0] - nx, .025, -k[1] + ny], [k[2] - nx, .025, -k[3] + ny], [k[2] + nx, .025, -k[3] - ny], [.07, .07, .08, k[4]], [0, 0, 0]); }
   for (const c of cars) { const f = (a, b) => { const C = Math.cos(c.h), S = Math.sin(c.h); return [c.x + C * a + S * b, .03, -(c.y + S * a - C * b)]; }; for (const [a, b, al] of [[2.45, 1.15, .22], [2.15, .95, .28]]) quad(o, f(a, -b), f(a, b), f(-a, b), f(-a, -b), [.04, .05, .08, al], [0, 0, 0]); }
-  if (state !== 'menu' && me && me.mode === 'drive') { const s = me.s + 8 + me.vx * .12, w = clamp(inp.want, -5.5, 5.5), a = clamp(Math.abs(w - me.d) / 1.2, .25, .85), q = (al, d) => { const p = posAt(T, s + al, w + d); return [p[0], .04, -p[1]]; }; quad(o, q(0, 1), q(2, 0), q(4, 0), q(2, 1), [1, .82, .16, a], [0, 0, 0]); quad(o, q(0, -1), q(2, 0), q(4, 0), q(2, -1), [1, .82, .16, a], [0, 0, 0]); }
   if (o.length) { gl.enable(gl.BLEND); gl.depthMask(false); gl.bindBuffer(gl.ARRAY_BUFFER, dyn); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(o), gl.DYNAMIC_DRAW); bind(dyn); gl.drawArrays(gl.TRIANGLES, 0, o.length / ST); gl.depthMask(true); gl.disable(gl.BLEND); }
   for (const c of cars) drawCar(c);
   if (parts.length) { const a = []; for (const p of parts) { const k = p.t / p.life; a.push(p.x, p.y, p.z, p.size + p.grow * k, 0, 0, p.col[0], p.col[1], p.col[2], p.col[3] * (1 - k)); } gl.useProgram(P2); gl.uniformMatrix4fv(U2.V, false, V); gl.uniform1f(U2.S, glc.height / (2 * Math.tan(fov / 2))); gl.enable(gl.BLEND); gl.depthMask(false); gl.bindBuffer(gl.ARRAY_BUFFER, pts); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.DYNAMIC_DRAW); bind(pts); gl.drawArrays(gl.POINTS, 0, parts.length); gl.depthMask(true); gl.disable(gl.BLEND); }
@@ -599,24 +613,20 @@ let room = 1; const mini = (() => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; fo
 function drawHud(dt) {
   hx.setTransform(dpr, 0, 0, dpr, 0, 0); hx.clearRect(0, 0, SW, SH); if (state === 'menu' || !me) return;
   const sw = cfg.swap === 'on', cx = SW / 2;
-  // pedal slider
-  const px = sw ? 58 : SW - 58, mid = SH * .60, uh = PUP, dh = PDN; rr(px - 15, mid - uh, 30, uh + dh, 10, 'rgba(26,34,48,.55)'); const pv = ped; if (pv > 0) rr(px - 15, mid - uh * pv, 30, uh * pv, Math.min(8, uh * pv / 2), '#3ecf6a'); else if (pv < 0) rr(px - 15, mid, 30, -dh * pv, Math.min(8, -dh * pv / 2), '#ff5042');
-  hx.fillStyle = '#fff8ec'; hx.fillRect(px - 20, mid - 1.5, 40, 3); rr(px - 24, mid - (pv > 0 ? uh * pv : dh * pv) - 5, 48, 10, 5, '#fff8ec');
-  room += (throttleRoom(me) - room) * Math.min(1, dt * 12); if (cfg.mark === 'on' && me.mode === 'drive' && room < .97) { const y = mid - uh * room; hx.fillStyle = '#ffc928'; hx.beginPath(); hx.moveTo(px - 17, y); hx.lineTo(px - 29, y - 7); hx.lineTo(px - 29, y + 7); hx.fill(); hx.fillRect(px - 15, y - 1.5, 30, 3); }
-  text('GO', px, mid - uh - 8, 14, '#fff8ec', 'center'); text('BRAKE', px, mid + dh + 17, 14, '#fff8ec', 'center');
-  // position slider: the road seen from above, left to right
-  const bw = ACROSS, bx = sw ? SW - 26 - bw : 26, by = SH - 52, X = d => bx + bw / 2 - d / 13 * bw; rr(bx - 6, by - 11, bw + 12, 22, 8, 'rgba(26,34,48,.55)'); hx.fillStyle = 'rgba(255,248,236,.35)'; hx.fillRect(bx + bw / 2 - 1, by - 7, 2, 14);
-  if (foe) { let g = foe.prog - me.prog; g -= Math.round(g / T.len) * T.len; if (Math.abs(g) < 30) { hx.globalAlpha = 1 - Math.abs(g) / 34; const c = foe.c.col; rr(X(foe.d) - 11, by - 7 - clamp(g, -12, 12), 22, 14, 4, `rgb(${c.map(v => v * 255 | 0)})`); hx.globalAlpha = 1; } }
-  rr(clamp(X(me.d), bx - 2, bx + bw + 2) - 11, by - 6, 22, 12, 4, 'rgba(255,248,236,.55)'); hx.strokeStyle = '#ffc928'; hx.lineWidth = 3; hx.strokeRect(X(inp.want) - 12, by - 10, 24, 20);
-  text('SLIDE ACROSS THE ROAD', bx + bw / 2, by + 30, 12, '#fff8ec', 'center');
+  // the gas
+  const px = sw ? 60 : SW - 60, bot = SH * .84, g = ped === null ? 0 : ped, off = ped === null && inp.begun && me.mode === 'drive'; rr(px - 18, bot - PUP, 36, PUP, 11, 'rgba(26,34,48,.6)'); if (g > .01) rr(px - 18, bot - PUP * g, 36, PUP * g, Math.min(9, PUP * g / 2), '#3ecf6a'); rr(px - 28, bot - PUP * g - 6, 56, 12, 6, off ? '#ff5042' : '#fff8ec');
+  room += (throttleRoom(me) - room) * Math.min(1, dt * 12); if (cfg.mark === 'on' && me.mode === 'drive' && room < .97) { const y = bot - PUP * room; hx.fillStyle = '#ffc928'; hx.beginPath(); hx.moveTo(px - 20, y); hx.lineTo(px - 33, y - 8); hx.lineTo(px - 33, y + 8); hx.fill(); hx.fillRect(px - 18, y - 1.5, 36, 3); }
+  text('GAS', px, bot - PUP - 9, 15, '#fff8ec', 'center'); text(off ? 'SLOWING' : 'LET GO TO SLOW', px + (off ? 0 : sw ? 12 : -12), bot + 24, 12, off ? '#ff8a7c' : '#fff8ec', 'center');
+  // next corner, counting down
+  if (me.mode === 'drive' && count <= 0) { const [cn, far] = nextCorner(T, me.s), m = Math.round(far / 10) * 10; if (m > 0 && m <= 250) text(cn.name + '  ' + m + ' m', cx, SH - 72, 17, far < me.vx * 2.1 && me.vx > 18 ? '#ff8a7c' : '#fff8ec', 'center'); }
   // speed, laps
   const sp = Math.round(Math.hypot(me.vx, me.vy) * 2.237); text(String(sp), cx + 8, SH - 18, 46, '#fff8ec', 'right', 1); text('mph', cx + 14, SH - 18, 16);
-  if (foe) { text('Lap ' + clamp(lapN, 1, LAPS) + '/' + LAPS, cx - 12, 32, 22, '#fff8ec', 'right', 1); text((me.prog >= foe.prog ? '1st' : '2nd'), cx + 12, 32, 22, '#ffc928', 'left', 1); const g = (foe.prog - me.prog); text((g > 0 ? 'Rival ' : 'You lead ') + Math.abs(g).toFixed(0) + ' m' + (g > 0 ? ' ahead' : ''), cx, 52, 15, '#fff8ec', 'center'); if (me.draft > .15) text('Draft', cx, SH - 72, 16, '#9be7ff', 'center'); }
+  if (foe) { text('Lap ' + clamp(lapN, 1, LAPS) + '/' + LAPS, cx - 12, 32, 22, '#fff8ec', 'right', 1); text((me.prog >= foe.prog ? '1st' : '2nd'), cx + 12, 32, 22, '#ffc928', 'left', 1); const g = (foe.prog - me.prog); text((g > 0 ? 'Rival ' : 'You lead ') + Math.abs(g).toFixed(0) + ' m' + (g > 0 ? ' ahead' : ''), cx, 52, 15, '#fff8ec', 'center'); if (me.draft > .15) text('Draft', cx, 70, 16, '#9be7ff', 'center'); }
   else { text(lapN > 0 ? fmt(lapT) : 'Roll up', cx, 34, 28, '#fff8ec', 'center', 1); const b = best(); if (b) text('Best ' + fmt(b.t), cx, 54, 15, '#fff8ec', 'center'); const k = trace.length - 1; if (bestTrace && k > 3 && bestTrace[k] !== undefined) { const d = trace[k] - bestTrace[k]; text((d > 0 ? '+' : '-') + Math.abs(d).toFixed(2), cx, 76, 20, d > 0 ? '#ff8a7c' : '#7ff0a0', 'center'); } }
   // map
   const ms = 104 / (mini.b - mini.a), mx = SW - 122, my = 14, mp = (x, y) => [mx + (x - mini.a) * ms, my + (mini.d - y) * ms]; hx.beginPath(); for (let i = 0; i < T.N; i += 6) hx.lineTo(...mp(T.X[i], T.Y[i])); hx.closePath(); hx.lineWidth = 7; hx.strokeStyle = 'rgba(26,34,48,.7)'; hx.stroke(); hx.lineWidth = 2.5; hx.strokeStyle = '#fff8ec'; hx.stroke(); for (const c of foe ? [foe, me] : [me]) { hx.beginPath(); hx.arc(...mp(c.x, c.y), c === me ? 5 : 4, 0, 7); hx.fillStyle = `rgb(${c.c.col.map(v => v * 255 | 0)})`; hx.fill(); hx.lineWidth = 1.5; hx.strokeStyle = '#fff8ec'; hx.stroke(); }
   // recovery gauge
-  if (me.mode === 'recover') { const y = SH * .40, r = 58; hx.lineWidth = 12; hx.strokeStyle = 'rgba(26,34,48,.7)'; hx.beginPath(); hx.arc(cx, y, r, Math.PI, 0); hx.stroke(); hx.strokeStyle = '#3ecf6a'; hx.beginPath(); hx.arc(cx, y, r, -Math.PI / 2 - WIN, -Math.PI / 2 + WIN); hx.stroke(); const a = -Math.PI / 2 - clamp(me.rel, -1.5, 1.5); hx.lineWidth = 5; hx.strokeStyle = '#fff8ec'; hx.beginPath(); hx.moveTo(cx + Math.cos(a) * 28, y + Math.sin(a) * 28); hx.lineTo(cx + Math.cos(a) * 70, y + Math.sin(a) * 70); hx.stroke(); const ok = Math.abs(me.rel) <= WIN; text(ok ? 'GO' : ped > .3 ? 'Too early, let off' : 'Wait for green', cx, y + 2, ok ? 34 : 18, ok ? '#7ff0a0' : '#fff8ec', 'center', 1); }
+  if (me.mode === 'recover') { const y = SH * .40, r = 58; hx.lineWidth = 12; hx.strokeStyle = 'rgba(26,34,48,.7)'; hx.beginPath(); hx.arc(cx, y, r, Math.PI, 0); hx.stroke(); hx.strokeStyle = '#3ecf6a'; hx.beginPath(); hx.arc(cx, y, r, -Math.PI / 2 - WIN, -Math.PI / 2 + WIN); hx.stroke(); const a = -Math.PI / 2 - clamp(me.rel, -1.5, 1.5); hx.lineWidth = 5; hx.strokeStyle = '#fff8ec'; hx.beginPath(); hx.moveTo(cx + Math.cos(a) * 28, y + Math.sin(a) * 28); hx.lineTo(cx + Math.cos(a) * 70, y + Math.sin(a) * 70); hx.stroke(); const ok = Math.abs(me.rel) <= WIN; text(ok ? 'GAS' : ped > .3 ? 'Too early, let off' : 'Let go, wait for green', cx, y + 2, ok ? 34 : 18, ok ? '#7ff0a0' : '#fff8ec', 'center', 1); }
   else if (count > .6) text(String(Math.ceil(count - .6)), cx, SH * .42, 84, '#ffc928', 'center', 1); else if (count > 0) text('GO', cx, SH * .42, 84, '#7ff0a0', 'center', 1);
   else if (msgT > 0) { msgT -= dt; text(msg, cx, SH * .32, 30, '#fff8ec', 'center', 1); }
   else if (me.mode === 'drive' && Math.abs(me.beta) > .2 && me.vx > 6) text('Drift ' + Math.round(Math.abs(me.beta) * 57.3) + '\u00b0', cx, SH * .32, 22, '#ffc928', 'center', 1);
@@ -626,7 +636,7 @@ function drawHud(dt) {
 /* ---------- Menu ---------- */
 let menuCar = { c: carOf(cfg.car), steer: -.3 };
 const OPT = [['mode', 'Mode', [['trial', 'Time trial'], ['race', 'Race, 3 laps']]], ['level', 'Rival', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']], 1], ['rival', 'Rival car', CARS.map(c => [c.id, c.drive]), 1],
-  ['swap', 'Pedals on', [['off', 'Right'], ['on', 'Left']], 2], ['mark', 'Grip mark', [['on', 'On'], ['off', 'Off']], 2], ['sound', 'Sound', [['on', 'On'], ['off', 'Off']], 2], ['data', 'Test data', [['on', 'On'], ['off', 'Off']], 2]];
+  ['view', 'View', [['iso', 'Above'], ['chase', 'Behind']], 2], ['swap', 'Gas bar on', [['off', 'Right'], ['on', 'Left']], 2], ['mark', 'Grip mark', [['on', 'On'], ['off', 'Off']], 2], ['sound', 'Sound', [['on', 'On'], ['off', 'Off']], 2], ['data', 'Test data', [['on', 'On'], ['off', 'Off']], 2]];
 function drawMenu() {
   const c = carOf(cfg.car); menuCar = { c, steer: -.3 }; const b = best();
   $('cars').innerHTML = CARS.map(k => `<button data-car="${k.id}" aria-pressed="${k.id === c.id}">${k.drive}</button>`).join('');
@@ -634,7 +644,7 @@ function drawMenu() {
   const bar = (n, v, t) => `<div class="st"><span>${n}</span><i><b style="width:${Math.round(v * 100)}%"></b></i><span>${t}</span></div>`;
   $('stats').innerHTML = bar('Power', c.P / 380e3, Math.round(c.P / 745.7) + ' hp') + bar('Weight', c.m / 1800, c.m + ' kg') + bar('Nose weight', c.wf, Math.round(c.wf * 100) + '%') + bar('Tire grip', (c.mu - 1) / .4, c.mu.toFixed(2)) + `<div class="st"><span>Best lap</span><span></span><span>${b ? fmt(b.t) : '--'}</span></div>`;
   const row = o => `<div class="row"><span>${o[1]}</span><div class="seg">${o[2].map(v => `<button data-k="${o[0]}" data-v="${v[0]}" aria-pressed="${cfg[o[0]] === v[0]}">${v[1]}</button>`).join('')}</div></div>`;
-  $('opts').innerHTML = row(OPT[0]) + (cfg.mode === 'race' ? row(OPT[1]) + row(OPT[2]) : '') + `<div class="two">${OPT.slice(cfg.mode === 'race' ? 5 : 3).map(row).join('')}</div>`;
+  $('opts').innerHTML = row(OPT[0]) + (cfg.mode === 'race' ? row(OPT[1]) + row(OPT[2]) : '') + `<div class="two">${OPT.slice(3).filter(o => cfg.mode !== 'race' || o[0] === 'view' || o[0] === 'sound').map(row).join('')}</div>`;
 }
 $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'go') { start(); return; } if (b.dataset.car) cfg.car = b.dataset.car; if (b.dataset.k) cfg[b.dataset.k] = b.dataset.v; save(); drawMenu(); });
 $('pauseB').onclick = pause; document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'run') pause(); });
@@ -648,11 +658,12 @@ function frame(t) {
 }
 if (!gl) dialog('No 3D here', 'This game needs WebGL, and this browser has it switched off.', [['OK', () => {}]]);
 else { initGL(); glc.addEventListener('webglcontextlost', e => e.preventDefault()); glc.addEventListener('webglcontextrestored', initGL); drawMenu(); show(); requestAnimationFrame(frame); }
-window.slotRacer = { get me() { return me; }, get foe() { return foe; }, get state() { return state; }, cfg, inp, T, laps: () => laps, makeDriver, drive, skip: n => { for (let i = 0; i < n && state === 'run'; i++) tick(DT); } };
+window.slotRacer = { gasOnly, get me() { return me; }, get foe() { return foe; }, get state() { return state; }, cfg, inp, T, laps: () => laps, makeDriver, drive, skip: n => { for (let i = 0; i < n && state === 'run'; i++) tick(DT); } };
 }
 </script>
 </body>
 </html>
 <!-- CHANGELOG
   v0.1 (2026-12-31): First playable test from PRD v1.0, phase 0. Weight transfer physics with no car-type special cases, drift saves, spins, wall hits and timed recovery; one circuit, three cars, time trial and one rival at three levels; touch sliders, keyboard and gamepad; synthesized sound; test data readout.
+  v0.2 (2027-01-01): One control, the gas (Sam: no steering, just the gas, the steering is automatic). Letting go brakes. The car takes its own line and pulls out to pass by itself. Isometric view from above is the default (Sam: top-ish down or isometric, like Top Drives); the behind view stays as an option. Distance to the next corner and braking stripes painted on the road.
 -->
