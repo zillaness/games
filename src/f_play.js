@@ -496,6 +496,7 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.66 (2027-01-01): Clicking your running back for a handoff or a pitch is much more forgiving with a mouse. You can click farther from him, the same distance on any screen size, and moving the mouse a little while you click no longer turns it into a throw. The right button works on him too, he can still get it just past the line, and nobody bats the ball down or picks it off on the way.
   v1.67 (2026-12-31): Safeties on returns. A returner who had the ball in the field and fumbles it back into his own end zone gives up a safety if his team falls on it there or it goes out. So does one who brings a kick out of the end zone and runs back in. Muffs, and kicks he never brought out, are still touchbacks.
   v1.68 (2026-12-31): Turnover touchdowns. A fumble the defense recovers in the offense's end zone is a touchdown, and so is an interception brought back over the goal line. Before, both stopped at the 1. The kicking team can pick up a returner's fumble and run it back, and you steer your man if he is yours. A muff still can't be advanced. A punt blocked into the kicker's own end zone is a touchdown or a safety. The computer no longer takes a holding penalty instead of a safety.
+  v1.69 (2027-01-01): The salary cap rises $5M every offseason, for every team. New leagues start at $185M. A league already under way starts rising at its next offseason, with no jump for the years already played. The $5M bonus for winning the Superb Owl is unchanged and comes on top.
 -->
 </body>
 </html>

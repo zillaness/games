@@ -9,7 +9,7 @@ const WT={QB:[.1,.25,.45,.2],RB:[.35,.25,.3,.1],WR:[.38,.12,.4,.1],TE:[.25,.3,.3
 const NEED={QB:2,RB:3,WR:5,TE:2,OL:7,DL:6,LB:4,CB:4,S:3,DB:7,K:1,P:1};
 const START={QB:1,RB:1,WR:3,TE:1,OL:5,DL:4,LB:3,CB:3,S:2,DB:5,K:1,P:1};
 const PM={QB:1.6,RB:.9,WR:1.1,TE:.85,OL:.9,DL:1.1,LB:.95,CB:1.05,S:.9,DB:1,K:.3,P:.2};
-const CAP=185, MAXR=46, DEADLINE=8, WEEKS=12;
+const CAP=185, CAPUP=5, MAXR=46, DEADLINE=8, WEEKS=12;
 const TRAIT={
  QB:[['Cannon','Throws farther and faster'],['Ice Veins','Time slows more while aiming'],['Houdini','Slips out of sacks']],
  RB:[['Bulldozer','Runs through tackles'],['Ankle Breaker','Jukes almost never miss'],['Jet','Dash drains half as fast'],['Hurdler','Hurdles higher and faster, even over a man standing up'],['Spin Cycle','Spins shed more tackles and keep his speed']],
@@ -147,7 +147,9 @@ const me=()=>G.teams[G.me];
 const capUsed=t=>t.ros.reduce((s,p)=>s+p.sal*(p.fr?.5:1),0); // franchise tags count half
 
 const tn=i=>TEAMS[i].c+' '+TEAMS[i].n;
-const capOf=t=>CAP+(bonus(t).cap||0)+(t.i===G.me?titleCap():0);
+// The cap rises a little every offseason, for every team (Sam). CAP is where a league starts, CAPUP the yearly rise in $M. G.cap is the cap now; a save without it is still at CAP and starts rising at its next offseason, with nothing for years already played.
+const capBase=()=>G&&G.cap||CAP;
+const capOf=t=>capBase()+(bonus(t).cap||0)+(t.i===G.me?titleCap():0);
 const yearN=()=>G.year;
 
 // ---- chemistry: seasons shared on any team, plus college teammates ----
@@ -234,7 +236,7 @@ function newLeague(mi,mode){
   mkClass();mkSched();news('You are the new GM of the '+tn(mi)+'.');
 }
 function mkMkt(){G.mkt=[];['HC','OC','DC','ST'].forEach(k=>{for(let i=0;i<4;i++)G.mkt.push(mkC(k));});}
-function fitCap(t){let g=0;while(capUsed(t)>CAP-4&&g++<200){const p=pick(t.ros);p.sal=Math.max(.8,Math.round(p.sal*.9*10)/10);}}
+function fitCap(t){let g=0;while(capUsed(t)>capBase()-4&&g++<200){const p=pick(t.ros);p.sal=Math.max(.8,Math.round(p.sal*.9*10)/10);}}
 function addPicks(y){for(let r=1;r<=4;r++)for(let i=0;i<32;i++)G.picks.push({id:'k'+y+'-'+r+'-'+i,y,r,o:i,own:i});}
 function mkSched(){const RR=[[[0,1],[2,3]],[[2,0],[3,1]],[[0,3],[1,2]]],Y=G.year;G.sched=[];
   const dv=(r,f)=>{const o=[];for(let d=0;d<8;d++)RR[r].forEach(([a,b])=>o.push(f?[d*4+b,d*4+a]:[d*4+a,d*4+b]));return o;};
@@ -341,7 +343,7 @@ function finishWeek(s,simmed){const bd=G.teams.map(t=>1+(bonus(t).dev||0)); // s
   G.tell=0;if(!po){G.week++;if(over()>=30)ach('tax');if(G.week>=WEEKS){if(me().w===WEEKS)ach('perf');G.phase='playoffs';G.rd=0;G.br=[];[0,1].forEach(c=>{const q=seeds(c);G.br.push(mkBye(q[0]));[[3,4],[1,6],[2,5]].forEach(([a,b])=>G.br.push([q[a],q[b]]));});news('The playoffs are set.'+(poBye()?' You are the 1 seed and skip the Wild card round.':''));}}
   else{const W=L.map(m=>m[2][0]>m[2][1]?m[0]:m[1]);G.out=G.out||{};L.forEach(m=>{if(!onBye(m))G.out[m[2][0]>m[2][1]?m[1]:m[0]]=G.rd;});G.rd++;if(W.length===1){G.champ=W[0];if(W[0]===G.me){ach('owl');if(G.hist.filter(h=>h.c===G.me).length>=2)ach('owl3');}G.hist.unshift({y:G.year,c:W[0],w:me().w,l:me().l});news(tn(W[0])+' win the Superb Owl!');if(L[0].slice(0,2).includes(G.me))titlePay(W[0]===G.me);startOff();}else{G.br=[];for(let i=0;i<W.length;i+=2)G.br.push([W[i],W[i+1]]);}}
 }
-function startOff(){hofSeason();G.phase='resign';coachYear();const out=i=>G.out&&G.out[i]!=null?G.out[i]+1:0,st=standings().map(t=>t.i).reverse().sort((a,b)=>out(a)-out(b));G.out=null;const ch=G.champ;st.splice(st.indexOf(ch),1);st.push(ch);G.order=st;G.exp=[];G.dp=0;G.fa.forEach(p=>{p.age++;p.inj=Math.max(0,p.inj-16);p.ph=0;});
+function startOff(){hofSeason();G.phase='resign';G.cap=capBase()+CAPUP;coachYear();const out=i=>G.out&&G.out[i]!=null?G.out[i]+1:0,st=standings().map(t=>t.i).reverse().sort((a,b)=>out(a)-out(b));G.out=null;const ch=G.champ;st.splice(st.indexOf(ch),1);st.push(ch);G.order=st;G.exp=[];G.dp=0;G.fa.forEach(p=>{p.age++;p.inj=Math.max(0,p.inj-16);p.ph=0;});
   G.teams.forEach(t=>{t.ros.slice().forEach(p=>{(p.y=p.y||{})[G.year]=t.i;p.age++;p.rk=0;p.ph=0;{const w=p.inj;p.inj=Math.max(0,w-16);if(w&&!p.inj){if(p.sev>=2&&!p.sx)p.wk=Math.min(3,(p.wk||0)+1);p.sx=0;}if(p.wk&&!p.inj&&R()<.4)p.wk--;}p.yrs--;
       const d=p.age>=30?-(p.age-29)*.8*R()-(p.pos==='QB'||p.pos==='K'||p.pos==='P'?-1.2:0):p.age<=26&&p.ovr<p.pot?R()*1.5:0;const n=Math.round(d);if(n)ATT.slice(0,4).forEach(k=>p[k]=cl(p[k]+n,30,99));calc(p);if(n>0)p.pot=Math.max(p.pot,p.ovr);
       if(p.age>=36||(p.age>=33&&p.ovr<66)){t.ros.splice(t.ros.indexOf(p),1);if(t.i===G.me)news(p.pos+' '+p.n+' retired.');return;}
@@ -349,7 +351,7 @@ function startOff(){hofSeason();G.phase='resign';coachYear();const out=i=>G.out&
 function resign(p){const c=askTitle(p);if(G.cash<0&&capUsed(me())-p.sal+c>capOf(me()))return'Over the cap with no cash.';p.sal=c;p.yrs=3;G.exp.splice(G.exp.indexOf(p.id),1);news('Re-signed '+p.pos+' '+p.n+'.');return'';}
 function toFA(){const m=me();(G.cexp||[]).slice().forEach(k=>coachTalk(k,'pay'));G.exp.forEach(id=>{const p=byId(m,id);if(p){p.fr=p.hg=0;p.left=G.year;m.ros.splice(m.ros.indexOf(p),1);G.fa.push(p);}});G.exp=[];syncDepth(m);G.fa=G.fa.filter(p=>p.age<36).sort((a,b)=>b.ovr-a.ovr).slice(0,150);G.phase='fa';hofSweep();G.fa.filter(alum).slice(0,4).forEach(p=>{if(p.y[G.year]!==G.me)news('Former '+TEAMS[G.me].n+' '+p.pos+' '+p.n+' is a free agent at '+p.age+' and would take a discount to return.');});}
 function toDraft(){ // AI signs the best leftovers first
-  G.teams.forEach(t=>{if(t.i===G.me)return;for(let k=0;k<3;k++){const c=G.fa.slice().sort((a,b)=>b.ovr-a.ovr).slice(0,25).find(p=>needMul(t,p.pos,p.ovr)>1.1&&capUsed(t)+ask(p)<CAP);if(c){G.fa.splice(G.fa.indexOf(c),1);c.sal=ask(c);c.yrs=ri(1,3);t.ros.push(c);}}});
+  G.teams.forEach(t=>{if(t.i===G.me)return;for(let k=0;k<3;k++){const c=G.fa.slice().sort((a,b)=>b.ovr-a.ovr).slice(0,25).find(p=>needMul(t,p.pos,p.ovr)>1.1&&capUsed(t)+ask(p)<capBase());if(c){G.fa.splice(G.fa.indexOf(c),1);c.sal=ask(c);c.yrs=ri(1,3);t.ros.push(c);}}});
   G.phase='draft';G.dp=0;G.log=[];}
 const curPick=()=>{const n=G.dp;if(n>=128)return null;const r=Math.floor(n/32)+1,o=G.order[n%32];return G.picks.find(k=>k.y===G.year&&k.r===r&&k.o===o);};
 function draftP(p){const k=curPick(),t=G.teams[k.own];G.cls.splice(G.cls.indexOf(p),1);p.yrs=4;p.rk=1;delete p.kg;p.sal=Math.max(.8,Math.round(60*Math.exp(-.03*G.dp))/10);p.dn=G.dp+1;if(p.ovr>=85)p.sb=1;delete p.err;delete p.perr;t.ros.push(p);if(k.own===G.me){p.hg=1;syncDepth(t);}G.log.unshift({n:G.dp+1,t:k.own,p:p.n,pos:p.pos});if(k.own===G.me)news('Drafted '+p.pos+' '+p.n+' at #'+(G.dp+1)+'.');G.dp++;}

@@ -1,8 +1,8 @@
 // Long simulation. usage: node harness/seasons.js [seasons] [team] [style: idle|active] [bye: heal|train|cash|smart|none]
 const fs=require('fs');const [,,N=20,T=12,ST='active',BY='smart']=process.argv;
 global.sfx=()=>{};global.UI={};global.inp={jx:0,jy:0};
-const src=['b_league','b_saves','b_hof','b_perf','b_draft','b_bye','c_match'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n')+`
-const SUB={},koLive=()=>false,puntLiveTo=()=>false,koOpen=()=>{};
+const src=['b_league','b_saves','b_hof','b_perf','b_return','b_draft','b_bye','c_match','c3_punt','c5_kickoff'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n')+`
+const SUB={};
 const simStart=(${fs.readFileSync(__dirname+'/../src/f_play.js','utf8').match(/function simGame\(\)\{[\s\S]*?\n(?=function simReport)/)[0].trim().replace(/;?$/,'')});
 const med=a=>a.sort((x,y)=>x-y)[a.length>>1];
 newLeague(${+T},'dynasty');const bad=[],ACC={n:0,d:0,r:0,i:0,w:0};
