@@ -3,11 +3,14 @@
 // What differs from a punt: no snap and nobody to block it, the ball is live once it is kicked (the kicking team can recover it), out of bounds gives them the 40, and a touchback comes out to the 25.
 // M.phase 'ko' = a kickoff is due and M.ks says who kicks. With automatic kicking, simulated games and the call-only duel it is still one roll in kickoff().
 // hang: how much longer than a kick at the posts the ball stays up. run: how fast the coverage goes while the ball is up. free, shed: how fast blocked men get loose, in the air and on the return. tk: tackle chance. seam: how often a real lane opens.
+// jar: added chance that any tackle knocks it loose, everybody is at full speed.
 // set, wall: how far in front of the catch the two rows of blockers turn around. kneel: how deep in the end zone the computer still brings it out. lo, hi, start: the angles you can kick at. up: length of the run-up in seconds.
-const KO={from:35,tb:25,oob:40,hang:1.22,run:1.02,free:1.1,shed:.36,tk:.74,seam:.18,pop:.03,set:25,wall:14,kneel:2,lo:28,hi:58,start:38,wide:.33,up:.5,rip:.1,sweet:32,band:3,cut:1.5};
+const KO={from:35,tb:25,oob:40,hang:1.22,run:1.16,free:.9,shed:.25,tk:.55,seam:.22,pop:.05,jar:.016,set:25,wall:14,kneel:2,lo:28,hi:58,start:38,wide:.33,up:.5,leg:.07,rip:.1,sweet:32,band:3,cut:1.5};
 // When you return it yourself, as on punts, you get a little more room.
-const KOR={shed:.32,tk:.52,seam:.24,free:1};
-const koLeg=p=>(24.9+(p.pow-70)*.05+(has(p,'Big Leg')?1:0))*Math.sqrt(1+(M.std==='alt'?.09:0))*hurtLeg(p);
+const KOR={run:1.02,pop:.03,jar:.008,shed:.32,tk:.52,seam:.24,free:1};
+const koLeg=p=>(24.9+(p.pow-70)*KO.leg+(has(p,'Big Leg')?1:0))*Math.sqrt(1+(M.std==='alt'?.09:0))*hurtLeg(p);
+// how long it stays up: a better leg, more hang
+const koT=(p,f)=>f.T/PUNT.hang*KO.hang*legHang(p);
 // Hit flat and clean, near KO.sweet degrees, the ball jumps off the tee. It was a touchback from down there anyway. The point is the posts, 75 yards off: through them counts for nothing, and is funny (Sam).
 const koRip=a=>1+KO.rip*Math.exp(-(((a-KO.sweet)/KO.band)**2));
 const KOPOST=100-KO.from+10;
@@ -20,7 +23,7 @@ function koPostOver(k){const duo_=duo();if(duo_){swapSides();duoView();}if(M.ot&
 // Kickoff camera (Sam, a setting): stay behind the ball on every kickoff, then cut to the field KO.cut seconds before it comes down. A touch or a key cuts right away. Not with two players face to face.
 const koCam=()=>G.opt.kcam===1&&!duo();
 // The ball is up and the play goes live. t0: how much of the flight had gone when the camera started to follow. Both teams run that part first, so the coverage is where it would have been.
-function koCut(){const k=K,f=flight(k.ang,k.v,k.az,k.hook,1),g=t=>t/f.t*f.T/PUNT.hang*KO.hang,d=duo();K=null;if(d){swapSides();duoView();}koRun({s:d?1:0,p:k.p,f,at:g(k.t0==null?k.t:k.t0),head:5.5});if(k.t0==null)return;
+function koCut(){const k=K,f=flight(k.ang,k.v,k.az,k.hook,1),g=t=>t/f.t*koT(k.p,f),d=duo();K=null;if(d){swapSides();duoView();}koRun({s:d?1:0,p:k.p,f,at:g(k.t0==null?k.t:k.t0),head:5.5});if(k.t0==null)return;
   const to=Math.min(g(k.t),L.fl.T-.3),me_=L.me,au=M.auto;L.me=null;M.auto=true;let n=0;while(L.st==='punt'&&L.fl.t<to&&n++<400)step(1/60,{jx:0,jy:0,dash:false});M.auto=au;
   const b={x:L.fl.lx,y:L.fl.ly};L.me=L.ag.filter(a=>a.side==='D'&&a!==L.pn&&!a.eng&&!a.stun).sort((p,q)=>dist(p,b)-dist(q,b))[0]||me_;cam={x:cl(Math.max(b.x+16,(b.x+L.ball.x)/2),22,84),y:CY,s:H/37};
   $('hint').textContent='';}
@@ -43,11 +46,11 @@ function koGo(){hideCtl();if(duo()){duoClear();if(M.ks===1){swapSides();M.ks=0;}
 // the roll, for games that are simulated from here on
 function koDice(){const s=M.ks;M.pos=1-s;M.los=ri(18,34);retRoll(teamOf(M.pos),M.los);firstTen();M.phase='call';}
 // The computer picks a side, allows for most of the wind, and misses by as much as its kicker is unreliable.
-function cpuKoLive(){const s=1,p=kicker(teamOf(s),'K'),wild=1.4-p.skl/100,ang=cl(41+gs()*4*wild+(p.pow-70)*.12,31,52),v=koLeg(p)*koRip(ang),w=flight(ang,v,0,0,-1),az=(R()*2-1)*.1-Math.atan2(w.y,w.x)*.85+gs()*.06*wild;koRun({s,p,f:flight(ang,v,az,gs()*.025*wild,-1),at:-1,head:0});}
+function cpuKoLive(){const s=1,p=kicker(teamOf(s),'K'),wild=1.4-p.skl/100,ang=cl(41+gs()*4*wild+legUp(p)*LEG.aim,31,54),v=koLeg(p)*koRip(ang),w=flight(ang,v,0,0,-1),az=(R()*2-1)*.1-Math.atan2(w.y,w.x)*.85+gs()*.06*wild;koRun({s,p,f:flight(ang,v,az,gs()*.025*wild,-1),at:-1,head:0});}
 // What the aim says before the kick
-function koRead(){const f=flight(K.ang,K.v||kv(),K.az,0,1);return{x:100-KO.from-f.x,yd:Math.round(f.x),T:f.T/PUNT.hang*KO.hang,oob:f.oob};}
+function koRead(){const f=flight(K.ang,K.v||kv(),K.az,0,1);return{x:100-KO.from-f.x,yd:Math.round(f.x),T:koT(K.p,f),oob:f.oob};}
 // The play. k: s = who kicks, p = the kicker, f = the flight, at = how much of it has gone, head = how far the coverage has run already
-function koRun(k){const s=k.s,r=1-s,x0=100-KO.from;M.phase='live';M.pos=r;M.los=x0;M.down=1;M.ltg=100;M.run=0;const sgn=-dirOf(r)||1,f=k.f,lx=x0-f.x,ly=cl(CY+f.y*sgn,-.4,FW+.4),T=f.T/PUNT.hang*KO.hang,rp=returner(teamOf(r));
+function koRun(k){const s=k.s,r=1-s,x0=100-KO.from;M.phase='live';M.pos=r;M.los=x0;M.down=1;M.ltg=100;M.run=0;const sgn=-dirOf(r)||1,f=k.f,lx=x0-f.x,ly=cl(CY+f.y*sgn,-.4,FW+.4),T=koT(k.p,f),rp=returner(teamOf(r));
   L={ret:1,ko:1,play:{f:'Punt',n:'Kickoff return',r:{},hole:0},dp:{f:'Nickel',n:'Kickoff cover',a:{LB:[],CB:[],S:[]}},fit:{},flip:1,t:0,ag:[],rec:[],st:'punt',ball:{x:x0,y:CY,z:.3},car:null,me:null,time:1,parts:[],txt:[],start:x0,kp:k.p,ks:s,fl:{t:k.at||0,T,lx,ly,x0,k:1,sgn,f,oob:f.oob,up:koThru(koPosts(f.pos))}};
   const add=(p,side,role,x,y)=>{const a={p,side,role,x:cl(x,-9,109),y:cl(y,1,FW-1),vx:0,vy:0,face:side==='O'?1:-1,user:(side==='O'?r:s)===0,an:R()*6,stun:0,cd:0,juke:0,jcd:0,dive:0,sta:100,hist:[],fe:gs()*3,fm:1+cl(gs(),-2,2)*.016,rd:.4};L.ag.push(a);return a;};
   const used=new Set([rp]),men=(side,pos,n,skip)=>{const l=lineup(side,pos,n+(skip||0)+2,skip).filter(p=>!used.has(p)).slice(0,n);l.forEach(p=>p.fill||used.add(p));return l;};
