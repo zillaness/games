@@ -610,11 +610,11 @@ const LANE={r:.85,hi:2.7,lo:2.2,see:.5,back:.35,int:.42};
 // A bobble: the man who got his hands on the ball, receiver or defender, juggles it, and can still bring it in with nobody else around (Sam). Every time it comes down he holds it or not. If not, it may pop up again, to him or to someone close by,
 // so the more players there are around it, the better the chance that one of them comes down with it (Sam).
 // cont, drop: chance that a contested miss, or a plain drop, becomes a receiver's bobble. made, clean: chance that a contested, or an easy, catch does too, so bobbles don't simply add catches
-// dmade: the same for a pick, dbat: a defender who sees the ball and bats it, dcont: one who breaks up a catch, dfree: one alone under a bad throw, dpick: you, when you go for a pick and miss
+// dmade: the same for a pick, dbat: a defender who sees the ball and bats it, dcont: one who breaks up a catch, dfree: one alone under a bad throw, dpick: you, when you go for a pick and miss, swat: a ball you swat stays up for anyone
 // T: seconds between touches, hi: how high it pops, keep: how much of his speed he keeps, max: most touches. hold, dhold: chance to hold on at each touch for a receiver and a defender, hands: for each point of hands over 70, near: less with an opponent on him, wet: less in rain or snow
 // again: chance a touch that fails keeps it alive, more: more for each other man close by, r: how close, oth: how likely it goes to each of them instead of back to him
 // bat, air: chance a ball batted on its way, or knocked up at the catch, stays alive for anyone, hail: the same on a Hail Mary, fly: seconds it stays up, loose: what is left of the usual chance that a defender picks it
-const BOB={cont:.34,drop:.3,made:.12,clean:.015,dmade:.25,dbat:.1,dcont:.04,dfree:.08,dpick:.12,T:.34,hi:.62,keep:.8,max:4,hold:.4,dhold:.3,hands:.008,near:.1,wet:.06,again:.3,more:.12,r:2.6,oth:.6,bat:.28,air:.1,hail:.4,fly:.78,loose:.35};
+const BOB={cont:.16,drop:.2,made:.09,clean:.015,dmade:.12,dbat:.09,dcont:.03,dfree:.08,dpick:.12,swat:.2,T:.42,hi:.95,keep:.8,max:4,hold:.3,dhold:.34,hands:.008,near:.05,wet:.06,again:.2,more:.16,r:2.6,oth:.8,bat:.25,air:.08,hail:.4,fly:.78,loose:.55};
 function tipUp(x,y,ch){const g=L.air;if(g.tp||R()>=ch)return false;let tx=x+gs()*1.1,ty=y+gs()*1.1;const a=L.tgt;
   if(a&&!a.stun){const wx=a.x+a.vx*BOB.fly*.7,wy=a.y+a.vy*BOB.fly*.7;if(Math.hypot(wx-x,wy-y)<7){const k=.4+R()*.7;tx+=(wx-x)*k;ty+=(wy-y)*k;}} // it usually keeps going toward the man it was meant for
   if(ty<.5||ty>FW-.5||tx>109.5)return false;
@@ -623,7 +623,7 @@ const freeMan=a=>!a.stun&&!a.eng&&!(a.dive>0);
 // a: whose hands it pops up from next. He may be someone else than the man who touched it last
 function bobble(a){const g=L.air,n=(g.n||0)+1,T=BOB.T*(.85+R()*.3),last=g.jg;if(n===1)[L.me,L.m2].forEach(u=>{if(u&&u.side==='D')u.ply=null;}); // you get a new chance to go for it
   L.air={at:g.at,x0:L.ball.x,y0:L.ball.y,tx:Math.min(109,a.x+a.vx*T*BOB.keep+gs()*.25),ty:cl(a.y+a.vy*T*BOB.keep+gs()*.25,.6,FW-.6),T,t:0,d:g.d,pk:BOB.hi*(.75+R()*.5),lob:true,tip:g.tip,sw:g.sw,tp:1,jg:a,n};
-  if(a.side==='O')L.tgt=a;a.leap=0;a.spr=0;addTxt(a,n===1?'Bobbled!':a===last?'Still alive!':'Popped loose!','#ffd84a');sfx('brk');return true;}
+  if(a.side==='O')L.tgt=a;a.leap=0;a.spr=0;addTxt({x:a.x,y:a.y-1.7,side:a.side},n===1?'Bobbled!':a===last?'Still alive!':'Popped loose!','#ffd84a');sfx('brk');return true;}
 function stepBob(DF){const g=L.air,a=g.jg,k=Math.min(1,g.t/g.T),off=a.side==='O';L.ball.x=g.x0+(g.tx-g.x0)*k;L.ball.y=g.y0+(g.ty-g.y0)*k;L.ball.z=1.6+4*g.pk*k*(1-k);if(k<1)return;
   const u=L.m2||L.me;if(a!==u&&ballSkill(off?a:null))return;
   const at=o=>Math.hypot(o.x-g.tx,o.y-g.ty),D_=DF.filter(freeMan),d=nearest({x:g.tx,y:g.ty},D_),on=!!d&&at(d)<1.6,wet=M.wx.t==='rain'||M.wx.t==='snow'?BOB.wet:0,sk=(eff(a,'skl')-70)*BOB.hands-wet;
@@ -693,7 +693,7 @@ function playBall(u,kind){const g=L.air;if(!g||u.ply||u.stun||u.eng)return;const
 function ballSkill(r){const u=L.m2||L.me;if(!u||!mine(u)||!u.ply)return false;const g=L.air,d=Math.hypot(u.x-g.tx,u.y-g.ty),y=u.ply;if(!y.ok||d>2.1){if(r){u.stun=Math.max(u.stun,.7);u.burn=1;}return false;}
   const sk=(eff(u,'skl')-(r?eff(r,'skl'):60))*.006,tm=y.left<.28?.08:0,near=cl((1.2-d)*.14,-.12,.14),bh=has(u.p,'Ballhawk')?.15:0;
   if(y.kind==='pick'){if(R()<cl((r?.17:.55)+dz().pick+sk+tm+near+bh,.08,.92)){finish({t:'int',x:u.x,by:u});return true;}if(!g.jg&&R()<BOB.dpick){u.dive=0;bobble(u);return true;}if(r){u.stun=.7;u.burn=1;}return false;}
-  if(R()<cl(.56+dz().swat+sk+tm+near,.2,.95)){addTxt(u,'Swatted!','#ffd84a');stat(u,'pd',1);finish({t:'inc',x:g.tx,broke:!!r});return true;}return false;}
+  if(R()<cl(.56+dz().swat+sk+tm+near,.2,.95)){addTxt(u,'Swatted!','#ffd84a');stat(u,'pd',1);if(!g.jg&&tipUp(g.tx,g.ty,BOB.swat)){u.ply=null;return true;}finish({t:'inc',x:g.tx,broke:!!r});return true;}return false;}
 function burst(x,y,n,c){for(let i=0;i<n;i++)L.parts.push({x,y,vx:gs()*3,vy:gs()*3,t:.5,c});}
 
 // ---- result of a play ----
