@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--
-  file: p51_dogfight_3d_v0.3.html
-  version: 0.3
+  file: p51_dogfight_3d_v0.4.html
+  version: 0.4
   author: Sam Cao
   created: 2026-12-30
-  last_updated: 2026-12-30
+  last_updated: 2026-12-31
   description: P-51 Dogfight in 3D, Phase 0: chase camera, twin .50 cals, one bogey type, three waves over the sea. Single file, hand-written WebGL2, no libraries or assets.
   ai_update: Update last_updated and version. Rename file to match. Append changelog comment at bottom.
 -->
@@ -42,6 +42,8 @@ button.go:hover{background:#ff9446}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:14px;margin:14px 0 0}
 .keys b{font-weight:600;color:#ffc48f}
 .sens{align-items:center}.sens button{min-width:48px;font-size:20px;padding:8px}.sens output{min-width:138px;text-align:center;font-size:15px;font-weight:600}
+.stereo{align-items:center}.row.stereo button[data-n]{min-width:48px;font-size:20px;padding:8px}.stereo output{min-width:96px;text-align:center;font-weight:600}body:not(.sbs) .stereo{display:none}
+body.sbs .screen{width:100vw;right:auto;transform-origin:0 0;transform:scaleX(.5)}body.sbs #twin{transform:translateX(50vw) scaleX(.5)}body.sbs,body.sbs *{cursor:none!important}.dot{position:fixed;width:7px;height:14px;margin:-7px -3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #10222c;pointer-events:none;z-index:9}body:not(.sbs) .dot,body.fly .dot{display:none}
 .note{font-size:13px;opacity:.8}
 body.touch .kb{display:none}body:not(.touch) .tc{display:none}
 #stats{display:grid;grid-template-columns:auto auto;justify-content:start;gap:6px 26px;margin:16px 0;font-size:17px}
@@ -75,10 +77,12 @@ body.flip #bfire{right:auto;left:calc(26px + var(--l))}body.flip #bboost{right:a
   <div class="row"><button class="go" id="start">Scramble</button></div>
   <div class="row sens"><button data-s="-1" aria-label="Lower sensitivity">&minus;</button><output></output><button data-s="1" aria-label="Raise sensitivity">+</button></div>
   <div class="row"><button id="invert"></button><button id="sound"></button><button id="flip" class="tc"></button></div>
+  <div class="kb"><div class="row"><button data-st="toggle" class="stT"></button><button data-st="full">Fullscreen</button></div><div class="row stereo"><button data-st="depth" data-n="-1" aria-label="Less depth">&minus;</button><output></output><button data-st="depth" data-n="1" aria-label="More depth">+</button><button data-st="swap">Swap eyes</button></div><p class="note stereo">Set the display to Side-by-Side, then go fullscreen. Keys: 3 on/off, - and = depth, [ and ] screen distance, X swap eyes.</p></div>
   <div class="keys kb"><b>Mouse or arrows</b><i style="font-style:normal">Move the white dot, the plane flies to it</i><b>Click or Space</b><i style="font-style:normal">Fire</i><b>W / S</b><i style="font-style:normal">Boost / brake</i><b>Scroll wheel</b><i style="font-style:normal">Sensitivity, in flight</i><b>Esc, M</b><i style="font-style:normal">Pause, mute</i><b>Gamepad</b><i style="font-style:normal">Left stick, right trigger, A boost, B brake</i></div>
 </div></main>
-<div class="screen hidden" id="pause"><div class="col"><h2>Paused</h2><div class="row sens"><button data-s="-1" aria-label="Lower sensitivity">&minus;</button><output></output><button data-s="1" aria-label="Raise sensitivity">+</button></div><div class="row"><button class="go" id="resume">Resume</button><button id="quit">Quit to title</button></div></div></div>
+<div class="screen hidden" id="pause"><div class="col"><h2>Paused</h2><div class="row sens"><button data-s="-1" aria-label="Lower sensitivity">&minus;</button><output></output><button data-s="1" aria-label="Raise sensitivity">+</button></div><div class="row"><button class="go" id="resume">Resume</button><button id="quit">Quit to title</button></div><div class="kb"><div class="row"><button data-st="toggle" class="stT"></button><button data-st="full">Fullscreen</button></div><div class="row stereo"><button data-st="depth" data-n="-1" aria-label="Less depth">&minus;</button><output></output><button data-st="depth" data-n="1" aria-label="More depth">+</button><button data-st="swap">Swap eyes</button></div><p class="note stereo">Set the display to Side-by-Side, then go fullscreen. Keys: 3 on/off, - and = depth, [ and ] screen distance, X swap eyes.</p></div></div></div>
 <div class="screen hidden" id="over"><div class="col"><h2 id="overh"></h2><p id="overp"></p><div id="stats"></div><div class="row"><button class="go" id="again">Fly again</button><button id="menu">Title</button></div></div></div>
+<div id="twin" class="screen hidden" aria-hidden="true"></div><i class="dot"></i><i class="dot"></i>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -106,10 +110,10 @@ const WAVES=3;
 // 3D tuning, in metres and seconds. All first guesses.
 const T={cruise:100,boost:148,brake:64,pitch:1.6,yaw:1.4,bank:1.2,roll:7,scale:1.5,foeScale:2,bullet:430,life:1.7,fireGap:.085,gunRange:700,hitR:8.5,foeBullet:250,camBack:25,camUp:7.2,ceiling:1500};
 // ───────────────────────── settings ─────────────────────────
-const KEY='p51_dogfight_3d';let cfg={diff:'veteran',invert:false,mute:false,flip:false,best:0,sens:1};
+const KEY='p51_dogfight_3d';let cfg={diff:'veteran',invert:false,mute:false,flip:false,best:0,sens:1,stereo:false,depth:1.9,conv:1,swap:false};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
 if(!DIFFS[cfg.diff])cfg.diff='veteran';
-cfg.sens=clamp(+cfg.sens||1,.4,2);
+cfg.sens=clamp(+cfg.sens||1,.4,2);cfg.depth=clamp(isFinite(cfg.depth)?+cfg.depth:1.9,0,3);cfg.conv=clamp(+cfg.conv||1,.4,3);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}};
 // ───────────────────────── world: islands and clouds in an endless grid ─────────────────────────
 const hash=(x,y)=>{let h=Math.imul(x|0,374761393)+Math.imul(y|0,668265263);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296};
@@ -192,16 +196,23 @@ vec3 fog(vec3 c,vec3 rel){float d=length(rel);float k=1.-exp(-pow(d/5200.,1.6));
 const H='#version 300 es\nprecision highp float;\n';
 function prog(vs,fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const o=gl.createShader(t);gl.shaderSource(o,H+s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));gl.attachShader(p,o)}
  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const a=gl.getActiveUniform(p,i).name;u[a]=gl.getUniformLocation(p,a)}return{p,u}}
+// Stereo: both eyes share one camera and each vertex slides sideways by its distance. Half of the curve is the real
+// one (1 - c/d), half follows the logarithm of distance, so bogeys at 200 to 1000 m still sit at different depths.
+// st = (eye sign * depth, distance that sits at the screen). The total between the eyes never exceeds the depth setting.
+const FARD=3000;
+const ST=`uniform vec2 st;float s3(float w){w=max(w,.5);float c=st.y,L=log(3000./c);return w<c?-tanh((.5+.5/L)*(c/w-1.)):.5*(1.-c/w)+.5*min(log(w/c)/L,1.);}
+vec4 S3(vec4 p){p.x+=st.x*p.w*s3(p.w);return p;}`;
+const s3=(w,c)=>{w=Math.max(w,.5);const L=Math.log(FARD/c);return w<c?-Math.tanh((.5+.5/L)*(c/w-1)):.5*(1-c/w)+.5*Math.min(Math.log(w/c)/L,1)};
 const NOISE=`float hs(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}`;
 const P={
- sky:prog(`uniform mat4 iv;out vec3 d;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;gl_Position=vec4(p,1.,1.);vec4 a=iv*vec4(p,1.,1.);d=a.xyz/a.w;}`,
+ sky:prog(`uniform mat4 iv;uniform vec2 st;out vec3 d;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;gl_Position=vec4(p,1.,1.);vec4 a=iv*vec4(p.x-st.x,p.y,1.,1.);d=a.xyz/a.w;}`,
   SKY+`in vec3 d;out vec4 o;void main(){vec3 n=normalize(d);vec3 c=sky(n);float s=dot(n,SUN);c+=vec3(6.,4.4,2.6)*smoothstep(.9992,.9996,s);o=vec4(tone(c),1.);}`),
- mesh:prog(`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in vec4 c;uniform mat4 vp,m;uniform vec3 eye;out vec3 N,R;out vec4 C;void main(){vec4 w=m*vec4(a,1.);R=w.xyz-eye;N=mat3(m)*n;C=c;gl_Position=vp*w;}`,
+ mesh:prog(ST+`layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in vec4 c;uniform mat4 vp,m;uniform vec3 eye;out vec3 N,R;out vec4 C;void main(){vec4 w=m*vec4(a,1.);R=w.xyz-eye;N=mat3(m)*n;C=c;gl_Position=S3(vp*w);}`,
   SKY+`in vec3 N,R;in vec4 C;uniform vec4 add;out vec4 o;void main(){vec3 n=normalize(N),v=normalize(-R);float l=max(dot(n,SUN),0.);vec3 amb=mix(vec3(.15,.20,.24),vec3(.36,.46,.58),n.y*.5+.5);
   vec3 c=C.rgb*(amb+vec3(1.75,1.28,.82)*l);vec3 h=normalize(v+SUN);float g=C.a;c+=vec3(1.,.8,.55)*pow(max(dot(n,h),0.),mix(18.,70.,min(g,1.)))*g*1.1;
   float f=pow(1.-max(dot(n,v),0.),4.);c+=sky(reflect(-v,n))*(f*.5+.12)*min(g,1.2);c=mix(c,add.rgb,add.a);o=vec4(tone(fog(c,R)),1.);}`),
- sea:prog(`uniform mat4 vp;uniform vec3 eye;out vec3 R;void main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;R=vec3(p.x*30000.,-eye.y,p.y*30000.);gl_Position=vp*vec4(R+eye,1.);}`,
+ sea:prog(ST+`uniform mat4 vp;uniform vec3 eye;out vec3 R;void main(){int q=gl_VertexID/6,c=gl_VertexID%6;int i=q%48+((c==1||c==2||c==4)?1:0),j=q/48+((c==2||c==4||c==5)?1:0);float a=float(i)*.1308997,r=j==0?0.:4.*pow(7500.,float(j-1)/37.);R=vec3(cos(a)*r,-eye.y,sin(a)*r);gl_Position=S3(vp*vec4(R+eye,1.));}`,
   SKY+NOISE+`in vec3 R;uniform vec3 eye;uniform float t;uniform vec4 sh[8];out vec4 o;
   void main(){float d=length(R);vec2 p=R.xz+eye.xz;vec3 v=-R/d;float k=1./(1.+d*.0016);
   vec2 g=vec2(0);g+=vec2(.8,.6)*cos(dot(p,vec2(.8,.6))*.055+t*.9)*.05;g+=vec2(-.4,.9)*cos(dot(p,vec2(-.4,.9))*.11+t*1.3)*.05;
@@ -212,18 +223,18 @@ const P={
   float w=smoothstep(.74,.86,vn(p*.09+t*.12)*.55+vn(p*.021)*.5);c+=vec3(.5,.55,.55)*w*.1*k;
   for(int i=0;i<8;i++)c*=1.-sh[i].w*smoothstep(sh[i].z,sh[i].z*.3,distance(p,sh[i].xy));
   o=vec4(tone(fog(c,R)),1.);}`),
- puff:prog(`layout(location=0)in vec4 a;layout(location=1)in vec4 c;layout(location=2)in vec2 k;uniform mat4 vp;uniform vec3 eye,cr,cu;out vec2 U;out vec4 C;out vec3 R;flat out float K;flat out float S;
-  void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;U=q;float s=sin(k.x),z=cos(k.x);vec2 e=k.y>1.5?q:vec2(q.x*z-q.y*s,q.x*s+q.y*z);vec3 w=a.xyz+(cr*e.x+cu*e.y)*a.w;R=w-eye;C=c;K=k.y;S=k.x;gl_Position=vp*vec4(w,1.);}`,
+ puff:prog(ST+`layout(location=0)in vec4 a;layout(location=1)in vec4 c;layout(location=2)in vec2 k;uniform mat4 vp;uniform vec3 eye,cr,cu;out vec2 U;out vec4 C;out vec3 R;flat out float K;flat out float S;
+  void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;U=q;float s=sin(k.x),z=cos(k.x);vec2 e=k.y>1.5?q:vec2(q.x*z-q.y*s,q.x*s+q.y*z);vec3 w=a.xyz+(cr*e.x+cu*e.y)*a.w;R=w-eye;C=c;K=k.y;S=k.x;gl_Position=S3(vp*vec4(w,1.));}`,
   SKY+NOISE+`in vec2 U;in vec4 C;in vec3 R;flat in float K;flat in float S;uniform vec3 cu;out vec4 o;void main(){float r=length(U);if(r>1.)discard;float d=length(R);
   if(K>.5&&K<1.5){float g=1.-r;g*=g;o=vec4(tone(C.rgb)*g*C.a,0.);return;}
   float n=vn(U*2.2+S*9.)*.6+vn(U*5.+S*5.)*.4;float a=smoothstep(1.,.25,r+(n-.5)*.75);vec3 c=C.rgb;
   if(K>1.5){float up=dot(vec3(0,1,0),cu)*U.y;float l=smoothstep(-.9,.8,up+(n-.5)*.9);c=mix(vec3(.40,.45,.55),vec3(1.12,.93,.76),l);c+=vec3(1.,.6,.3)*pow(max(dot(R/d,SUN),0.),8.)*.4;a*=smoothstep(30.,190.,d);c=fog(c,R);a*=1.-smoothstep(3800.,5600.,d);}
   else c*=.55+.6*n;
   a*=C.a;o=vec4(tone(c)*a,a);}`),
- line:prog(`layout(location=0)in vec4 a;layout(location=1)in vec4 b;layout(location=2)in vec4 c;uniform mat4 vp;uniform vec3 eye;uniform float px;out vec4 C;out float U;void main(){float e=float(gl_VertexID>>1),s=float(gl_VertexID&1)*2.-1.;vec3 p=mix(a.xyz,b.xyz,e);vec3 v=p-eye;
-  vec3 n=normalize(cross(b.xyz-a.xyz,v)+vec3(1e-5));float w=max(a.w,length(v)*px);p+=n*s*w;C=c;C.a*=min(1.,a.w/w*1.6+.25)*mix(b.w,1.,e);if(a.w>.1)C.a*=smoothstep(5.,45.,length(v));U=s;gl_Position=vp*vec4(p,1.);}`,
+ line:prog(ST+`layout(location=0)in vec4 a;layout(location=1)in vec4 b;layout(location=2)in vec4 c;uniform mat4 vp;uniform vec3 eye;uniform float px;out vec4 C;out float U;void main(){float e=float(gl_VertexID>>1),s=float(gl_VertexID&1)*2.-1.;vec3 p=mix(a.xyz,b.xyz,e);vec3 v=p-eye;
+  vec3 n=normalize(cross(b.xyz-a.xyz,v)+vec3(1e-5));float w=max(a.w,length(v)*px);p+=n*s*w;C=c;C.a*=min(1.,a.w/w*1.6+.25)*mix(b.w,1.,e);if(a.w>.1)C.a*=smoothstep(5.,45.,length(v));U=s;gl_Position=S3(vp*vec4(p,1.));}`,
   `in vec4 C;in float U;out vec4 o;void main(){float g=1.-U*U;float k=abs(C.a);vec3 c=C.rgb;o=vec4(c*g*k,c.r>.95&&c.b>.9?g*k:0.);}`),
- disc:prog(`uniform mat4 vp,m;out vec2 U;void main(){U=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;gl_Position=vp*m*vec4(U*1.7,-.28,1.);}`,`in vec2 U;uniform float a;out vec4 o;void main(){float r=length(U);if(r>1.)discard;float k=a*(.4+.6*smoothstep(.1,.9,r));vec3 c=r>.92?vec3(.9,.7,.25):vec3(.25,.27,.29);o=vec4(c*k,k);}`)};
+ disc:prog(ST+`uniform mat4 vp,m;out vec2 U;void main(){U=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;gl_Position=S3(vp*m*vec4(U*1.7,-.28,1.));}`,`in vec2 U;uniform float a;out vec4 o;void main(){float r=length(U);if(r>1.)discard;float k=a*(.4+.6*smoothstep(.1,.9,r));vec3 c=r>.92?vec3(.9,.7,.25):vec3(.25,.27,.29);o=vec4(c*k,k);}`)};
 function meshOf(b){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const v=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(b.v),gl.STATIC_DRAW);
  [[3,0],[3,12],[4,24]].forEach(([n,o],i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,40,o)});const i=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(b.i),gl.STATIC_DRAW);gl.bindVertexArray(null);return{vao,n:b.i.length}}
 const upl=o=>{const r={};for(const k in o)r[k]={mesh:meshOf(o[k].m),p:o[k].p,ax:o[k].ax};return r};
@@ -235,7 +246,7 @@ const ISLEMESH=ISLES.map((I,k)=>{const N=64,b=new MB(),s=I.R*1.2,at=(i,j)=>{cons
 const inst=(floats,lay)=>{const vao=gl.createVertexArray(),buf=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);let o=0;lay.forEach((n,i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,floats*4,o);gl.vertexAttribDivisor(i,1);o+=n*4});gl.bindVertexArray(null);return{vao,buf}};
 const IP=inst(10,[4,4,2]),IL=inst(12,[4,4,4]),EMPTY=gl.createVertexArray();
 let W=0,HT=0,dpr=1,resK=1;
-function resize(){W=innerWidth;HT=innerHeight;dpr=Math.min(devicePixelRatio||1,2);cv.width=Math.max(1,Math.round(W*dpr*resK));cv.height=Math.max(1,Math.round(HT*dpr*resK));hud.width=Math.round(W*dpr);hud.height=Math.round(HT*dpr)}
+function resize(){W=innerWidth;HT=innerHeight;dpr=Math.min(devicePixelRatio||1,2);cv.width=Math.max(2,Math.round(W*dpr*resK/2)*2);cv.height=Math.max(1,Math.round(HT*dpr*resK));hud.width=Math.round(W*dpr);hud.height=Math.round(HT*dpr)}
 const hud=$('hud'),hx=hud.getContext('2d');addEventListener('resize',resize);resize();
 // ───────────────────────── camera ─────────────────────────
 // The camera only holds a pose and a lens. drawScene() takes any view, so a stereo pass can call it once per eye.
@@ -243,8 +254,8 @@ const cam={p:[0,300,0],r:[1,0,0],u:[0,1,0],f:[0,0,-1],fov:1,shake:0};
 function lens(asp){let t=Math.tan(cam.fov/2);if(asp<1.2)t=Math.min(t*1.2/asp,1.15);const n=2,f=42000;return new Float32Array([1/(t*asp),0,0,0,0,1/t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0])}
 const viewOf=c=>new Float32Array([c.r[0],c.u[0],-c.f[0],0,c.r[1],c.u[1],-c.f[1],0,c.r[2],c.u[2],-c.f[2],0,-dot(c.r,c.p),-dot(c.u,c.p),dot(c.f,c.p),1]);
 function invVP(proj,c){const a=1/proj[0],b=1/proj[5],m=[c.r,c.u,c.f];/* direction only */return new Float32Array([a*m[0][0],a*m[0][1],a*m[0][2],0,b*m[1][0],b*m[1][1],b*m[1][2],0,0,0,0,0,m[2][0],m[2][1],m[2][2],1])}
-let VP=new Float32Array(16);
-function project(p){const x=VP[0]*p[0]+VP[4]*p[1]+VP[8]*p[2]+VP[12],y=VP[1]*p[0]+VP[5]*p[1]+VP[9]*p[2]+VP[13],w=VP[3]*p[0]+VP[7]*p[1]+VP[11]*p[2]+VP[15];return{x:(x/w*.5+.5)*W,y:(.5-y/w*.5)*HT,w}}
+let VP=new Float32Array(16),EYE=0,CONV=25;const eyeK=e=>e*cfg.depth/100;
+function project(p){const x=VP[0]*p[0]+VP[4]*p[1]+VP[8]*p[2]+VP[12],y=VP[1]*p[0]+VP[5]*p[1]+VP[9]*p[2]+VP[13],w=VP[3]*p[0]+VP[7]*p[1]+VP[11]*p[2]+VP[15];return{x:((x/w+(EYE&&w>0?eyeK(EYE)*s3(w,CONV):0))*.5+.5)*W,y:(.5-y/w*.5)*HT,w}}
 // ───────────────────────── drawing ─────────────────────────
 let clock=0;
 function drawPlane(a){const M=MODELS[a.kind],B=model(a.p,bankFrame(a,a.bank),a.kind==='bogey'?T.foeScale:T.scale),u=P.mesh.u;gl.uniform4f(u.add,1,.75,.5,a.flash>0?.55*Math.min(1,a.flash*12):0);
@@ -252,11 +263,12 @@ function drawPlane(a){const M=MODELS[a.kind],B=model(a.p,bankFrame(a,a.bank),a.k
  for(const k in M){const q=M[k];gl.uniformMatrix4fv(u.m,false,k==='body'?B:mm(B,local(q.p,q.ax,ang[k])));gl.bindVertexArray(q.mesh.vao);gl.drawElements(gl.TRIANGLES,q.mesh.n,gl.UNSIGNED_INT,0)}a._m=B}
 const seen=(p,r)=>{const d=sub(p,cam.p),z=dot(d,cam.f);if(z<-r)return false;const k=1.35*Math.tan(Math.max(cam.fov,.9)/2)*Math.max(1,W/HT);return Math.abs(dot(d,cam.r))<z*k+r*1.6&&Math.abs(dot(d,cam.u))<z*k+r*1.6};
 function drawScene(view,proj,c){const vp=mm(proj,view),planes=[...(S.p.alive?[S.p]:[]),...S.foes];
- gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);
+ for(const k in P){gl.useProgram(P[k].p);gl.uniform2f(P[k].u.st,eyeK(EYE),CONV)}
+ gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
  gl.depthMask(false);gl.disable(gl.DEPTH_TEST);gl.useProgram(P.sky.p);gl.uniformMatrix4fv(P.sky.u.iv,false,invVP(proj,c));gl.bindVertexArray(EMPTY);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
  gl.enable(gl.CULL_FACE);gl.useProgram(P.mesh.p);gl.uniformMatrix4fv(P.mesh.u.vp,false,vp);gl.uniform3fv(P.mesh.u.eye,c.p);planes.forEach(a=>{if(seen(a.p,20))drawPlane(a);else a._m=null});
  gl.uniform4f(P.mesh.u.add,0,0,0,0);const ci=Math.floor(c.p[0]/CELL),cj=Math.floor(c.p[2]/CELL);for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){const q=isleAt(ci+i,cj+j);if(!q)continue;const pp=[q.x,0,q.z];if(!seen(pp,700))continue;gl.uniformMatrix4fv(P.mesh.u.m,false,new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,...pp,1]));gl.bindVertexArray(ISLEMESH[q.k].vao);gl.drawElements(gl.TRIANGLES,ISLEMESH[q.k].n,gl.UNSIGNED_INT,0)}
- gl.disable(gl.CULL_FACE);gl.useProgram(P.sea.p);gl.uniformMatrix4fv(P.sea.u.vp,false,vp);gl.uniform3fv(P.sea.u.eye,c.p);gl.uniform1f(P.sea.u.t,clock%4000);const sh=new Float32Array(32);planes.slice(0,8).forEach((a,i)=>{const h=a.p[1];sh.set([a.p[0]-SUN[0]/SUN[1]*h*.0,a.p[2],9+h*.03,.5*clamp(1-h/420,0,1)],i*4)});for(let i=planes.length;i<8;i++)sh[i*4+2]=1;gl.uniform4fv(P.sea.u['sh[0]'],sh);gl.bindVertexArray(EMPTY);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+ gl.disable(gl.CULL_FACE);gl.useProgram(P.sea.p);gl.uniformMatrix4fv(P.sea.u.vp,false,vp);gl.uniform3fv(P.sea.u.eye,c.p);gl.uniform1f(P.sea.u.t,clock%4000);const sh=new Float32Array(32);planes.slice(0,8).forEach((a,i)=>{const h=a.p[1];sh.set([a.p[0]-SUN[0]/SUN[1]*h*.0,a.p[2],9+h*.03,.5*clamp(1-h/420,0,1)],i*4)});for(let i=planes.length;i<8;i++)sh[i*4+2]=1;gl.uniform4fv(P.sea.u['sh[0]'],sh);gl.bindVertexArray(EMPTY);gl.drawArrays(gl.TRIANGLES,0,48*38*6);
  // see-through things
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
  const L=[];const ki=Math.floor(c.p[0]/CC),kj=Math.floor(c.p[2]/CC);for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){const q=cloudAt(ki+i,kj+j);if(!q||!seen([q.x,q.y,q.z],320))continue;for(const p of q.p)L.push([dot(sub(p,c.p),c.f),p[0],p[1],p[2],p[3],1,1,1,.8,p[4],2])}
@@ -269,7 +281,9 @@ function drawScene(view,proj,c){const vp=mm(proj,view),planes=[...(S.p.alive?[S.
  if(G.length){gl.useProgram(P.line.p);const u=P.line.u;gl.uniformMatrix4fv(u.vp,false,vp);gl.uniform3fv(u.eye,c.p);gl.uniform1f(u.px,1.1/(proj[5]*HT*.5));gl.bindVertexArray(IL.vao);gl.bindBuffer(gl.ARRAY_BUFFER,IL.buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(G),gl.DYNAMIC_DRAW);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,G.length/12)}
  gl.useProgram(P.disc.p);gl.uniformMatrix4fv(P.disc.u.vp,false,vp);gl.bindVertexArray(EMPTY);planes.forEach(a=>{if(!a._m||a.dead)return;gl.uniform1f(P.disc.u.a,a===S.p?.1:.25);gl.uniformMatrix4fv(P.disc.u.m,false,mm(a._m,local(MODELS[a.kind].prop.p,2,0)));gl.drawArrays(gl.TRIANGLE_STRIP,0,4)});
  gl.depthMask(true)}
-function render(){gl.viewport(0,0,cv.width,cv.height);const c={...cam};if(cam.shake>0){const k=cam.shake*.35;c.p=add(add(c.p,c.r,rnd(-k,k)),c.u,rnd(-k,k))}const proj=lens(W/HT),view=viewOf(c);VP=mm(proj,view);drawScene(view,proj,c)}
+function render(){const want=clamp(S.p.alive?dot(sub(S.p.p,cam.p),cam.f):CONV/cfg.conv,12,60)*cfg.conv;CONV+=(want-CONV)*.15;const c={...cam};if(cam.shake>0){const k=cam.shake*.35;c.p=add(add(c.p,c.r,rnd(-k,k)),c.u,rnd(-k,k))}const proj=lens(W/HT),view=viewOf(c);VP=mm(proj,view);gl.viewport(0,0,cv.width,cv.height);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);
+ if(!cfg.stereo){EYE=0;drawScene(view,proj,c);return}
+ const h=cv.width/2;for(const side of[0,1]){EYE=(side?1:-1)*(cfg.swap?-1:1);gl.viewport(side*h,0,h,cv.height);drawScene(view,proj,c)}EYE=0}
 // ───────────────────────── sound ─────────────────────────
 let ac=null,master,noise,eng=null,lastBoom=0;
 function audio(){try{if(ac){if(ac.state!=='running')ac.resume();return}const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac=new A();master=ac.createGain();master.gain.value=cfg.mute?0:.32;master.connect(ac.destination);noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
@@ -280,7 +294,7 @@ function burst(d,v,f1,f2){if(!ac||cfg.mute||v<.01)return;const t=ac.currentTime,
 const sGun=()=>{tone(760,.06,'square',.06,220);burst(.07,.3,2600,500)},sBoom=(d,big)=>{if(clock-lastBoom<.05)return;lastBoom=clock;const v=clamp(1.3-d/900,.12,1);burst(big?.9:.3,(big?.9:.35)*v,big?1000:1600,90)},sHit=()=>{tone(150,.18,'square',.24,60);burst(.15,.4,900,200)},sTick=()=>tone(1500,.035,'square',.09,1100),sClear=()=>{tone(523,.12,'triangle',.25);setTimeout(()=>tone(784,.2,'triangle',.25),110)},sClick=()=>tone(600,.06,'square',.16);
 // ───────────────────────── input ─────────────────────────
 const inp={x:0,y:0,fire:false,boost:false,brake:false},keys={},mouse={x:0,y:0,fire:false,live:false},touch={on:false,id:null,ox:0,oy:0,x:0,y:0,fire:false,boost:false,brake:false},pad={x:0,y:0,on:false,was:{}};let kx=0,ky=0,lastPT='',touchAt=-1e4,pausedAt=0;
-addEventListener('keydown',e=>{if(e.code==='Tab'&&S.mode==='fly')e.preventDefault();if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)&&S.mode==='fly')e.preventDefault();if(e.repeat)return;keys[e.code]=true;if(/^Arrow|KeyA|KeyD/.test(e.code))mouse.live=false;if(e.code==='Escape'||e.code==='KeyP')S.mode==='fly'?pause():S.mode==='pause'&&performance.now()-pausedAt>250&&resume();if(e.code==='KeyM')setMute()});
+addEventListener('keydown',e=>{if(e.code==='Tab'&&S.mode==='fly')e.preventDefault();if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)&&S.mode==='fly')e.preventDefault();if(e.repeat)return;keys[e.code]=true;if(/^Arrow|KeyA|KeyD/.test(e.code))mouse.live=false;if(e.code==='Escape'||e.code==='KeyP')S.mode==='fly'?pause():S.mode==='pause'&&performance.now()-pausedAt>250&&resume();if(e.code==='KeyM')setMute();if(e.code==='KeyF')fullscreen();if(SKEY[e.code]&&!e.ctrlKey&&!e.metaKey)setStereo(...SKEY[e.code])});
 addEventListener('keyup',e=>{keys[e.code]=false});
 // Mouse flying: the pointer is captured, and moving it swings an aim point around the plane. The plane flies to it and holds.
 const locked=()=>document.pointerLockElement===cv;
@@ -310,11 +324,21 @@ function readPad(){let g=null;try{g=[...navigator.getGamepads()].find(q=>q&&q.co
  const hit=i=>{const n=!!b(i),r=n&&!pad.was[i];pad.was[i]=n;return r},A=hit(0),St=hit(9),B=hit(1);if(S.mode==='fly'){if(St)pause()}else if(S.mode==='pause'){if(St||A)resume();else if(B)toTitle()}else if(clock-S.modeAt>.6&&(A||St))start()}
 function rumble(s,w,ms){try{const v=pad.g&&pad.g.vibrationActuator;if(v)v.playEffect('dual-rumble',{duration:ms,strongMagnitude:s,weakMagnitude:w}).catch(()=>{})}catch(e){}}
 // Sensitivity: full deflection always gives the full turn; this changes how soon you get there.
-function setSens(n){cfg.sens=Math.round(clamp(cfg.sens+n*.1,.4,2)*10)/10;S.sensT=1.6;save();ui()}
+function setSens(n){cfg.sens=Math.round(clamp(cfg.sens+n*.1,.4,2)*10)/10;note('Sensitivity '+cfg.sens.toFixed(1)+'x',(cfg.sens-.4)/1.6);save();ui()}
+function note(t,f){S.note=[t,f];S.sensT=1.8}
+const stereoSet={
+ toggle(){cfg.stereo=!cfg.stereo;note(cfg.stereo?'3D display: side by side':'3D display: off')},
+ depth(n){cfg.depth=Math.round(clamp(cfg.depth+n*.2,0,3)*10)/10;note('3D depth '+cfg.depth.toFixed(1)+'%',cfg.depth/3)},
+ conv(n){cfg.conv=Math.round(clamp(cfg.conv*(n>0?1.15:1/1.15),.4,3)*100)/100;note('Screen distance '+cfg.conv.toFixed(2)+'x',Math.log(cfg.conv/.4)/Math.log(7.5))},
+ swap(){cfg.swap=!cfg.swap;note('Eyes '+(cfg.swap?'swapped':'normal'))}};
+function setStereo(k,n){if(k!=='toggle'&&!cfg.stereo)return;stereoSet[k](n);save();ui()}
+function fullscreen(){try{const q=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen({navigationUI:'hide'});if(q&&q.catch)q.catch(()=>{})}catch(e){}}
+const SKEY={Digit3:['toggle'],Minus:['depth',-1],Equal:['depth',1],BracketLeft:['conv',-1],BracketRight:['conv',1],KeyX:['swap']};
 // The wheel's job lives here alone, so it can become a weapon switch later.
 function onWheel(n){setSens(n)}
 let wheelAcc=0;addEventListener('wheel',e=>{if(S.mode!=='fly'&&S.mode!=='pause')return;e.preventDefault();const d=-e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?100:1);if(d*wheelAcc<0)wheelAcc=0;wheelAcc+=d;if(Math.abs(wheelAcc)>=50){onWheel(Math.sign(wheelAcc));wheelAcc=0}},{passive:false});
 document.querySelectorAll('.sens button').forEach(b=>b.onclick=()=>{setSens(+b.dataset.s);sClick()});
+document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{b.dataset.st==='full'?fullscreen():setStereo(b.dataset.st,+b.dataset.n)});
 function readInput(dt){if(inp.bot)return;const K=(a,b)=>(keys[a]?1:0)-(keys[b]?1:0),tx=clamp(K('ArrowRight','ArrowLeft')+K('KeyD','KeyA'),-1,1),ty=K('ArrowUp','ArrowDown');kx+=clamp(tx-kx,-dt*9,dt*9);ky+=clamp(ty-ky,-dt*9,dt*9);
  let x=0,y=0;inp.src='key';if(touch.id!==null||touch.on){x=touch.x;y=touch.y;inp.src='touch'}else if(pad.x||pad.y){x=pad.x;y=pad.y;inp.src='pad'}else if(mouse.live)inp.src='mouse';
  const l=Math.hypot(x,y);if(l>0){const m=Math.min(l,1),d=.06,c=Math.max(0,(m-d)/(1-d)),k=(.7*c+.3*c*c)**(1/cfg.sens)/l;x*=k;y*=k}
@@ -406,7 +430,9 @@ function camera(dt){const p=S.p;cam.shake=Math.max(0,cam.shake-dt*(1.5+cam.shake
 const CR='#fff3dc',OR='#ff8a35',RD='#ff4a35';let safe={l:0,r:0,t:0,b:0};
 function readSafe(){const c=getComputedStyle(document.documentElement),d=document.createElement('div');d.style.cssText='position:fixed;visibility:hidden;padding:var(--t) var(--r) var(--b) var(--l)';document.body.append(d);const q=getComputedStyle(d);safe={t:parseFloat(q.paddingTop)||0,r:parseFloat(q.paddingRight)||0,b:parseFloat(q.paddingBottom)||0,l:parseFloat(q.paddingLeft)||0};d.remove()}readSafe();addEventListener('resize',()=>setTimeout(readSafe,60));
 function text(t,x,y,s,c,al='left',w=600){hx.font=`${w} ${s}px Bahnschrift,"DIN Condensed","Roboto Condensed","Arial Narrow",sans-serif`;hx.textAlign=al;hx.lineWidth=Math.max(2.5,s*.16);hx.strokeStyle='rgba(12,26,34,.62)';hx.lineJoin='round';hx.strokeText(t,x,y);hx.fillStyle=c;hx.fillText(t,x,y)}
-function drawHud(){hx.setTransform(dpr,0,0,dpr,0,0);hx.clearRect(0,0,W,HT);if(S.mode!=='fly'&&S.mode!=='pause')return;const p=S.p,u=clamp(Math.min(W,HT)/620,.72,1.25),L=18+safe.l,Tt=16+safe.t;
+function drawHud(){hx.setTransform(1,0,0,1,0,0);hx.clearRect(0,0,hud.width,hud.height);if(S.mode!=='fly'&&S.mode!=='pause')return;if(!cfg.stereo){hx.setTransform(dpr,0,0,dpr,0,0);hudView();return}
+ for(const side of[0,1]){EYE=(side?1:-1)*(cfg.swap?-1:1);hx.save();hx.setTransform(dpr/2,0,0,dpr,side*hud.width/2,0);hx.beginPath();hx.rect(0,0,W,HT);hx.clip();hudView();hx.restore()}EYE=0}
+function hudView(){const p=S.p,u=clamp(Math.min(W,HT)/620,.72,1.25),L=18+safe.l,Tt=16+safe.t;
  if(S.hurt>0){const g=hx.createRadialGradient(W/2,HT/2,Math.min(W,HT)*.35,W/2,HT/2,Math.hypot(W,HT)*.55);g.addColorStop(0,'rgba(200,30,10,0)');g.addColorStop(1,`rgba(200,30,10,${.55*S.hurt})`);hx.fillStyle=g;hx.fillRect(0,0,W,HT)}
  // hull, score, wave
  const bw=170*u;hx.fillStyle='rgba(12,26,34,.55)';hx.fillRect(L,Tt,bw,14*u);const h=p.hp/100;hx.fillStyle=h>.5?CR:h>.25?OR:RD;hx.fillRect(L+2,Tt+2,(bw-4)*h,14*u-4);text('Hull '+Math.ceil(p.hp),L,Tt+32*u,16*u,CR);text(String(S.score),L,Tt+58*u,26*u,CR,'left',700);
@@ -425,14 +451,18 @@ function drawHud(){hx.setTransform(dpr,0,0,dpr,0,0);hx.clearRect(0,0,W,HT);if(S.
  // lead ring: put the sight on it
  if(S.aimT){const q=project(S.aimP),t=project(S.aimT.p);if(q.w>0){hx.strokeStyle='rgba(255,138,53,.55)';hx.lineWidth=1.5;hx.beginPath();hx.moveTo(t.x,t.y);hx.lineTo(q.x,q.y);hx.stroke();hx.strokeStyle=OR;hx.lineWidth=3;hx.beginPath();hx.arc(q.x,q.y,(good?11:8)*u,0,7);hx.stroke()}}
  if(inp.src==='mouse'&&S.mode==='fly'){const q=project(add(p.p,S.aim,330)),x=clamp(q.x,24,W-24),y=clamp(q.y,24,HT-24);if(Math.hypot(x-s.x,y-s.y)>20*u){hx.strokeStyle='rgba(255,243,220,.35)';hx.lineWidth=1.5;hx.beginPath();hx.moveTo(s.x,s.y);hx.lineTo(x,y);hx.stroke()}hx.fillStyle='#fff';hx.strokeStyle='rgba(12,26,34,.7)';hx.lineWidth=1.5;hx.beginPath();hx.arc(x,y,5*u,0,7);hx.fill();hx.stroke()}
- if(S.sensT>0){hx.globalAlpha=clamp(S.sensT*2.5,0,1);const y=HT*.88-safe.b,w=150*u;text('Sensitivity '+cfg.sens.toFixed(1)+'x',W/2,y,17*u,CR,'center');hx.fillStyle='rgba(12,26,34,.55)';hx.fillRect(W/2-w/2,y+8*u,w,6*u);hx.fillStyle=OR;hx.fillRect(W/2-w/2,y+8*u,w*(cfg.sens-.4)/1.6,6*u);hx.globalAlpha=1}
+ if(S.sensT>0&&S.note){const[t,f]=S.note;hx.globalAlpha=clamp(S.sensT*2.5,0,1);const y=HT*.88-safe.b,w=150*u;text(t,W/2,y,17*u,CR,'center');if(f!==undefined){hx.fillStyle='rgba(12,26,34,.55)';hx.fillRect(W/2-w/2,y+8*u,w,6*u);hx.fillStyle=OR;hx.fillRect(W/2-w/2,y+8*u,w*f,6*u)}hx.globalAlpha=1}
  if(S.warn>.4&&Math.sin(clock*14)>-.5)text('Bogey behind you',W/2,HT*.8,20*u,RD,'center',700);else if(inp.src==='mouse'&&!inp.bot&&!locked()&&S.mode==='fly')text('Click to capture the mouse',W/2,HT*.8,16*u,CR,'center');else if(S.pull&&p.f[1]<-.1)text('Pulling up',W/2,HT*.8,16*u,CR,'center');
  if(S.hurt>.05&&S.hurtFrom){const r=sub(S.hurtFrom,p.p),a=Math.atan2(-dot(r,cam.u),dot(r,cam.r));hx.strokeStyle=`rgba(255,74,53,${S.hurt})`;hx.lineWidth=6;hx.beginPath();hx.arc(cx,cy,Math.min(W,HT)*.24,a-.3,a+.3);hx.stroke()}
  if(S.pop){const q=project(S.pop.p);if(q.w>0)text('+100',q.x,q.y-(1.2-S.pop.t)*40,20*u,OR,'center',700)}banner(u)}
 function banner(u){if(!S.msg)return;hx.globalAlpha=clamp(S.msg.d*2.5,0,1)*clamp((S.msg.d0-S.msg.d)*6,0,1);text(S.msg.t,W/2,HT*.27,40*u,CR,'center',700);text(S.msg.s,W/2,HT*.27+26*u,18*u,OR,'center');hx.globalAlpha=1}
 // ───────────────────────── screens ─────────────────────────
 function show(m){S.mode=m;S.modeAt=clock;for(const i of['title','pause','over'])$(i).classList.toggle('hidden',i!==m);document.body.classList.toggle('fly',m==='fly');ui()}
-function ui(){document.querySelectorAll('.sens output').forEach(o=>o.textContent='Sensitivity '+cfg.sens.toFixed(1)+'x');$('pad').classList.toggle('hidden',!(S.mode==='fly'&&touch.on));$('bpause').classList.toggle('hidden',!(S.mode==='fly'&&touch.on));document.body.classList.toggle('flip',cfg.flip);$('invert').textContent='Up on the stick: '+(cfg.invert?'dive':'climb');$('sound').textContent='Sound: '+(cfg.mute?'off':'on');$('flip').textContent='Fire button: '+(cfg.flip?'left':'right');$('diffnote').textContent=D().note+(cfg.best?` Best time: ${mmss(cfg.best)}.`:'');[...$('diffs').children].forEach(b=>{b.classList.toggle('on',b.dataset.k===cfg.diff);b.setAttribute('aria-pressed',b.dataset.k===cfg.diff)})}
+function ui(){document.querySelectorAll('.sens output').forEach(o=>o.textContent='Sensitivity '+cfg.sens.toFixed(1)+'x');$('pad').classList.toggle('hidden',!(S.mode==='fly'&&touch.on));$('bpause').classList.toggle('hidden',!(S.mode==='fly'&&touch.on));document.body.classList.toggle('flip',cfg.flip);document.body.classList.toggle('sbs',cfg.stereo);document.querySelectorAll('.stT').forEach(b=>{b.textContent='3D display: '+(cfg.stereo?'side by side':'off');b.classList.toggle('on',cfg.stereo)});document.querySelectorAll('.stereo output').forEach(o=>o.textContent='Depth '+cfg.depth.toFixed(1)+'%');$('invert').textContent='Up on the stick: '+(cfg.invert?'dive':'climb');$('sound').textContent='Sound: '+(cfg.mute?'off':'on');$('flip').textContent='Fire button: '+(cfg.flip?'left':'right');$('diffnote').textContent=D().note+(cfg.best?` Best time: ${mmss(cfg.best)}.`:'');[...$('diffs').children].forEach(b=>{b.classList.toggle('on',b.dataset.k===cfg.diff);b.setAttribute('aria-pressed',b.dataset.k===cfg.diff)});twin()}
+// In side-by-side mode the open menu is drawn once per eye. Clicks on the right-hand copy go to the real buttons.
+function twin(){const t=$('twin'),m=cfg.stereo&&['title','pause','over'].includes(S.mode)?$(S.mode):null;t.classList.toggle('hidden',!m);if(!m)return;const c=m.cloneNode(true);c.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));t.replaceChildren(...c.childNodes);const real=[...m.querySelectorAll('button')];t.querySelectorAll('button').forEach((b,i)=>{b.tabIndex=-1;b.onclick=()=>real[i].click()});t.scrollTop=m.scrollTop}
+addEventListener('scroll',e=>{const m=$(S.mode);if(cfg.stereo&&m&&e.target===m)$('twin').scrollTop=m.scrollTop},true);
+addEventListener('pointermove',e=>{if(!cfg.stereo)return;const d=document.querySelectorAll('.dot'),x=e.clientX%(W/2);d.forEach((q,i)=>{q.style.left=x+i*W/2+'px';q.style.top=e.clientY+'px'})});
 const mmss=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 function start(){if(lastPT==='touch')setTouch(true);audio();sClick();reset();dropJoy();mouse.fire=false;mouse.live=false;show('fly');grab();say('Scramble','Follow the arrows to the bogeys',1.6);if(touch.on)try{const q=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen({navigationUI:'hide'});if(q&&q.catch)q.catch(()=>{})}catch(e){}}
 function pause(){pausedAt=performance.now();mouse.fire=false;dropJoy();for(const k of['fire','boost','brake'])touch[k]=false;document.querySelectorAll('.tb').forEach(b=>b.classList.remove('down'));show('pause');release();engine(false)}
@@ -460,5 +490,6 @@ reset();show('title');requestAnimationFrame(loop);
   v0.2 (2026-12-30): Steering sensitivity, 0.4x to 2.0x and remembered: scroll wheel while flying, - and + buttons on the title and pause screens.
     Flying rebuilt after Sam's first play: rolling takes time and most of the turn comes from the bank, so it no longer snaps side to side. The mouse is captured in flight and moves an aim point that the plane flies to and holds. The camera leans into turns.
   v0.3 (2026-12-30): Faster, more immediate flying: input smoothing nearly gone, roll starts at once and is about three times quicker, turning and climbing are quicker, and small stick movements do more. Fixed getting stuck in a turn: moving the mouse back reverses at once, and the phone joystick follows the thumb.
+  v0.4 (2026-12-31): Stereoscopic option for side-by-side 3D displays: scene, HUD and menus drawn once per eye, markers at their target's depth, depth, screen distance and eye order adjustable. Fullscreen button and F key.
 -->
 </html>
