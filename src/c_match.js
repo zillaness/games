@@ -243,7 +243,7 @@ function tossPull(g,dt){const r=L.tgt,left=g.T-g.t;if(!r||r.stun||g.pl<=0)return
 function throwBall(tx,ty,lob){if(L.rp)rpoThrow(tx);const q=L.qb,dx=tx-q.x,dy=ty-q.y;let d=Math.hypot(dx,dy);const mx=armMax(q);if(d>mx){tx=q.x+dx/d*mx;ty=q.y+dy/d*mx;d=mx;}
   const sig=missBy(q,d);tx+=gs()*sig;ty+=gs()*sig;const T=Math.max(.25,d/ballSpeed(q,lob,d));
   L.st='air';L.car=null;L.air={at:L.t,x0:q.x,y0:q.y,tx,ty,T,t:0,d,pk:lob?2+d*.2:.8+d*.055,lob,tip:{}};q.anT=.35;
-  let best=null,bd=1e9;L.rec.forEach(a=>{const w=predict(a,T);const e=Math.min(Math.hypot(w.x-tx,w.y-ty),Math.max(0,Math.hypot(a.x-tx,a.y-ty)-T*topV(a)*1.1));if(e<bd){bd=e;best=a;}});L.tgt=bd<9?best:null;if(isToss(L.tgt,tx,d))asToss(L.tgt,TOSS.pull);
+  {const w=goesFor(tx,ty,T);L.tgt=w.short<9?w.a:null;}if(isToss(L.tgt,tx,d))asToss(L.tgt,TOSS.pull);
   stat(q,'att',1);sfx('throw');}
 function stat(a,k,n){if(!a||a.p.fill)return;a.p.st[k]=(a.p.st[k]||0)+n;a.p.gm=a.p.gm||{};a.p.gm[k]=(a.p.gm[k]||0)+n;}
 function addTxt(a,s,c){L.txt.push({x:a.x,y:a.y-1.6,o:a.side,s,c:c||'#fff',t:.9});}
@@ -275,7 +275,7 @@ function step(dt,inp){
     if(a.role==='OL'||a.rt==='block'||(ball==='run'&&a!==car)){blockAI(a,DF,car,rblk,ball);if(opt&&t<RPO.hold&&(a.role==='OL'||a.p.pos==='TE'))a.gx=Math.min(a.gx,M.los+RPO.cap);return;}
     if(ball==='air'&&L.air.toss&&a===L.tgt){const g=L.air,r=g.T-g.t;if(Math.hypot(a.x+a.vx*r-g.tx,a.y+a.vy*r-g.ty)<g.pl+1){a.gx=a.x+4;a.gy=a.y+cl(a.vy*.4+(g.ty-a.y)*.5,-3,3);return;}} // the ball comes to him, he just goes
     if(ball==='air'){if(a===L.tgt){const g=L.air;if(g.jg===a){a.gx=g.tx+a.vx*.3;a.gy=g.ty+a.vy*.3;a.sp=BOB.keep;return;}if(a.leap>0){a.gx=a.x+a.vx;a.gy=a.y+a.vy;a.sp=Math.min(TRACK.sprint,Math.hypot(a.vx,a.vy)/topV(a));return;} // up for it
-      if(!g.up&&!a.lay&&!a.stun)g.hp=highSpot(a,g,g.t);const s=airEnd(g);a.gx=s.x;a.gy=s.y;const dx=s.x-a.x,dy=s.y-a.y,d=Math.hypot(dx,dy),r=s.t-g.t,v=Math.hypot(a.vx,a.vy),tv=topV(a),slow=Math.max(0,tv-(d>.1?(a.vx*dx+a.vy*dy)/d:v))/(17+eff(a,'spd')*.13)*.5,need=d/Math.max(.05,r-slow)/tv,cap=trk(a);if(g.hp&&r<=HIGH.go){g.up=1;a.leap=HIGH.t;a.lz=g.hp.z;}a.sp=d<.4?.1:cl(need,.3,cap);if(d>=.4&&need>1){a.spr=1;a.sta=Math.max(0,a.sta-TRACK.drain*dt);}
+      if(!g.up&&!a.lay&&!a.stun)g.hp=highSpot(a,g,g.t);const s=airEnd(g);a.gx=s.x;a.gy=s.y;const dx=s.x-a.x,dy=s.y-a.y,d=Math.hypot(dx,dy),r=s.t-g.t,v=Math.hypot(a.vx,a.vy),tv=topV(a),slow=Math.max(0,tv-(d>.1?(a.vx*dx+a.vy*dy)/d:v))/accOf(a,1)*.5,need=d/Math.max(.05,r-slow)/tv,cap=trk(a);if(g.hp&&r<=HIGH.go){g.up=1;a.leap=HIGH.t;a.lz=g.hp.z;}a.sp=d<.4?.1:cl(need,.3,cap);if(d>=.4&&need>1){a.spr=1;a.sta=Math.max(0,a.sta-TRACK.drain*dt);}
       if(d<1.1&&v>tv*.55&&(dx*a.vx+dy*a.vy>-.35*v)){a.gx=a.x+a.vx;a.gy=a.y+a.vy;a.sp=Math.min(1,v/tv);} // run through the ball instead of braking on it
       else if(!g.dv&&!g.toss&&!g.jg&&!a.stun&&r<.26&&r>.03&&d>tv*r*cap+.75&&!g.hp&&d<10.5*r+HIGH.lunge&&g.tx<109.5&&g.ty>.3&&g.ty<FW-.3){g.dv=a;a.dx=dx/d;a.dy=dy/d;a.dive=r+.02;a.lay=1;}}else{const g=L.air;if(L.play.hail&&g.lob&&Math.hypot(a.x-g.tx,a.y-g.ty)<9){a.gx=g.tx+({X:-1.6,Z:1.4,S:-.4,T:1.6}[a.role]||0);a.gy=g.ty+({X:1,Z:-1.1,S:-1.7,T:1.3}[a.role]||0);a.sp=1;}else{routeAI(a);a.sp=.6;}}return;}
     if(a.role==='R'&&hands(L.play)&&rideBack(a,q))return;
@@ -338,7 +338,7 @@ function step(dt,inp){
     else{if(!a.stun&&L.t>=(a.go||0)){const dx=a.gx-a.x,dy=a.gy-a.y,d=Math.hypot(dx,dy);if(d>.12){let s=m*a.sp*Math.min(1,d/.7)*(mine(a)?dz().spd:a.run_===L.t?CHASE.top[a.p.pos]*(L.ret?RACE.top:1):1)*(L.ret&&a===car?1+cl((a.p.spd-RACE.mid)*RACE.spd,-.1,.05):1)*(a.brst>L.t?(mine(a)?1.25:1.16):1);if(L.grab&&a===L.grab.c)s*=.14;if(a.stut>0){a.stut-=dt;if(a.stut<=0)a.brst=L.t+STUT.burst;s*=STUT.sp;}if(a.frz>L.t)s*=.1;if(inPile(a))s*=SNK.mush*(L.sg||1)*(1+(eff(a,'pow')-70)*.012);if(a.dash){s*=1.2;a.sta-=dt*(has(a.p,'Jet')?22:42)*(a.user&&rel('boots')?.6:1);}vx=dx/d*s;vy=dy/d*s;}}
       if(!a.dash)a.sta=Math.min(100,a.sta+dt*7);
       if(a.eng){if(a.side==='D'){vx=a.ex;vy=a.ey;}else{const d=a.eng;if(!phys&&L.st==='qb'){const ux=q.x-d.x,uy=q.y-d.y,ul=Math.hypot(ux,uy)||1;vx=(d.x+ux/ul*.88-a.x)*6+d.vx;vy=(d.y+uy/ul*.88-a.y)*6+d.vy;const vv=Math.hypot(vx,vy);if(vv>6){vx*=6/vv;vy*=6/vv;}}else{vx=(d.x-a.x-(d.x>(car||q).x?.85:-.85))*6+d.vx;vy=(d.y-a.y)*5+d.vy;}}a.vx=vx;a.vy=vy;}
-      else{const ac=(17+eff(a,'spd')*.13+(a.side==='O'&&a.wp?5:0))*dt,ex=vx-a.vx,ey=vy-a.vy,e=Math.hypot(ex,ey);const k=e>ac?ac/e:1;a.vx+=ex*k;a.vy+=ey*k;}}
+      else{const ac=accOf(a,L.st==='air'&&a===L.tgt)*dt,ex=vx-a.vx,ey=vy-a.vy,e=Math.hypot(ex,ey);const k=e>ac?ac/e:1;a.vx+=ex*k;a.vy+=ey*k;}}
     a.x+=a.vx*dt;a.y+=a.vy*dt;const s=Math.hypot(a.vx,a.vy);a.an+=(s*2.1+(a.stut>0?16:0))*dt;if(Math.abs(a.vx)>.6)a.face=Math.sign(a.vx);if(a!==car){a.y=cl(a.y,.2,FW-.2);a.x=cl(a.x,-9.8,109.8);}});
   if(L.st==='dead')return;
   for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++){const a=A[i],b=A[j],dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;if(d2<.6&&d2>1e-4&&!a.stun&&!b.stun&&!(a.slip||b.slip)){const d=Math.sqrt(d2),k=(.775-d)/2/d;if((a===car||b===car)&&a.side!==b.side)continue;a.x-=dx*k;a.y-=dy*k;b.x+=dx*k;b.y+=dy*k;}}
@@ -585,7 +585,11 @@ function rushMove(d,kind){if(!d.eng||d.mc>L.t)return false;d.mc=L.t+.5;d.tr=(d.t
 // under: how far in front of the ball a man defender who does see it steps, to beat the receiver to it
 // match: how fast a man defender runs when his receiver takes off for the ball
 // look: chance a man defender gets his head around to find the ball; the rest play the receiver and never see it. pick, cont: how much a defender who can't see it is worth
-const TRACK={sprint:1.18,drain:42,look:.24,pick:.2,cont:.9,match:1.16,under:.6};
+const TRACK={sprint:1.18,drain:42,look:.24,pick:.2,cont:.9,match:1.16,under:.6,cut:1.2};
+// cut: how much harder than usual he plants and turns when the ball is up and it is his to get (Sam: break off the route for a ball thrown where it's open)
+const accOf=(a,go)=>(17+eff(a,'spd')*.13+(a.side==='O'&&a.wp?5:0))*(go?TRACK.cut:1);
+// Who goes for a ball thrown to this spot: the man who can get there, counting the way he is running now. If several can, the one it is thrown nearest to. short: how far he would miss it by
+function goesFor(tx,ty,T){let b=null,bs=1e9,short=9;L.rec.forEach(a=>{if(a.stun||a.eng)return;const w=predict(a,T),sh=shortOf(a,tx,ty,T-Math.max(0,(a.go||0)-L.t)),s=Math.max(0,sh)+Math.hypot(w.x-tx,w.y-ty)*.12+(a.rt==='block'?1.5:0);if(s<bs){bs=s;b=a;short=sh;}});return{a:b,short};}
 const trk=a=>a.sta>4?TRACK.sprint:CATCH.trk;
 // A ball thrown past him (Sam: he should sprint for it, and jump up and get it if it is low enough as it goes over). If he cannot run under it where it comes down, he looks for the last spot on its way where he can get a hand to it.
 // reach: higher than this he leaves the ground for it, jump: how high an average man catches with a jump, per: more for each point of hands and strength, lo, hi: limits, r: how far to the side he can be, from: how much of the flight must be over first, short: how far short of the landing spot he must be to try it
@@ -594,7 +598,7 @@ const HIGH={reach:1.65,jump:2.85,per:.007,lo:2.6,hi:3.25,r:1.1,from:.5,short:.5,
 const jumpZ=a=>cl(HIGH.jump+((eff(a,'skl')+eff(a,'pow'))/2-70)*HIGH.per+(has(a.p,'Mismatch')?.15:0),HIGH.lo,HIGH.hi);
 const airZ=(g,k)=>1.5-.5*k+4*g.pk*k*(1-k); // how high the ball is, k of the way there
 // yards he is short of a spot if he sprints there for t seconds, from the way he is running now
-function shortOf(a,x,y,t){const dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy)||.01,v=(a.vx*dx+a.vy*dy)/d,ac=17+eff(a,'spd')*.13+(a.wp?5:0),vm=topV(a)*trk(a);t=Math.max(0,t-Math.abs(a.vx*dy-a.vy*dx)/d/ac*.5);const t1=Math.max(0,(vm-v)/ac);return d-(t<t1?v*t+ac*t*t/2:v*t1+ac*t1*t1/2+vm*(t-t1));}
+function shortOf(a,x,y,t){const dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy)||.01,v=(a.vx*dx+a.vy*dy)/d,ac=accOf(a,1),vm=topV(a)*trk(a);t=Math.max(0,t-Math.abs(a.vx*dy-a.vy*dx)/d/ac*.5);const t1=Math.max(0,(vm-v)/ac);return d-(t<t1?v*t+ac*t*t/2:v*t1+ac*t1*t1/2+vm*(t-t1));}
 function highSpot(a,g,now){if(g.toss||g.give||g.tp||shortOf(a,g.tx,g.ty,g.T-now)<HIGH.short)return null;const top=jumpZ(a);
   for(let k=.97;k>=HIGH.from;k-=.03){const t=k*g.T-now;if(t<HIGH.go*.6)break;const z=airZ(g,k);if(z>top)continue;const x=g.x0+(g.tx-g.x0)*k,y=g.y0+(g.ty-g.y0)*k;if(y<.4||y>FW-.4||x>109.6)continue;if(shortOf(a,x,y,t)<HIGH.r*.6)return{k,x,y,z,t:k*g.T};}return null;}
 const highCost=(r,z)=>HIGH.cost+HIGH.up*cl((z-HIGH.reach)/1.2,0,1)-(eff(r,'skl')-70)*HIGH.hands;
@@ -642,11 +646,10 @@ const inLane=(d,see,e)=>(1+onTo()*TEND.bat)*(see?LANE.see:LANE.back)*(1-e/LANE.r
 const watching=d=>!blind(d);
 const laneInt=d=>(LANE.int+(has(d.p,'Ballhawk')?.25:0))*ez().int/(1+onTo()*TEND.bat); // on a play they know, the extra hands in the way knock it down, they don't pick it
 // What a throw to this spot is up against: runs everyone forward the way they really play the ball, and allows for how far this passer strays. Used by the aiming display.
-function readThrow(tx,ty,lob){const q=L.qb,d=Math.hypot(tx-q.x,ty-q.y)||1,T=Math.max(.25,d/ballSpeed(q,lob,d)),pk=lob?2+d*.2:.8+d*.055;let r=null,rm=1e9;
-  L.rec.forEach(a=>{const w=predict(a,T),e=Math.min(Math.hypot(w.x-tx,w.y-ty),Math.max(0,Math.hypot(a.x-tx,a.y-ty)-T*topV(a)*1.1));if(e<rm){rm=e;r=a;}});
+function readThrow(tx,ty,lob){const q=L.qb,d=Math.hypot(tx-q.x,ty-q.y)||1,T=Math.max(.25,d/ballSpeed(q,lob,d)),pk=lob?2+d*.2:.8+d*.055;const who=goesFor(tx,ty,T),r=who.a,rm=who.short;
   const o={r:rm<4?r:null,rm,d,T,out:tx>110||ty<0||ty>FW,p:0,i:0,cont:0,by:null};if(!o.r||o.out)return o;
   const hp=highSpot(r,{x0:q.x,y0:q.y,tx,ty,T,pk,toss:isToss(r,tx,d)},0),far=hp?CATCH.rad:CATCH.lay+.2; // he may go up and get it on the way
-  const dt=1/15,N=Math.ceil(T/dt),E_=hp?Math.min(N,Math.round(hp.t/dt)):N,run=(a,gx,gy,sp,t0)=>{let x=a.x,y=a.y,vx=a.vx,vy=a.vy,X=gx;const P=[[x,y]],ac=(17+eff(a,'spd')*.13)*dt;for(let i=0;i<N;i++){const h=Math.min(dt,T-i*dt),ux=vx,uy=vy;if(gx.length){const w=gx[Math.max(0,i-3)];X=w[0];gy=w[1];}if(i*dt>=t0){const dx=X-x,dy=gy-y,e=Math.hypot(dx,dy)||1,v=sp*Math.min(1,e/.7),ex=dx/e*v-vx,ey=dy/e*v-vy,m=Math.hypot(ex,ey),k=m>ac?ac/m:1;vx+=ex*k;vy+=ey*k;}x+=(vx+ux)/2*h;y+=(vy+uy)/2*h;P.push([x,y]);}return P;};
+  const dt=1/15,N=Math.ceil(T/dt),E_=hp?Math.min(N,Math.round(hp.t/dt)):N,run=(a,gx,gy,sp,t0)=>{let x=a.x,y=a.y,vx=a.vx,vy=a.vy,X=gx;const P=[[x,y]],ac=(a===r?accOf(a,1):17+eff(a,'spd')*.13)*dt;for(let i=0;i<N;i++){const h=Math.min(dt,T-i*dt),ux=vx,uy=vy;if(gx.length){const w=gx[Math.max(0,i-3)];X=w[0];gy=w[1];}if(i*dt>=t0){const dx=X-x,dy=gy-y,e=Math.hypot(dx,dy)||1,v=sp*Math.min(1,e/.7),ex=dx/e*v-vx,ey=dy/e*v-vy,m=Math.hypot(ex,ey),k=m>ac?ac/m:1;vx+=ex*k;vy+=ey*k;}x+=(vx+ux)/2*h;y+=(vy+uy)/2*h;P.push([x,y]);}return P;};
   const RP=run(r,hp?hp.x:tx,hp?hp.y:ty,topV(r)*trk(r),0),rp=RP[E_],D_=L.ag.filter(a=>a.side==='D'&&!a.stun&&!a.eng).map(a=>{const e=Math.hypot(a.x-tx,a.y-ty),v=topV(a),go=a.man===r||e<(T+.6)*v;return{a,P:blind(a)&&a.man===r?run(a,RP,0,v*1.1,0):go&&!blind(a)?run(a,tx,ty,v*1.07,a.rd*.35):run(a,a.gx==null?a.x:a.gx,a.gy==null?a.y:a.gy,v*.9,0),see:watching(a)};}),sg=missBy(q,d)*.9;
   let safe=1,ln=0;const g={d,lob},pull=isToss(o.r,tx,d)?Math.min(TOSS.pull,TOSS.rate*T):0;D_.forEach(z=>{let b=0;for(let i=1;i<=N;i++){const k=Math.min(1,i*dt/T);if(k<.25||k>(hp?hp.k:.96))continue;const h=1.5+4*pk*k*(1-k);if(h>(z.see?LANE.hi:LANE.lo))continue;const e=Math.hypot(z.P[i][0]-q.x-(tx-q.x)*k,z.P[i][1]-q.y-(ty-q.y)*k);if(e<LANE.r+.25)b=Math.max(b,inLane(z.a,z.see,Math.min(e,LANE.r))*(e<LANE.r?1:.5));}if(b){o.i+=safe*b*(z.see?laneInt(z.a):0);safe*=1-b;if(b>ln){ln=b;o.by=z.a;}}});
   const S=[[0,0],[1,0],[-1,0],[0,1],[0,-1]];let p=0,pi=0,c=0,fr_=0;S.forEach(([sx_,sy_])=>{const X=(hp?hp.x:tx)+sx_*sg,Y=(hp?hp.y:ty)+sy_*sg,dr=Math.max(0,Math.hypot(rp[0]-X,rp[1]-Y)-.1-pull);let b=null,dd=9,cr=0;D_.forEach(z=>{const e=Math.max(.15,Math.hypot(z.P[E_][0]-X,z.P[E_][1]-Y)-.2);if(e<2)cr++;if(e<dd){dd=e;b=z;}});if(b&&dd<2)cr--;
