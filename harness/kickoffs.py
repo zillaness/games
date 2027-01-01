@@ -60,6 +60,23 @@ with sync_playwright() as p:
     for s,who in((1,'you'),(0,'the computer')):
         r=ev(f"KN({s},'knee')");ok('a touchback caught by '+who+': down on one knee, never on his back',r and r[-1]=='last:knee' and not set(r)&{'hit','fall','back','face','dive2'},r)
     r=ev("KN(1,'fair')");ok('a fair catch: he stays on his feet',r and r[-1]=='last:hold' and not set(r)&{'hit','fall','back','face','dive2','knee'},r)
+    # safeties: only when he had it in the field and it went back into his own end zone
+    ev("""()=>{window.saf=(s,o)=>{live_(s,o.lx,null,0);alone();const u=L.rt,l=L;L.fl.t=L.fl.T;L.st='run';L.car=u;L.ct=L.t;L.ez=o.lx<=0;u.x=o.lx;u.y=CY;L.start=ballX(u);if(o.muff){L.ez=false;}
+      const at=x=>{u.x=x;u.vx=0;if(L.st==='run')step(1/60,null);};(o.via||[]).forEach(at);
+      if(o.loose!=null){popOut(u,null,o.muff?1:0);Object.assign(L.ro,{x:o.loose,y:o.side?-.1:CY,z:0,vx:0,vy:0,vz:0,t:1});if(!o.side&&o.loose>-9.8){const m=o.them?L.ag.find(a=>a.side==='D'&&a!==L.me):L.ag.find(a=>a.side==='O'&&a!==u);u.x=40;m.stun=0;m.eng=null;m.x=o.loose;m.y=CY;let n=0;while(L===l&&L.st!=='dead'&&n++<200){m.x=L.ro.x;m.y=L.ro.y;m.miss=0;puntBall(1/60,[],[],null)}}else step(1/60,null);}
+      else finish({t:o.end||'tackle',x:o.x});
+      const r=rest();return[(r.ban||M.log[0]),r.sc[0],r.sc[1],r.pos,Math.round(r.los),r.phase]}}""")
+    for n,s,o,want in[
+      ('fumbled from the 3 back into the end zone, his team on it: safety',1,{'lx':3,'loose':-3},'saf'),('the same for the computer',0,{'lx':3,'loose':-3},'saf'),
+      ('fumbled back in and out the back: safety',1,{'lx':3,'loose':-9.9},'saf'),('fumbled back in and out the side: safety',1,{'lx':3,'loose':-3,'side':1},'saf'),
+      ('brought out to the 6, fumbled back in: safety',1,{'lx':-3,'via':[6],'loose':-3},'saf'),('brought out, then run back in and tackled: safety',1,{'lx':-3,'via':[6,-2],'x':-2},'saf'),
+      ('brought out, back in and out of bounds: safety',1,{'lx':-3,'via':[6,-2],'x':-2,'end':'oob'},'saf'),('caught in the field, run back in and tackled: safety',1,{'lx':4,'via':[-2],'x':-2},'saf'),
+      ('caught in the end zone, never out, tackled: touchback',1,{'lx':-3,'via':[-1],'x':-1},'tb'),('caught in the end zone, fumbled there: touchback',1,{'lx':-3,'loose':-4},'tb'),
+      ('caught in the end zone, fumbled there, out the back: touchback',1,{'lx':-3,'loose':-9.9},'tb'),
+      ('a muff that rolls in, his team on it: touchback',1,{'lx':3,'muff':1,'loose':-3},'tb'),('a muff that rolls in and out the back: touchback',1,{'lx':3,'muff':1,'loose':-9.9},'tb'),
+      ('fumbled in, kicking team on it: touchdown',1,{'lx':3,'loose':-3,'them':1},'td'),('fumbled but kept in the field: play on from there',1,{'lx':20,'loose':17},'kept')]:
+        r=ev("([s,o])=>saf(s,o)",[s,o]);k=1-s;me,them=(r[1],r[2]) if s==1 else (r[2],r[1]);pos=0 if s==1 else 1
+        ok('safeties: '+n,{'saf':them==2 and me==0 and r[3]!=pos and 30<=r[4]<=42,'tb':me==them==0 and r[3]==pos and r[4]==25,'td':them>=6 and me==0,'kept':me==them==0 and r[3]==pos and 12<r[4]<22}[want],r)
     # endings
     r=ev("live_(0,-12),rest()");ok('through the end zone is a touchback at the 25',r['t']=='tb' and r['los']==25 and r['pos']==1,r)
     r=ev("live_(0,12,L=>{L.fl.oob=1}),rest()");ok('out of bounds: they start at the 40',r['t']=='kob' and r['los']==40 and 'out of bounds' in r['ban'][0],r)

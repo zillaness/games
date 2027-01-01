@@ -338,7 +338,7 @@ function step(dt,inp){
   for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++){const a=A[i],b=A[j],dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;if(d2<.6&&d2>1e-4&&!a.stun&&!b.stun&&!(a.slip||b.slip)){const d=Math.sqrt(d2),k=(.775-d)/2/d;if((a===car||b===car)&&a.side!==b.side)continue;a.x-=dx*k;a.y-=dy*k;b.x+=dx*k;b.y+=dy*k;}}
   L.ht=(L.ht||0)+dt;if(L.ht>.033){L.ht=0;L.rec.forEach(r=>{r.hist.push({x:r.x,y:r.y});if(r.hist.length>30)r.hist.shift();});}
   // ---- ball ----
-  if(L.st==='air'){stepAir(dt,DF);return;}if(L.ret&&L.st!=='run'){puntBall(dt,DF,O);return;}
+  if(L.st==='air'){stepAir(dt,DF);return;}if(L.ret&&L.st!=='run'){puntBall(dt,DF,O);return;}if(L.ez&&L.car&&ballX(L.car)>.3)L.ez=0;
   if(!L.car)return;const c=L.car;L.ball.x=c.x+c.face*.35;L.ball.y=c.y;L.ball.z=.9;
   if(c.y<.1||c.y>FW-.1){finish({t:'oob',x:Math.min(99.4,ballX(c))});return;}
   if(ballX(c)>=100&&L.st==='run'){finish({t:'td',x:100});return;}

@@ -488,6 +488,7 @@ size();title();resumeLive(true);requestAnimationFrame(loop);
   v1.64 (2026-12-31): No more spamming one move. The same move again within 3 seconds works less well each time, costs more stamina and gives none back; mixing spins, jukes and hurdles still chains. Every move works less well with several free defenders around him. A spin costs a bit more stamina. After a spin, the swipe picks a juke if he can. Kick returns: a slower, less skilled returner is tackled more and caught from behind, so touchdowns take an athletic star. Kickoffs are easier to bring out to about the 35.
   v1.65 (2026-12-31): Picking a kick returner is a tradeoff. The older he is, the more often a tackle on a return hurts him: about half the usual risk at 23, about five times it at 33. Out of bounds or a slide is always safe. Rookies earn a lot of extra XP from returns, young players some, veterans almost none. The Returns tab shows both for each player. It counts for played, skipped and simulated games, and for every team.
   v1.65.1 (2026-12-31): A returner who takes a touchback goes down on one knee with the ball instead of falling on his back. On a fair catch he stays on his feet. The result text keeps clear of him.
+  v1.65.2 (2026-12-31): Safeties on returns. A returner who had the ball in the field and fumbles it back into his own end zone gives up a safety if his team falls on it there or it goes out. So does one who brings a kick out of the end zone and runs back in. Muffs, and kicks he never brought out, are still touchbacks.
 -->
 </body>
 </html>

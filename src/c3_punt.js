@@ -84,8 +84,8 @@ function puntBall(dt,DF,O){const b=L.ball,u=L.rt;
   // ---- on the ground ----
   const g=L.ro;g.t+=dt;g.vz-=14*dt;g.x+=g.vx*dt;g.y+=g.vy*dt;g.z+=g.vz*dt;if(g.z<=0){g.z=0;if(g.vz<-1.4){g.n++;g.vz=-g.vz*(.42+R()*.2);g.vx=g.vx*(.55+R()*.4)+gs()*.5;g.vy=g.vy*.6+gs()*.9;}else{g.vz=0;const k=Math.exp(-dt*1.5);g.vx*=k;g.vy*=k;}}
   b.x=g.x;b.y=g.y;b.z=g.z+.15;L.qb.x=g.x;L.qb.y=g.y;const sp=Math.hypot(g.vx,g.vy);
-  if(g.y<0||g.y>FW){finish(g.muff?{t:'kept',x:g.x}:{t:'kob',x:g.x});return;}
-  if(g.x<=0&&!g.muff){finish({t:'tb',x:0});return;}if(g.x<-9.8){finish({t:'tb',x:0});return;}
+  if(g.y<0||g.y>FW){finish(g.muff?{t:'kept',x:g.x,out:1}:{t:'kob',x:g.x});return;}
+  if(g.x<=0&&!g.muff){finish({t:'tb',x:0});return;}if(g.x<-9.8){finish(g.muff?{t:'kept',x:g.x,out:1}:{t:'tb',x:0});return;}
   const can=a=>!a.stun&&!a.eng&&g.z<1.6&&Math.hypot(a.x-g.x,a.y-g.y)<(a===L.me||a===L.m2?1.15:.95)+(a.dive>0?.5:0);
   if(g.muff){if(g.t<.35)return;const l=L.ag.filter(a=>can(a)&&!(a.miss>L.t)).sort((p,q)=>Math.hypot(p.x-g.x,p.y-g.y)-Math.hypot(q.x-g.x,q.y-g.y));for(const a of l){if(R()<.35){a.miss=L.t+.4;g.vx+=gs()*2.5;g.vy+=gs()*2.5;continue;}a.x=g.x;a.y=g.y;L.car=a;finish({t:a.side==='D'?'lost':'kept',x:g.x,by:a});return;}return;}
   if(L.ko?can(u)&&g.t>.15:u===L.me&&!M.auto?can(u)&&g.t>.15&&inp&&Math.hypot(inp.jx,inp.jy)>.18:can(u)&&Math.min(...DF.map(a=>dist(a,u)))>5){L.st='run';L.car=u;L.ct=L.t;L.hand=2;M.los=u.x;sfx('catch');L.start=ballX(u);L.seam=1;return;}
@@ -94,6 +94,8 @@ function puntBall(dt,DF,O){const b=L.ball,u=L.rt;
 // Dropped, or knocked out of his hands. First man on it keeps it, and the kicking team can't run with it.
 function popOut(u,by,muff){L.st='loose';L.car=null;L.muffed=muff?'m':'f';L.ro={x:u.x,y:u.y,z:1,vx:gs()*2.2+(by?Math.sign(u.x-by.x)*2:0),vy:gs()*2.6,vz:2.5+R()*2,t:0,n:0,muff:1};u.miss=L.t+.55;if(by){u.stun=.7;by.stun=Math.max(by.stun,.35);stat(by,'ff',1);}L.ag.filter(a=>Math.hypot(a.x-u.x,a.y-u.y)<9).forEach(a=>{if(a.eng){a.eng.eng=null;a.eng=null;}});addTxt(u,muff?'Muffed!':'Fumble!','#ff6a2b');sfx('bad');shake=.18;}
 // ---- how it ends ----
+// In his own end zone it is a safety only if he put the ball there: he had it in the field and ran or fumbled it back in. A muff never counts as having it. L.ez: he caught it in the end zone and hasn't brought it out.
+const ownSafety=r=>r.x<=0&&!L.ez&&(r.t==='kept'?L.muffed==='f':['tackle','oob'].includes(r.t));
 function puntOver(r){const f=L.fl,u=L.rt,nm=lastN(u.p),at=x=>x<=50?'the '+Math.max(1,Math.round(x)):'the '+Math.round(100-x),ky=x=>Math.max(0,Math.round(f.x0-PUNT.back-x)),ran=Math.round(r.x-L.start),TB=L.ko?KO.tb:20,pn=x=>L.ko?'':', '+ky(x)+'-yard punt';let b='',s='';
   if(r.t==='td'){b='Return touchdown!';s=nm+', '+Math.round(100-L.start)+' yards';sfx('td');}
   else if(r.t==='fair'&&r.x<=0){b='Touchback';s='Fair catch in the end zone, ball at the '+TB;r.t='tb';sfx('whistle');}
@@ -106,9 +108,10 @@ function puntOver(r){const f=L.fl,u=L.rt,nm=lastN(u.p),at=x=>x<=50?'the '+Math.m
   else if(r.t==='kob'){b=r.x<=12&&r.x>0?'Coffin corner!':'Out of bounds';if(r.x<=0){b='Touchback';s='Out the back';r.t='tb';}else s='At '+at(r.x)+', '+ky(r.x)+'-yard punt';sfx('whistle');}
   else if(r.t==='kci'){b='Hit him too early';s='Kick catch interference, 15 yards';}
   else if(r.t==='lost'){b=(L.muffed==='m'?'Muffed':L.muffed?'Fumble':'Loose ball')+', kicking team ball!';s=(r.by?lastN(r.by.p):'')+' recovers';sfx(r.by&&r.by.user?'td':'bad');}
-  else if(r.t==='kept'&&r.x<=0){b='Touchback';s='A muff, but recovered in the end zone';r.t='tb';sfx('whistle');}
+  else if(r.t==='kept'&&ownSafety(r)){b='Safety';r.saf=1;s=nm+' fumbled it back into the end zone';sfx('whistle');}
+  else if(r.t==='kept'&&r.x<=0){b='Touchback';s=(L.muffed==='m'?'A muff':'A fumble')+(r.out?', but it went out of the end zone':', but recovered in the end zone');r.t='tb';sfx('whistle');}
   else if(r.t==='kept'){b=L.muffed==='m'?'Muffed, but they keep it':'Loose ball, but they keep it';if(M.pos===0)b=b.replace('they keep','you keep');s='At '+at(r.x);sfx('whistle');}
-  else{b=(ran>0?'+':'')+ran+'-yard return';s=nm+(r.slide?' slides down':r.t==='oob'?', out of bounds':'')+' at '+at(cl(r.x,1,99))+pn(L.start);if(r.x<=0){if(L.ez){b='Touchback';s='Ball at the '+TB;r.t='tb';}else{b='Safety';s=nm+' is caught in the end zone';}}sfx('whistle');}
+  else{b=(ran>0?'+':'')+ran+'-yard return';s=nm+(r.slide?' slides down':r.t==='oob'?', out of bounds':'')+' at '+at(cl(r.x,1,99))+pn(L.start);if(r.x<=0){if(!ownSafety(r)){b='Touchback';s='Ball at the '+TB;r.t='tb';}else{b='Safety';r.saf=1;s=nm+' is caught in the end zone';}}sfx('whistle');}
   if(L.car&&L.car===u&&['td','tackle','oob'].includes(r.t)){const h=retDone(u.p,r.t==='td'?100-L.start:ran,r.t==='td',r.t==='tackle'&&!r.slide);if(h)s+='. '+h;}
   const big=r.t==='td'||r.t==='lost'||ran>=20&&r.t!=='tb';if(big){const os=r.t==='lost'?1-M.pos:M.pos;M.mom=cl(M.mom+(os?-1:1),-4,4);}
   M.stop=true;M.ban=[b,s];M.log.unshift(TEAMS[M.pos?G.me:M.opp].a+(L.ko?': Kickoff, ':': Punt, ')+b+(s?' ('+s+')':''));}
@@ -117,7 +120,7 @@ function puntNext(){const r=L.res,o=M.pos,ko=L.ko,TB=ko?KO.tb:20,spot=x=>{resetP
   if(r.t==='td'){six(o);return;}
   if(r.t==='lost'){if(r.x<=0){six(1-o);return;}turnTo(1-o,100-r.x);return;}
   if(r.t==='tb'){spot(TB);return;}if(ko&&r.t==='kob'&&r.x>0){spot(Math.max(KO.oob,r.x));return;}if(r.t==='kci'){spot(r.x+Math.min(15,(100-r.x)/2));return;}
-  if(r.x<=0){if(['tackle','oob'].includes(r.t)){score(1-o,2);turnTo(1-o,ri(30,42));return;}spot(TB);return;}
+  if(r.saf){score(1-o,2);turnTo(1-o,ri(30,42));return;}if(r.x<=0){spot(TB);return;}
   spot(r.x);}
 // ---- without playing it out ----
 // The same outcomes by dice, set to match the live play: for simulated kicks, computer games and the call-only duel. harness/punts_balance.py compares the two.
