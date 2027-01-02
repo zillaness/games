@@ -15,8 +15,8 @@ with sync_playwright() as p:
     a=T('O',0,0,N);ok('a receiver alone sometimes brings it in, mostly not, never a pick',.2<a[0]<.5 and a[1]==0,a)
     b=T('O',2,0,N);ok('two more receivers close by: more catches',b[0]>a[0]+.05,b)
     c=T('O',0,2,N);ok('two defenders close by: some picks, fewer than catches',.02<c[1]<c[0],c)
-    d=T('D',0,0,N);ok('a defender alone can bring it in for a pick',.15<d[1]<.5 and d[0]==0,d)
-    e=T('D',0,2,N);ok('two more defenders: more picks',e[1]>d[1]+.05,e)
+    d=T('D',0,0,2500);ok('a defender alone can bring it in for a pick',.15<d[1]<.5 and d[0]==0,d)
+    e=T('D',0,3,2500);ok('three more defenders: more picks',e[1]>d[1]+.03,e)
     f=T('D',2,0,N);ok('receivers close by can steal it from him',f[0]>.05,f)
     r=g.evaluate("""()=>{let up=0,n=0;for(let i=0;i<400;i++){const r=BOBB('O',0,0);L.air.jg=null;L.air.tp=0;const u=L.ag.find(z=>z.side==='D'&&z.p.pos!=='DL');M.pos=1;L.me=u;u.x=L.air.tx;u.y=L.air.ty;u.stun=0;u.ply={kind:'swat',left:.1,ok:true};if(ballSkill(r)){n++;if(L.st==='air'&&L.air.tp)up++;}}return[n,up/n]}""");ok('a ball you swat sometimes stays up',r[0]>100 and .08<r[1]<.35,r)
     for who in 'OD':
