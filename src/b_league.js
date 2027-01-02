@@ -92,7 +92,8 @@ const STAD={cold:'Cold: snow is likely late in the year',heat:'Heat: visitors ti
 const CTAL={HC:[['Developer','Training and XP +30%',{dev:.3}],['Iron Lungs','Players tire 25% slower',{sta:.25}],['Disciplinarian','Half as many penalties',{pen:-.5}],['Recruiter','+2 scouting reports a week',{scout:2}],['Cap Wizard','+$10M salary cap',{cap:10}],['Closer','Whole team +3 in the 4th quarter',{clutch:3}]],
  OC:[['Air Raid','QB +3',{QB:3}],['Ground and Pound','RB +3',{RB:3}],['Wall Builder','Offensive line +3',{OL:3}],['Route Lab','WR and TE +3',{REC:3}],['Sneaky','QB Sneak drives forward',{sneak:1}]],
  DC:[['Blitz Doctor','Defensive line +3',{DL:3}],['Swarm','Linebackers +3',{LB:3}],['No Fly Zone','Corners and safeties +3',{DB:3}],['Film Junkie','Defense reads plays faster',{read:.12}]],
- ST:[['Golden Toe','Kicks travel 6% farther',{leg:.06}],['Hang Time','Longer punts',{punt:6}],['Return Man','Better kick returns',{ret:7}],['Block Party','Better chance to block kicks',{blk:.35}]]};
+ ST:[['Golden Toe','Kicks travel 6% farther',{leg:.06}],['Hang Time','Longer punts',{punt:6}],['Return Man','Better kick returns',{ret:7}],['Block Party','Better chance to block kicks',{blk:.35}],['Trick Plays','The defense takes longer to spot your fake kicks',{fake:.2}]]};
+// Saves keep a coach's talents by their place in these lists, so new ones go at the end.
 const CROLE={HC:'Head coach',OC:'Offense',DC:'Defense',ST:'Special teams'};
 const STAFF=18;
 function mkC(role,lv){lv=lv||cl(Math.round(1+Math.abs(gs())*1.3),1,4);const c={id:G.nid++,n:pick(FN)+' '+pick(LN),role,lv,xp:0,pts:0,tal:[]};c.sal=csal(c);while(c.tal.length<Math.min(lv,CTAL[role].length)){const k=ri(0,CTAL[role].length-1);if(!c.tal.includes(k))c.tal.push(k);}return c;}
