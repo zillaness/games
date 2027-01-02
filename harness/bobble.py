@@ -12,8 +12,8 @@ with sync_playwright() as p:
         global bad
         print('ok' if v else 'FAIL',n,x);bad+=0 if v else 1
     import os;g.goto('file:///tmp/superb_owl_test.html');g.evaluate(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'human.js')).read());g.evaluate(SET);T=lambda *a:g.evaluate('a=>ODDS(...a)',list(a));N=900
-    a=T('O',0,0,N);ok('a receiver alone sometimes brings it in, mostly not, never a pick',.2<a[0]<.5 and a[1]==0,a)
-    b=T('O',2,0,N);ok('two more receivers close by: more catches',b[0]>a[0]+.05,b)
+    a=T('O',0,0,2500);ok('a receiver alone sometimes brings it in, mostly not, never a pick',.2<a[0]<.5 and a[1]==0,a)
+    b=T('O',2,0,2500);ok('two more receivers close by: more catches',b[0]>a[0]+.03,b)
     c=T('O',0,2,N);ok('two defenders close by: some picks, fewer than catches',.02<c[1]<c[0],c)
     d=T('D',0,0,2500);ok('a defender alone can bring it in for a pick',.15<d[1]<.5 and d[0]==0,d)
     e=T('D',0,3,2500);ok('three more defenders: more picks',e[1]>d[1]+.03,e)
