@@ -85,8 +85,8 @@ with sync_playwright() as p:
     r=ev("(()=>{live_(0,5);alone();L.me.x=0;L.st='run';L.car=L.rt;L.start=30;L.ct=L.t;L.rt.x=99;L.rt.vx=6;return rest()})()");ok('a return touchdown brings up their extra point or your kickoff',r['t']=='td' and r['sc'][1]>=6,r)
     # their kick
     r=ev("(()=>{const n={};for(let i=0;i<25;i++){live_(1,-3);const r=rest();n[r.t+r.los+r.pos]=(n[r.t+r.los+r.pos]||0)+1}return n})()");ok('do nothing in the end zone and he takes a knee',r.get('tb250',0)>=22,r)
-    ev("live_(1,-3);L.fl.t=L.fl.T-.6;L.rt.x=-3;L.rt.y=CY;PUNT.muff=-1;KO.pop=0");T('touchStart',(120,250));T('touchMove',(170,250));r=ev("(()=>{let n=0;while(L.st==='punt'&&n++<900)tick(1/60);return L.st})()");T('touchEnd');ok('steer and he brings it out',r in('run','loose'),r)
-    r=ev("(()=>{let n=0;for(let i=0;i<20;i++){live_(1,4);while(L.st==='punt')tick(1/60);if(L.st==='run'&&L.me===L.rt)n++}return n})()");ok('short of the goal line he catches it and you run',r>=18,r);ev("PUNT.muff=.02;KO.pop=.03")
+    ev("live_(1,-3);L.fl.t=L.fl.T-.6;L.rt.x=-3;L.rt.y=CY;PUNT.muff=-1");T('touchStart',(120,250));T('touchMove',(170,250));r=ev("(()=>{let n=0;while(L.st==='punt'&&n++<900)tick(1/60);return L.st})()");T('touchEnd');ok('steer and he brings it out',r in('run','loose'),r)
+    r=ev("(()=>{let n=0;for(let i=0;i<20;i++){live_(1,4);while(L.st==='punt')tick(1/60);if(L.st==='run'&&L.me===L.rt)n++}return n})()");ok('short of the goal line he catches it and you run',r>=18,r);ev("PUNT.muff=.02")
     ev("live_(1,6)");T('touchStart',(700,200));T('touchEnd');r=ev("rest()");ok('a tap is still a fair catch',r['t'] in('fair','kept','lost'),r)
     r=ev("(()=>{live_(1,5);alone();while(L.st==='punt'||L.st==='loose')tick(1/60);return rest()})()");ok('open field is a touchdown for you',r['sc'][0]>=6 and r['phase']=='pat',r)
     r=ev("(()=>{let n=0,far=0;for(let i=0;i<150;i++){kclean(1);const w=R()*14,a=R()*6.28;M.wx={t:'clear',x:Math.cos(a)*w,y:Math.sin(a)*w,w};cpuKoLive();if(L.fl.oob&&L.fl.lx>0)n++;if(L.fl.lx<-10||L.fl.lx>22)far++}return[n,far]})()");ok('their kicker allows for the wind',r[0]<=8 and r[1]<=15,r);print('    of 150 in the wind: out of bounds, very short or long',r)

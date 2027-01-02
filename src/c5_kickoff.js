@@ -5,9 +5,9 @@
 // hang: how much longer than a kick at the posts the ball stays up. run: how fast the coverage goes while the ball is up. free, shed: how fast blocked men get loose, in the air and on the return. tk: tackle chance. seam: how often a real lane opens.
 // jar: added chance that any tackle knocks it loose, everybody is at full speed.
 // set, wall: how far in front of the catch the two rows of blockers turn around. kneel: how deep in the end zone the computer still brings it out. lo, hi, start: the angles you can kick at. up: length of the run-up in seconds.
-const KO={from:35,tb:25,oob:40,hang:1.22,run:1.16,free:.9,shed:.25,tk:.55,seam:.22,pop:.05,jar:.016,set:25,wall:14,kneel:2,lo:28,hi:58,start:38,wide:.33,up:.5,leg:.07,rip:.1,sweet:32,band:3,cut:1.5};
+const KO={from:35,tb:25,oob:40,hang:1.22,run:1.16,free:.9,shed:.25,tk:.55,seam:.22,jar:.016,set:25,wall:14,kneel:2,lo:28,hi:58,start:38,wide:.33,up:.5,leg:.07,rip:.1,sweet:32,band:3,cut:1.5};
 // When you return it yourself, as on punts, you get a little more room.
-const KOR={run:1.02,pop:.03,jar:.008,shed:.32,tk:.52,seam:.24,free:1};
+const KOR={run:1.02,jar:.008,shed:.32,tk:.52,seam:.24,free:1};
 const koLeg=p=>(24.9+(p.pow-70)*KO.leg+(has(p,'Big Leg')?1:0))*Math.sqrt(1+(M.std==='alt'?.09:0))*hurtLeg(p);
 // how long it stays up: a better leg, more hang
 const koT=(p,f)=>f.T/PUNT.hang*KO.hang*legHang(p);

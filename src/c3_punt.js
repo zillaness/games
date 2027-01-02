@@ -1,21 +1,23 @@
 // ===================== LIVE PUNTS AND RETURNS (Sam) =====================
 // Once a punt is up it is a live play. The receiving team is the offense here, so x runs toward the end zone they attack and x = 0 is the goal line the punter is aiming at.
 // L.st: punt (ball in the air), loose (bouncing, or fumbled), run (somebody is returning it), dead. L.ret marks the whole play, L.fl is the flight, L.ro the loose ball, L.rt the returner.
-// hang: how much longer than a kick at the posts the ball stays up. halo: how close the coverage may stand to a man waiting for it. muff: chance to drop it. early, pop: a hit this soon after the catch knocks it loose this often.
+// hang: how much longer than a kick at the posts the ball stays up. halo: how close the coverage may stand to a man waiting for it. muff: chance to drop it.
 // run: how fast the coverage goes while the ball is up. jam: chance a gunner is held up at the line. shed: how fast blocked men get free, free: how much faster than that while the ball is up. tk: tackle chance on a returner. seam: how often the blocks open a real lane. leg: yards a punt carries past a kick at the posts. close, near: when the computer's returner waves for a fair catch, in yards to the nearest free man.
 // SKY: the computer's punter mixes it up (Sam). high: how often he hangs one up so his men get there, low: how often he outkicks them, up, down: by how many degrees.
 const SKY={high:.3,low:.22,up:[8,13],down:[5,9]};
-const PUNT={hang:1.36,halo:1.9,muff:.02,early:.55,pop:.13,jam:.3,shed:.32,free:2.6,tk:.74,close:5.2,near:9,back:8,leg:4,head:5,run:1.2,seam:.14};
+const PUNT={hang:1.36,halo:1.9,muff:.02,jam:.3,shed:.32,free:2.6,tk:.74,close:5.2,near:9,back:8,leg:4,head:5,run:1.2,seam:.14};
 // When you return it yourself, the coverage gives you room: Sam found there was almost no chance for a return. ptk picks the number for this punt.
-const RETN={run:.93,free:1.3,tk:.6,seam:.25,shed:.3,jam:.5,pop:.09};
+const RETN={run:.93,free:1.3,tk:.6,seam:.25,shed:.3,jam:.5};
 // The hit at the catch (Sam): a coverage man close enough times his run to arrive with the ball. try: how often he goes for it. late, off: he means to get there this many seconds after the catch, give or take. Too soon is a flag, and only the computer's men misjudge it: yours that you don't steer play it safe.
 // blind: how often a computer man runs through a fair catch anyway. near: how close he has to be, just before the catch.
-// now: a hit within this many seconds of the catch finds him flat-footed. tk: then he goes down at least this often. pop: and loses the ball this often, slick: less for each point of skill over 75. brave: how often the computer's returner skips a fair catch he should have taken.
-const ATC={try:.75,late:.1,off:.15,blind:.12,near:5,now:.35,tk:.85,pop:.4,slick:.004,brave:.15};
+// now: a hit within this many seconds of the catch finds him flat-footed. tk: then he goes down at least this often. win, pop, base: for this long after the catch a hit at full speed on a man who is not moving yet knocks it loose this often, and a soft one only as often as base. slick: less for each point of skill over 75. brave: how often the computer's returner skips a fair catch he should have taken.
+const ATC={try:.75,late:.1,off:.15,blind:.12,near:5,now:.35,tk:.85,win:.8,pop:.5,base:.05,soft:2,hard:6.5,still:3,going:7,slick:.004,brave:.15};
 const sinceCatch=()=>L.ret&&L.st==='run'&&L.ct!=null&&L.car===L.rt?L.t-L.ct:99;
 const flatFoot=()=>sinceCatch()<ATC.now;
-// chance that a tackle now knocks it loose because he has only just caught it: ATC.pop at first, down to the old number at PUNT.early, then nothing
-function popNow(u){const t=sinceCatch(),lo=ptk('pop');if(t>=PUNT.early)return 0;const hi=cl(ATC.pop-(eff(u,'skl')-75)*ATC.slick,.25,.5);return t<ATC.now?hi:hi+(lo-hi)*(t-ATC.now)/(PUNT.early-ATC.now);}
+// Chance that this tackle knocks it loose because he has only just caught it (Sam): the harder the tackler is running at him, the likelier, as long as the returner has not got going upfield yet, and only within ATC.win seconds of the catch.
+// soft, hard: tackler's speed toward him, yards a second, where it starts to matter and where it counts in full. still, going: the returner's own speed upfield where he starts to be safe and where he is.
+const closing=(d,u)=>{const x=u.x-d.x,y=u.y-d.y,m=Math.hypot(x,y)||1;return d.dive>0?9:(d.vx*x+d.vy*y)/m;};
+function popNow(u,d){const t=sinceCatch();if(t>ATC.win)return 0;const hi=cl(ATC.pop-(eff(u,'skl')-75)*ATC.slick,ATC.pop-.15,ATC.pop+.1),sp=cl((closing(d,u)-ATC.soft)/(ATC.hard-ATC.soft),0,1),up=1-cl((u.vx-ATC.still)/(ATC.going-ATC.still),0,1);return ATC.base+(hi-ATC.base)*sp*up;}
 // how long he needs to get within reach of him, from the speed he has now
 function reachIn(a,u){const m=topV(a)*PUNT.run,ac=accOf(a)*.02;let x=a.x-u.x,y=a.y-u.y,vx=a.vx,vy=a.vy,t=0,d;while((d=Math.hypot(x,y))>.88&&t<1){const ex=-x/d*m-vx,ey=-y/d*m-vy,e=Math.hypot(ex,ey),k=e>ac?ac/e:1;vx+=ex*k;vy+=ey*k;x+=vx*.02;y+=vy*.02;t+=.02;}return t;}
 // One man a kick. L.tm: a = who, off = seconds after the catch he aims for, on = he is on his way in, blind = he never saw the wave
@@ -24,7 +26,7 @@ function timeHit(DF,left){const u=L.rt;if(L.st!=='punt'||L.away||L.fl.oob||left>
   const k=L.tm,a=k.a;if(L.fc&&k.fc==null){k.fc=1;k.blind=!k.safe&&R()<ATC.blind;k.go=k.blind;if(k.blind)k.off=gs()*.1;else k.on=0;}
   if(!k.go||a.eng||a.stun)return;if(!k.on&&left+k.off<=reachIn(a,u))k.on=1;if(k.on){a.gx=u.x;a.gy=u.y;a.sp=PUNT.run;a.rd=0;}}
 const ptk=k=>(k==='shed'&&L&&L.open?BRK.shed:1)*ptk0(k);
-const ptk0=k=>L&&L.ko?(L.rt.user&&!M.auto&&k in KOR?KOR[k]:KO[k]):L&&L.rt&&L.rt.user&&!M.auto&&k in RETN&&!(L.sky&&k!=='pop')?RETN[k]:PUNT[k];
+const ptk0=k=>L&&L.ko?(L.rt.user&&!M.auto&&k in KOR?KOR[k]:KO[k]):L&&L.rt&&L.rt.user&&!M.auto&&k in RETN&&!L.sky?RETN[k]:PUNT[k];
 const RETPOS=['WR','RB','CB','S','DB'];
 const retScore=p=>p.spd*.6+p.skl*.4;
 // Who returns punts: the man picked on the Lineup screen, otherwise the best one who does not start.
