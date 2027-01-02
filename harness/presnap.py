@@ -38,7 +38,7 @@ with sync_playwright() as p:
     jump(True);ev("go(1)");ok('a defender who hits your line is flagged at once',ev("M.phase==='dead'&&M.los===45&&$('ban').textContent.includes('Encroachment')"))
     jump(False);ev("go(2)");ok('one who gets back in time is fine',ev("M.phase==='pre'&&Math.abs(j.x-j.hx)<.1&&!L.pre.jp"))
     jump(False);ev("doSnap()");a=ev("[M.phase,L.fp&&L.fp.n]");ev("finish({t:'int',x:60,by:j});M.banShow=0;advance()");c=ev("M.phase");ev("A.flag('1')");ok('snap before he gets back and it is a free play, even on an interception',a==['live','Offside'] and c=='flag' and ev("M.pos===0&&M.los===45&&M.down===1"),[a,c])
-    jump(False);ev("doSnap();finish({t:'td',x:100});advance();A.flag('0')");ok('or keep the touchdown',ev("M.sc[0]")==6)
+    jump(False);ev("doSnap();finish({t:'td',x:100});advance()");ok('a touchdown on it just counts, nothing to answer',ev("M.sc[0]")==6 and ev("M.phase")=='pat')
     new(flags=0);ev("set_({fs:9,jump:9})");ok('no flinches or jumps with penalties off',ev("(lineUp(pl('Slants'),dpl('Cover 2')),!L.pre.jp)"))
     # on defense
     new(recv='0');ev("set_({cpu:9});UI.cpu=pl('Four Verts');lineUp(UI.cpu,dpl('Man Press'));L.me=L.ag.filter(a=>a.side==='D')[6];window.mp=L.me.p;for(let i=0;i<200&&UI.op===UI.cpu;i++)go(.1)");ok('the computer audibles, your defense adjusts and you keep your man',ev("UI.op.n!=='Four Verts'&&L.me.p===mp&&L.me.side==='D'"),ev("UI.op.n"))

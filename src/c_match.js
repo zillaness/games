@@ -678,7 +678,7 @@ function finish(r){if(L.st==='dead')return;const c=L.car;if(L.st==='back'&&r.t!=
     else if(r.t!=='sack'&&c){stat(c,'car',1);stat(c,'ry',G_);if(r.t==='td')stat(c,'rtd',1);M.stats[o*2+1]+=G_;}
     if(r.t==='sack')M.stats[o*2]+=g;}
   let clockStops=true;
-  if(r.t==='td'){b='Touchdown!';s=nm(c)+', '+(100-Math.round(M.los))+' yards';sfx('td');}
+  if(r.t==='td'){b=M.pat?'Two points!':'Touchdown!';s=nm(c)+', '+(100-Math.round(M.los))+' yards';}
   else if(r.t==='int'){b='Intercepted';s=nm(r.by);stat(L.qb,'int',1);stat(r.by,'di',1);sfx('bad');}
   else if(r.t==='fum'){b='Fumble!';s=nm(r.by)+' forces it and the defense recovers';if(r.x<=0&&ballX(c)<=0&&!M.pat){r.dtd=1;b='Fumble, touchdown!';s=nm(r.by)+' forces it and the defense falls on it in the end zone';}stat(r.by,'ff',1);sfx('bad');}
   else if(r.t==='inc'){b=r.drop?'Dropped':r.broke?'Broken up':'Incomplete';sfx('whistle');}
@@ -692,7 +692,10 @@ function finish(r){if(L.st==='dead')return;const c=L.car;if(L.st==='back'&&r.t!=
     else if(z<.03*po)L.flag={side:'O',n:'Holding',y:10};else if(z<.03*po+.012*pd)L.flag={side:'D',n:'Defensive holding',y:5,auto:1};else if(z>1-.012*pd&&(r.t==='tackle'&&!r.slide||r.t==='sack'))L.flag={side:'D',n:'Facemask',y:15,post:1};}
   // close calls the user may challenge: only ones that went against the user
   if(G.opt.flags&&!L.flag&&!M.pat){let k='';if(o===0&&r.t==='inc'&&r.broke&&R()<.4)k='catch';else if(o===0&&r.t==='fum')k='fumble';else if(o===1&&L.caught&&L.cont&&r.t!=='fum'&&R()<.45)k='drop';if(k){const good=R()<.45;L.rev={k,gap:(good?1:-1)*(1+R()*7),good};}}
-  if(L.flag)s=(s?s+'. ':'')+'Flag: '+L.flag.n+' on the '+(L.flag.side==='O'?'offense':'defense');
+  // A flag can take a score away, so the headline says so instead of cheering. A flag on the defense never does: the score stands.
+  const back=r.t==='td'&&L.flag&&L.flag.side==='O'&&!asksFlag(L.flag);
+  if(back){b=M.pat?'Two points called back':'Touchdown called back';s=L.flag.n+' on the offense. '+(M.pat?'No points, try again from farther back':'No points, replay the down');sfx('bad');}
+  else{if(r.t==='td')sfx('td');if(L.flag)s=(s?s+'. ':'')+'Flag: '+L.flag.n+' on the '+(L.flag.side==='O'?'offense':'defense')+(r.t==='td'&&L.flag.side==='D'?', declined':'');}
   // injuries
   if(c&&!r.slide&&['tackle','sack','fum'].includes(r.t)&&!c.p.fill&&G.opt.inj&&R()<.009*hurtRisk(c.p)*(o===0?1-.15*G.fac.med:1)){hurtP(c.p);s+='. '+nm(c)+' is hurt: '+c.p.it.toLowerCase()+', out '+c.p.inj+' wk';}
   if(r.by&&!r.by.p.fill&&G.opt.inj&&R()<.003*hurtRisk(r.by.p)*(r.by.user?1-.15*G.fac.med:1)){hurtP(r.by.p);s+='. '+nm(r.by)+' is shaken up: '+r.by.p.it.toLowerCase();}
@@ -708,9 +711,11 @@ function presnap(n){if(!G.opt.flags&&!foe('refs')&&!rel('ref'))return null;const
   if(l<fs)return{side:'O',n:'False start',y:5};if(l<fs+of)return{side:'D',n:'Offside',y:5};return null;}
 function markOff(f){const x=M.los;if(f.side==='O')M.los=Math.max(1,Math.round(x-Math.min(f.y,x/2)));else M.los=Math.min(99,Math.round(x+Math.min(f.y,(100-x)/2)));if(M.pat)return;if(f.auto||M.los>=M.ltg-.05)firstTen();}
 function applyFlag(){const r=L.res,f=L.flag;if(!f.post&&L.keep){M.stats=L.keep.s;L.keep.p.forEach(([p,s,g])=>{p.st=JSON.parse(s);if(g)p.gm=JSON.parse(g);else delete p.gm;});}L=null;M.run=0;resetPC();if(f.spot){M.los=Math.round(f.x);if(!M.pat)firstTen();}else if(f.post){M.los=Math.round(r.x+Math.min(15,(100-r.x)/2));if(!M.pat)firstTen();}else markOff(f);M.ban=[f.n,'on the '+(f.side==='O'?'offense':'defense')];checkQ();}
-function cpuFlag(f){const r=L.res;if((r.t==='int'||r.t==='fum')&&!f.spot)return f.side==='D';const g=r.t==='inc'?0:r.x-M.los,first=r.x>=M.ltg&&r.t!=='inc';if(f.side==='D')return r.t!=='td'&&(f.spot&&(['inc','int','fum'].includes(r.t)||r.x<f.x)||f.post||!first&&g<f.y+3||f.auto&&!first);if(r.x<=0&&['tackle','oob','sack'].includes(r.t))return false; /* a safety beats ten yards */return r.t==='td'||first||g>2||(M.down<3&&r.t!=='sack');}
+// Who was fouled gets to choose, and that is a person unless the computer was. Nobody is asked about a flag on the defense when the offense scored: the score stands.
+const asksFlag=f=>(f.side==='O'?1-M.pos:M.pos)===0&&!M.auto||call2();
+function cpuFlag(f){const r=L.res;if(M.pat)return(f.side==='O')===(r.t==='td'); /* a try is all or nothing */if((r.t==='int'||r.t==='fum')&&!f.spot)return f.side==='D';const g=r.t==='inc'?0:r.x-M.los,first=r.x>=M.ltg&&r.t!=='inc';if(f.side==='D')return r.t!=='td'&&(f.spot&&(['inc','int','fum'].includes(r.t)||r.x<f.x)||f.post||!first&&g<f.y+3||f.auto&&!first);if(r.x<=0&&['tackle','oob','sack'].includes(r.t))return false; /* a safety beats ten yards */return r.t==='td'||first||g>2||(M.down<3&&r.t!=='sack');}
 function overturn(){const r=L.res,k=L.rev.k;if(k==='catch'){L.caught=L.tgt;stat(L.qb,'cmp',1);const x=cl(L.air.tx,-9,110);if(L.tgt){stat(L.tgt,'rec',1);stat(L.tgt,'recy',Math.round(x-M.los));stat(L.qb,'py',Math.round(x-M.los));M.stats[M.pos*2]+=Math.round(x-M.los);if(x>=100){stat(L.qb,'ptd',1);stat(L.tgt,'rctd',1);}}L.res=x>=100?{t:'td',x:100}:{t:'tackle',x:wholeYd(x)};}else if(k==='fumble')L.res={t:'tackle',x:wholeYd(L.car?Math.min(99.4,spotOf(L.car)):r.x)};else{const y=Math.round(r.x-M.los),c=L.caught;stat(L.qb,'cmp',-1);stat(c,'rec',-1);stat(c,'recy',-y);stat(L.qb,'py',-y);M.stats[M.pos*2]-=y;if(r.t==='td'){stat(L.qb,'ptd',-1);stat(c,'rctd',-1);}L.res={t:'inc',x:r.x};}M.stop=L.res.t!=='tackle';L.rev=null;}
-function advance(){if(L.ret){puntNext();return;}if(L.flag){const f=L.flag;if(f.dec==null){if((f.side==='O'?1-M.pos:M.pos)===0&&!M.auto||call2()){M.phase='flag';return;}f.dec=cpuFlag(f);}if(f.dec){applyFlag();return;}}
+function advance(){if(L.ret){puntNext();return;}if(L.flag){const f=L.flag;if(f.dec==null){if(L.res.t==='td'&&f.side==='D')f.dec=false;else if(asksFlag(f)){M.phase='flag';return;}else f.dec=cpuFlag(f);}if(f.dec){applyFlag();return;}}
   const r=L.res,o=M.pos;if(o===0&&!L.play.fake)sawPlay(L.play);L=null;const pt=M.pat;M.run=M.stop?0:1;
   if(pt){M.pat=0;if(r.t==='td')M.sc[o]+=2;M.ban=null;kickoff(o);return;}
   if(r.t==='td'){score(o,o===0&&rel('coupon')?8:6);if(otWon(o)){M.run=0;M.phase='final';return;}M.pat=1;M.phase='pat';M.run=0;return;}
